@@ -14,7 +14,10 @@ Run the verification suite before committing:
 
 ```bash
 node tools/reference.mjs --check
-npm test
+npm run typecheck
+VAPOR_MUSIC_TRACE_DIR=/tmp/vm-traces npm test
+python3 specs/dj-deck/check.py --traces /tmp/vm-traces
+npm run budgets
 ```
 
 When TypeScript `tsc` is installed in the environment, also run `npm run typecheck`. When changing synthesis patches, effects, or mix balance, inspect acoustic metrics with:

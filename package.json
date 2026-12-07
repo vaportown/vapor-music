@@ -1,6 +1,6 @@
 {
   "name": "vapor-music",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Music as a URL: a plain-text score language, a pure-JavaScript synthesizer and mixer, and a composer that writes in it.",
   "type": "module",
   "license": "MIT",
@@ -73,7 +73,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --project test/tsconfig.json",
-    "reference": "node tools/reference.mjs"
+    "reference": "node tools/reference.mjs",
+    "budgets": "node tools/check-budgets.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"

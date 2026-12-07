@@ -2,10 +2,10 @@
 // scheduling live with the player; the same musical plan runs in Node or a tab.
 import {maxTransitionSeconds} from './dj-contract.mjs';
 import {documentPath} from './source.mjs';
-import {formatKey, parseChord, parseKey} from './theory.mjs';
+import {formatKey, mod, parseChord, parseKey} from './theory.mjs';
 import {isOpenScore, parseTrack} from './parse.mjs';
-import {generate, surprise} from '../compose/generate.mjs';
-import {styleNames} from '../compose/styles.mjs';
+import {generate, randomSource, surprise} from '../compose/generate.mjs';
+import {styleNames, styles} from '../compose/styles.mjs';
 
 const scoreLimit = 16384;
 const idPattern = /^[A-Za-z0-9._-]{1,128}$/;
@@ -124,15 +124,31 @@ function harmonyMatches(a, b, duration) {
   }
 }
 
-/** Seconds on each deck's natural clock; the outgoing plan starts at a downbeat when available. */
-export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25}) {
+/**
+ * Seconds on each deck's natural clock; the outgoing plan starts at a downbeat when available.
+ * `mode: 'soon'` mixes at the next musical cue after `at + leadSeconds`.
+ * `mode: 'outro'` schedules ahead of time at the natural ending phrase of `outgoing`.
+ */
+export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode = 'soon'}) {
   const current = position(outgoing, at).section;
   if (!outgoing.events.length || !incoming.events.length) throw new RangeError('A DJ transition needs two audible scores');
   if (!Number.isFinite(leadSeconds) || leadSeconds < 0) throw new RangeError('Preparation time must be nonnegative');
+  if (mode !== 'soon' && mode !== 'outro') throw new RangeError('Transition mode must be soon or outro');
   if (outgoing.seconds <= at + eps) throw new RangeError('The outgoing score has ended');
   const soundingOut = soundingIntervals(outgoing.events), soundingIn = soundingIntervals(incoming.events);
   const earliest = Math.min(at + leadSeconds, outgoing.seconds);
-  const outgoingCues = cues(outgoing, earliest, earliest + Math.min(8, 3 * barSeconds(current)));
+  const outro = mode === 'outro';
+  const lastSection = outgoing.sections.at(-1), lastBar = barSeconds(lastSection);
+  const fadesOut = outgoing.sections.length > 1 && (lastSection.into ?? '').split('.').includes('fade');
+  const windowStart = outro
+    ? Math.max(earliest, fadesOut
+        ? Math.min(lastSection.start, outgoing.seconds - Math.min(12, 2 * lastBar))
+        : outgoing.seconds - Math.min(16, 4 * lastBar))
+    : earliest;
+  const windowEnd = outro
+    ? Math.max(windowStart, outgoing.seconds - Math.min(.5, lastBar * .25))
+    : earliest + Math.min(8, 3 * barSeconds(current));
+  const outgoingCues = cues(outgoing, windowStart, windowEnd);
   // Jump directly to the first sounding bar, including after a long composed rest.
   const firstSound = incoming.events[0].t;
   const {section: opening, bar: firstBar} = position(incoming, Math.min(incoming.seconds, firstSound));
@@ -145,32 +161,43 @@ export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25}) {
   for (const a of outgoingCues) for (const b of incomingCues) {
     const length = barSeconds(a.section), incomingLength = barSeconds(b.section);
     // A natural-speed mix may drift at most an eighth of a beat throughout.
-    // The loudness envelope is short in dense arrangements or big energy jumps.
-    const bars = Math.max(a.energy, b.energy) > 68 || Math.abs(a.energy - b.energy) > 32 ? 1 : 2;
-    const available = Math.min(maxTransitionSeconds, a.section.end - a.at, b.section.end - b.at);
-    const duration = Math.min(bars, Math.floor((available + eps) / length)) * length;
-    if (!duration || !sameMeter || a.section.beatsPerBar !== b.section.beatsPerBar ||
-        duration * Math.abs(a.section.tempo - b.section.tempo) / 60 > .125 ||
-        duration > b.section.end - b.at + eps || !harmonyMatches(a, b, duration)) continue;
-    if (!audible(soundingOut, a.at, duration) || !audible(soundingIn, b.at, duration)) continue;
-    const quality = (a.phrase ? 3 : 0) + (b.phrase ? 2 : 0) + duration / length
-      - Math.abs(a.energy - b.energy) / 35 - (a.at - earliest) / length - (b.at - firstAt) / incomingLength;
-    if (quality > rank) {
-      rank = quality;
-      best = {version: 1, strategy: 'blend', at: a.at, duration, incomingAt: b.at, barSeconds: length,
-        outgoingBpm: a.section.tempo, incomingBpm: b.section.tempo,
-        reason: 'Aligned downbeats and compatible harmony over ' + Math.round(duration / length) + (duration > length + eps ? ' bars' : ' bar')};
+    // Outro transitions can breathe up to 4 bars when energy allows; dense arrangements stay concise.
+    const maxBars = outro
+      ? (Math.max(a.energy, b.energy) > 72 || Math.abs(a.energy - b.energy) > 34 ? 2 : 4)
+      : (Math.max(a.energy, b.energy) > 68 || Math.abs(a.energy - b.energy) > 32 ? 1 : 2);
+    const available = Math.min(outro ? Math.min(12, maxTransitionSeconds) : maxTransitionSeconds, a.section.end - a.at, b.section.end - b.at);
+    const fitBars = Math.min(maxBars, Math.floor((available + eps) / length));
+    for (const bars of fitBars >= 4 ? [4, 2, 1] : fitBars >= 2 ? [2, 1] : fitBars === 1 ? [1] : []) {
+      const duration = bars * length;
+      if (!duration || !sameMeter || a.section.beatsPerBar !== b.section.beatsPerBar ||
+          duration * Math.abs(a.section.tempo - b.section.tempo) / 60 > .125 ||
+          duration > b.section.end - b.at + eps || !harmonyMatches(a, b, duration)) continue;
+      if (!audible(soundingOut, a.at, Math.min(duration, length * 2)) || !audible(soundingIn, b.at, duration)) continue;
+      const timingPenalty = outro
+        ? Math.max(0, outgoing.seconds - (a.at + duration)) / (2 * length)
+        : (a.at - earliest) / length;
+      const quality = (a.phrase ? 3 : 0) + (b.phrase ? 2 : 0) + Math.min(2.5, duration / length)
+        - Math.abs(a.energy - b.energy) / 35 - timingPenalty - (b.at - firstAt) / incomingLength;
+      if (quality > rank) {
+        rank = quality;
+        best = {version: 1, strategy: 'blend', at: a.at, duration, incomingAt: b.at, barSeconds: length,
+          outgoingBpm: a.section.tempo, incomingBpm: b.section.tempo,
+          reason: 'Aligned downbeats and compatible harmony over ' + Math.round(duration / length) + (duration > length + eps ? ' bars' : ' bar')};
+      }
+      break;
     }
   }
   // Distant harmonies and different clocks can trade a rhythmic tail instead
   // of layering bass lines. A written drop/stop keeps its sharp arrival.
   // In a very long measure the next bar can be minutes away. Use a meter beat
   // for the tail instead of keeping the submitted track waiting for that bar.
-  const atLead = sectionAt(outgoing, earliest);
+  const targetAt = outro ? Math.max(earliest, outgoing.seconds - Math.min(8, Math.max(lastBar, 1.5))) : earliest;
+  const atLead = sectionAt(outgoing, Math.min(targetAt, outgoing.seconds));
   const meterBeat = 60 / atLead.tempo * 4 / outgoing.track.meter[1];
-  const nextBeat = Math.min(atLead.end, atLead.start + Math.ceil((earliest - atLead.start - eps) / meterBeat) * meterBeat);
-  const quantized = outgoingCues[0]?.at ?? (nextBeat < outgoing.seconds - .12 ? nextBeat : null);
-  const start = quantized ?? Math.max(at, Math.min(earliest, outgoing.seconds - .12));
+  const nextBeat = Math.min(atLead.end, atLead.start + Math.ceil((targetAt - atLead.start - eps) / meterBeat) * meterBeat);
+  const fallbackCue = outro ? outgoingCues.at(-1)?.at : outgoingCues[0]?.at;
+  const quantized = fallbackCue ?? (nextBeat < outgoing.seconds - .12 ? nextBeat : null);
+  const start = quantized ?? Math.max(at, Math.min(targetAt, outgoing.seconds - .12));
   const section = sectionAt(outgoing, start), bpm = section.tempo, beat = 60 / bpm;
   const room = Math.min(outgoing.seconds - start, incoming.seconds - first.at);
   if (!(room > eps)) throw new RangeError('No remaining audio for a transition');
@@ -187,6 +214,34 @@ export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25}) {
       : drop ? 'The written drop gives the new downbeat room' : 'Short handoff with limited room to overlap'};
 }
 
+function camelotNeighborKey(keyText, r) {
+  const key = parseKey(keyText);
+  if (key.scale === 'min') {
+    const candidates = [
+      key, key,
+      {tonic: mod(key.tonic + 3, 12), scale: 'maj'},
+      {tonic: mod(key.tonic + 5, 12), scale: 'min'},
+      {tonic: mod(key.tonic + 7, 12), scale: 'min'},
+    ];
+    return formatKey(r.pick(candidates));
+  }
+  if (key.scale === 'maj') {
+    const candidates = [
+      key, key,
+      {tonic: mod(key.tonic + 9, 12), scale: 'min'},
+      {tonic: mod(key.tonic + 5, 12), scale: 'maj'},
+      {tonic: mod(key.tonic + 7, 12), scale: 'maj'},
+    ];
+    return formatKey(r.pick(candidates));
+  }
+  const candidates = [
+    key, key,
+    {tonic: mod(key.tonic + 5, 12), scale: key.scale},
+    {tonic: mod(key.tonic + 7, 12), scale: key.scale},
+  ];
+  return formatKey(r.pick(candidates));
+}
+
 function validContext(context) {
   if (context?.version !== 1 || !Number.isFinite(context.tempo) || context.tempo < 20 || context.tempo > 300 ||
       !Array.isArray(context.meter) || context.meter.length !== 2 || !Number.isInteger(context.meter[0]) ||
@@ -195,16 +250,46 @@ function validContext(context) {
   parseKey(context.key);
 }
 
-/** Write an independent score in the current scene's key, tempo and meter. */
-export function generateForContext(context, {style, with: cross, seed = 1, title} = {}) {
+/**
+ * Write an independent score matched to the current scene.
+ * Default keeps exact key, tempo and meter; `follow: 'camelot'` steps across
+ * compatible Camelot keys and tempo-compatible styles for continuous DJ sets.
+ */
+export function generateForContext(context, {style, with: cross, seed = 1, title, follow} = {}) {
   validContext(context);
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new RangeError('Seed must be a 32-bit unsigned integer');
-  const recipe = style ? {style, with: cross} : surprise(seed);
-  for (const name of [recipe.style, recipe.with, cross]) if (name && !styleNames.includes(name)) throw new RangeError('Unknown style: ' + name);
+  if (follow !== undefined && follow !== 'exact' && follow !== 'camelot')
+    throw new RangeError('Follow mode must be exact or camelot');
+  for (const name of [style, cross]) if (name && !styleNames.includes(name)) throw new RangeError('Unknown style: ' + name);
   if (cross && !style) throw new RangeError('Choose a rhythm style before crossing another style');
-  let score = generate({...recipe, seed, title, key: context.key, tempo: context.tempo});
+  const camelot = follow === 'camelot';
+  const r = randomSource((seed ^ 0x9e3779b9) >>> 0);
+  let recipe;
+  if (style) {
+    recipe = {style, with: cross};
+  } else if (camelot) {
+    const close = styleNames.filter(name => {
+      const [lo, hi] = styles[name].tempo;
+      return context.tempo >= lo - 18 && context.tempo <= hi + 18;
+    });
+    const pool = close.length && r() < .82 ? close : styleNames;
+    const pickedStyle = r.pick(pool);
+    const pickedCross = r() < .35 ? r.pick(styleNames.filter(name => name !== pickedStyle)) : undefined;
+    recipe = {style: pickedStyle, with: pickedCross};
+  } else {
+    recipe = surprise(seed);
+  }
+  const key = camelot ? camelotNeighborKey(context.key, r) : context.key;
+  const [lo, hi] = styles[recipe.style].tempo;
+  const tempoFits = !camelot || (context.tempo >= lo - 16 && context.tempo <= hi + 16);
+  const tempo = tempoFits ? context.tempo : undefined;
+  let score = generate({...recipe, seed, title, key, ...(tempo !== undefined ? {tempo} : {})});
   const [beats, unit] = context.meter;
-  if (beats !== 4 || unit !== 4) score = score.replace('/', '/meter=' + beats + '.' + unit + '/');
+  if (tempoFits) {
+    const meterLine = 'meter=' + beats + '.' + unit;
+    if (/\/meter=[^/]+/.test(score)) score = score.replace(/\/meter=[^/]+/, beats === 4 && unit === 4 ? '' : '/' + meterLine);
+    else if (beats !== 4 || unit !== 4) score = score.replace('/', '/' + meterLine + '/');
+  }
   return score;
 }
 

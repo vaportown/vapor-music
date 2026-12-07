@@ -49,6 +49,7 @@
         "incomingBpm": {"$ref": "#/$defs/tempo"},
         "duration": {"type": "number", "exclusiveMinimum": 0, "maximum": 30},
         "barSeconds": {"type": "number", "exclusiveMinimum": 0},
+        "delaySeconds": {"$ref": "#/$defs/seconds"},
         "reason": {"type": "string"}
       }
     }

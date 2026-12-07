@@ -85,6 +85,14 @@ export function noteCache(megabytes = 192) {
   };
 }
 
+const calibrationTrims = new Map(), calibrationShapes = new Map(), calibrationProfiles = new Map();
+function rememberCalibration(map, key, value, limit = 2048) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  if (map.size > limit) map.delete(map.keys().next().value);
+  return value;
+}
+
 /**
  * A renderer for one performance.
  *   rate    sample rate (44100)
@@ -95,7 +103,7 @@ export function noteCache(megabytes = 192) {
 export function createRenderer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = new Map()} = {}) {
   const {track, sections, events} = performance;
   const total = Math.ceil((performance.seconds + tail) * rate);
-  const trims = new Map(), laneShapes = new Map(), hop = .1;
+  const hop = .1;
 
   // ---- parts: patch, effect words, level
   const tables = effectTables(performance);
@@ -113,7 +121,7 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   function noteKey(patch, e, rr) {
     // A note left to ring is the same sound whatever its written length, on the voices that ring; the others hold it as written.
     const vel = Math.max(1, Math.round(e.vel * 12)), dur = e.ring && patchRings(patch) ? 0 : Math.round(Math.log(Math.max(.02, e.d)) / Math.log(1.03));
-    return [patch.engine, patch === patches[patch.id] ? patch.id : JSON.stringify(patch), e.lane ?? e.pitch, vel, dur, e.glideFrom ?? '', rr, rate].join('|');
+    return [patch.engine, patch._key ?? (patch === patches[patch.id] ? patch.id : JSON.stringify(patch)), e.lane ?? e.pitch, vel, dur, e.glideFrom ?? '', rr, rate].join('|');
   }
   function note(patch, e, rr) {
     const key = noteKey(patch, e, rr);
@@ -130,14 +138,15 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   }
   // One firm note at the instrument's home pitch sets its trim.
   function trim(part, patch, lane) {
-    const key = part.inst + '|' + (lane ?? '') + '|' + (patch === part.base ? '' : JSON.stringify(patch));
-    if (!trims.has(key)) {
+    const key = rate + '|' + part.inst + '|' + (lane ?? '') + '|' + (patch === part.base ? '' : (patch._key ?? JSON.stringify(patch)));
+    let cached = calibrationTrims.get(key);
+    if (cached === undefined) {
       const pitch = lane ? lanes[lane].gm : part.center ?? 60;
       const out = renderNote(patch, {pitch, hz: 440 * 2 ** ((pitch - 69) / 12), vel: .8, dur: lane ? .5 : .9, lane, seed: 1009}, rate);
-      trims.set(key, reference - noteLoudness(out, rate, lane ? .1 : .4));
-      if (lane) laneShapes.set(key, hopEnergy(out));
+      cached = rememberCalibration(calibrationTrims, key, reference - noteLoudness(out, rate, lane ? .1 : .4));
+      if (lane) rememberCalibration(calibrationShapes, key, hopEnergy(out));
     }
-    return trims.get(key);
+    return cached;
   }
 
   // ---- loudness before sound. To set levels the mixer needs to know how loud each part will be
@@ -154,21 +163,21 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
     return hops;
   }
   const total_ = hops => { let sum = 0; for (const h of hops) sum += h; return sum; };
-  const profiles = new Map();
   function profile(part, patch, pitch, ring) {
-    const key = part.inst + '|' + pitch + '|' + (ring ? 'r' : '') + '|' + (patch === part.base ? '' : JSON.stringify(patch));
-    if (!profiles.has(key)) {
+    const key = rate + '|' + part.inst + '|' + pitch + '|' + (ring ? 'r' : '') + '|' + (patch === part.base ? '' : (patch._key ?? JSON.stringify(patch)));
+    let cached = calibrationProfiles.get(key);
+    if (!cached) {
       const hz = 440 * 2 ** ((pitch - 69) / 12);
       if (ring) {
         // A note left to ring sounds the same however long it was written.
         const shape = hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur: .5, ring: true, seed: 1009}, rate)), energy = total_(shape);
-        profiles.set(key, {short: energy, long: energy, shape, ring: true});
+        cached = rememberCalibration(calibrationProfiles, key, {short: energy, long: energy, shape, ring: true});
       } else {
         const [short, long] = [.15, 1].map(dur => hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur, seed: 1009}, rate)));
-        profiles.set(key, {short: total_(short), long: total_(long), shortShape: short, shape: long});
+        cached = rememberCalibration(calibrationProfiles, key, {short: total_(short), long: total_(long), shortShape: short, shape: long});
       }
     }
-    return profiles.get(key);
+    return cached;
   }
   /** Lay one note's energy along a timeline of hops. */
   function deposit(timeline, at, shape, energy, held) {
@@ -258,7 +267,7 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
         if (patch.style === 'brush') level += e.lane === 'k' ? -4 : ['rd', 'rb', 'p', 'h', 's'].includes(e.lane) ? 5 : 0;
         const gain = dbToGain(trim(part, patch, e.lane) + level) * clamp(e.vel / .8, .05, 1.4) ** 1.4;
         part.voices.push({e, patch, rr: n % 3, start, gain, pan, lane: e.lane});
-        const shape = laneShapes.get(part.inst + '|' + e.lane + '|' + (patch === part.base ? '' : JSON.stringify(patch)));
+        const shape = calibrationShapes.get(rate + '|' + part.inst + '|' + e.lane + '|' + (patch === part.base ? '' : (patch._key ?? JSON.stringify(patch))));
         if (shape && !part.hidden) {
           part.timeline ??= new Float64Array(hopCount);
           const first = Math.floor(e.t / hop), g = gain * gain;
@@ -290,11 +299,18 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   const programmeTrim = solo === null && Number.isFinite(estimate) ? dbToGain(clamp(programmeLevel - estimate, -9, 6)) : 1;
 
   // ---- buses
+  const usesEffect = name => parts.some((part, index) => (solo === null || part.index === solo) && tables[index].some(sec => {
+    const entry = sec.get(name)?.ramp[0];
+    return entry && entry.some(v => v > 0);
+  }));
+  const hasEcho = usesEffect('dly'), hasCloud = usesEffect('grain');
   const space = createSpace(rate, settings(track.space, spaces));
-  const echo = createEcho(rate, settings(track.echo));
-  const cloud = createCloud(rate, settings(track.cloud), track.seed + 3);
+  const echo = hasEcho ? createEcho(rate, settings(track.echo)) : null;
+  const cloud = hasCloud ? createCloud(rate, settings(track.cloud), track.seed + 3) : null;
   const master = createMaster(rate, settings(track.master));
-  const echoToSpace = clamp((echo.settings.rev ?? 25) / 100, 0, 1), cloudToSpace = clamp((cloud.settings.rev ?? 45) / 100, 0, 1);
+  const echoToSpace = echo ? clamp((echo.settings.rev ?? 25) / 100, 0, 1) : 0, cloudToSpace = cloud ? clamp((cloud.settings.rev ?? 45) / 100, 0, 1) : 0;
+  const hasSpace = usesEffect('rev') || (hasEcho && echoToSpace > 0) || (hasCloud && cloudToSpace > 0);
+  const rampScratch = [0, 0], singleScratch = [0];
 
   const max = 512;
   const buffers = () => [new Float32Array(max), new Float32Array(max)];
@@ -311,7 +327,8 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       part.next++;
     }
   }
-  const ctx = {time: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, sinceKick: () => -1};
+  const ctx = {time: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, lastKick: -10, nextKick: Infinity,
+    sinceKick(i) { const t = ctx.time + i / rate; return t >= ctx.nextKick ? t - ctx.nextKick : t - ctx.lastKick; }};
 
   function block(outL, outR, offset, n) {
     if (!sections.length) { position += n; return; }      // a score with no scene that plays is silence
@@ -323,8 +340,8 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
     ctx.beatsPerBar = sec.beatsPerBar; ctx.secondsPerBeat = spb;
     while (kickIndex < kicks.length - 1 && kicks[kickIndex + 1] <= time) kickIndex++;
     // Before the very first kick it is the upcoming onset, even in a sparse intro.
-    const lastKick = kicks[kickIndex] ?? -10, nextKick = kicks[kickIndex + 1] ?? Infinity;
-    ctx.sinceKick = i => { const t = time + i / rate; return t >= nextKick ? t - nextKick : t - lastKick; };
+    ctx.lastKick = kicks[kickIndex] ?? -10;
+    ctx.nextKick = kicks[kickIndex + 1] ?? Infinity;
     const inScene = clamp((time - sec.start) / Math.max(.01, sec.end - sec.start), 0, 1), inTrack = clamp(time / Math.max(.01, performance.seconds), 0, 1);
 
     mixL.fill(0, 0, n); mixR.fill(0, 0, n); revL.fill(0, 0, n); revR.fill(0, 0, n);
@@ -375,8 +392,20 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       const value = name => {
         const entry = table.get(name);
         if (!entry) return null;
+        const ramp = entry.ramp;
         const x = entry.scope === 'scene' ? inScene : inTrack;
-        return entry.ramp.map(r => r === null ? undefined : r.length > 1 ? r[0] + (r[1] - r[0]) * x : r[0]);
+        if (ramp.length === 1) {
+          const r0 = ramp[0];
+          singleScratch[0] = r0 === null ? undefined : r0.length > 1 ? r0[0] + (r0[1] - r0[0]) * x : r0[0];
+          return singleScratch;
+        }
+        if (ramp.length === 2) {
+          const r0 = ramp[0], r1 = ramp[1];
+          rampScratch[0] = r0 === null ? undefined : r0.length > 1 ? r0[0] + (r0[1] - r0[0]) * x : r0[0];
+          rampScratch[1] = r1 === null ? undefined : r1.length > 1 ? r1[0] + (r1[1] - r1[0]) * x : r1[0];
+          return rampScratch;
+        }
+        return ramp.map(r => r === null ? undefined : r.length > 1 ? r[0] + (r[1] - r[0]) * x : r[0]);
       };
       part.inserts.process(L, R, n, value, ctx);
       const gain = part.gain * dbToGain(clamp(value('vol')?.[0] ?? 0, -60, 18));
@@ -395,13 +424,17 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       part.meter = Math.max(peak, part.meter * .9 ** (n / 256));
     }
     // Echo and cloud return to the mix and also feed the room, so repeats sit inside the same space.
-    busL.fill(0, 0, n); busR.fill(0, 0, n);
-    echo.process(dlyL, dlyR, busL, busR, n, ctx);
-    for (let i = 0; i < n; i++) { mixL[i] += busL[i]; mixR[i] += busR[i]; revL[i] += busL[i] * echoToSpace; revR[i] += busR[i] * echoToSpace; }
-    busL.fill(0, 0, n); busR.fill(0, 0, n);
-    cloud.process(grnL, grnR, busL, busR, n);
-    for (let i = 0; i < n; i++) { mixL[i] += busL[i]; mixR[i] += busR[i]; revL[i] += busL[i] * cloudToSpace; revR[i] += busR[i] * cloudToSpace; }
-    space.process(revL, revR, mixL, mixR, n, ctx);
+    if (echo) {
+      busL.fill(0, 0, n); busR.fill(0, 0, n);
+      echo.process(dlyL, dlyR, busL, busR, n, ctx);
+      for (let i = 0; i < n; i++) { mixL[i] += busL[i]; mixR[i] += busR[i]; revL[i] += busL[i] * echoToSpace; revR[i] += busR[i] * echoToSpace; }
+    }
+    if (cloud) {
+      busL.fill(0, 0, n); busR.fill(0, 0, n);
+      cloud.process(grnL, grnR, busL, busR, n);
+      for (let i = 0; i < n; i++) { mixL[i] += busL[i]; mixR[i] += busR[i]; revL[i] += busL[i] * cloudToSpace; revR[i] += busR[i] * cloudToSpace; }
+    }
+    if (hasSpace) space.process(revL, revR, mixL, mixR, n, ctx);
     // `into:fade` lets a scene die away over its second half.
     if (sec.into?.split('.').includes('fade') && inScene > .5) {
       const a = 2 - 2 * inScene, b = Math.max(0, a - 2 * n / rate / Math.max(.01, sec.end - sec.start));
