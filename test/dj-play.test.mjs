@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {createPlayback} from '../audio/play.mjs';
 import {createRenderer} from '../audio/mixer.mjs';
 import {perform} from '../track/perform.mjs';
@@ -14,7 +16,7 @@ const plan = (strategy, args) => ({version: 1, strategy, at: 1, duration: .6, in
 
 // Stand-ins record the actual graph, buffers, automation and sample-clock markers
 // scheduled by the two decks. Workers deliver stereo PCM from the package renderer.
-function stage() {
+function stage(traceName) {
   const param = () => ({
     value: 1, changes: [],
     setValueAtTime(v, t) { this.changes.push({v,t}); },
@@ -33,9 +35,13 @@ function stage() {
     },
   });
   const node = () => ({connect(target) { this.target=target; }, disconnect() { this.target=null; }});
+  const listeners = new Set();
   const context = {
     currentTime: 0, state: 'suspended', destination: node(), sources: [], gains: [],
-    async resume() { this.state='running'; },
+    addEventListener(type, fn) { if (type === 'statechange') listeners.add(fn); },
+    removeEventListener(type, fn) { if (type === 'statechange') listeners.delete(fn); },
+    setState(state) { this.state = state; for (const fn of listeners) fn(); },
+    async resume() { this.state='running'; for (const fn of listeners) fn(); },
     createGain() { const g={...node(), gain:param()}; this.gains.push(g); return g; },
     createBiquadFilter() { return {...node(), gain:{...param(),value:0}, frequency:param()}; },
     createBuffer(channels, length, sampleRate) {
@@ -66,7 +72,7 @@ function stage() {
       return sample;
     }
   };
-  const workers=[], events=[]; let ends=0;
+  const workers=[], events=[], observations=[]; let ends=0, interrupts=0, recording=false;
   function worker() {
     const w={messages:[], postMessage(m){this.messages.push(m);}, terminate(){this.terminated=true;},
       send(type, data) {
@@ -79,10 +85,24 @@ function stage() {
       }};
     workers.push(w); return w;
   }
-  const playback=createPlayback({context, worker:worker(), createWorker:worker, onTransition:s=>events.push(s), onEnd:()=>ends++});
-  return {playback, context, workers, events, get ends(){return ends;},
-    async start() {
-      playback.load(source); workers[0].chunk(outgoing); await playback.play();
+  const playback=createPlayback({
+    context, worker:worker(), createWorker:worker,
+    onTransition:s=>events.push(s),
+    onEnd:()=>ends++,
+    onInterrupt:()=>interrupts++,
+    onTrace:(action, state) => { if (recording) observations.push({action, state}); },
+  });
+  return {playback, context, workers, events, observations,
+    get ends(){return ends;},
+    get interrupts(){return interrupts;},
+    async start(seconds = 2) {
+      playback.load(source); workers[0].chunk(outgoing, 0, seconds); await playback.play();
+      if (traceName) { recording = true; observations.push({state: playback.snapshotState()}); }
+    },
+    flushTrace() {
+      if (!traceName || !process.env.VAPOR_MUSIC_TRACE_DIR) return;
+      mkdirSync(process.env.VAPOR_MUSIC_TRACE_DIR, {recursive: true});
+      writeFileSync(join(process.env.VAPOR_MUSIC_TRACE_DIR, `${traceName}.json`), JSON.stringify(observations, null, 2) + '\n');
     }};
 }
 const rms = data => Math.sqrt(data.reduce((a,x)=>a+x*x,0)/data.length);
@@ -218,5 +238,128 @@ test('late echo prints decaying half-beat taps from the guard even after the ori
     assert(Math.abs(printed[i+rate/4]/printed[i] - .58) < 1e-4);
     s.context.advance(.06 + actual.at + actual.duration + .001);
     assert.equal((await handoff).status, 'complete');
+  } finally { p.dispose(); }
+});
+
+test('ahead-of-time outro blend never arms an early loop guard and conforms to DualDeckTransition', async () => {
+  const s = stage('ahead-outro-blend'), p = s.playback;
+  try {
+    await s.start(4);
+    const mix = p.transition(next, plan('blend', {at: 2.5, duration: .6}), {origin: 'auto'});
+    assert.equal(p.transitionState.origin, 'auto');
+    assert.equal(s.context.sources.some(src => src.loop && !src.stopped), false, 'healthy ahead-of-time audio never loops early');
+    s.workers[1].chunk(incoming, .25, 2);
+    assert.equal(p.transitionState.phase, 'scheduled');
+    s.context.advance(2.56 + .001);
+    assert.equal(p.transitionState.phase, 'mixing');
+    assert(p.transitionProgress.progress > 0 && p.transitionProgress.progress < 1);
+    s.context.advance(2.56 + .6 + .001);
+    assert.equal((await mix).status, 'complete');
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('partial overlap waits for full incoming prebuffer before scheduling crossfade', async () => {
+  const s = stage('partial-overlap-wait'), p = s.playback;
+  try {
+    await s.start(4);
+    p.transition(next, plan('blend', {at: 2.5, duration: .6}), {origin: 'auto'});
+    s.workers[1].chunk(incoming, .25, .3);
+    assert.equal(p.transitionState.phase, 'preparing');
+    s.workers[1].chunk(incoming, .55, 1.5);
+    assert.equal(p.transitionState.phase, 'scheduled');
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('natural-end cue schedules without deadlocking on nonexistent outgoing audio past endAt', async () => {
+  const s = stage('natural-end-cue'), p = s.playback;
+  try {
+    await s.start(4);
+    s.workers[0].send('end', {at: 4, epoch: 0});
+    const mix = p.transition(next, plan('echo', {at: 3.6, duration: .8}), {origin: 'auto'});
+    s.workers[1].chunk(incoming, .25, 2);
+    assert.equal(p.transitionState.phase, 'scheduled');
+    s.context.advance(3.66 + .001);
+    assert.equal(p.transitionState.phase, 'mixing');
+    s.context.advance(3.66 + .8 + .001);
+    assert.equal((await mix).status, 'complete');
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('playback.playing stays true when outgoing ends slightly before the crossfade tail finishes', async () => {
+  const s = stage('tail-end-during-mix'), p = s.playback;
+  try {
+    await s.start(2);
+    s.workers[0].send('end', {at: 2, epoch: 0});
+    const mix = p.transition(next, plan('blend', {at: 1.6, duration: .8}), {origin: 'auto'});
+    s.workers[1].chunk(incoming, .25, 2);
+    assert.equal(p.transitionState.phase, 'scheduled');
+    s.context.advance(1.66 + .01);
+    assert.equal(p.transitionState.phase, 'mixing');
+    s.context.advance(2.1);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(p.playing, true, 'incoming deck keeps playback active across outgoing tail end');
+    s.context.advance(1.66 + .8 + .01);
+    assert.equal((await mix).status, 'complete');
+    assert.equal(s.ends, 0);
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('replacing a pre-queued auto track terminates its worker and promotes the explicit cue', async () => {
+  const s = stage('replace-before-mix'), p = s.playback;
+  try {
+    await s.start(4);
+    const autoMix = p.transition(next, plan('blend', {at: 2.8, duration: .6}), {origin: 'auto'});
+    const autoWorker = s.workers[1];
+    const explicitMix = p.transition(next, plan('cut', {at: 1.8, duration: .4}), {origin: 'explicit', replace: true});
+    assert.equal((await autoMix).replaced, true);
+    assert.equal(autoWorker.terminated, true);
+    assert.equal(p.transitionState.origin, 'explicit');
+    s.workers[2].chunk(incoming, .25, 2);
+    assert.equal(p.transitionState.phase, 'scheduled');
+    s.context.advance(1.86 + .01);
+    assert.equal(p.transitionState.phase, 'mixing');
+    s.context.advance(1.86 + .4 + .01);
+    assert.equal((await explicitMix).status, 'complete');
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('runout guard arms near buffer edge, survives outgoing endAt, and recovers onto beat grid', async () => {
+  const s = stage('runout-guard-recovery'), p = s.playback;
+  try {
+    await s.start(2);
+    s.workers[0].send('end', {at: 2, epoch: 0});
+    const mix = p.transition(next, plan('blend', {at: 1.6, duration: .5}), {origin: 'auto'});
+    s.context.advance(1.0);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    s.context.advance(2.2);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(p.playing, true);
+    s.workers[1].chunk(incoming, .25, 2);
+    const actual = p.transitionState.plan;
+    assert.equal(p.transitionState.phase, 'scheduled');
+    s.context.advance(.06 + actual.at + .01);
+    assert.equal(p.transitionState.phase, 'mixing');
+    s.context.advance(.06 + actual.at + actual.duration + .01);
+    assert.equal((await mix).status, 'complete');
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('AudioContext interruption pauses cleanly and resumes when play() is invoked again', async () => {
+  const s = stage('interrupt-and-resume'), p = s.playback;
+  try {
+    await s.start(4);
+    s.context.setState('interrupted');
+    assert.equal(s.interrupts, 1);
+    assert.equal(p.playing, false);
+    s.workers[0].chunk(outgoing, 0, 4);
+    await p.play();
+    assert.equal(p.playing, true);
+    s.flushTrace();
   } finally { p.dispose(); }
 });

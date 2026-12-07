@@ -44,10 +44,14 @@ export const triWave = phase => 4 * Math.abs(phase - .5) - 1;
 
 /** Linear attack, exponential decay to sustain, exponential release. Returns the level at time t. */
 export function adsr({a = .005, d = .2, s = .7, r = .2}, held) {
-  const peakAt = Math.max(1e-4, a), releaseFrom = t => t <= peakAt ? t / peakAt
-    : s + (1 - s) * Math.exp(-(t - peakAt) / Math.max(1e-4, d / 3));
-  const atRelease = releaseFrom(held);
-  return t => t < held ? releaseFrom(t) : atRelease * Math.exp(-(t - held) / Math.max(1e-4, r / 4.6));
+  const peakAt = Math.max(1e-4, a), invPeak = 1 / peakAt, invDecay = -1 / Math.max(1e-4, d / 3), span = 1 - s;
+  const releaseFrom = t => t <= peakAt ? t * invPeak : s + span * Math.exp((t - peakAt) * invDecay);
+  const atRelease = releaseFrom(held), invRel = -1 / Math.max(1e-4, r / 4.6);
+  return t => {
+    if (t < held) return t <= peakAt ? t * invPeak : s + span * Math.exp((t - peakAt) * invDecay);
+    const x = (t - held) * invRel;
+    return x < -14 ? 0 : atRelease * Math.exp(x);
+  };
 }
 
 /**

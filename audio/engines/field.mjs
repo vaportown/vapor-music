@@ -143,7 +143,17 @@ const textures = {
   }
 };
 
+const loopCache = new Map();
+
 export function render(patch, note, rate) {
-  const make = textures[patch.texture] ?? textures.hiss;
-  return seal(make(rate, 4000 + (patch.texture?.length ?? 0) * 131), rate);
+  const name = patch.texture in textures ? patch.texture : 'hiss';
+  const key = name + '|' + rate;
+  let cached = loopCache.get(key);
+  if (!cached) {
+    const make = textures[name];
+    cached = seal(make(rate, 4000 + (patch.texture?.length ?? 0) * 131), rate);
+    loopCache.set(key, cached);
+    if (loopCache.size > 32) loopCache.delete(loopCache.keys().next().value);
+  }
+  return cached;
 }

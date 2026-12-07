@@ -10,32 +10,92 @@
 import {createDJPlayback} from './dj-play.mjs';
 
 const rate = 44100;
+const silentWav = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
+let mediaPrimed = false;
+
+function primeMobileAudioSession(ctx) {
+  try {
+    const session = globalThis.navigator?.audioSession;
+    if (session && session.type !== 'playback') session.type = 'playback';
+  } catch { /* Browser exposes audioSession read-only or rejects assignment. */ }
+  if (!mediaPrimed && globalThis.document && globalThis.navigator?.maxTouchPoints > 0) {
+    mediaPrimed = true;
+    try {
+      if (!globalThis.navigator?.audioSession && typeof globalThis.Audio === 'function') {
+        const clip = new globalThis.Audio(silentWav);
+        clip.volume = 0.01;
+        clip.setAttribute?.('playsinline', '');
+        const p = clip.play?.();
+        if (p?.then) p.then(() => { clip.pause?.(); clip.src = ''; }, () => {});
+      }
+    } catch { /* HTMLAudioElement unavailable or blocked. */ }
+    try {
+      if (ctx && ctx.state !== 'running') {
+        const silent = ctx.createBuffer(1, 1, rate);
+        const kick = ctx.createBufferSource();
+        kick.buffer = silent;
+        kick.connect(ctx.destination);
+        kick.start(0);
+      }
+    } catch { /* Mock or restricted AudioContext. */ }
+  }
+}
+
+export function createAudioContext(sampleRate = rate) {
+  const Ctx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+  try { return new Ctx({latencyHint: 'playback', sampleRate}); }
+  catch { return new Ctx({latencyHint: 'playback'}); }
+}
 
 export function createPlayback(options = {}) {
   return options.createWorker ? createDJPlayback(options, createDeck, rate) : createDeck(options);
 }
 
-function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer}) {
+function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt}) {
   let ctx = context, out = null, id = 0, epoch = 0, origin = 0, from = 0, endAt = Infinity, playing = false, loaded = false, frozen = 0;
   // `started` is false between asking for sound and the first slice of it: the clock waits there instead of running ahead.
   let text = null, started = false, sources = [], pending = [], meters = [], timer = null, ended = false;
-  let bufferedTo = 0, startAt = null, disposed = false, playRequest = 0;
+  let bufferedTo = 0, startAt = null, disposed = false, playRequest = 0, watchedCtx = null;
+  const watchContext = target => {
+    if (!target || target === watchedCtx || typeof target.addEventListener !== 'function') return;
+    watchedCtx = target;
+    target.addEventListener('statechange', () => {
+      if (disposed) return;
+      if (target.state === 'interrupted' || target.state === 'closed') {
+        if (playing) {
+          frozen = now();
+          playing = false;
+          silence();
+          clearInterval(timer);
+          timer = null;
+          if (target.state !== 'closed' && text !== null) request(frozen);
+        }
+        onInterrupt?.(target.state);
+      }
+    });
+  };
   const ensure = () => {
     if (!ctx && audio) ({context: ctx, destination} = audio());
-    if (!ctx) ctx = new (globalThis.AudioContext ?? globalThis.webkitAudioContext)({latencyHint: 'playback'});
+    if (!ctx) ctx = createAudioContext(rate);
+    watchContext(ctx);
     if (!out) { out = ctx.createGain(); out.connect(destination ?? ctx.destination); }
     return ctx;
   };
-  const now = () => !loaded ? from : !playing || !ctx ? frozen : !started ? from : Math.min(endAt, from + Math.max(0, ctx.currentTime - origin));
+  const now = () => !loaded ? from : !playing || !ctx || ctx.state === 'interrupted' || ctx.state === 'closed' ? frozen : !started ? from : Math.min(endAt, from + Math.max(0, ctx.currentTime - origin));
   function place(chunk) {
     const buffer = ctx.createBuffer(2, chunk.left.length, rate);
     buffer.getChannelData(0).set(chunk.left); buffer.getChannelData(1).set(chunk.right);
     const source = ctx.createBufferSource();
     source.buffer = buffer; source.connect(out);
-    if (!started) { origin = Math.max(ctx.currentTime + .03, startAt ?? ctx.currentTime + .06) - (chunk.at - from); started = true; }
+    if (!started) {
+      const targetStart = startAt !== null ? Math.max(ctx.currentTime + .005, startAt) : ctx.currentTime + .06;
+      origin = (startAt !== null ? targetStart : Math.max(ctx.currentTime + .03, targetStart)) - (chunk.at - from);
+      started = true;
+    }
     let when = origin + (chunk.at - from);
     // A slice that arrives late moves the clock instead of being cut short.
-    if (when < ctx.currentTime + .01) { origin += ctx.currentTime + .03 - when; when = origin + (chunk.at - from); }
+    const floor = startAt !== null ? ctx.currentTime : ctx.currentTime + .01;
+    if (when < floor) { origin += ctx.currentTime + .03 - when; when = origin + (chunk.at - from); }
     source.start(when);
     source.at = chunk.at; source.until = chunk.at + chunk.left.length / rate;
     sources.push(source);
@@ -92,6 +152,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   const tick = () => {
     const time = now();
     if (started) worker.postMessage({type: 'clock', time});
+    if (playing) onTick?.(time);
     if (playing && (started || Number.isFinite(endAt)) && time >= endAt - .02 && !ended) {
       ended = true; playing = false; from = frozen = endAt; started = false; sources = [];
       clearInterval(timer); timer = null; onEnd?.();
@@ -112,7 +173,18 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   }
   async function unlock() {
     ensure();
-    if (ctx.state !== 'running') await ctx.resume();
+    primeMobileAudioSession(ctx);
+    if (ctx.state !== 'running') {
+      const resuming = ctx.resume();
+      if (globalThis.document) {
+        await Promise.race([
+          resuming,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Tap Play again to start audio.')), 2500))
+        ]);
+      } else {
+        await resuming;
+      }
+    }
   }
   async function play(when) {
     const requestId = ++playRequest;
@@ -136,7 +208,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   }
   return {
     get time() { return now(); },
-    get playing() { return playing; },
+    get playing() { return playing && (!ctx || (ctx.state !== 'interrupted' && ctx.state !== 'closed')); },
     get context() { return ctx; },
     /** Each part's level at the moment being heard, 0–1. */
     get levels() {

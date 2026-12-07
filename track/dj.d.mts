@@ -18,13 +18,20 @@ export interface DjContext {
 export interface DjTransition {
   version: 1; strategy: 'blend' | 'echo' | 'cut'; at: number; duration: number; incomingAt: number;
   /** Length of an outgoing bar at the cue. */
-  barSeconds?: number; outgoingBpm: number; incomingBpm: number; reason: string;
+  barSeconds?: number; delaySeconds?: number; outgoingBpm: number; incomingBpm: number; reason: string;
 }
 export interface DjSubmission {
   version: 1; sessionId: string; requestId: string; score: string; mix?: string;
 }
-export function planTransition(outgoing: DjPerformance, incoming: DjPerformance, options: {at: number; leadSeconds?: number}): DjTransition;
+export function planTransition(
+  outgoing: DjPerformance,
+  incoming: DjPerformance,
+  options: {at: number; leadSeconds?: number; mode?: 'soon' | 'outro'},
+): DjTransition;
 export function djContext(score: string, performance: DjPerformance, at: number): DjContext;
-export function generateForContext(context: DjContext, options?: {style?: string; with?: string; seed?: number; title?: string}): string;
+export function generateForContext(
+  context: DjContext,
+  options?: {style?: string; with?: string; seed?: number; title?: string; follow?: 'exact' | 'camelot'},
+): string;
 export function submissionURL(score: string, options: {sessionId: string; requestId?: string; mix?: string}): string;
 export function readSubmission(input: string | URL): DjSubmission | null;

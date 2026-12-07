@@ -1,0 +1,31 @@
+{
+  "$comment": "Code-enforced performance ratchets for vaportown/vapor-music. Ceilings (max) may only move down and floors (min) may only move up without architectural justification.",
+  "ratchetHeadroomRatio": 0.2,
+  "budgets": {
+    "generate_p99_ms": {
+      "max": 12,
+      "unit": "ms",
+      "description": "p99 score generation + check() across all styles"
+    },
+    "plan_transition_outro_p99_us": {
+      "max": 450,
+      "unit": "us",
+      "description": "p99 ahead-of-time outro transition planning across multi-scene scores"
+    },
+    "warm_first_slice_p99_ms": {
+      "max": 260,
+      "unit": "ms",
+      "description": "p99 time to render first 350ms stereo slice of a queued DJ track with warm instrument caches"
+    },
+    "slice_250ms_p99_ms": {
+      "max": 125,
+      "unit": "ms",
+      "description": "p99 render latency for a 250ms full-band stereo slice (real-time deadline: 250ms)"
+    },
+    "synthesis_realtime_x": {
+      "min": 14,
+      "unit": "x",
+      "description": "Real-time stereo synthesis throughput multiple across representative styles"
+    }
+  }
+}

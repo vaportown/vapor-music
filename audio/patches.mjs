@@ -281,6 +281,7 @@ export function shapePatch(id, params) {
     if (patch === base) patch = {...base};
     shaper.apply(patch, value);
   }
+  if (patch !== base) Object.defineProperty(patch, '_key', {value: JSON.stringify(patch)});
   return patch;
 }
 

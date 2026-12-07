@@ -22,7 +22,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: node tools/reference.mjs --check
-      - run: npm test
+      - name: Run unit, property, and audio tests with trace capture
+        env:
+          VAPOR_MUSIC_TRACE_DIR: ${{ runner.temp }}/dj-traces
+        run: npm test
+      - name: Check DualDeckTransition TLA+ model and recorded traces
+        run: python3 specs/dj-deck/check.py --traces "$RUNNER_TEMP/dj-traces"
+      - run: npm run budgets
       - name: Install the published layout in a clean consumer and write MIDI
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"
