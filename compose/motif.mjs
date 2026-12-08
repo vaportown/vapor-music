@@ -73,7 +73,11 @@ const feels = {
   line: {density: .78, sync: .2, legato: .85, breath: false, unitBars: 1},
   long: {density: .1, sync: .15, legato: 1, breath: true, unitBars: 2},
   chop: {density: .3, sync: .7, legato: .3, breath: true, unitBars: 1, short: true},
-  riff: {density: .55, sync: .5, legato: .55, breath: false, unitBars: 1}
+  riff: {density: .55, sync: .5, legato: .55, breath: false, unitBars: 1},
+  // The concert tunes: a galant phrase on the beat, a romantic song that holds, a chant that walks.
+  galant: {density: .42, sync: .04, legato: .9, breath: true, unitBars: 2},
+  cantabile: {density: .26, sync: .06, legato: 1, breath: true, unitBars: 2},
+  chant: {density: .24, sync: 0, legato: 1, breath: true, unitBars: 2}
 };
 // Metrical weight of each sixteenth: beats, then eighths, then sixteenths.
 function motifRhythm(feel, r, bars, density, meter = common) {

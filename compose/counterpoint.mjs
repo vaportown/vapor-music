@@ -130,7 +130,9 @@ export function rhythmFor({meter, bars, r, activity = .5, against = null, from =
     const pool = a < .3 ? bank.slow : a < .65 ? (r() < a ? bank.busy : bank.mid) : (r() < .75 ? bank.busy : bank.mid);
     let cell = pool[Math.floor(r() * pool.length)];
     const span = cell.reduce((x, y) => x + y, 0);
+    // Long cells start on a strong beat and never cross the bar line; any cell stays inside its bar.
     if (span > P && ((at % meter.grid) % (2 * P) !== 0 || at + span > from + total)) cell = [P];
+    if ((at % meter.grid) + cell.reduce((x, y) => x + y, 0) > meter.grid) cell = [meter.grid - (at % meter.grid)];
     for (const len of cell) { if (at < from + total) out.push({at, len: Math.min(len, from + total - at)}); at += len; }
   }
   return out;
@@ -202,7 +204,7 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
     // What the other voices do at this note: their pitch now, and their strong onsets while it is held.
     const now = voices.map(o => o.sound[at]);
     const held = [];
-    if (n.len > 2) for (const o of voices) for (let s = at + 1; s < Math.min(total, at + n.len); s++) if (o.onset[s] && meter.weight(s % grid) >= .7) held.push(o.onset[s]);
+    if (n.len > 2) for (const o of voices) for (let s = at + 1; s < Math.min(total, at + n.len); s++) if (o.onset[s] && meter.weight(s % grid) >= .7) held.push(o.onset[s], chordAt[s]);
     const next = [];
     for (const state of beam) {
       const lastP = state.pitch, prevP = state.parent?.pitch ?? null;
@@ -238,7 +240,9 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
             if (o.above ? p > q : p < q) c += 6;
             if (p === q) c += 3;
             const iv = Math.abs(p - q) % 12;
-            const diss = DISSONANT.has(iv) || (iv === 5 && (bass || o.bass));
+            // Two notes of a seventh chord may rub (the seventh against the root); anything else that grinds is a fault.
+            const chordal = ct && chord && chord.pcs.has(q % 12);
+            const diss = DISSONANT.has(iv) ? !chordal || iv === 1 : iv === 5 && (bass || o.bass) && !chordal;
             if (diss) c += strong ? 8 : ct ? 2.5 : 1.4;
             if (lastP !== null && state.at >= 0) {
               const q0 = o.sound[state.at];
@@ -252,7 +256,10 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
           }
         }
         // A held note against other voices' strong onsets.
-        for (const q2 of held) if (DISSONANT.has(Math.abs(p - q2) % 12)) c += 3;
+        for (let h = 0; h < held.length; h += 2) {
+          const q2 = held[h], ch = held[h + 1], iv = Math.abs(p - q2) % 12;
+          if (DISSONANT.has(iv) && !(iv !== 1 && ch && ch.pcs.has(pc) && ch.pcs.has(q2 % 12))) c += 3;
+        }
         if (k === N - 1 && last) {
           if (last === 'tonic') c += pc === tonic ? 0 : chord && chord.root === pc ? 2 : 6;
           else if (chord && !chord.triad.has(pc)) c += 4;
@@ -312,7 +319,7 @@ export function fitCopy(source, {shift = 0, semis = 0, steps = 0, invert = false
         const q = o.sound[n.at];
         if (!q) continue;
         const iv = Math.abs(p - q) % 12;
-        if (DISSONANT.has(iv)) c += strong ? 4 : 1;
+        if (DISSONANT.has(iv) && !(chord && chord.pcs.has(pc) && chord.pcs.has(q % 12) && iv !== 1)) c += strong ? 4 : 1;
         if (o.above ? p > q : p < q) c += 2;
         if (p === q) c += 1;
         const prev = out[i - 1];
