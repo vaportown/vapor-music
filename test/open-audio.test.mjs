@@ -6,6 +6,7 @@ import {createStream} from '../audio/stream.mjs';
 import {noteCache} from '../audio/mixer.mjs';
 import {shaperChanges} from '../audio/patches.mjs';
 import {delayLine} from '../audio/dsp.mjs';
+import {createEcho, createSpace} from '../audio/fx.mjs';
 import {check} from '../check.mjs';
 import {generate, evolve} from '../compose/index.mjs';
 import {render} from '../index.mjs';
@@ -64,6 +65,41 @@ test('rendering in slices, or from the middle, gives the same audio as rendering
   const at = from.position, c = from.render(44100);
   let far = 0; for (let i = 0; i < c[0].length; i += 3) far = Math.max(far, Math.abs(c[0][i] - whole.left[at + i]));
   assert.ok(far < .03, 'a seek differs by ' + far);
+});
+
+test('a long echo keeps its repeats through silence and never brings back a stale one', () => {
+  const rate = 44100, echo = createEcho(rate, {fb: 90}), length = rate * 12, out = new Float32Array(length);
+  for (let at = 0; at < length; at += 128) {
+    const l = new Float32Array(128), r = new Float32Array(128), oL = new Float32Array(128), oR = new Float32Array(128);
+    for (let i = 0; i < 128; i++) { const t = at + i; if (t < rate * .05) l[i] = r[i] = Math.sin(t * .05) * .5; if (t === rate * 9) l[i] = r[i] = 1e-3; }
+    echo.process(l, r, oL, oR, 128, {time: at / rate, secondsPerBeat: .5});
+    out.set(oL.subarray(0, Math.min(128, length - at)), at);
+  }
+  const loudest = second => { let p = 0; for (let i = second * rate; i < (second + 1) * rate; i++) p = Math.max(p, Math.abs(out[i])); return 20 * Math.log10(p + 1e-30); };
+  for (let second = 1; second < 11; second++) {
+    assert.ok(loudest(second) > -60, `the repeats are still there at ${second} s`);
+    assert.ok(loudest(second + 1) < loudest(second) + 1, `the repeats keep dying away after ${second} s`);
+  }
+  const mix = render('v19.T/tempo=120/echo=8d.fb90.rev0/drums:k909.dly100.rev0/A=drums.s:x---;bars:1/B=drums:.;bars:1/form=A.B.B.B.B', {tail: 1});
+  let late = 0; for (let i = Math.round(8.5 * rate); i < 9.5 * rate; i++) late = Math.max(late, Math.abs(mix.left[i]));
+  assert.ok(late > 1e-4, 'the echo tail is still sounding in the last bar, at ' + late);
+});
+
+test('a shimmer room sounds the same whatever blocks it is rendered in, across a quiet gap', () => {
+  const rate = 44100, length = rate * 11;
+  const run = sizes => {
+    const room = createSpace(rate, {type: 'shimmer'}), left = new Float32Array(length);
+    for (let at = 0, k = 0; at < length;) {
+      const n = Math.min(sizes[k++ % sizes.length], length - at), l = new Float32Array(n), r = new Float32Array(n), oL = new Float32Array(n), oR = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const t = at + i; if (t < 2000 || (t >= 9 * rate && t < 9 * rate + 2000)) l[i] = r[i] = Math.sin(t * .1) * .3; }
+      room.process(l, r, oL, oR, n, {time: at / rate});
+      left.set(oL, at); at += n;
+    }
+    return left;
+  };
+  const even = run([256]), ragged = run([7, 333, 1, 129, 64]);
+  let worst = 0; for (let i = 0; i < length; i++) worst = Math.max(worst, Math.abs(even[i] - ragged[i]));
+  assert.ok(worst < 1e-5, 'the two renders differ by ' + worst);
 });
 
 test('a held pad ducks on the first pickup kick even when the kick is inside a render block', () => {

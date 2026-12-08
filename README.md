@@ -52,7 +52,7 @@ Output from `vapor-music check`:
 First Light: 8.1 s, 146 notes, 118 bpm
 form:  A(4)
 parts: drums=k909 bass=sub keys=epiano
-mix:   -16 LUFS, peak -3.9 dB, width -21.2 dB; sub -6, bass -6.2, lowmid -15.3, mid -16.1, presence -22.6, air -20
+mix:   -14.1 LUFS, peak -3.3 dB, width -18.8 dB; sub -5.7, bass -6.4, lowmid -15.9, mid -16.7, presence -23.8, air -19.1
 ```
 
 Call the ESM API directly in JavaScript:

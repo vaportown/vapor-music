@@ -7,16 +7,18 @@ import {biquad, clamp, noiseSource, section, tau} from '../dsp.mjs';
 
 function buffer(seconds, rate) { return new Float32Array(Math.max(32, Math.ceil(seconds * rate))); }
 
-// A sine whose pitch falls from `from` to `to`: kicks, toms, congas.
-function sweep(out, rate, {from, to, fall = .03, decay = .3, level = 1, drive = 0, hold = 0}) {
-  let phase = 0;
-  const gain = 1 + drive * 5;
+// A sine whose pitch falls from `from` to `to`: kicks, toms, congas. `knock` adds a much faster
+// first drop from about two octaves up, the beater's thud, and `hold` keeps the body at full level
+// for a moment before it decays, which is what makes a kick hit rather than blip.
+function sweep(out, rate, {from, to, fall = .03, decay = .3, level = 1, drive = 0, hold = 0, knock = 0, start = 0}) {
+  let phase = start;
+  const gain = 1 + drive * 5, norm = drive ? 1 / Math.tanh(gain) : 1, rise = Math.max(1, Math.round(.0006 * rate));
   for (let i = 0; i < out.length; i++) {
-    const t = i / rate, hz = to + (from - to) * Math.exp(-t / fall);
+    const t = i / rate, hz = to + (from - to) * Math.exp(-t / fall) + (knock ? knock * from * 3 * Math.exp(-t / .0022) : 0);
     phase += hz / rate;
-    const env = t < hold ? 1 : Math.exp(-(t - hold) / decay);
+    const env = (t < hold ? 1 : Math.exp(-(t - hold) / decay)) * (i < rise ? i / rise : 1);
     let s = Math.sin(tau * phase);
-    if (drive) s = Math.tanh(s * gain) / Math.tanh(gain);
+    if (drive) s = Math.tanh(s * gain) * norm;
     out[i] += s * env * level;
   }
 }
@@ -36,22 +38,36 @@ function noise(out, rate, seed, {type = 'bandpass', hz = 4000, q = .8, decay = .
   for (let i = 0; i < out.length; i++) out[i] += temp[i] * level;
 }
 // Six detuned squares through a high filter: the metallic core of a machine cymbal.
-function metal(out, rate, {freqs = [205.3, 304.4, 369.6, 522.7, 540, 800], scale = 1, decay = .05, level = 1, hp = 6500, bp = null, attack = .0005}) {
-  const temp = new Float32Array(out.length), phases = freqs.map((_, i) => i * .37 % 1);
-  for (let i = 0; i < out.length; i++) {
+// The same metal is asked for twice by a piece struck on both sides; the second time it is copied.
+const metalMemo = new Map();
+function metal(out, rate, options) {
+  const key = rate + '|' + out.length + '|' + JSON.stringify({...options, level: 0});
+  let temp = metalMemo.get(key);
+  if (!temp) {
+    temp = metalTone(out.length, rate, options);
+    metalMemo.set(key, temp);
+    if (metalMemo.size > 8) metalMemo.delete(metalMemo.keys().next().value);
+  }
+  const level = options.level ?? 1;
+  for (let i = 0; i < out.length; i++) out[i] += temp[i] * level;
+}
+function metalTone(length, rate, {freqs = [205.3, 304.4, 369.6, 522.7, 540, 800], scale = 1, decay = .05, hp = 6500, bp = null, attack = .0005}) {
+  const temp = new Float32Array(length), phases = freqs.map((_, i) => i * .37 % 1), fade = Math.exp(-1 / (decay * rate)), steps = freqs.map(f => f * scale / rate);
+  let env = 1 / freqs.length;
+  for (let i = 0; i < length; i++) {
     let s = 0;
     for (let k = 0; k < freqs.length; k++) {
-      phases[k] += freqs[k] * scale / rate;
+      phases[k] += steps[k];
       if (phases[k] >= 1) phases[k] -= 1;
       s += phases[k] < .5 ? 1 : -1;
     }
-    const t = i / rate;
-    temp[i] = s / freqs.length * Math.exp(-t / decay) * Math.min(1, t / attack);
+    temp[i] = s * env * Math.min(1, i / (attack * rate));
+    env *= fade;
   }
   if (bp) section(biquad('bandpass', bp, rate, 1.2)).block(temp);
   section(biquad('highpass', hp, rate, .8)).block(temp);
   section(biquad('highpass', hp, rate, .8)).block(temp);
-  for (let i = 0; i < out.length; i++) out[i] += temp[i] * level;
+  return temp;
 }
 // Decaying partials: shells, bells, wood.
 function modes(out, rate, list, level = 1) {
@@ -77,17 +93,19 @@ const pieces = {
   // ---- kicks
   k(style, v, rate, seed) {
     const s = {
-      808: {len: 1.1, from: 135, to: 47, fall: .035, decay: .42, click: .12, drive: .25},
-      909: {len: .5, from: 260, to: 52, fall: .017, decay: .17, click: .5, drive: .5},
-      acoustic: {len: .45, from: 150, to: 60, fall: .02, decay: .13, click: .7, shell: true},
-      brush: {len: .4, from: 110, to: 58, fall: .025, decay: .12, click: .2, shell: true, soft: true},
-      linn: {len: .4, from: 190, to: 62, fall: .014, decay: .12, click: .8, drive: .3},
-      lofi: {len: .55, from: 150, to: 52, fall: .028, decay: .2, click: .3, drive: .8, lp: 3200},
+      808: {len: 1.2, from: 140, to: 47, fall: .04, decay: .45, hold: .02, click: .1, drive: .22, knock: .25},
+      909: {len: .6, from: 280, to: 52, fall: .02, decay: .21, hold: .022, click: .45, drive: .45, knock: .5, start: .2},
+      acoustic: {len: .5, from: 150, to: 58, fall: .022, decay: .15, hold: .01, click: .65, shell: true, knock: .6},
+      brush: {len: .4, from: 110, to: 58, fall: .025, decay: .12, hold: .006, click: .2, shell: true, soft: true, knock: .2},
+      linn: {len: .45, from: 200, to: 60, fall: .016, decay: .14, hold: .012, click: .7, drive: .3, knock: .5},
+      lofi: {len: .55, from: 150, to: 52, fall: .028, decay: .2, hold: .012, click: .3, drive: .8, lp: 3200, knock: .3},
       hand: {len: .7, from: 110, to: 62, fall: .04, decay: .3, click: .25}
     }[style];
     const out = buffer(s.len, rate);
-    sweep(out, rate, {from: s.from * (.9 + .2 * v), to: s.to, fall: s.fall, decay: s.decay, drive: s.drive ?? 0});
-    if (s.click) noise(out, rate, seed, {type: 'bandpass', hz: s.soft ? 1200 : 3200, q: .7, decay: .004, level: s.click * (.5 + v)});
+    // A harder hit starts higher and knocks harder.
+    sweep(out, rate, {from: s.from * (.88 + .24 * v), to: s.to, fall: s.fall, decay: s.decay * (.9 + .15 * v), hold: s.hold ?? 0, drive: s.drive ?? 0,
+      knock: (s.knock ?? 0) * (.4 + .6 * v), start: s.start ?? 0});
+    if (s.click) noise(out, rate, seed, {type: 'bandpass', hz: s.soft ? 1200 : 3000, q: .6, decay: .0035, level: s.click * (.4 + v)});
     if (s.shell) modes(out, rate, [[112, .25, .09], [176, .12, .06]]);
     return finish(out, rate, {lp: s.lp, hp: 24});
   },
@@ -96,17 +114,22 @@ const pieces = {
     const s = {
       808: {len: .4, tones: [[178, .7, .07], [331, .4, .05]], hz: 5200, type: 'highpass', decay: .13, noise: .7},
       909: {len: .45, tones: [[196, .8, .06], [372, .3, .04]], hz: 3400, type: 'highpass', decay: .16, noise: 1, snap: true},
-      acoustic: {len: .5, tones: [[188, .7, .1], [292, .35, .07], [410, .2, .05], [565, .12, .04]], hz: 4200, type: 'bandpass', q: .5, decay: .15, noise: .9, wires: true},
+      acoustic: {len: .5, tones: [[188, .7, .1], [292, .35, .07], [410, .2, .05], [565, .12, .04]], hz: 4200, type: 'bandpass', q: .5, decay: .15, noise: .9, wires: true, crack: .5},
       brush: {len: .45, tones: [[190, .25, .08]], hz: 3600, type: 'bandpass', q: .5, decay: .14, noise: .7, attack: .012},
-      linn: {len: .5, tones: [[205, .8, .08], [340, .3, .05]], hz: 2800, type: 'highpass', decay: .3, noise: 1.1, gate: .17},
+      linn: {len: .5, tones: [[205, .8, .08], [340, .3, .05]], hz: 2800, type: 'highpass', decay: .3, noise: 1.1, gate: .17, crack: .3},
       lofi: {len: .4, tones: [[182, .7, .08], [300, .3, .05]], hz: 2600, type: 'bandpass', q: .5, decay: .12, noise: .9, lp: 4800, crush: 14000, drive: .5},
       hand: {len: .3, tones: [[330, .6, .05], [520, .3, .03]], hz: 3000, type: 'bandpass', q: .7, decay: .06, noise: .5}
     }[style];
     const out = buffer(s.len, rate);
-    modes(out, rate, s.tones, .5 + .5 * v);
-    noise(out, rate, seed, {type: s.type, hz: s.hz, q: s.q ?? .7, decay: s.decay * (.7 + .5 * v), level: s.noise * (.4 + .6 * v), attack: s.attack ?? 0, gateAt: s.gate ?? 0});
-    if (s.wires) noise(out, rate, seed + 1, {type: 'bandpass', hz: 6500, q: 1.2, decay: .2, level: .35 * v, start: .004});
+    // The head's fundamental drops a little as it is struck; the overtones ring at their own pitches.
+    const [[hz, gain, decay], ...overtones] = s.tones;
+    sweep(out, rate, {from: hz * (1.3 + .2 * v), to: hz, fall: .011, decay: decay * .9, level: gain * (.5 + .5 * v), start: .1});
+    modes(out, rate, overtones, .5 + .5 * v);
+    noise(out, rate, seed, {type: s.type, hz: s.hz, q: s.q ?? .7, decay: s.decay * (.7 + .5 * v), level: s.noise * (.4 + .6 * v), attack: s.attack ?? .0007, gateAt: s.gate ?? 0});
+    if (s.wires) noise(out, rate, seed + 1, {type: 'bandpass', hz: 6200, q: 1, decay: .18 * (.8 + .4 * v), level: .32 * v, start: .003, second: ['highpass', 2500]});
     if (s.snap) noise(out, rate, seed + 2, {type: 'highpass', hz: 1500, decay: .012, level: .6});
+    // The stick's crack: a few milliseconds of bright noise, stronger the harder the hit.
+    if (s.crack) noise(out, rate, seed + 3, {type: 'bandpass', hz: 2600, q: .8, decay: .005, level: s.crack * v * v});
     return finish(out, rate, {hp: 110, lp: s.lp, crush: s.crush, drive: s.drive});
   },
   c(style, v, rate, seed) {
@@ -264,12 +287,24 @@ function sweepNoise(rate, seed, seconds, up) {
   return finish(out, rate, {fade: .03});
 }
 
+// Pieces heard as a spread rather than a point: each side is struck with its own noise, and the two
+// are blended back towards the centre by the amount here (0 mono, 1 fully apart).
+const spread = {cr: .55, rd: .35, o: .3, c: .35, sh: .45, tb: .4, gu: .3};
+
 /** Render one hit. `lane` is a catalog lane id, `style` a kit style, `seconds` the written length for transition sounds. */
 export function render(patch, note, rate) {
-  const make = pieces[note.lane] ?? pieces.wb;
-  const out = make(patch.style ?? 'acoustic', clamp(note.vel, 0, 1), rate, note.seed, note.dur);
+  const make = pieces[note.lane] ?? pieces.wb, style = patch.style ?? 'acoustic', vel = clamp(note.vel, 0, 1);
+  const out = make(style, vel, rate, note.seed, note.dur);
+  let result = out;
+  const width = spread[note.lane];
+  if (width) {
+    const other = make(style, vel, rate, note.seed + 7919, note.dur), angle = width * Math.PI / 4, near = Math.cos(angle), far = Math.sin(angle);
+    const left = new Float32Array(out.length), right = new Float32Array(out.length);
+    for (let i = 0; i < out.length; i++) { const a = out[i], b = other[i] ?? 0; left[i] = a * near + b * far; right[i] = b * near + a * far; }
+    result = [left, right];
+  }
   // Soft hits are duller as well as quieter.
   if (note.vel < .5 && !['k', 'imp', 'rise', 'fall', 'rev'].includes(note.lane))
-    section(biquad('lowpass', 2500 + 16000 * note.vel, rate, .6)).block(out);
-  return out;
+    for (const channel of Array.isArray(result) ? result : [result]) section(biquad('lowpass', 2500 + 16000 * note.vel, rate, .6)).block(channel);
+  return result;
 }
