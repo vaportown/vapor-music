@@ -14,7 +14,7 @@ import {rng} from './write.mjs';
 
 /** Forms each can be written in, with the meters that suit them, most usual first. */
 const formMeters = {
-  fugue: [[4, 4]], invention: [[4, 4], [3, 4], [12, 8]], binary: [[3, 4], [4, 4], [12, 8], [6, 8]], passacaglia: [[3, 4]],
+  fugue: [[4, 4]], canon: [[4, 4], [3, 4]], invention: [[4, 4], [3, 4], [12, 8]], binary: [[3, 4], [4, 4], [12, 8], [6, 8]], passacaglia: [[3, 4]],
   'chorale-prelude': [[4, 4]], sonata: [[4, 4], [2, 4]], 'minuet-trio': [[3, 4]], rondo: [[2, 4], [6, 8], [4, 4]],
   variations: [[2, 4], [3, 4], [4, 4]], ternary: [[4, 4], [3, 4], [6, 8], [12, 8]], arch: [[4, 4], [3, 4], [6, 8]],
   motet: [[4, 4]], hymn: [[4, 4], [3, 4]], minimalism: [[4, 4], [12, 8], [6, 8]]
@@ -23,12 +23,13 @@ export const periodForms = Object.keys(formMeters);
 const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 
 /** The form and meter of a period piece: chosen by seed, and kept to the meter a listener asked for when one fits. */
-export function choosePeriodForm(d, seed, meter = null) {
+export function choosePeriodForm(d, seed, meter = null, hint = null) {
   const forms = d?.forms;
   if (!forms?.length) return null;
   const r = rng(seed * 7919 + 31);
   const fitting = meter ? forms.filter(f => formMeters[f]?.some(m => same(m, meter))) : forms;
-  const form = (fitting.length ? fitting : forms)[Math.floor(r() * (fitting.length || forms.length))];
+  // A form the listener named (a fugue, a minuet) is written whatever the style's usual forms are.
+  const form = formMeters[hint] ? hint : (fitting.length ? fitting : forms)[Math.floor(r() * (fitting.length || forms.length))];
   const options = formMeters[form] ?? [[4, 4]];
   const chosen = meter ?? (r() < .6 ? options[0] : options[Math.floor(r() * options.length)]);
   return {form, meter: chosen};
@@ -71,6 +72,14 @@ export function periodForm(p, S) {
         R('Episode2', 'episode', 4, .6, voices, {devices: ['imitation'], harmony: 'sequence', lead: 'fragment'})]),
       R('Final', 'recapitulation', 6, .8, voices, {devices: ['stretto', 'suspensions'], lead: 'state'}),
       R('Coda', 'coda', 4, .45, voices, {devices: ['pedal-point', 'suspensions'], harmony: 'coda', lead: 'stretch', into: 'fade'})
+    ];
+    case 'canon': return [
+      R('Ground', 'intro', 2, .35, 'bass pad comp', {harmony: 'home'}),
+      R('Canon', 'theme', 8, .5, 'lead voice2 bass comp', {devices: ['canon'], lead: 'state', harmony: 'home'}),
+      R('Canon2', 'variation', x(8), .62, 'lead voice2 voice3 counter bass comp', {devices: ['canon'], lead: 'state', harmony: 'home'}),
+      ...(short ? [] : [R('Episode', 'episode', 4, .55, voices + ' comp', {devices: ['imitation', 'suspensions'], harmony: 'sequence', lead: 'fragment'}),
+        R('Canon3', 'recapitulation', 8, .72, 'lead voice2 voice3 counter bass comp', {devices: ['canon'], lead: 'climax', harmony: 'home'})]),
+      R('Close', 'coda', 4, .4, voices + ' comp', {devices: ['pedal-point', 'suspensions'], harmony: 'coda', lead: 'stretch', into: 'fade'})
     ];
     case 'invention': return [
       R('Theme', 'exposition', 4, .5, voices + ' comp', {devices: ['imitation'], lead: 'state'}),

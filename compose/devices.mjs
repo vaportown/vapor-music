@@ -79,8 +79,10 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
     fugue = fuguePlan({bars, voices: all.length, meter, minor, r: r.fork(5), tempo: p.tempo});
     newChords = fugue.chords;
   } else if (mode === 'canon') {
-    const period = bars >= 8 && meter.grid <= 16 ? 2 : 1;
-    newChords = Array.from({length: bars}, (_, i) => chords[i % period]);
+    // A canon turns over a short ground: two bars, two chords a bar, so every entry fits the harmony it meets.
+    const cycles = minor ? [['i.bVII', 'bVI.V'], ['i.iv', 'V.i'], ['i.v', 'iv.V'], ['i.bVI', 'iv.V']] : [['I.V', 'vi.iii'], ['I.IV', 'V.I'], ['I.vi', 'IV.V'], ['I.iii', 'IV.V']];
+    const cycle = cycles[Math.floor(r.fork(9)() * cycles.length)];
+    newChords = Array.from({length: bars}, (_, i) => cycle[i % 2]);
   }
   if (bassDevice === 'ground-bass' && mode !== 'fugue' && mode !== 'chorale') {
     const pool = Object.entries(grounds).filter(([, g]) => g.minor === minor);
@@ -175,7 +177,15 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
       writeFugue({fugue, all, lines, chordAt, key, meter, bars, range, others, free, r: rr, ends, ownBass, bassSeat});
       for (const id of quiet) out.set(id, '.');
     } else if (mode === 'canon') {
-      bassLine();
+      // The bass is a ground: its first two bars, played again and again.
+      if (ownBass) {
+        bassLine();
+        const ground = lines.get(bassSeat.id).filter(n => n.at < 2 * meter.grid).map(n => ({...n, len: Math.min(n.len, 2 * meter.grid - n.at)}));
+        const tonicEnd = ground.at(-1);
+        const repeated = [];
+        for (let at = 0; at < total; at += 2 * meter.grid) repeated.push(...ground.map(n => ({...n, at: n.at + at})).filter(n => n.at < total));
+        if (tonicEnd) lines.set(bassSeat.id, repeated);
+      }
       const singers = upper.length >= 2 ? upper.slice(0, 3) : [...upper, bassSeat].filter(Boolean).slice(0, 2);
       const P = harmony.length > 1 && harmony[1] !== harmony[0] && harmony[2] === harmony[0] ? 2 : periodOf(harmony);
       const D = P * meter.grid;

@@ -184,7 +184,7 @@ export function plan(options = {}) {
   const titleWord = intent.title.length ? r.pick(intent.title) : null;
   // A concert style chooses its form first, since the form brings its meter (a minuet is in three).
   const asked = options.planned?.meter ?? options.meter ?? intent.meter ?? null;
-  const period = choosePeriodForm(rd, seed, asked);
+  const period = choosePeriodForm(rd, seed, asked, intent.form);
   const title = options.title ?? (titleWord ? (r() < .5 ? r.pick(titleWords.first) + ' ' + titleWord : titleWord + ' ' + r.pick(titleWords.second)) : r.pick(titleWords.first) + ' ' + r.pick(titleWords.second));
   return {
     intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, tempo, keyText, key: parseKey(keyText), band: kept,

@@ -67,7 +67,7 @@ export const dna = table({
   chamber: {form: 'classical', harmony: {kind: 'functional', ext: 1}, drums: null,
     bass: ['roots', 'walk', 'two'], comp: ['pulse', 'sustain'], arp: ['alberti', 'broken', 'up'], pad: 'hold', lead: {kind: 'line', colourful: .3, glide: 0, form: 'period'},
     roles: {high: 'lead', mid: 'counter', low: 'bass', cont: 'arp', bed: 'pad'}},
-  baroque: {form: 'period', forms: ['fugue', 'invention', 'binary', 'passacaglia', 'chorale-prelude'], period: {bass: .45, voice: .5}, harmony: {kind: 'baroque', ext: 0}, drums: null,
+  baroque: {form: 'period', forms: ['fugue', 'invention', 'canon', 'binary', 'passacaglia', 'chorale-prelude'], period: {bass: .45, voice: .5}, harmony: {kind: 'baroque', ext: 0}, drums: null,
     bass: ['walk'], comp: ['pulse', 'sustain'], arp: ['broken', 'alberti'], pad: 'hold', lead: {kind: 'line', colourful: 0, glide: 0, form: 'sentence'},
     roles: {lead: 'lead', second: 'voice2', alto: 'voice3', bass: 'bass', cont: 'comp'}},
   classical: {form: 'period', forms: ['sonata', 'minuet-trio', 'rondo', 'variations'], period: {bass: .2, voice: .3}, harmony: {kind: 'galant', ext: 0}, drums: null,

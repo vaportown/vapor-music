@@ -220,6 +220,7 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
           const d = p - lastP, ad = Math.abs(d);
           c += ad > 12 ? 20 : costs[ad];
           if (ad > 4 && n.len < meter.pulse) c += 1.5;
+          if (ad === 0 && n.len < meter.pulse && !bass) c += 1.4;
           if (!ct && ad > 2) c += 4;
           if (state.nct && ad > 2) c += 4;
           if (state.nct && ad === 0) c += 2;
