@@ -353,17 +353,21 @@ function draft(options) {
 
   // Harmony: one progression per kind of section, written once and reused so the piece has places to return to.
   const harmonyLang = {...p.cd.harmony, loops: p.colour.chords, away: p.colour.bridge};
+  const homeKey = key;
   const progressions = new Map();
   const harmonyFor = (section) => {
-    const kind = section.harmony ?? (section.type === 'chorus' || section.type === 'drop' || section.type === 'solo' ? 'home' : section.type === 'pre' ? 'pre' : section.type === 'bridge' || section.type === 'break' ? 'away' : section.type === 'verse' ? 'verse' : 'home');
+    const baseKind = section.harmony ?? (section.type === 'chorus' || section.type === 'drop' || section.type === 'solo' ? 'home' : section.type === 'pre' ? 'pre' : section.type === 'bridge' || section.type === 'break' ? 'away' : section.type === 'verse' ? 'verse' : 'home');
+    // A section in another key writes its harmony in that key's own scale (a modulation to the relative major gets major numerals).
+    const key = section.keyText ? parseKey(section.keyText) : homeKey;
+    const kind = key === homeKey || key.scale === homeKey.scale ? baseKind : baseKind + '|' + key.scale;
     if (!progressions.has(kind)) {
       const bars = Math.min(8, section.bars);
       let chords;
       const rr = r.fork(kind.length * 977 + 3);
-      if (kind === 'verse' && progressions.has('home') && rr() < .45) chords = progressions.get('home');
-      else if (kind === 'pre') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: {...harmonyLang, kind: harmonyLang.kind === 'modal' ? 'modal' : 'functional'}, role: 'bridge', bars: 4, r: rr, mood: p.mood});
-      else if (kind === 'turnaround') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: 'intro', bars: 4, r: rr, mood: p.mood});
-      else chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: kind === 'away' ? 'bridge' : kind === 'home' ? 'chorus' : 'verse', bars: bars >= 8 ? 8 : 4, r: rr, mood: p.mood});
+      if (baseKind === 'verse' && key === homeKey && progressions.has('home') && rr() < .45) chords = progressions.get('home');
+      else if (baseKind === 'pre') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: {...harmonyLang, kind: harmonyLang.kind === 'modal' ? 'modal' : 'functional'}, role: 'bridge', bars: 4, r: rr, mood: p.mood});
+      else if (baseKind === 'turnaround') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: 'intro', bars: 4, r: rr, mood: p.mood});
+      else chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: baseKind === 'away' ? 'bridge' : baseKind === 'home' ? 'chorus' : 'verse', bars: bars >= 8 ? 8 : 4, r: rr, mood: p.mood});
       progressions.set(kind, chords);
     }
     const chords = progressions.get(kind);
