@@ -21,7 +21,8 @@ import {instrument} from '../track/catalog.mjs';
 //   warmth      cold, digital … warm, analog, dusty
 export const axes = Object.freeze(['energy', 'valence', 'tension', 'space', 'density', 'complexity', 'warmth']);
 
-// A word: {s: style weights, m: mood pushes, i: instruments, t: tempo hint, k: mode hint, f: form hints, title: words to title with}
+// A word: {s: style weights, m: mood pushes, i: instruments, t: tempo hint, k: mode hint, f: form hints, title: words to title with,
+//   feel: which of a style's feels to play (salsa or cumbia, one-drop or ska)}
 const w = (s = {}, m = {}, extra = {}) => ({s, m, ...extra});
 // Word tables are looked up by user text, so only their own keys count (never `constructor` and friends).
 const own = (table, key) => Object.hasOwn(table, key);
@@ -33,14 +34,20 @@ export const lexicon = Object.freeze({
   trance: w({club: .6, techno: .4}, {energy: .6, valence: .3, space: .5}), rave: w({techno: .6, dnb: .4}, {energy: .9}), garage: w({club: .5, dnb: .5}, {energy: .4}),
   dnb: w({dnb: 1}, {energy: .7}), 'drum and bass': w({dnb: 1}, {energy: .7}), jungle: w({dnb: 1}, {energy: .7, complexity: .3}), liquid: w({dnb: 1}, {valence: .3, space: .4, warmth: .2}),
   breakbeat: w({dnb: .6, club: .4}, {energy: .5}), dubstep: w({trap: .5, dub: .3, dnb: .2}, {energy: .6, tension: .4}),
-  lofi: w({lofi: 1}, {energy: -.4, warmth: .6}), 'lo-fi': w({lofi: 1}, {energy: -.4, warmth: .6}), chillhop: w({lofi: 1}, {energy: -.2, warmth: .5}), 'hip hop': w({lofi: .6, trap: .4}), hiphop: w({lofi: .6, trap: .4}),
-  boombap: w({lofi: 1}, {energy: .1, warmth: .3}), 'boom bap': w({lofi: 1}, {energy: .1, warmth: .3}), beats: w({lofi: .7, trap: .3}),
+  lofi: w({lofi: 1}, {energy: -.4, warmth: .6}), 'lo-fi': w({lofi: 1}, {energy: -.4, warmth: .6}), chillhop: w({lofi: 1}, {energy: -.2, warmth: .5}), 'hip hop': w({hiphop: 1}, {warmth: .3}), hiphop: w({hiphop: 1}, {warmth: .3}), 'hip-hop': w({hiphop: 1}, {warmth: .3}), rap: w({hiphop: .7, trap: .3}, {energy: .2}),
+  'jazz hop': w({hiphop: .6, jazz: .4}, {warmth: .5, complexity: .4}), jazzhop: w({hiphop: .6, jazz: .4}, {warmth: .5, complexity: .4}), 'new york': w({hiphop: .5, jazz: .3}, {}, {title: ['Avenue']}),
+  boombap: w({hiphop: 1}, {energy: .2, warmth: .3}), 'boom bap': w({hiphop: 1}, {energy: .2, warmth: .3}), beats: w({lofi: .5, hiphop: .3, trap: .2}),
   trap: w({trap: 1}, {energy: .3, tension: .3}), drill: w({trap: 1}, {tension: .5, valence: -.4}), phonk: w({trap: .8, synthwave: .2}, {tension: .4, warmth: .2}), rnb: w({citypop: .5, lofi: .3, trap: .2}, {warmth: .4, complexity: .3}),
-  'r&b': w({citypop: .5, lofi: .3, trap: .2}, {warmth: .4, complexity: .3}), soul: w({citypop: .5, disco: .3, jazz: .2}, {warmth: .6, valence: .2}), neosoul: w({lofi: .4, jazz: .4, citypop: .2}, {warmth: .5, complexity: .5}),
+  'r&b': w({citypop: .5, lofi: .3, trap: .2}, {warmth: .4, complexity: .3}), soul: w({funk: .4, citypop: .4, jazz: .2}, {warmth: .6, valence: .2}), neosoul: w({lofi: .4, jazz: .4, citypop: .2}, {warmth: .5, complexity: .5}),
   jazz: w({jazz: 1}, {complexity: .6, warmth: .4}), bebop: w({jazz: 1}, {energy: .5, complexity: .9}), swing: w({jazz: 1}, {energy: .3}), cool: w({jazz: .7, bossa: .3}, {energy: -.2}), fusion: w({jazz: .5, citypop: .5}, {complexity: .7}),
-  bossa: w({bossa: 1}, {warmth: .4}), 'bossa nova': w({bossa: 1}, {warmth: .4}), samba: w({bossa: 1}, {energy: .4, valence: .5}), latin: w({bossa: .7, disco: .3}, {valence: .4}), brazil: w({bossa: 1}),
+  bossa: w({bossa: 1}, {warmth: .4}), 'bossa nova': w({bossa: 1}, {warmth: .4}), samba: w({bossa: 1}, {energy: .4, valence: .5}), latin: w({latin: 1}, {valence: .4}), brazil: w({bossa: 1}),
+  salsa: w({latin: 1}, {energy: .6, valence: .5}, {feel: 'salsa'}), mambo: w({latin: 1}, {energy: .7, valence: .5}, {feel: 'salsa'}), son: w({latin: 1}, {warmth: .4}, {feel: 'son'}),
+  'son cubano': w({latin: 1}, {warmth: .4}, {feel: 'son'}), cuban: w({latin: 1}, {warmth: .3}, {feel: 'son'}), cuba: w({latin: 1}, {warmth: .3}, {feel: 'son', title: ['Havana']}), havana: w({latin: 1}, {warmth: .4}, {feel: 'son', title: ['Havana']}),
+  cumbia: w({latin: 1}, {valence: .4, warmth: .4}, {feel: 'cumbia'}), merengue: w({latin: 1}, {energy: .7, valence: .6}, {feel: 'merengue'}),
+  'latin jazz': w({latin: 1}, {complexity: .6}, {feel: 'latinjazz'}), salsero: w({latin: 1}, {energy: .6}, {feel: 'salsa'}),
   citypop: w({citypop: 1}, {valence: .5, warmth: .3}), 'city pop': w({citypop: 1}, {valence: .5, warmth: .3}), jpop: w({citypop: .8, chiptune: .2}, {valence: .5}), 'j-pop': w({citypop: .8, chiptune: .2}, {valence: .5}),
-  funk: w({disco: .7, citypop: .3}, {energy: .5, complexity: .3}), disco: w({disco: 1}, {energy: .5, valence: .5}), nudisco: w({disco: .7, club: .3}, {valence: .4}), boogie: w({disco: .6, citypop: .4}), pop: w({citypop: .5, synthwave: .3, disco: .2}, {valence: .3}),
+  funk: w({funk: 1}, {energy: .5, complexity: .3}), 'p-funk': w({funk: 1}, {energy: .5}, {feel: 'dominant', i: ['saw']}), pfunk: w({funk: 1}, {energy: .5}, {feel: 'dominant', i: ['saw']}),
+  'slap bass': w({funk: .5}, {energy: .3}, {i: ['slap']}), disco: w({disco: 1}, {energy: .5, valence: .5}), nudisco: w({disco: .7, club: .3}, {valence: .4}), boogie: w({disco: .6, citypop: .4}), pop: w({citypop: .5, synthwave: .3, disco: .2}, {valence: .3}),
   synthwave: w({synthwave: 1}, {warmth: .1}), retrowave: w({synthwave: 1}), outrun: w({synthwave: 1}, {energy: .5}), vaporwave: w({citypop: .5, synthwave: .3, lofi: .2}, {energy: -.4, space: .5, warmth: .3}),
   darkwave: w({synthwave: 1}, {valence: -.6}), synthpop: w({synthwave: .7, citypop: .3}, {valence: .3}), eighties: w({synthwave: .7, citypop: .3}), '80s': w({synthwave: .7, citypop: .3}),
   ambient: w({ambient: 1}, {energy: -.8, space: .8}), drone: w({ambient: 1}, {energy: -.9, density: -.6}, {i: ['drone']}), 'new age': w({ambient: .8, minimal: .2}, {valence: .4}), meditation: w({ambient: 1}, {energy: -.9, tension: -.6}),
@@ -51,12 +58,21 @@ export const lexicon = Object.freeze({
   chiptune: w({chiptune: 1}), '8bit': w({chiptune: 1}), '8-bit': w({chiptune: 1}), 'video game': w({chiptune: .7, synthwave: .3}, {valence: .3}), game: w({chiptune: .6, cinematic: .4}), arcade: w({chiptune: 1}, {energy: .4}),
   gamelan: w({gamelan: 1}), bali: w({gamelan: 1}), bronze: w({gamelan: 1}), pentatonic: w({gamelan: .7, folk: .3}),
   shoegaze: w({shoegaze: 1}, {space: .7}), 'dream pop': w({shoegaze: .8, synthwave: .2}, {space: .6, valence: .2}), dreampop: w({shoegaze: .8, synthwave: .2}, {space: .6}), postrock: w({shoegaze: .6, cinematic: .4}, {space: .6}),
-  'post-rock': w({shoegaze: .6, cinematic: .4}, {space: .6}), indie: w({shoegaze: .5, folk: .5}), rock: w({shoegaze: .7, synthwave: .3}, {energy: .5}),
-  folk: w({folk: 1}, {warmth: .5}), acoustic: w({folk: .8, bossa: .2}, {warmth: .5}), country: w({folk: 1}, {valence: .4}), americana: w({folk: 1}, {warmth: .5}), celtic: w({folk: 1}, {}, {i: ['whistle', 'violin']}), bluegrass: w({folk: 1}, {energy: .4}, {i: ['banjo']}),
+  'post-rock': w({rock: 1}, {space: .6}, {feel: 'postrock'}), 'post rock': w({rock: 1}, {space: .6}, {feel: 'postrock'}), indie: w({rock: 1}, {}, {feel: 'indie'}), 'indie rock': w({rock: 1}, {energy: .3}, {feel: 'indie'}),
+  'indie folk': w({folk: .7, rock: .3}, {warmth: .4}), rock: w({rock: 1}, {energy: .5}), 'hard rock': w({rock: 1}, {energy: .8}, {feel: 'anthem'}), 'alt rock': w({rock: 1}, {energy: .5}, {feel: 'indie'}),
+  alternative: w({rock: 1}, {energy: .4}, {feel: 'indie'}), grunge: w({rock: 1}, {energy: .6, valence: -.4, warmth: .2}, {feel: 'anthem'}), punk: w({rock: 1}, {energy: .9}, {feel: 'anthem', t: 1}),
+  metal: w({rock: 1}, {energy: 1, tension: .6}, {feel: 'anthem', i: ['crunch']}), anthem: w({rock: 1}, {energy: .7, valence: .4}, {feel: 'anthem'}), arena: w({rock: 1}, {energy: .7, space: .4}, {feel: 'anthem'}),
+  'garage rock': w({rock: 1}, {energy: .7, warmth: .3}, {feel: 'anthem'}), 'power ballad': w({rock: 1}, {energy: -.2, valence: .2}, {feel: 'ballad'}), 'rock ballad': w({rock: 1}, {energy: -.3}, {feel: 'ballad'}),
+  folk: w({folk: 1}, {warmth: .5}), acoustic: w({folk: .8, bossa: .2}, {warmth: .5}), country: w({folk: 1}, {valence: .4}), americana: w({folk: 1}, {warmth: .5}), celtic: w({celtic: 1}, {warmth: .5}), irish: w({celtic: 1}, {warmth: .5}), scottish: w({celtic: 1}, {warmth: .4}), ireland: w({celtic: 1}, {warmth: .5}, {title: ['Kerry']}), scotland: w({celtic: 1}, {warmth: .4}, {title: ['Highland']}),
+  reel: w({celtic: 1}, {energy: .5}, {feel: 'reel'}), reels: w({celtic: 1}, {energy: .5}, {feel: 'reel'}), jig: w({celtic: 1}, {energy: .4, valence: .4}, {feel: 'hornpipe'}), jigs: w({celtic: 1}, {energy: .4, valence: .4}, {feel: 'hornpipe'}),
+  hornpipe: w({celtic: 1}, {energy: .2}, {feel: 'hornpipe'}), 'slow air': w({celtic: 1}, {energy: -.6}, {feel: 'air'}), highlands: w({celtic: 1}, {space: .5}, {title: ['Highland']}), fiddle: w({celtic: .7, folk: .3}, {}, {i: ['violin']}), pub: w({celtic: .6, folk: .4}, {warmth: .6}), bluegrass: w({folk: 1}, {energy: .4}, {i: ['banjo']}),
   minimal: w({minimal: 1}, {density: -.2}), minimalism: w({minimal: 1}), reich: w({minimal: 1}, {complexity: .4}), glass: w({minimal: .8, chamber: .2}), process: w({minimal: 1}),
-  dub: w({dub: 1}, {space: .6, warmth: .4}), reggae: w({dub: 1}, {valence: .3}), dancehall: w({dub: .5, trap: .5}, {energy: .4}), steppers: w({dub: 1}, {energy: .3}),
-  afrobeat: w({disco: .5, bossa: .3, club: .2}, {energy: .5, valence: .5, density: .4}, {i: ['brass', 'perc']}), afro: w({club: .6, bossa: .4}, {energy: .4, warmth: .4}), amapiano: w({club: .8, lofi: .2}, {warmth: .4, energy: .2}),
- ska: w({dub: .5, disco: .5}, {energy: .6, valence: .6}, {i: ['brass']}), tango: w({chamber: .6, bossa: .4}, {tension: .5, warmth: .4}, {i: ['accordion', 'violin'], title: ['Tango']}),
+  dub: w({dub: 1}, {space: .6, warmth: .4}), reggae: w({reggae: 1}, {valence: .3, warmth: .4}), 'roots reggae': w({reggae: 1}, {warmth: .5}, {feel: 'onedrop'}), 'one drop': w({reggae: 1}, {warmth: .4}, {feel: 'onedrop'}),
+  rockers: w({reggae: 1}, {energy: .3}, {feel: 'rockers'}), rocksteady: w({reggae: 1}, {valence: .5}, {feel: 'ska'}), dancehall: w({reggae: .5, trap: .5}, {energy: .4}), steppers: w({dub: 1}, {energy: .3}),
+  afrobeat: w({afro: 1}, {energy: .5, valence: .4, density: .4}, {feel: 'afrobeat'}), afro: w({afro: 1}, {energy: .4, warmth: .4}), amapiano: w({afro: 1}, {warmth: .4, energy: .1}, {feel: 'amapiano'}),
+  afrobeats: w({afro: 1}, {energy: .4, valence: .5}, {feel: 'highlife'}), highlife: w({afro: 1}, {valence: .6, warmth: .4}, {feel: 'highlife'}), africa: w({afro: 1}, {warmth: .4}), african: w({afro: 1}, {warmth: .4}),
+  lagos: w({afro: 1}, {energy: .4}, {feel: 'afrobeat', title: ['Lagos']}), accra: w({afro: 1}, {valence: .5}, {feel: 'highlife', title: ['Accra']}), johannesburg: w({afro: 1}, {}, {feel: 'amapiano', title: ['Jozi']}),
+ ska: w({reggae: 1}, {energy: .6, valence: .6}, {feel: 'ska'}), tango: w({chamber: .6, bossa: .4}, {tension: .5, warmth: .4}, {i: ['accordion', 'violin'], title: ['Tango']}),
   gospel: w({citypop: .5, jazz: .3, chamber: .2}, {valence: .7, warmth: .7, energy: .3}, {i: ['choir', 'organ'], title: ['Glory']}), choral: w({chamber: .6, ambient: .4}, {space: .6}, {i: ['choir']}), hymn: w({chamber: .7, ambient: .3}, {energy: -.4, space: .5}, {i: ['church', 'choir']}),
   hyperpop: w({chiptune: .5, club: .3, trap: .2}, {energy: .9, density: .8, valence: .4, warmth: -.6}, {i: ['supersaw'], title: ['Glitter']}), glitch: w({techno: .5, chiptune: .3, minimal: .2}, {complexity: .6, warmth: -.5}),
   muzak: w({bossa: .6, jazz: .4}, {energy: -.4, valence: .4, tension: -.6}), elevator: w({bossa: .6, jazz: .4}, {energy: -.4, valence: .4, tension: -.6}),
@@ -73,9 +89,9 @@ export const lexicon = Object.freeze({
   calm: w({}, {energy: -.7, tension: -.5}), chill: w({lofi: .2}, {energy: -.5, tension: -.3}), relaxed: w({}, {energy: -.6, tension: -.4}), relaxing: w({}, {energy: -.6, tension: -.4}), peaceful: w({}, {energy: -.7, tension: -.6, valence: .3}),
   serene: w({ambient: .2}, {energy: -.8, tension: -.6, space: .4}), gentle: w({}, {energy: -.6, density: -.3}), soft: w({}, {energy: -.5, density: -.2}), tender: w({}, {energy: -.5, warmth: .5}), mellow: w({}, {energy: -.4, warmth: .4}),
   dreamy: w({}, {space: .7, energy: -.3, tension: -.1}), ethereal: w({ambient: .2}, {space: .9, density: -.3}), floating: w({ambient: .2}, {space: .7, energy: -.5}), hazy: w({}, {space: .5, warmth: .4}), lush: w({}, {density: .4, space: .5, warmth: .3}),
-  romantic: w({}, {valence: .3, warmth: .6, complexity: .3}), sensual: w({}, {warmth: .6, energy: -.2}), sexy: w({}, {warmth: .5, energy: -.1}), smooth: w({}, {warmth: .5, tension: -.3}), groovy: w({disco: .2, citypop: .2}, {energy: .3}),
+  romantic: w({}, {valence: .3, warmth: .6, complexity: .3}), sensual: w({}, {warmth: .6, energy: -.2}), sexy: w({}, {warmth: .5, energy: -.1}), smooth: w({}, {warmth: .5, tension: -.3}), groovy: w({funk: .2, disco: .2}, {energy: .3}),
   energetic: w({}, {energy: .8}), driving: w({}, {energy: .7}), intense: w({}, {energy: .8, tension: .5}), powerful: w({}, {energy: .8, density: .4}), hype: w({trap: .2, club: .2}, {energy: .9}), banger: w({club: .3, trap: .2}, {energy: .9}),
-  upbeat: w({}, {energy: .6, valence: .5}), bouncy: w({}, {energy: .5, valence: .5}), funky: w({disco: .3}, {energy: .4, complexity: .3}), quirky: w({chiptune: .2}, {complexity: .4, valence: .3}), weird: w({}, {tension: .5, complexity: .5}),
+  upbeat: w({}, {energy: .6, valence: .5}), bouncy: w({}, {energy: .5, valence: .5}), funky: w({funk: .4}, {energy: .4, complexity: .3}), quirky: w({chiptune: .2}, {complexity: .4, valence: .3}), weird: w({}, {tension: .5, complexity: .5}),
   strange: w({}, {tension: .5, complexity: .4}), experimental: w({minimal: .2}, {complexity: .7, tension: .4}), psychedelic: w({shoegaze: .3}, {space: .6, complexity: .4}), hypnotic: w({minimal: .3, techno: .2}, {density: .2}), trippy: w({}, {space: .6, complexity: .4}),
   majestic: w({cinematic: .4}, {space: .6, valence: .4}), grand: w({cinematic: .4}, {space: .6, density: .4}), spacious: w({}, {space: .8, density: -.3}), vast: w({ambient: .2}, {space: .9}), intimate: w({}, {space: -.6, density: -.3}),
   sparse: w({}, {density: -.7}), minimalistic: w({}, {density: -.6}), busy: w({}, {density: .7}), dense: w({}, {density: .7}), intricate: w({}, {complexity: .8, density: .3}), complex: w({}, {complexity: .8}), simple: w({}, {complexity: -.6}),
@@ -92,10 +108,10 @@ export const lexicon = Object.freeze({
   morning: w({folk: .2}, {valence: .4, energy: -.1}, {title: ['Morning']}), sunrise: w({ambient: .2}, {valence: .5, space: .4}, {title: ['Sunrise']}), dawn: w({ambient: .2}, {valence: .3, space: .4}, {title: ['Dawn']}), sunset: w({citypop: .2}, {valence: .2, warmth: .6}, {title: ['Sunset']}),
   summer: w({bossa: .2, disco: .2}, {valence: .6, warmth: .5}, {title: ['Summer']}), winter: w({ambient: .2}, {valence: -.2, warmth: -.2, space: .4}, {title: ['Winter']}), snow: w({ambient: .3}, {space: .5, energy: -.4}, {i: ['wind'], title: ['Snow']}),
   autumn: w({folk: .3, lofi: .2}, {valence: -.2, warmth: .5}, {title: ['Autumn']}), fall: w({folk: .2, lofi: .2}, {warmth: .4}), fire: w({folk: .2}, {warmth: .7}, {i: ['fire'], title: ['Fire']}), campfire: w({folk: .7}, {warmth: .8}, {i: ['fire'], title: ['Campfire']}),
-  city: w({citypop: .3, lofi: .2}, {}, {title: ['City']}), street: w({lofi: .3, trap: .2}, {}, {title: ['Street']}), neon: w({synthwave: .5}, {space: .2}, {title: ['Neon']}), cyberpunk: w({synthwave: .5, techno: .3}, {tension: .4, warmth: -.4}, {title: ['Circuit']}),
+  city: w({citypop: .3, lofi: .2}, {}, {title: ['City']}), street: w({hiphop: .3, trap: .2}, {}, {title: ['Street']}), neon: w({synthwave: .5}, {space: .2}, {title: ['Neon']}), cyberpunk: w({synthwave: .5, techno: .3}, {tension: .4, warmth: -.4}, {title: ['Circuit']}),
   tokyo: w({citypop: .7}, {}, {title: ['Tokyo']}), japan: w({citypop: .4, gamelan: .3}, {}, {title: ['Kyoto']}), kyoto: w({gamelan: .5, ambient: .2}, {}, {i: ['koto'], title: ['Kyoto']}), paris: w({jazz: .4, bossa: .2}, {warmth: .3}, {i: ['accordion'], title: ['Paris']}),
   rio: w({bossa: .8}, {valence: .4}, {title: ['Rio']}), berlin: w({techno: .8}, {}, {title: ['Berlin']}), detroit: w({techno: .6, disco: .2}, {}, {title: ['Detroit']}), chicago: w({club: .5, jazz: .3}, {}, {title: ['Chicago']}), london: w({dnb: .4, club: .3}, {}, {title: ['London']}),
-  jamaica: w({dub: .9}, {}, {title: ['Island']}), island: w({dub: .3, bossa: .3}, {valence: .4}, {i: ['surf'], title: ['Island']}), desert: w({cinematic: .3, ambient: .2}, {space: .6, warmth: .3}, {i: ['wind'], title: ['Desert']}), mountain: w({folk: .3, cinematic: .2}, {space: .6}, {i: ['wind'], title: ['Mountain']}),
+  jamaica: w({reggae: .6, dub: .4}, {}, {title: ['Island']}), island: w({dub: .3, bossa: .3}, {valence: .4}, {i: ['surf'], title: ['Island']}), desert: w({cinematic: .3, ambient: .2}, {space: .6, warmth: .3}, {i: ['wind'], title: ['Desert']}), mountain: w({folk: .3, cinematic: .2}, {space: .6}, {i: ['wind'], title: ['Mountain']}),
   space: w({ambient: .4, synthwave: .2}, {space: .9}, {title: ['Orbit']}), stars: w({ambient: .4}, {space: .8, valence: .2}, {title: ['Stars']}), galaxy: w({ambient: .4, cinematic: .2}, {space: .9}, {title: ['Galaxy']}), cosmic: w({ambient: .4, synthwave: .2}, {space: .9}, {title: ['Cosmos']}),
   moon: w({ambient: .3}, {space: .6, energy: -.3}, {title: ['Moon']}), cafe: w({jazz: .4, bossa: .3, lofi: .3}, {warmth: .5}, {title: ['Cafe']}), coffee: w({lofi: .5, jazz: .3}, {warmth: .6}, {title: ['Coffee']}), bar: w({jazz: .6}, {warmth: .4}, {title: ['Lounge']}),
   lounge: w({jazz: .4, bossa: .3, citypop: .3}, {warmth: .5, energy: -.2}, {title: ['Lounge']}), study: w({lofi: .7, minimal: .3}, {energy: -.4, tension: -.3}, {title: ['Study']}), focus: w({lofi: .4, minimal: .4, ambient: .2}, {energy: -.2, tension: -.3}, {title: ['Focus']}),
@@ -109,7 +125,7 @@ export const lexicon = Object.freeze({
   noir: w({jazz: .7}, {valence: -.5, tension: .3}, {title: ['Noir']}), horror: w({cinematic: .5, ambient: .3}, {valence: -1, tension: .9}, {title: ['Shadow']}), battle: w({cinematic: .8}, {energy: .9, tension: .6}, {title: ['Battle']}), adventure: w({cinematic: .6, folk: .2}, {valence: .5, energy: .5}, {title: ['Voyage']}),
   robot: w({techno: .4, chiptune: .3}, {warmth: -.6}, {title: ['Machine']}), future: w({synthwave: .3, techno: .3}, {warmth: -.3}, {title: ['Future']}), retro: w({synthwave: .4, citypop: .3, chiptune: .2}, {warmth: .3}), vintage: w({lofi: .3, jazz: .3}, {warmth: .7}), analog: w({}, {warmth: .6}),
   digital: w({}, {warmth: -.5}), dusty: w({lofi: .4}, {warmth: .7}), tape: w({lofi: .3}, {warmth: .7}), vinyl: w({lofi: .4}, {warmth: .6}, {i: ['vinyl']}), crackle: w({lofi: .3}, {}, {i: ['vinyl']}), cold: w({}, {warmth: -.6}), icy: w({}, {warmth: -.7, space: .4}),
-  halloween: w({cinematic: .6, ambient: .4}, {valence: -.5, tension: .7}, {i: ['celesta', 'organ'], title: ['Hollow']}), castle: w({cinematic: .5, chamber: .5}, {space: .5}, {i: ['harpsi'], title: ['Castle']}), tavern: w({folk: 1}, {warmth: .6, valence: .4}, {i: ['accordion', 'violin'], title: ['Tavern']}),
+  halloween: w({cinematic: .6, ambient: .4}, {valence: -.5, tension: .7}, {i: ['celesta', 'organ'], title: ['Hollow']}), castle: w({cinematic: .5, chamber: .5}, {space: .5}, {i: ['harpsi'], title: ['Castle']}), tavern: w({celtic: .5, folk: .5}, {warmth: .6, valence: .4}, {i: ['accordion', 'violin'], title: ['Tavern']}),
   '3am': w({lofi: .5, ambient: .3, trap: .2}, {energy: -.5, space: .4}, {title: ['Late']}), 'late night': w({lofi: .5, jazz: .3, citypop: .2}, {energy: -.4, warmth: .3}, {title: ['Late']}),
 'buenos aires': w({chamber: .5, bossa: .5}, {warmth: .4, tension: .3}, {i: ['accordion']}),
   // ---- harmony and rhythm words
@@ -138,7 +154,7 @@ export const instrumentWords = Object.freeze({
   choir: 'choir', voices: 'oohs', vocals: 'voice', voice: 'voice', singer: 'voice', 'vocal chops': 'chop', chops: 'chop', humming: 'hum', vocoder: 'vocoder',
   synth: 'saw', 'synth lead': 'saw', lead: 'saw', supersaw: 'supersaw', 'square lead': 'square', chip: 'chip', arp: 'pulsepluck', arpeggio: 'pulsepluck', arpeggios: 'pulsepluck', pluck: 'pluck', plucks: 'pluck',
   pad: 'warm', pads: 'warm', 'string pad': 'stringpad', 'choir pad': 'choirpad', shimmer: 'shimmer', 'glass pad': 'glass', bell: 'bell', 'fm bell': 'bell',
-  drums: 'kit', 'drum kit': 'kit', brushes: 'brushes', '909': 'k909', '808 drums': 'k808', 'drum machine': 'k80s', percussion: 'perc', congas: 'perc', bongos: 'perc', taiko: 'perc',
+  drums: 'kit', 'drum kit': 'kit', brushes: 'brushes', '909': 'k909', '808 drums': 'k808', 'drum machine': 'k80s', percussion: 'perc', congas: 'perc', bongos: 'perc', taiko: 'perc', bodhran: 'perc', fiddle: 'violin', 'tin whistle': 'whistle', pennywhistle: 'whistle',
   gamelan: 'gamelan'
 });
 
@@ -157,7 +173,7 @@ export function interpret(prompt = '') {
   const styleWeight = Object.fromEntries(styleNames.map(name => [name, 0]));
   const mood = Object.fromEntries(axes.map(axis => [axis, 0]));
   const heard = [], include = [], exclude = new Set(), title = [];
-  let tempo = null, tempoLean = 0, mode = null, meter = null, swing = null, half = false, length = 1, form = null, key = null, only = false;
+  let tempo = null, tempoLean = 0, mode = null, meter = null, swing = null, half = false, length = 1, form = null, key = null, only = false, feel = null;
   if (!text) return finish();
 
   // Exact numbers first: "92 bpm", "at 140".
@@ -219,6 +235,7 @@ export function interpret(prompt = '') {
     if (entry.t !== undefined) tempoLean += entry.t * boost;
     if (entry.k) mode = entry.k;
     if (entry.meter) meter = entry.meter;
+    if (entry.feel) feel = entry.feel;
     if (entry.swing !== undefined) swing = entry.swing;
     if (entry.half) half = true;
     if (entry.length) length *= entry.length;
@@ -239,7 +256,7 @@ export function interpret(prompt = '') {
     let blend = total > 0 ? Object.entries(styleWeight).filter(([, v]) => v > 0).map(([style, v]) => ({style, weight: v / total})).sort((a, b) => b.weight - a.weight) : [];
     if (!blend.length && (include.length || tempo || axes.some(axis => mood[axis]))) blend = affinity(mood, include, tempo);
     return {prompt: String(prompt), blend, mood, tempo, tempoLean: Math.max(-1, Math.min(1, tempoLean)), key, mode, meter, swing, half, length: Math.max(.35, Math.min(2.4, length)),
-      form, include, exclude: [...exclude], title, heard, only};
+      form, include, exclude: [...exclude], title, heard, only, feel};
   }
 }
 
@@ -252,7 +269,8 @@ const profiles = {
   bossa: [-.2, .4, -.3, -.2, .1, .7, .8], shoegaze: [.2, -.3, .2, .8, .6, 0, .2], folk: [-.3, .2, -.3, -.3, -.2, -.2, .8],
   chamber: [-.3, -.4, .2, .3, 0, .7, .5], minimal: [0, 0, 0, .2, -.1, .3, -.1], dub: [-.1, .1, -.1, .7, -.3, -.2, .3],
   disco: [.7, .8, -.1, 0, .6, .2, .5], cinematic: [.3, -.2, .7, .8, .4, .4, .2], chiptune: [.6, .6, .1, -.6, .5, .1, -.3],
-  gamelan: [-.1, .1, 0, .4, .2, .5, .2]
+  gamelan: [-.1, .1, 0, .4, .2, .5, .2], latin: [.6, .6, 0, -.2, .6, .5, .6], afro: [.5, .5, 0, 0, .6, .4, .5], funk: [.6, .5, .1, -.4, .6, .5, .5],
+  rock: [.6, 0, .3, .2, .5, 0, .3], hiphop: [.1, -.3, .2, -.2, .1, .3, .6], reggae: [-.1, .5, -.3, .3, -.1, 0, .6], celtic: [.2, .3, -.2, 0, .2, 0, .8]
 };
 
 /** Styles that suit a mood, an instrument list and a tempo, for prompts with no genre words. */
@@ -279,7 +297,7 @@ export function mergeIntent(base, extra) {
     if (sum > 0) out.blend = known.map(item => ({style: item.style, weight: item.weight / sum})).sort((a, b) => b.weight - a.weight);
   }
   if (extra.mood) for (const axis of axes) if (Number.isFinite(extra.mood[axis])) out.mood[axis] = Math.max(-1, Math.min(1, (out.mood[axis] + 2 * extra.mood[axis]) / 3));
-  for (const field of ['swing', 'half', 'only', 'form', 'mode', 'meter']) if (extra[field] !== undefined && base[field] == null) out[field] = extra[field];
+  for (const field of ['swing', 'half', 'only', 'form', 'mode', 'meter', 'feel']) if (extra[field] !== undefined && base[field] == null) out[field] = extra[field];
   if (Number.isFinite(extra.length)) out.length = Math.max(.35, Math.min(2.4, extra.length));
   if (Number.isFinite(extra.tempo) && !base.tempo) out.tempo = Math.max(40, Math.min(200, Math.round(extra.tempo)));
   if (typeof extra.key === 'string' && !base.key && /^[A-G][bs]?(m|\.(dor|lyd|mix|phr))?$/.test(extra.key)) out.key = extra.key;
