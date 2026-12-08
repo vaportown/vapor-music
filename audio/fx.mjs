@@ -682,6 +682,10 @@ export function createMaster(rate, settings = {}) {
   // Rumble filter, a dip in the 300 Hz box and a lift in the air, run as three filters per side.
   const tone = [biquad('highpass', 26, rate, .7), biquad('peak', 320, rate, .8, -1.2), biquad('highshelf', 10000, rate, .6, 2 + s.air)];
   const toneState = new Float64Array(12);
+  const harshG = Math.tan(Math.PI * 3400 / rate), harshK = 1 / .9;
+  const harsh = {a1: 1 / (1 + harshG * (harshG + harshK)), a2: 0, a3: 0, kq: harshK, l1: 0, l2: 0, r1: 0, r2: 0, band: 0, all: 0, count: 0, target: 0, cut: 0,
+    follow: 1 - Math.exp(-1 / (.08 * rate)), glide: 1 - Math.exp(-1 / (.05 * rate)), threshold: -10};
+  harsh.a2 = harshG * harsh.a1; harsh.a3 = harshG * harsh.a2;
   const glue = makeGlue(rate);
   const low = s.low ? makeShelf(rate, 'lowshelf', 90) : null;
   const tapeWow = s.tape ? makeWow(rate, 77) : null, tapeTop = s.tape ? makeFilter(rate, 'low') : null, hiss = noiseSource(31);
@@ -701,7 +705,7 @@ export function createMaster(rate, settings = {}) {
     settings: s,
     get reduction() { return reduction; },
     process(L, R, n, ctx = null) {
-      const z = toneState, width = s.wide / 100;
+      const z = toneState, width = s.wide / 100, h = harsh;
       for (let i = 0; i < n; i++) {
         let l = L[i] * gain, r = R[i] * gain;
         for (let f = 0; f < 3; f++) {
@@ -709,6 +713,20 @@ export function createMaster(rate, settings = {}) {
           const yl = b0 * l + z[k]; z[k] = b1 * l - a1 * yl + z[k + 1]; z[k + 1] = b2 * l - a2 * yl; l = yl;
           const yr = b0 * r + z[k + 2]; z[k + 2] = b1 * r - a1 * yr + z[k + 3]; z[k + 3] = b2 * r - a2 * yr; r = yr;
         }
+        // Harshness guard: when the 2.5–5 kHz band carries more than its share of the mix, a band-pass
+        // copy of it is taken away, up to 3 dB, and handed back as the band settles.
+        const vl = l - h.l2, bl = h.a1 * h.l1 + h.a2 * vl, ll = h.l2 + h.a2 * h.l1 + h.a3 * vl;
+        h.l1 = 2 * bl - h.l1; h.l2 = 2 * ll - h.l2;
+        const vr = r - h.r2, br = h.a1 * h.r1 + h.a2 * vr, lr = h.r2 + h.a2 * h.r1 + h.a3 * vr;
+        h.r1 = 2 * br - h.r1; h.r2 = 2 * lr - h.r2;
+        h.band += (bl * bl + br * br - h.band) * h.follow; h.all += (l * l + r * r - h.all) * h.follow;
+        if (++h.count === 32) {
+          h.count = 0;
+          const over = 10 * Math.log10((h.band + 1e-12) / (h.all + 1e-12)) - h.threshold;
+          h.target = over > 0 && h.all > 1e-5 ? 1 - dbToGain(-Math.min(3, over * .6)) : 0;
+        }
+        h.cut += (h.target - h.cut) * h.glide;
+        l -= bl * h.cut * h.kq; r -= br * h.cut * h.kq;
         const mid = (l + r) * .5, side = sideCut.run((l - r) * .5) * width;
         L[i] = mid + side; R[i] = mid - side;
       }
