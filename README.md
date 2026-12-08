@@ -29,19 +29,19 @@ Everything after `/music/` is the score: tempo, key, instruments, scenes, chords
 ## Install
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.6.0/vapor-music-2.6.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.7.0/vapor-music-2.7.0.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
 
 ## Quickstart
 
-1. Alias `vapor-music` to the pinned `v2.6.0` release package.
+1. Alias `vapor-music` to the pinned `v2.7.0` release package.
 2. Generate a score URL crossing two styles.
 3. Inspect its duration, form, warnings, and integrated LUFS loudness.
 
 ```sh
-alias vapor-music="npx -y https://github.com/vaportown/vapor-music/releases/download/v2.6.0/vapor-music-2.6.0.tgz"
+alias vapor-music="npx -y https://github.com/vaportown/vapor-music/releases/download/v2.7.0/vapor-music-2.7.0.tgz"
 vapor-music new --style club --with jazz
 vapor-music check "https://vapor.town/music/v19.First-Light/tempo=118/key=Am/drums:k909/bass:sub/keys:epiano/A=chords:Am9,Fmaj7,C,G;drums:~house;bass:~pump;keys:~stabs"
 ```
