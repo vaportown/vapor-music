@@ -514,12 +514,13 @@ function draft(options) {
       const rs2 = rs.fork(97);
       for (const seat of band) {
         const value = fields.get(seat.id);
-        if (!value || value === '.' || before.get(seat.id) && before.get(seat.id) !== '.') continue;
+        const silent = v => !v || /^[KRV]?[.,]*$/.test(v);
+        if (silent(value) || !silent(before.get(seat.id))) continue;
         if (!['arp', 'pad', 'counter', 'texture', 'perc'].includes(baseRole(seat.role)) && seat.role !== 'pad2' && seat.role !== 'arp2') continue;
         if (instrument(seat.inst.split('.')[0])?.kind === 'kit' || rs2() > .55) continue;
         const frame = /^[KRV]/.test(value) ? value[0] : '', body = splitBars(frame ? value.slice(1) : value);
         const wait = section.bars >= 32 && rs2() < .4 ? section.bars / 4 : section.bars / 2;
-        const filled = Array.from({length: section.bars - wait}, (_, i) => body[i % body.length]);
+        const filled = Array.from({length: section.bars - wait}, (_, i) => body[(wait + i) % body.length]);
         fields.set(seat.id, frame + joinBars([...Array(wait).fill('.'), ...filled]));
       }
     }
