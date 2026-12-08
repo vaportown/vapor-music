@@ -21,7 +21,11 @@ if (existsSync(examplesFile)) {
 const system = guide + examples;
 const schema = writerSchema();
 
-const items = readJsonl(input).flatMap(batch => batch.items).slice(0, limit);
+// Prompts sorted by id (batches finish out of order) and with exact duplicates removed, keeping the first.
+const seenPrompts = new Set();
+const items = readJsonl(input).flatMap(batch => batch.items).sort((a, b) => a.id.localeCompare(b.id))
+  .filter(item => { const k = item.prompt.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() || item.prompt; if (seenPrompts.has(k)) return false; seenPrompts.add(k); return true; })
+  .slice(0, limit);
 const done = doneIds(out);
 // Group by writer model so each batch goes to one model; batches are keyed by their first prompt id.
 const byModel = new Map();
