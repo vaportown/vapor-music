@@ -210,7 +210,7 @@ export const styles = table({
       seat('second', ['violin.vol-2', 'oboe.vol-1', 'flute.vol-1'], {write: 'line', in: 'gbkp', chance: .85}),
       seat('alto', ['viola', 'bassoon.oct1.vol-2', 'horn.vol-3'], {write: 'line', in: 'gbkp', chance: .55}),
       seat('bass', ['cello', 'bassoon', 'cello.vol1'], {clip: ['~walk'], in: 'gibkp'}),
-      seat('cont', ['harpsi.vol-4', 'organ.vol-6', 'church.vol-7'], {clip: ['~pulse'], in: 'gbkp', chance: .7})
+      seat('cont', ['harpsi.vol-4', 'organ.vol-6', 'church.vol-7'], {clip: ['~hold'], in: 'gbkp', chance: .7})
     ],
     chords: ['I,IV,V,I', 'i,iv,V,i', 'I,vi,ii,V', 'i,bVI,iv,V'],
     bridge: ['vi,ii,V,I', 'bIII,bVII,iv,V']
@@ -233,7 +233,7 @@ export const styles = table({
     tempo: [52, 96], modes: ['min', 'maj', 'min'], tonics: ['Db', 'Eb', 'Ab', 'C', 'F', 'B', 'E'], space: 'hall.decay60', human: 26, master: 'glue20.tape15',
     seats: [
       seat('lead', ['piano.vol2', 'cello.oct1', 'violin', 'clarinet', 'horn'], {write: 'long', in: 'gibkp'}),
-      seat('waves', ['piano.vol-3', 'piano.oct-1.vol-3', 'harp.vol-2'], {clip: ['~wide'], in: 'gibkp'}),
+      seat('waves', ['piano.vol-3', 'piano.oct-1.vol-3', 'harp.vol-2'], {clip: ['~cascade'], in: 'gibkp'}),
       seat('bass', ['piano.oct-1.vol-2', 'contrabass.vol-3', 'cello.vol-2'], {clip: ['~roots'], in: 'gbkp', chance: .7}),
       seat('second', ['viola.vol-1', 'horn.vol-2', 'cello.vol-1', 'clarinet.vol-1'], {write: 'long', in: 'bp', chance: .5}),
       seat('bed', ['strings.vol-5', 'stringpad.vol-6'], {clip: ['x'], in: 'bp', chance: .45})
@@ -246,7 +246,7 @@ export const styles = table({
     tempo: [50, 84], modes: ['lyd', 'maj', 'dor', 'mix'], tonics: ['Db', 'E', 'Gb', 'A', 'F', 'B'], space: 'cathedral', human: 24, echo: '4d.fb30',
     seats: [
       seat('lead', ['flute', 'oboe', 'clarinet', 'violin.vol-1'], {write: 'long', in: 'gibkp'}),
-      seat('harp', ['harp', 'piano.vol-2', 'celesta.vol-3'], {clip: ['~ripple', '~wide', '~up'], in: 'gibkp'}),
+      seat('harp', ['harp', 'piano.vol-2', 'celesta.vol-3'], {clip: ['~cascade', '~broken', '~up'], in: 'gibkp'}),
       seat('mist', ['strings.vol-6', 'oohs.vol-6', 'stringpad.vol-6'], {clip: ['x'], in: 'gibkp'}),
       seat('second', ['celesta.vol-4', 'clarinet.vol-2', 'horn.vol-4', 'vibes.vol-4'], {write: 'sparse', in: 'bp', chance: .55}),
       seat('bass', ['contrabass.vol-4', 'cello.vol-3'], {clip: ['~pedal'], in: 'gbkp', chance: .55})
@@ -272,7 +272,7 @@ export const styles = table({
     tempo: [96, 144], modes: ['maj', 'min', 'dor', 'lyd'], tonics: ['A', 'E', 'D', 'C', 'F', 'B'], space: 'hall', human: 6,
     seats: [
       seat('one', ['marimba', 'piano.vol-1', 'vibes'], {clip: ['~broken'], in: 'gibkp'}),
-      seat('two', ['marimba.oct1.vol-2', 'piano.oct1.vol-3', 'celesta.vol-3', 'vibes.vol-2'], {clip: ['~three'], in: 'gbkp'}),
+      seat('two', ['marimba.oct1.vol-2', 'piano.oct1.vol-3', 'celesta.vol-3', 'vibes.vol-2'], {clip: ['~phase3'], in: 'gbkp'}),
       seat('low', ['cello.vol-2', 'contrabass.vol-3', 'clarinet.oct-1.vol-2'], {clip: ['~pedal'], in: 'gbkp'}),
       seat('organ', ['organ.vol-6', 'strings.vol-6', 'oohs.vol-5'], {clip: ['x'], in: 'bkp', chance: .7}),
       seat('line', ['clarinet', 'flute', 'violin', 'voice.vol-2'], {write: 'long', in: 'bp', chance: .7}),

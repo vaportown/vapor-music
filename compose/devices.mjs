@@ -40,6 +40,10 @@ const pitchedSeat = seat => { const e = entryOf(seat); return e && e.kind === 'p
  */
 export function planSection({section, p, band, key, chords, meter, active, r, period = null}) {
   const devices = new Set(section.devices ?? []);
+  // A plan's texture can ask for counterpoint or a chorale in any style.
+  const texture = p.planned?.texture;
+  if (texture === 'chorale' && !devices.size && section.roles.has('bass')) devices.add('chorale');
+  if (texture === 'contrapuntal' && !period) period = {bass: .4, voice: .45};
   const bars = section.bars;
   const voices = band.filter(s => active(s) && VOICE_ROLES.has(baseRole(s.role)) && pitchedSeat(s));
   const bassSeat = band.find(s => active(s) && baseRole(s.role) === 'bass' && pitchedSeat(s) && entryOf(s).id !== 'drone');

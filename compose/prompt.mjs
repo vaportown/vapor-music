@@ -47,7 +47,7 @@ export const lexicon = Object.freeze({
   sleep: w({ambient: 1}, {energy: -1, density: -.6, tension: -.7}), spa: w({ambient: 1}, {energy: -.8, tension: -.6}),
   classical: w({classical: 1}, {complexity: .3}), baroque: w({baroque: 1}, {complexity: .6}), chamber: w({chamber: 1}), orchestral: w({cinematic: .5, romantic: .5}, {space: .4}), string: w({chamber: .5, cinematic: .5}, {}, {i: ['strings']}),
   // ---- concert music: periods, composers and forms
-  romantic: w({romantic: 1}, {warmth: .4}), impressionist: w({impressionist: 1}, {space: .5}), impressionism: w({impressionist: 1}, {space: .5}), renaissance: w({renaissance: 1}, {space: .4}),
+  'romantic era': w({romantic: 1}, {warmth: .4}), romanticism: w({romantic: 1}, {warmth: .4}), 'romantic piano': w({romantic: 1}, {warmth: .4}, {i: ['piano']}), impressionist: w({impressionist: 1}, {space: .5}), impressionism: w({impressionist: 1}, {space: .5}), renaissance: w({renaissance: 1}, {space: .4}),
   'early music': w({renaissance: .7, baroque: .3}), polyphony: w({renaissance: .7, baroque: .3}, {complexity: .5}), contrapuntal: w({baroque: 1}, {complexity: .6}), counterpoint: w({baroque: 1}, {complexity: .6}),
   galant: w({classical: 1}), 'string quartet': w({classical: .6, romantic: .4}, {}, {i: ['violin', 'viola', 'cello']}), symphony: w({classical: .5, romantic: .5}, {space: .4}), concerto: w({baroque: .5, classical: .5}, {energy: .3}),
   bach: w({baroque: 1}, {complexity: .6}), handel: w({baroque: 1}, {valence: .3}), vivaldi: w({baroque: 1}, {energy: .4}, {i: ['violin']}), scarlatti: w({baroque: 1}, {}, {i: ['harpsi']}),

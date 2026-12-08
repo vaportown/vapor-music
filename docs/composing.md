@@ -131,11 +131,38 @@ Starting points, not rules. Tempo, the kit and its idiom, the bass, and what mak
 | jazz swing | 110–200 | `brushes` `~swing` | `ubass` `~walk` | `swing=66`, rootless piano, ii–V–I |
 | ballad | 56–76 | `brushes` `~ballad` | `ubass` `~two` | `piano`, `strings`, one voice |
 | chamber | 60–110 | none | `cello` | `violin`, `viola`, `flute`, `oboe`; counterpoint |
+| baroque | 66–108 | none | `cello` or `bassoon`, walking | voices that imitate: a fugue, a canon, an invention; `harpsi` continuo |
+| classical | 72–132 | none | `cello`, roots | a tune in four-bar phrases over `~alberti` piano; minuet in `meter=3.4` |
+| romantic | 52–96 | none | `piano` or `contrabass` | a singing line over wide arpeggios (`~cascade`), chromatic chords, `human=26` |
+| impressionist | 50–84 | none | `contrabass`, held | `harp` and `flute`, 6/9 and add9 chords moving in parallel, `cathedral` |
+| renaissance | 56–84 | none | `choir` or `cello` | four `choir` voices in a mode, imitation, suspensions at the cadence |
+| process | 96–144 | none | `cello`, held | `marimba` and `piano` ostinatos, slow chords, one long line |
 | minimalism | 100–140 | none | None | `marimba`, `vibes`, `piano` in `~phase` figures |
 | ambient | 50–80 | none | `drone` | pads, `bowls`, field recordings, `bloom` |
 | cinematic | 60–100 | `perc` `~taiko` | `contrabass` | `strings` ostinato, `horn`, `build4` |
 | chiptune | 120–160 | `k80s` | `tri` | `square` `~up` arps, `chip` lead, no reverb |
 | gamelan | 60–100 | none | `bowls` | `gamelan`, `kalimba` interlocking, `key=…pelog` |
+
+## Concert forms and devices
+
+The concert styles write in forms of their own, and each form brings its meter. A baroque piece is a fugue, a canon, an invention, a dance in two halves, a passacaglia over a ground, or a chorale prelude. A classical piece is a sonata outline, a minuet and trio in three, a rondo, or a theme and variations. Romantic and impressionist pieces are in three parts or an arch. Renaissance pieces are motets and hymns. A prompt can name the form: `fugue`, `minuet`, `nocturne`, `motet`, `gigue`.
+
+A section of a plan can carry up to four devices. Each one changes what the parts write:
+
+| Device | What it writes |
+|---|---|
+| `fugue-exposition` | the subject alone, the answer a fifth up in the next voice, a countersubject against it, and a third entry, two bars apart |
+| `canon` | the lead's line again in the next voice, two bars later, over a two-bar ground |
+| `imitation`, `stretto` | a voice restates the opening a bar later, or half a bar later in every voice |
+| `inversion`, `augmentation`, `diminution` | the opening upside down, at half speed in a lower voice, or at double speed |
+| `contrary-motion`, `countersubject` | a second line that moves against the tune, or fills where it holds |
+| `chorale` | four voices on a chord a beat, with no parallel fifths or octaves and the leading tone resolved |
+| `suspensions` | inner voices hold over a chord change and fall a step onto the new chord |
+| `ground-bass`, `pedal-point`, `walking-bass` | a repeating bass under changing voices, a held tonic or dominant, or a bass in steady beats |
+| `hocket`, `call-response`, `unison`, `octave-doubling` | the tune shared between two parts, answered, or doubled |
+| `ostinato`, `drone`, `stop-time`, `swell`, `solo-break`, `riser`, `drop` | a repeating figure, a held note, hits on the downbeat, a fade in, the band stopping for the tune, a rise into the next section, a build before this one |
+
+Parts with the roles `voice2`, `voice3` and `voice4` are extra lines. Each sings in its own register, below the lead and above the bass.
 
 ## Hybrids
 
