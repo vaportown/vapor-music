@@ -1,4 +1,4 @@
-import {styleNames} from './styles.mjs';
+import {styleNames, styles} from './styles.mjs';
 import {instrument} from '../track/catalog.mjs';
 
 // Reading a request. A listener describes what they want in their own words
@@ -93,6 +93,7 @@ export const lexicon = Object.freeze({
   highway: w({synthwave: .5}, {energy: .5}, {title: ['Highway']}), train: w({minimal: .3, folk: .2}, {}, {title: ['Train']}), airport: w({ambient: .6}, {space: .6}, {title: ['Terminal']}), memories: w({}, {valence: -.1, warmth: .5}, {title: ['Memory']}),
   childhood: w({chiptune: .2, folk: .2}, {valence: .3, warmth: .5}, {i: ['musicbox'], title: ['Childhood']}), lullaby: w({ambient: .3, folk: .3}, {energy: -.8, valence: .2}, {i: ['musicbox'], title: ['Lullaby']}), fantasy: w({cinematic: .5, chamber: .3}, {space: .5}, {i: ['harp'], title: ['Kingdom']}),
   medieval: w({chamber: .6, folk: .4}, {}, {i: ['harpsi'], title: ['Castle']}), magic: w({cinematic: .4, ambient: .3}, {space: .5}, {i: ['celesta'], title: ['Spell']}), heist: w({jazz: .5, cinematic: .3}, {tension: .5}, {title: ['Heist']}), spy: w({jazz: .5, cinematic: .3}, {tension: .5}, {title: ['Agent']}),
+  ballad: w({folk: .4, citypop: .3, chamber: .3}, {energy: -.5, warmth: .4}, {t: -.6}), dinner: w({jazz: .5, bossa: .5}, {warmth: .5, energy: -.3}), fight: w({cinematic: .5, chiptune: .2, dnb: .3}, {energy: .8, tension: .7}),
   noir: w({jazz: .7}, {valence: -.5, tension: .3}, {title: ['Noir']}), horror: w({cinematic: .5, ambient: .3}, {valence: -1, tension: .9}, {title: ['Shadow']}), battle: w({cinematic: .8}, {energy: .9, tension: .6}, {title: ['Battle']}), adventure: w({cinematic: .6, folk: .2}, {valence: .5, energy: .5}, {title: ['Voyage']}),
   robot: w({techno: .4, chiptune: .3}, {warmth: -.6}, {title: ['Machine']}), future: w({synthwave: .3, techno: .3}, {warmth: -.3}, {title: ['Future']}), retro: w({synthwave: .4, citypop: .3, chiptune: .2}, {warmth: .3}), vintage: w({lofi: .3, jazz: .3}, {warmth: .7}), analog: w({}, {warmth: .6}),
   digital: w({}, {warmth: -.5}), dusty: w({lofi: .4}, {warmth: .7}), tape: w({lofi: .3}, {warmth: .7}), vinyl: w({lofi: .4}, {warmth: .6}, {i: ['vinyl']}), crackle: w({lofi: .3}, {}, {i: ['vinyl']}), cold: w({}, {warmth: -.6}), icy: w({}, {warmth: -.7, space: .4}),
@@ -213,10 +214,37 @@ export function interpret(prompt = '') {
   function finish() {
     for (const axis of axes) mood[axis] = Math.max(-1, Math.min(1, mood[axis]));
     const total = Object.values(styleWeight).reduce((a, b) => a + b, 0);
-    const blend = total > 0 ? Object.entries(styleWeight).filter(([, v]) => v > 0).map(([style, v]) => ({style, weight: v / total})).sort((a, b) => b.weight - a.weight) : [];
+    let blend = total > 0 ? Object.entries(styleWeight).filter(([, v]) => v > 0).map(([style, v]) => ({style, weight: v / total})).sort((a, b) => b.weight - a.weight) : [];
+    if (!blend.length && (include.length || tempo || axes.some(axis => mood[axis]))) blend = affinity(mood, include, tempo);
     return {prompt: String(prompt), blend, mood, tempo, tempoLean: Math.max(-1, Math.min(1, tempoLean)), key, mode, meter, swing, half, length: Math.max(.35, Math.min(2.4, length)),
       form, include, exclude: [...exclude], title, heard, only};
   }
+}
+
+// Where each style sits on the mood axes, for prompts that describe a feeling but name no genre:
+// energy, valence, tension, space, density, complexity, warmth.
+const profiles = {
+  club: [.6, .4, 0, .1, .4, 0, .1], ambient: [-.9, .2, -.3, .9, -.7, .1, .3], citypop: [.3, .6, -.2, 0, .3, .6, .6],
+  lofi: [-.5, -.35, -.3, 0, -.2, .4, .8], synthwave: [.4, .1, .2, .4, .3, 0, .1], techno: [.8, -.3, .5, .2, .3, -.3, -.5],
+  dnb: [.9, 0, .4, .3, .7, .2, -.2], trap: [.5, -.4, .6, .1, .2, -.2, -.3], jazz: [.1, .2, .1, -.2, .3, .9, .7],
+  bossa: [-.2, .4, -.3, -.2, .1, .7, .8], shoegaze: [.2, -.3, .2, .8, .6, 0, .2], folk: [-.3, .2, -.3, -.3, -.2, -.2, .8],
+  chamber: [-.3, -.4, .2, .3, 0, .7, .5], minimal: [0, 0, 0, .2, -.1, .3, -.1], dub: [-.1, .1, -.1, .7, -.3, -.2, .3],
+  disco: [.7, .8, -.1, 0, .6, .2, .5], cinematic: [.3, -.2, .7, .8, .4, .4, .2], chiptune: [.6, .6, .1, -.6, .5, .1, -.3],
+  gamelan: [-.1, .1, 0, .4, .2, .5, .2]
+};
+
+/** Styles that suit a mood, an instrument list and a tempo, for prompts with no genre words. */
+function affinity(mood, include, tempo) {
+  const scored = Object.entries(profiles).filter(([name]) => styles[name]).map(([name, profile]) => {
+    let score = profile.reduce((a, v, i) => a + v * mood[axes[i]], 0);
+    const seats = styles[name].seats.flatMap(seat => [seat.inst].flat().map(inst => inst.split('.')[0]));
+    for (const id of include) if (seats.includes(id)) score += .5;
+    if (tempo) { const [lo, hi] = styles[name].tempo; score += tempo >= lo - 6 && tempo <= hi + 6 ? .5 : -.5; }
+    return [name, score];
+  }).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const floor = scored.at(-1)[1] - .15;
+  const total = scored.reduce((a, [, v]) => a + v - floor, 0);
+  return scored.map(([style, v]) => ({style, weight: (v - floor) / total}));
 }
 
 /** Fold a language model's answer (or any partial intent) over the vocabulary's own reading. */
@@ -231,7 +259,11 @@ export function mergeIntent(base, extra) {
   if (extra.mood) for (const axis of axes) if (Number.isFinite(extra.mood[axis])) out.mood[axis] = Math.max(-1, Math.min(1, (out.mood[axis] + 2 * extra.mood[axis]) / 3));
   if (Number.isFinite(extra.tempo) && !base.tempo) out.tempo = Math.max(40, Math.min(200, Math.round(extra.tempo)));
   if (typeof extra.key === 'string' && !base.key && /^[A-G][bs]?(m|\.(dor|lyd|mix|phr))?$/.test(extra.key)) out.key = extra.key;
-  if (Array.isArray(extra.include)) for (const id of extra.include) if (instrument(id) && !out.include.includes(id)) out.include = [...out.include, id];
+  if (Array.isArray(extra.include)) for (const word of extra.include) {
+    if (typeof word !== 'string') continue;
+    const id = instrument(word) ? word : instrumentWords[word.toLowerCase()];
+    if (id && instrument(id) && !out.include.includes(id)) { out.include = [...out.include, id]; out.heard.push('model: ' + word); }
+  }
   if (Array.isArray(extra.exclude)) out.exclude = [...new Set([...out.exclude, ...extra.exclude.filter(role => typeof role === 'string')])];
   if (Array.isArray(extra.title)) out.title = [...extra.title.filter(word => typeof word === 'string' && /^[A-Za-z]{2,12}$/.test(word)), ...out.title].slice(0, 3);
   if (typeof extra.about === 'string') out.heard.push('model: ' + extra.about.slice(0, 120));
@@ -252,3 +284,15 @@ export const intentSchema = Object.freeze({
   },
   required: ['blend', 'mood']
 });
+
+/** Instructions for a language model that reads a request into an intent shaped by `intentSchema`. */
+export function intentInstructions() {
+  const list = styleNames.map(name => name + ' (' + (styles[name].name ?? name) + ')').join(', ');
+  return 'You read a request for a piece of music and describe it as JSON. '
+    + 'blend: up to three styles from this list with weights that say how much of each: ' + list + '. '
+    + 'mood: numbers from -1 to 1 for ' + axes.join(', ') + ' (0 is neutral; energy is calm to driving, valence sad to happy, '
+    + 'tension settled to uneasy, space dry to vast, density sparse to busy, complexity plain to intricate, warmth digital to warm). '
+    + 'tempo: beats per minute if the request implies one. include: instruments the request names, as plain lowercase words. '
+    + 'exclude: parts the request rules out. title: one or two evocative words for a title. about: one short sentence on how you read it. '
+    + 'Follow the request closely; when it names no genre, choose styles that fit its mood and imagery.';
+}

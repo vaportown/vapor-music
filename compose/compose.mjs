@@ -5,6 +5,8 @@ import {writeHarmony} from './harmony.mjs';
 import {writeGroove, kickSteps} from './drums.mjs';
 import {writeBass, writeComp, writeArp, writePad} from './parts.mjs';
 import {writeEnding} from './transitions.mjs';
+import {critique} from './critic.mjs';
+import {perform} from '../track/perform.mjs';
 import {makeMotif, writeMelody, harmonise} from './motif.mjs';
 import {rng, clamp} from './write.mjs';
 import {writeScenes} from './scenes.mjs';
@@ -287,9 +289,24 @@ function baseForm(p) {
  *   style, with   a style and an optional second style to cross it with
  *   seed     any integer; the same options and seed always write the same piece
  *   key, tempo, title, length   fixed choices
+ *   drafts   write this many and keep the one the critic likes best (1 to 8)
  * Returns {text, plan}.
  */
 export function compose(options = {}) {
+  const drafts = Math.max(1, Math.min(8, Math.floor(options.drafts ?? 1)));
+  if (drafts === 1) return draft(options);
+  // Several drafts from neighbouring seeds; the critic keeps the one with the fewest faults.
+  let best = null;
+  for (let i = 0; i < drafts; i++) {
+    const piece = draft({...options, seed: (options.seed ?? 1) + i * 7919});
+    const review = critique(perform(parseTrack(piece.text)));
+    if (!best || review.score < best.review.score) best = {...piece, review};
+  }
+  best.plan.review = best.review;
+  return best;
+}
+
+function draft(options) {
   const p = plan(options);
   const {r, band, key} = p;
   const kitParts = band.filter(s => instrument(s.inst.split('.')[0])?.kind === 'kit');
