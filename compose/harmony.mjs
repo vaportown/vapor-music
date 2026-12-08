@@ -194,11 +194,13 @@ function loopPhrase(family, lang, r, complexity, role) {
   // Mostly the style's own vocabulary; sometimes a common loop of the mode, made the style's by colour.
   const moving = own.filter(loop => new Set(loop.split(',')).size > 1);
   const pool = moving.length && r() > .12 ? moving : own;
-  const base = pool.length && r() < .72 ? pool[Math.floor(r() * pool.length)] : extra[Math.floor(r() * extra.length)];
+  // A style with few loops in this mode borrows the mode's common loops more often, so takes differ.
+  const ownShare = pool.length >= 3 ? .72 : pool.length === 2 ? .55 : .4;
+  const base = pool.length && r() < ownShare ? pool[Math.floor(r() * pool.length)] : extra[Math.floor(r() * extra.length)];
   const stripped = base.split(',').map(bar => bar.split('.').map(strip).join('.')).join(',');
   let bars = mutateLoop(stripped, family, r, complexity).split(',');
   // Chorus: often starts away from the tonic for lift.
-  if (role === 'chorus' && bars.length === 4 && /^(I|i)$/.test(bars[0]) && r() < .45) bars = [...bars.slice(1), bars[0]];
+  if (role === 'chorus' && bars.length === 4 && /^(I|i)$/.test(bars[0]) && r() < .45) { const k = 1 + Math.floor(r() * 3); bars = [...bars.slice(k), ...bars.slice(0, k)]; }
   return bars;
 }
 
