@@ -246,8 +246,18 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
     for (let i = 0; i < base.length; i++) if (base[i] < floor) floor = base[i];
     const ceiling = floor + 16;
     const next = [];
+    const before = new Array(voices.length);
     for (const state of beam) {
       const lastP = state.pitch, prevP = state.parent?.pitch ?? null;
+      // Where each other voice was at this line's previous note, for the motion between the two.
+      let moving = false;
+      for (let v = 0; v < voices.length; v++) {
+        const q = now[v], q0 = state.at >= 0 ? voices[v].sound[state.at] : 0;
+        before[v] = q && q0 && q0 !== q ? q0 : 0;
+        if (before[v]) moving = true;
+      }
+      const pd = prevP !== null && lastP !== null ? lastP - prevP : 0, apd = Math.abs(pd);
+      const leading = lastP !== null && lastP % 12 === lt && chord && chord.root === tonic;
       for (let i = 0; i < candidates.length; i++) {
         const p = candidates[i], ct = cts[i];
         if (base[i] > ceiling) continue;
@@ -263,26 +273,25 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
           if (state.nct && ad > 2) c += 4;
           if (state.nct && ad === 0) c += 2;
           if (prevP !== null) {
-            const pd = lastP - prevP;
-            if (Math.abs(pd) >= 5 && Math.sign(pd) === Math.sign(d)) c += 2.5;
-            else if (Math.abs(pd) >= 5 && ad <= 2) c -= .5;
-            if (Math.abs(pd) >= 3 && ad >= 3 && Math.sign(pd) === Math.sign(d)) c += 1.5;
+            if (apd >= 5 && Math.sign(pd) === Math.sign(d)) c += 2.5;
+            else if (apd >= 5 && ad <= 2) c -= .5;
+            if (apd >= 3 && ad >= 3 && Math.sign(pd) === Math.sign(d)) c += 1.5;
             // A line that only rocks between two notes goes nowhere.
-            if (p === prevP && ad > 0 && !bass) c += Math.abs(pd) >= 3 ? 1.2 : .6;
+            if (p === prevP && ad > 0 && !bass) c += apd >= 3 ? 1.2 : .6;
           }
           // The leading tone rises to the tonic over a tonic chord.
-          if (lastP % 12 === lt && chord && chord.root === tonic) c += d === 1 ? -.8 : outer ? 3 : 1.2;
+          if (leading) c += d === 1 ? -.8 : outer ? 3 : 1.2;
           // Parallel fifths and octaves, and contrary motion against the lead.
-          if (state.at >= 0) for (let v = 0; v < voices.length; v++) {
+          if (moving && ad) for (let v = 0; v < voices.length; v++) {
+            const q0 = before[v];
+            if (!q0) continue;
             const o = voices[v], q = now[v];
-            if (!q) continue;
-            const q0 = o.sound[state.at];
-            if (q0 && q0 !== q && lastP !== p && Math.sign(p - lastP) === Math.sign(q - q0)) {
+            if (Math.sign(d) === Math.sign(q - q0)) {
               const i0 = Math.abs(lastP - q0) % 12, i1 = Math.abs(p - q) % 12;
               if ((i1 === 0 || i1 === 7) && i0 === i1) c += 14;
-              else if ((i1 === 0 || i1 === 7) && outer && o.outer && Math.abs(p - lastP) > 2) c += 2;
+              else if ((i1 === 0 || i1 === 7) && outer && o.outer && ad > 2) c += 2;
               else if (o.lead) c += .6 * contrary;
-            } else if (o.lead && q0 && q0 !== q && lastP !== p) c -= .3 * contrary;
+            } else if (o.lead) c -= .3 * contrary;
           }
         }
         c += r() * .3;
@@ -295,14 +304,18 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
       for (let i = 1; i < candidates.length; i++) if (base[i] < base[best]) best = i;
       next.push({cost: state.cost + base[best] + 20, pitch: candidates[best], parent: state, nct: !cts[best], at});
     }
-    next.sort((a, b) => a.cost - b.cost);
-    beam = [];
-    const seen = new Set();
+    // The best few, one per (pitch, previous pitch): the cheapest of each pair, then the cheapest pairs.
+    const bestOf = new Map();
     for (const s of next) {
-      const id = s.pitch * 200 + (s.parent.pitch ?? 0);
-      if (seen.has(id)) continue;
-      seen.add(id); beam.push(s);
-      if (beam.length >= width) break;
+      const id = s.pitch * 200 + (s.parent.pitch ?? 0), o = bestOf.get(id);
+      if (!o || s.cost < o.cost) bestOf.set(id, s);
+    }
+    beam = [];
+    for (const s of bestOf.values()) {
+      if (beam.length === width && s.cost >= beam[width - 1].cost) continue;
+      let j = beam.length < width ? beam.length : width - 1;
+      while (j > 0 && beam[j - 1].cost > s.cost) { if (j < width) beam[j] = beam[j - 1]; j--; }
+      beam[j] = s;
     }
   }
   const pitches = [];

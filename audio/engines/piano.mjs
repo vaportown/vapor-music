@@ -35,6 +35,24 @@ export function render(patch, note, rate) {
       y2 = y1; y1 = y;
     }
   };
+  // Both stages of one string's partial (the quick ring and the long aftersound) in a single pass over the buffers.
+  const add2 = (f, g1, d1, g2, d2, lean) => {
+    const w = tau * f / rate, c = Math.cos(w), sn = Math.sin(w), gl = 1 - lean, gr = 1 + lean;
+    const r1 = Math.exp(-1 / (d1 * rate)), r2 = Math.exp(-1 / (d2 * rate));
+    const a1 = 2 * r1 * c, b1 = r1 * r1, a2 = 2 * r2 * c, b2 = r2 * r2;
+    let p1 = g1 * sn, q1 = 0, p2 = g2 * sn, q2 = 0;
+    const e1 = Math.min(count, Math.ceil(d1 * 6.5 * rate)), e2 = Math.min(count, Math.ceil(d2 * 6.5 * rate));
+    const both = Math.min(e1, e2);
+    let i = 0;
+    for (; i < both; i++) {
+      const v = p1 + p2;
+      out[i] += v * gl; right[i] += v * gr;
+      const y1 = a1 * p1 - b1 * q1; q1 = p1; p1 = y1;
+      const y2 = a2 * p2 - b2 * q2; q2 = p2; p2 = y2;
+    }
+    if (e2 > e1) for (; i < e2; i++) { out[i] += p2 * gl; right[i] += p2 * gr; const y = a2 * p2 - b2 * q2; q2 = p2; p2 = y; }
+    else for (; i < e1; i++) { out[i] += p1 * gl; right[i] += p1 * gr; const y = a1 * p1 - b1 * q1; q1 = p1; p1 = y; }
+  };
   let norm = 0;
   for (let k = 1; k <= partials; k++) {
     const f = k * hz * Math.sqrt(1 + stiffness * k * k);
@@ -48,8 +66,7 @@ export function render(patch, note, rate) {
     for (let s = 0; s < strings; s++) {
       const mistune = s ? 2 ** (p.detune * (1 + .13 * k) / 1200) : 1, share = strings === 2 ? (s ? .42 : .58) : 1;
       const lean = strings === 2 ? (s ? .35 : -.35) : 0;
-      add(f * mistune, gain * share * .72, decay * .32, lean);
-      add(f * mistune, gain * share * .28, decay * 1.7, lean);
+      add2(f * mistune, gain * share * .72, decay * .32, gain * share * .28, decay * 1.7, lean);
     }
   }
   const level = 1 / Math.max(.5, norm) * (1 - p.velAmp + p.velAmp * vel ** 1.3);

@@ -349,7 +349,9 @@ export function perform(track, options) {
         for (const event of list) {
           const written = seconds(Math.min(at, event.end)) - event.t;
           event.d = Math.max(.03, written * (event.short ? .45 : event.legato || event.ring ? 1 : gate));
-          const {end, span, note, short, legato, ...sounding} = event;
+          // What sounds, without the writing state (built by hand: a rest pattern is slow here, on every note).
+          const sounding = {t: event.t, d: event.d, beat: event.beat, pitch: event.pitch, vel: event.vel, ring: event.ring};
+          if (event.glideFrom !== undefined) sounding.glideFrom = event.glideFrom;
           push(sounding, r, part.entry.role === 'bass' ? .4 : 1);
         }
       };
@@ -412,7 +414,15 @@ export function perform(track, options) {
     warn('The piece is cut at ' + limits.notes + ' notes');
   }
   transitions(track, sections, parts, events, warn);
-  events.sort((a, b) => a.t - b.t || a.part - b.part || a.pitch - b.pitch);
+  // In time, then part, then pitch. The keys are read once into typed arrays: comparing events directly is slow,
+  // because notes and drum hits are objects of different shapes. The sort is stable, so the order is the same.
+  {
+    const n = events.length, T = new Float64Array(n), P = new Float64Array(n), Q = new Float64Array(n), order = new Array(n);
+    for (let i = 0; i < n; i++) { const e = events[i]; T[i] = e.t; P[i] = e.part; Q[i] = e.pitch; order[i] = i; }
+    order.sort((a, b) => T[a] - T[b] || P[a] - P[b] || Q[a] - Q[b]);
+    const sorted = order.map(i => events[i]);
+    for (let i = 0; i < n; i++) events[i] = sorted[i];
+  }
   const end = sections.at(-1)?.end ?? 0;
   return {
     track, warnings, seconds: end, beats: sections.reduce((n, sec) => n + sec.bars * sec.bq, 0),
