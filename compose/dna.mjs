@@ -5,7 +5,9 @@ import {table} from '../track/table.mjs';
 // kind of tune it carries, and the shape of a piece in it. The composer reads
 // these alongside the style's seats; a blend reads them from several styles.
 //
-//   form      edm | beat | song | jazz | ambient | classical | process
+//   form      edm | beat | song | jazz | ambient | classical | process | period (a concert form from `forms`)
+//   forms     for a period style: the forms of compose/classical.mjs it writes in
+//   period    for a period style: how much the bass moves (0–1)
 //   harmony   {kind: loop | functional | jazz | modal | mediant, ext: 0–3 colour}
 //   drums     {idioms, ghost, open, push, rolls, fill, layers, loose}
 //   bass      kinds of bass line to choose from (compose/parts.mjs)
@@ -65,6 +67,24 @@ export const dna = table({
   chamber: {form: 'classical', harmony: {kind: 'functional', ext: 1}, drums: null,
     bass: ['roots', 'walk', 'two'], comp: ['pulse', 'sustain'], arp: ['alberti', 'broken', 'up'], pad: 'hold', lead: {kind: 'line', colourful: .3, glide: 0, form: 'period'},
     roles: {high: 'lead', mid: 'counter', low: 'bass', cont: 'arp', bed: 'pad'}},
+  baroque: {form: 'period', forms: ['fugue', 'invention', 'binary', 'passacaglia', 'chorale-prelude'], period: {bass: .45}, harmony: {kind: 'baroque', ext: 0}, drums: null,
+    bass: ['walk'], comp: ['pulse', 'sustain'], arp: ['broken', 'alberti'], pad: 'hold', lead: {kind: 'line', colourful: 0, glide: 0, form: 'sentence'},
+    roles: {lead: 'lead', second: 'voice2', alto: 'voice3', bass: 'bass', cont: 'comp'}},
+  classical: {form: 'period', forms: ['sonata', 'minuet-trio', 'rondo', 'variations'], period: {bass: .2}, harmony: {kind: 'galant', ext: 0}, drums: null,
+    bass: ['roots'], comp: ['sustain', 'pulse'], arp: ['alberti', 'alberti', 'broken'], pad: 'hold', lead: {kind: 'hook', colourful: 0, glide: 0, form: 'period'},
+    roles: {lead: 'lead', alberti: 'arp', bass: 'bass', second: 'counter', bed: 'pad'}},
+  romantic: {form: 'period', forms: ['ternary', 'ternary', 'variations'], period: {bass: .15}, harmony: {kind: 'romantic', ext: 1}, drums: null,
+    bass: ['roots'], comp: ['sustain'], arp: ['wide', 'pinky', 'climb'], pad: 'hold', lead: {kind: 'long', colourful: .3, glide: 0, form: 'period'},
+    roles: {lead: 'lead', waves: 'arp', bass: 'bass', second: 'counter', bed: 'pad'}},
+  impressionist: {form: 'period', forms: ['arch', 'ternary'], period: {bass: .05}, harmony: {kind: 'impressionist', ext: 3}, drums: null,
+    bass: ['pedal'], comp: ['sustain'], arp: ['ripple', 'wide', 'up', 'five'], pad: 'swell', lead: {kind: 'long', colourful: .9, glide: 0, form: 'free'},
+    roles: {lead: 'lead', harp: 'arp', mist: 'pad', second: 'counter', bass: 'bass'}},
+  renaissance: {form: 'period', forms: ['motet', 'motet', 'hymn'], period: {bass: .25}, harmony: {kind: 'renaissance', ext: 0}, drums: null,
+    bass: ['roots'], comp: ['sustain'], arp: ['broken'], pad: 'hold', lead: {kind: 'long', colourful: 0, glide: 0, form: 'period'},
+    roles: {sop: 'lead', alto: 'voice2', tenor: 'voice3', bassus: 'bass', lute: 'pad'}},
+  process: {form: 'period', forms: ['minimalism'], period: {bass: 0}, harmony: {kind: 'process', ext: 0}, drums: null,
+    bass: ['pedal'], comp: ['pulse'], arp: ['broken', 'three', 'five', 'pinky'], pad: 'hold', lead: {kind: 'long', colourful: .3, glide: 0, form: 'free'},
+    roles: {one: 'arp', two: 'arp2', low: 'bass', organ: 'pad', line: 'lead', third: 'counter'}},
   cinematic: {form: 'classical', harmony: {kind: 'mediant', ext: 1}, drums: {idioms: ['taiko', 'heartbeat'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'perc', layers: [], loose: .8},
     bass: ['pedal', 'roots'], comp: ['sustain', 'pulse'], arp: ['broken', 'alberti', 'pedal'], pad: 'swell', lead: {kind: 'long', colourful: .5, glide: 0, form: 'sentence'},
     roles: {strings: 'pad', low: 'bass', ost: 'arp', horn: 'counter', tune: 'lead', choir: 'pad2', drums: 'drums'}},

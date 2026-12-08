@@ -1,5 +1,6 @@
 import {readNumeral} from './harmony.mjs';
 import {barText, joinBars, euclid} from './write.mjs';
+import {meterBass, meterComp, meterPad} from './meter.mjs';
 
 // Writing the band under the tune: bass lines that lock to the kick and walk
 // into each new chord, comping rhythms that push across the bar line, and
@@ -16,7 +17,8 @@ const sameRoot = (a, b) => { const x = readNumeral(a), y = readNumeral(b); retur
  *   chords  one string per bar
  *   kicks   the groove's kick steps (0–15), to lock to
  */
-export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 16, variation = 0}) {
+export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 16, variation = 0, meter = null}) {
+  if (meter && !meter.common) return meterBass({kind, chords, meter, r, energy});
   const bars = chords.length;
   const out = [];
   const busy = energy > .75;
@@ -144,7 +146,8 @@ const comps = {
  * Comping: chords played in a rhythm, the same idea each bar with small turns,
  * and an anticipation of the next chord at the end of a phrase.
  */
-export function writeComp({kind, chords, r, energy = .7, variation = 0}) {
+export function writeComp({kind, chords, r, energy = .7, variation = 0, meter = null}) {
+  if (meter && !meter.common) return meterComp({kind, chords, meter, r});
   const pool = comps[kind] ?? comps.stabs;
   const main = pool[(Math.floor(r() * pool.length) + variation) % pool.length], other = pool[(pool.indexOf(main) + 1) % pool.length];
   const out = [];
@@ -182,32 +185,37 @@ const cells = {
  *   kind   a cell name, or 'phase' to pick a cell that drifts against the bar
  *   rate   16 (sixteenths) or 8 (eighths)
  */
-export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false}) {
-  const name = kind === 'phase' ? r.pick(['three', 'five', 'seven', 'ripple']) : cells[kind] ? kind : r.pick(Object.keys(cells));
+export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false, meter = null}) {
+  const grid = meter?.grid ?? 16;
+  // In a compound meter the figure falls in threes, the way a barcarolle or a gigue moves.
+  const name = meter?.compound && !['three', 'pedal'].includes(kind) ? (kind === 'alberti' ? 'pedal' : 'three')
+    : kind === 'phase' ? r.pick(['three', 'five', 'seven', 'ripple']) : cells[kind] ? kind : r.pick(Object.keys(cells));
   const cell = cells[name];
+  const per = rate === 16 && !meter?.compound ? grid : grid / 2, size = grid / per;
   // A rhythm mask: mostly every step, with rests placed by a Euclidean pattern for character.
   const density = Math.max(.45, Math.min(1, .55 + energy * .5));
-  const hits = density > .92 ? Array(rate).fill(true) : euclid(Math.round(rate * density), rate, Math.floor(r() * 4) + variation);
+  const hits = density > .92 || meter && !meter.common ? Array(per).fill(true) : euclid(Math.round(per * density), per, Math.floor(r() * 4) + variation);
   const out = [];
   let index = 0;
   for (let bar = 0; bar < chords.length; bar++) {
     const notes = [];
-    for (let step = 0; step < rate; step++) {
+    for (let step = 0; step < per; step++) {
       if (!hits[step]) continue;
       let tok = cell[index % cell.length];
       index++;
       if (octaveLift && step % 8 === 6) tok = tok.startsWith('u') ? tok : 'u' + tok;
-      notes.push({at: step * (16 / rate), len: 16 / rate, tok});
+      notes.push({at: step * size, len: size, tok});
     }
     // Each new chord starts the cell again only for even cells, so odd cells keep drifting.
-    if (cell.length % 2 === 0) index = 0;
-    out.push(barText(notes, 16));
+    if (cell.length % 2 === 0 || meter?.compound) index = 0;
+    out.push(barText(notes, grid));
   }
   return 'V' + joinBars(out);
 }
 
 /** A sustained part: the chord held for each bar, or swelling in halves. */
-export function writePad({kind = 'hold', chords}) {
+export function writePad({kind = 'hold', chords, meter = null}) {
+  if (meter && !meter.common) return meterPad({chords, meter, kind});
   // A held chord is struck again wherever the harmony changes inside the bar.
   const struck = bar => { const n = bar.split('.').length, len = 16 / n; return Array.from({length: n}, () => 'x' + '-'.repeat(len - 1)).join(''); };
   if (kind === 'halves') return joinBars(chords.map(bar => bar.includes('.') ? struck(bar) : 'x-------x-------'));

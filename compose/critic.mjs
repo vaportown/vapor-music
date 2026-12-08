@@ -22,16 +22,23 @@ export function critique(performance, {melodies = null} = {}) {
   const parsed = new Map();
   const chordOf = (c, key) => { if (!parsed.has(c)) { try { parsed.set(c, parseChord(c.symbol, key)); } catch { parsed.set(c, null); } } return parsed.get(c); };
   const beatOf = e => e.beat ?? 0;
-  const strong = e => Math.abs(beatOf(e) - Math.round(beatOf(e))) < 1e-3 && Math.round(beatOf(e)) % 2 === 0;
+  // Strong beats by the meter: one and three in four, the downbeat in three and two, each dotted quarter in compound time.
+  const [beats, unit] = performance.track?.meter ?? [4, 4];
+  const compound = unit === 8 && beats % 3 === 0, bar = beats * 4 / unit;
+  const strongEvery = compound ? 1.5 : bar === 4 ? 2 : bar;
+  const strongAt = (beat, sec) => { const x = (beat - (sec?.startBeat ?? 0)) / strongEvery; return Math.abs(x - Math.round(x)) < 1e-3; };
+  const strong = e => strongAt(beatOf(e), sections[e.section]);
 
   // Clashes: on each strong beat, sustained notes from different parts a semitone apart (mod octave), excluding colour tones of the chord.
   let clashes = 0, checks = 0;
   const byBeat = new Map();
   for (const e of pitched) {
-    const start = beatOf(e), beats = e.d * (sections[e.section]?.tempo ?? 120) / 60;
-    for (let b = Math.ceil(start - 1e-6); b < start + beats - .25; b += 2) {
-      if (!byBeat.has(b)) byBeat.set(b, []);
-      byBeat.get(b).push(e);
+    const sec = sections[e.section], origin = sec?.startBeat ?? 0;
+    const start = beatOf(e), held = e.d * (sec?.tempo ?? 120) / 60;
+    for (let b = origin + Math.ceil((start - origin) / strongEvery - 1e-6) * strongEvery; b < start + held - .25; b += strongEvery) {
+      const at = Math.round(b * 1000) / 1000;
+      if (!byBeat.has(at)) byBeat.set(at, []);
+      byBeat.get(at).push(e);
     }
   }
   for (const [, list] of byBeat) {

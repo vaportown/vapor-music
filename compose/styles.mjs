@@ -202,6 +202,85 @@ export const styles = table({
     chords: ['I,vi,IV,V7', 'I,V_3,vi,iii_5,IV,I_3,ii7,V7', 'i,iv,V7,i', 'i,bVII,bVI,V7', 'I,IV,viidim,iii,vi,ii,V7,I'],
     bridge: ['vi,ii7,V7,I', 'IV,V,iii,vi', 'iv,bVII7,bIII,V7']
   },
+  baroque: {
+    name: 'Baroque', about: 'Bach and Handel: a fugue, an invention or a dance, voices that imitate each other over a walking continuo bass.',
+    tempo: [66, 108], modes: ['min', 'maj'], tonics: ['D', 'G', 'C', 'A', 'F', 'E', 'Bb'], space: 'hall', human: 14, master: 'glue20',
+    seats: [
+      seat('lead', ['violin', 'flute', 'oboe', 'violin.vol-1'], {write: 'line', in: 'gibkp'}),
+      seat('second', ['violin.vol-2', 'oboe.vol-1', 'flute.vol-1'], {write: 'line', in: 'gbkp', chance: .85}),
+      seat('alto', ['viola', 'bassoon.oct1.vol-2', 'horn.vol-3'], {write: 'line', in: 'gbkp', chance: .55}),
+      seat('bass', ['cello', 'bassoon', 'cello.vol1'], {clip: ['~walk'], in: 'gibkp'}),
+      seat('cont', ['harpsi.vol-4', 'organ.vol-6', 'church.vol-7'], {clip: ['~pulse'], in: 'gbkp', chance: .7})
+    ],
+    chords: ['I,IV,V,I', 'i,iv,V,i', 'I,vi,ii,V', 'i,bVI,iv,V'],
+    bridge: ['vi,ii,V,I', 'bIII,bVII,iv,V']
+  },
+  classical: {
+    name: 'Classical', about: 'Haydn and Mozart: a singing tune in balanced phrases over an Alberti bass, a sonata, a minuet and trio, a rondo.',
+    tempo: [72, 132], modes: ['maj', 'maj', 'min'], tonics: ['C', 'G', 'D', 'F', 'Bb', 'Eb', 'A'], space: 'hall', human: 16, master: 'glue20',
+    seats: [
+      seat('lead', ['violin', 'flute', 'piano.vol1', 'oboe'], {write: 'hook', in: 'gibkp'}),
+      seat('alberti', ['piano.oct-1.vol-4', 'harpsi.oct-1.vol-4', 'piano.oct-1.vol-3'], {clip: ['~alberti'], in: 'gibkp'}),
+      seat('bass', ['cello.vol-2', 'contrabass.vol-3', 'bassoon.vol-3'], {clip: ['~roots'], in: 'gbkp', chance: .8}),
+      seat('second', ['viola', 'clarinet', 'horn.vol-2'], {write: 'long', in: 'bp', chance: .7}),
+      seat('bed', ['strings.vol-6', 'horn.vol-6'], {clip: ['x'], in: 'p', chance: .45})
+    ],
+    chords: ['I,IV,V,I', 'I,V7,V7,I', 'i,iv,V,i'],
+    bridge: ['V,V7,I,V', 'II7,V,II7,V']
+  },
+  romantic: {
+    name: 'Romantic', about: 'Chopin and Schumann: a singing melody over wide arpeggios, chromatic harmony, a nocturne or a song without words.',
+    tempo: [52, 96], modes: ['min', 'maj', 'min'], tonics: ['Db', 'Eb', 'Ab', 'C', 'F', 'B', 'E'], space: 'hall.decay60', human: 26, master: 'glue20.tape15',
+    seats: [
+      seat('lead', ['piano.vol2', 'cello.oct1', 'violin', 'clarinet', 'horn'], {write: 'long', in: 'gibkp'}),
+      seat('waves', ['piano.vol-3', 'piano.oct-1.vol-3', 'harp.vol-2'], {clip: ['~wide'], in: 'gibkp'}),
+      seat('bass', ['piano.oct-1.vol-2', 'contrabass.vol-3', 'cello.vol-2'], {clip: ['~roots'], in: 'gbkp', chance: .7}),
+      seat('second', ['viola.vol-1', 'horn.vol-2', 'cello.vol-1', 'clarinet.vol-1'], {write: 'long', in: 'bp', chance: .5}),
+      seat('bed', ['strings.vol-5', 'stringpad.vol-6'], {clip: ['x'], in: 'bp', chance: .45})
+    ],
+    chords: ['I,vi,IV,V7', 'i,bVI,iv,V7'],
+    bridge: ['bVI,IV,iv,V7', 'bVI,bII,V7,i']
+  },
+  impressionist: {
+    name: 'Impressionist', about: 'Debussy and Ravel: parallel ninth chords, whole steps and modes, harp and flute in a soft haze.',
+    tempo: [50, 84], modes: ['lyd', 'maj', 'dor', 'mix'], tonics: ['Db', 'E', 'Gb', 'A', 'F', 'B'], space: 'cathedral', human: 24, echo: '4d.fb30',
+    seats: [
+      seat('lead', ['flute', 'oboe', 'clarinet', 'violin.vol-1'], {write: 'long', in: 'gibkp'}),
+      seat('harp', ['harp', 'piano.vol-2', 'celesta.vol-3'], {clip: ['~ripple', '~wide', '~up'], in: 'gibkp'}),
+      seat('mist', ['strings.vol-6', 'oohs.vol-6', 'stringpad.vol-6'], {clip: ['x'], in: 'gibkp'}),
+      seat('second', ['celesta.vol-4', 'clarinet.vol-2', 'horn.vol-4', 'vibes.vol-4'], {write: 'sparse', in: 'bp', chance: .55}),
+      seat('bass', ['contrabass.vol-4', 'cello.vol-3'], {clip: ['~pedal'], in: 'gbkp', chance: .55})
+    ],
+    chords: ['Imaj9,IImaj7,Imaj9,IImaj7', 'Imaj7,iii7,IVmaj7,iii7'],
+    bridge: ['bVImaj7,bVIImaj9,IVmaj7,Vsus']
+  },
+  renaissance: {
+    name: 'Renaissance', about: 'Palestrina and Byrd: four voices in modal polyphony, points of imitation, suspensions at the cadence.',
+    tempo: [56, 84], modes: ['dor', 'min', 'maj', 'mix'], tonics: ['D', 'G', 'F', 'A', 'C', 'E'], space: 'cathedral', human: 18,
+    seats: [
+      seat('sop', ['choir', 'flute', 'choir.vol1'], {write: 'long', in: 'gibkp'}),
+      seat('alto', ['choir.vol-1', 'viola', 'oboe.vol-2'], {write: 'long', in: 'gibkp'}),
+      seat('tenor', ['choir.vol-1', 'viola.vol-1', 'trombone.vol-2'], {write: 'long', in: 'gibkp', chance: .9}),
+      seat('bassus', ['choir', 'cello', 'trombone', 'bassoon'], {clip: ['~roots'], in: 'gibkp'}),
+      seat('lute', ['harp.vol-4', 'nylon.vol-4', 'organ.vol-8'], {clip: ['x'], in: 'bp', chance: .25})
+    ],
+    chords: ['i,bVII,i,V', 'I,IV,I,V'],
+    bridge: ['bIII,bVII,iv,V']
+  },
+  process: {
+    name: 'Process', about: 'Reich, Glass and Pärt: interlocking ostinatos on mallets and piano, slow harmony, a long line floating above.',
+    tempo: [96, 144], modes: ['maj', 'min', 'dor', 'lyd'], tonics: ['A', 'E', 'D', 'C', 'F', 'B'], space: 'hall', human: 6,
+    seats: [
+      seat('one', ['marimba', 'piano.vol-1', 'vibes'], {clip: ['~broken'], in: 'gibkp'}),
+      seat('two', ['marimba.oct1.vol-2', 'piano.oct1.vol-3', 'celesta.vol-3', 'vibes.vol-2'], {clip: ['~three'], in: 'gbkp'}),
+      seat('low', ['cello.vol-2', 'contrabass.vol-3', 'clarinet.oct-1.vol-2'], {clip: ['~pedal'], in: 'gbkp'}),
+      seat('organ', ['organ.vol-6', 'strings.vol-6', 'oohs.vol-5'], {clip: ['x'], in: 'bkp', chance: .7}),
+      seat('line', ['clarinet', 'flute', 'violin', 'voice.vol-2'], {write: 'long', in: 'bp', chance: .7}),
+      seat('third', ['clarinet.vol-2', 'viola.vol-2', 'horn.vol-3'], {write: 'long', in: 'bp', chance: .5})
+    ],
+    chords: ['I,I,vi,vi', 'i,i,bVI,bVI'],
+    bridge: ['IV,IV,V,V']
+  },
   minimal: {
     name: 'Minimal', about: 'Mallets and pianos repeating short cells that slip against each other.',
     tempo: [104, 132], modes: ['maj', 'lyd', 'dor', 'mix'], tonics: ['D', 'E', 'A', 'B', 'G', 'F'], space: 'studio', echo: '8.fb20', human: 8,
