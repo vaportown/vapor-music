@@ -380,7 +380,7 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
         voice.at = Math.max(0, position - voice.start);
         voice.fade = 1; voice.choke = 0;
         if (voice.lane && lanes[voice.lane].choke && voice.lane !== 'o')
-          for (const other of part.active) if (other.lane === 'o') other.choke = Math.exp(-1 / (.02 * rate));
+          for (const other of part.active) if (other.lane === 'o' && !other.choke) { other.choke = Math.exp(-1 / (.02 * rate)); other.chokeAt = voice.start; }
         part.active.push(voice);
       }
       if (!part.active.length && part.meter < 1e-5) { part.meter = 0; continue; }
@@ -403,7 +403,10 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
           const src = pcm.L, srcR = pcm.R ?? pcm.L, end = Math.max(from, Math.min(n, from + src.length - voice.at));
           let at = voice.at;
           if (voice.choke) {
-            for (let i = from; i < end; i++, at++) { voice.fade *= voice.choke; L[i] += src[at] * gl * voice.fade; R[i] += srcR[at] * gr * voice.fade; }
+            // The open hat closes from the sample the closing hit lands on, wherever the block boundary falls.
+            const closes = Math.max(from, Math.min(end, voice.chokeAt - position));
+            for (let i = from; i < closes; i++, at++) { L[i] += src[at] * gl; R[i] += srcR[at] * gr; }
+            for (let i = closes; i < end; i++, at++) { voice.fade *= voice.choke; L[i] += src[at] * gl * voice.fade; R[i] += srcR[at] * gr * voice.fade; }
             if (voice.fade < 1e-4) done = true;
           } else for (let i = from; i < end; i++, at++) { L[i] += src[at] * gl; R[i] += srcR[at] * gr; }
           voice.at = at;
