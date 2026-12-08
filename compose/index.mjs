@@ -5,6 +5,7 @@ export {writeLine} from './melody.mjs';
 export {compose, composeFromPlan, plan} from './compose.mjs';
 export {planSchema, continueSchema} from './plan-schema.mjs';
 export {normalizePlan, planOptions} from './plan.mjs';
+export {planGrammar, continueGrammar} from './plan-grammar.mjs';
 export {interpret, mergeIntent, intentSchema, intentInstructions, lexicon, instrumentWords, axes} from './prompt.mjs';
 export {critique} from './critic.mjs';
 export {dna} from './dna.mjs';

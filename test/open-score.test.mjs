@@ -383,3 +383,13 @@ test('a held chord slot keeps the melody fitted to the chord before it', async (
   assert.equal(grid[1][1].chord, grid[1][0].chord);
   assert.equal(grid[1][3].chord, grid[1][2].chord);
 });
+
+test('the plan grammar names every rule it uses and starts at a plan', async () => {
+  const {planGrammar, continueGrammar} = await import('../compose/plan-grammar.mjs');
+  for (const text of [planGrammar(), continueGrammar()]) {
+    const defined = new Set([...text.matchAll(/^(\w+) ::=/gm)].map(m => m[1]));
+    const used = new Set([...text.replace(/"(?:[^"\\]|\\.)*"/g, '').replace(/\[[^\]]*\]/g, '').matchAll(/\b([a-z][A-Za-z]*)\b/g)].map(m => m[1]));
+    for (const name of used) assert.ok(defined.has(name), `undefined rule ${name}`);
+    assert.match(text, /^root ::= (plan|continuation)$/m);
+  }
+});
