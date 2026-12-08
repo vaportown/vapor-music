@@ -245,7 +245,12 @@ function voicingClasses(chord, style, count) {
     case 'power': order = [0, fifth ?? 7]; break;
     case 'triad': order = [third, 0, fifth].filter(n => n !== undefined); break;
     case 'shell': order = [third, seventh ?? fifth, 0, ...colours].filter(n => n !== undefined); break;
-    case 'rootless': order = [third, seventh ?? 0, ...colours, fifth, 0].filter(n => n !== undefined); break;
+    case 'rootless': {
+      // The root is left to the bass; it returns only when the chord has too few other notes to stand.
+      order = [third, seventh, ...colours, fifth].filter(n => n !== undefined);
+      if (order.length < Math.max(3, count)) order.push(0);
+      break;
+    }
     case 'quartal': {
       // Stack fourths from the chord scale starting on the third or the root.
       const scale = chord.scale, start = t[3] !== undefined ? 2 : 0;
@@ -269,7 +274,7 @@ function voicingClasses(chord, style, count) {
  * Voice a chord near a previous hand. Each new hand takes the placement that
  * moves the least, keeps the top line smooth and stays out of the mud.
  */
-export function voiceChord(chord, {style = 'close', count = 4, center = 60, previous = null, low = 36, high = 96} = {}) {
+export function voiceChord(chord, {style = 'close', count = 4, center = 60, previous = null, low = 36, high = 96, avoid = null} = {}) {
   const classes = voicingClasses(chord, style, style === 'power' ? 2 : count);
   if (style === 'power') {
     const root = nearest(chord.root, center - 7);
@@ -295,7 +300,7 @@ export function voiceChord(chord, {style = 'close', count = 4, center = 60, prev
       if (mod(base, 12) !== classes[rotation]) continue;
       const hand = stack(classes, rotation, base, style);
       if (hand[0] < low || hand.at(-1) > high) continue;
-      const cost = voicingCost(hand, previous, center, span);
+      const cost = voicingCost(hand, previous, center, span) + (avoid ? clashCost(hand, avoid) : 0);
       if (cost < bestCost) { bestCost = cost; best = hand; }
     }
   }
@@ -327,6 +332,18 @@ function stack(classes, rotation, base, style) {
   }
   return hand;
 }
+// Another part already holds these pitches in the same chord: a minor second or minor ninth against
+// one of them grinds, so a voicing that avoids it is preferred. Doubling a pitch costs nothing.
+function clashCost(hand, avoid) {
+  let cost = 0;
+  for (const pitch of hand) for (const other of avoid) {
+    // Pitches both hands share are doublings, not clashes.
+    if (avoid.includes(pitch) || hand.includes(other)) continue;
+    const gap = Math.abs(pitch - other);
+    if (gap % 12 === 1 && gap < 26) cost += gap === 1 ? 12 : 9;
+  }
+  return cost;
+}
 function voicingCost(hand, previous, center, span) {
   let cost = 0;
   const middle = (hand[0] + hand.at(-1)) / 2;
@@ -336,9 +353,10 @@ function voicingCost(hand, previous, center, span) {
   for (let i = 1; i < hand.length; i++) {
     const gap = hand[i] - hand[i - 1];
     if (hand[i - 1] < 52 && gap < 5) cost += (5 - gap) * (52 - hand[i - 1]) * .22;
-    if (gap === 1) cost += 2.5;
+    if (gap === 1) cost += 6;
   }
-  for (let i = 0; i < hand.length - 1; i++) if (hand.at(-1) - hand[i] === 13) cost += 4;
+  // A minor ninth anywhere in the hand grinds; against the top voice most of all.
+  for (let i = 0; i < hand.length - 1; i++) for (let j = i + 1; j < hand.length; j++) if (hand[j] - hand[i] === 13) cost += j === hand.length - 1 ? 5 : 3;
   if (previous?.length) {
     const size = Math.min(hand.length, previous.length);
     for (let i = 0; i < size; i++) {

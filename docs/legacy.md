@@ -3,8 +3,8 @@
 Vapor Music editions 1 through 18 compose instrumental scores and synthesize their performances using signed binary URLs (`vapor-music/score` and `vapor-music/sound`). Both ESM entry points work independently in Node.js 20+ and modern browsers with zero runtime dependencies. For the URL-encoded ASCII score language (`v19`), see the [README](../README.md). [Listen to the player](https://vapor.town/music)
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.3.0/vapor-music-2.3.0.tgz
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.3.0/vapor-music-2.3.0.tgz midi --seed 14 --bars 16 --out ballad.mid
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.4.0/vapor-music-2.4.0.tgz
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.4.0/vapor-music-2.4.0.tgz midi --seed 14 --bars 16 --out ballad.mid
 ```
 
 The CLI writes a 16-bar Standard MIDI File by default. To hear the included browser example, serve the package from an HTTP server and open `/examples/`.

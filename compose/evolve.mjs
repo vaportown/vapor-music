@@ -1,6 +1,7 @@
 import {parseTrack, formatTrack} from '../track/parse.mjs';
+import {perform, limits} from '../track/perform.mjs';
 import {parseKey, parseChord, pitchClassName, mod} from '../track/theory.mjs';
-import {readChords} from '../track/clips.mjs';
+import {readChords, splitBars} from '../track/clips.mjs';
 import {instrument, lane as laneId} from '../track/catalog.mjs';
 import {sceneFields, sceneChanges} from '../track/changes.mjs';
 import {writeScenes, randomSource} from './generate.mjs';
@@ -68,8 +69,9 @@ export function evolve(input, {seed = null, choose = null} = {}) {
     let other = null;
     for (const part of parts) {
       const clip = fields.get(part.id);
-      if (!clip || !clip.startsWith('K') || part.entry.role !== 'melody' || clip.split(',').length < 2) continue;
-      const kind = /q\d/.test(clip) ? 'chop' : clip.replace(/[^1-9]/g, '').length > chords.length * 5 ? 'line' : clip.replace(/[^1-9]/g, '').length < chords.length * 1.5 ? 'sparse' : 'hook';
+      if (!clip || !clip.startsWith('K') || part.entry.role !== 'melody' || splitBars(clip).length < 2) continue;
+      const digits = splitBars(clip.slice(1)).join(',').replace(/[^1-9]/g, '').length;
+      const kind = /q\d/.test(clip) ? 'chop' : digits > chords.length * 5 ? 'line' : digits < chords.length * 1.5 ? 'sparse' : 'hook';
       const line = writeLine({kind, key: sceneKey, chords, seed: (seed ?? track.seed) * 31 + count * 17 + variant + part.id.length * 7, against: other});
       fields.set(part.id, line.text); other = line.degrees;
     }
@@ -92,7 +94,7 @@ export function evolve(input, {seed = null, choose = null} = {}) {
     },
     Turn() {
       const fields = clean(new Map(lastFields)), key = keyOf(fields), minor = key.steps.includes(3) && !key.steps.includes(4);
-      const bars = (fields.get('chords') ?? (minor ? 'i' : 'I')).split(',');
+      const bars = splitBars(fields.get('chords') ?? (minor ? 'i' : 'I'));
       const ways = [];
       if (new Set(bars).size > 1) ways.push(() => { fields.set('chords', bars[0]); return 'the harmony settles on one chord'; });
       if (bars.length >= 4) ways.push(() => { fields.set('chords', [...bars.slice(bars.length / 2), ...bars.slice(0, bars.length / 2)].join(',')); return 'the progression starts from its middle'; });
@@ -170,6 +172,9 @@ export function evolve(input, {seed = null, choose = null} = {}) {
     for (let i = 0; i < chosen.repeat; i++) track.form.push(name);
     if (ending) track.form.push(ending);
     const text = formatTrack(track), parsed = parseTrack(text);
+    // A scene past the length limit would never be heard: say so instead of writing it.
+    const heard = perform(parsed);
+    if (heard.seconds >= limits.seconds || heard.warnings.some(w => /is cut at/.test(String(w?.message ?? w)))) throw new RangeError('This score is already as long as a score can be (' + limits.seconds / 60 + ' minutes); start a new one');
     return {text, track: parsed, scene: name, move: chosen.move, about: chosen.about, changes: sceneChanges(parsed, last, name), at: track.form.indexOf(name)};
   };
   if (!choose) return finish(Math.floor(r() * candidates.length));

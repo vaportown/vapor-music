@@ -1,0 +1,300 @@
+import {parseChord, mod} from '../track/theory.mjs';
+import {barText, clamp, joinBars} from './write.mjs';
+
+// Writing tunes from motifs. A tune is a short idea, its rhythm and its shape,
+// stated, answered, developed and brought home:
+//   period     a b a c    (question, answer, the question again, a cadence)
+//   sentence   a a′ b c   (idea, idea moved to the next chord, fragments that drive on, cadence)
+// A restatement keeps the rhythm and the intervals but starts on the note that
+// fits its own chord, which is how a tune moves through harmony and stays
+// itself. Strong beats and long notes land on chord tones, colour tones first
+// where the style likes colour. Notes that would grind against the chord on a
+// strong beat are moved. The phrase rises to one high point and falls to rest.
+// The same motif can then be developed for other sections: inverted for a
+// bridge, stretched for a breakdown, cut into fragments for a build.
+//
+// Lines are written in degrees of the key (the `K` frame): 0 is the tonic,
+// 7 an octave up in a seven-note scale, and a chromatic note carries `s` or `b`.
+
+const semis = (key, i) => 12 * Math.floor(i / key.steps.length) + key.steps[mod(i, key.steps.length)];
+const pcOf = (key, i) => mod(key.tonic + semis(key, i), 12);
+
+/** Parse the bars of a section into [{at: step, chord}] per bar on a 16-step grid. */
+export function chordGrid(bars, key) {
+  return bars.map(bar => {
+    const symbols = bar.split('.');
+    return symbols.map((symbol, i) => {
+      let chord = null;
+      try { chord = parseChord(symbol, key); } catch { /* unknown chords leave the line free */ }
+      return {at: Math.round(16 * i / symbols.length), chord};
+    });
+  });
+}
+const chordAt = (grid, bar, step) => { const list = grid[bar % grid.length]; let found = list[0]; for (const c of list) if (c.at <= step) found = c; return found?.chord; };
+
+// How much a note is worth on a strong beat over a chord: by its role in the chord.
+function worthOf(key, chord, i, colourful) {
+  if (!chord) return 1;
+  const pc = pcOf(key, i), rel = mod(pc - chord.root, 12);
+  // A chord tone with another chord tone a semitone away (the ninth against a minor third, the sharp
+  // eleventh against the fifth, the thirteenth against a flat seventh) grinds against the voicing under it.
+  const crowded = Object.values(chord.tones).some(s => Math.abs(mod(s - rel + 6, 12) - 6) === 1);
+  for (const [degree, s] of Object.entries(chord.tones)) {
+    if (mod(s, 12) !== rel) continue;
+    const d = Number(degree);
+    const worth = d === 3 || d === 7 ? 3 : d === 9 || d === 11 || d === 13 ? 1.6 + colourful * 1.6 : d === 1 ? 2.2 : d === 5 ? 1.8 : 1.5;
+    return crowded ? worth * .2 : worth;
+  }
+  // Not in the chord: a note a semitone above a chord tone grinds on a strong beat.
+  const grinds = Object.values(chord.tones).some(s => mod(rel - s, 12) === 1);
+  return grinds ? -3 : 0;
+}
+
+// A diatonic note that clashes with a chromatic chord tone is raised or lowered to match it.
+function alterFor(key, chord, i) {
+  if (!chord) return 0;
+  const pc = pcOf(key, i), inScale = p => key.steps.some(s => mod(key.tonic + s, 12) === p);
+  const tones = Object.values(chord.tones).map(s => mod(chord.root + s, 12));
+  if (tones.includes(pc)) return 0;
+  if (tones.includes(mod(pc + 1, 12)) && !inScale(mod(pc + 1, 12))) return 1;
+  if (tones.includes(mod(pc - 1, 12)) && !inScale(mod(pc - 1, 12))) return -1;
+  return 0;
+}
+
+// Rhythm vocabularies: how likely a note starts on each kind of step, and how notes are held.
+const feels = {
+  hook: {density: .42, sync: .45, legato: .7, breath: true, unitBars: 2},
+  sparse: {density: .16, sync: .3, legato: .95, breath: true, unitBars: 2},
+  line: {density: .78, sync: .2, legato: .85, breath: false, unitBars: 1},
+  long: {density: .1, sync: .15, legato: 1, breath: true, unitBars: 2},
+  chop: {density: .3, sync: .7, legato: .3, breath: true, unitBars: 1, short: true},
+  riff: {density: .55, sync: .5, legato: .55, breath: false, unitBars: 1}
+};
+// Metrical weight of each sixteenth: beats, then eighths, then sixteenths.
+const metre = step => step % 16 === 0 ? 1 : step % 8 === 0 ? .82 : step % 4 === 0 ? .7 : step % 2 === 0 ? .42 : .16;
+
+function motifRhythm(feel, r, bars, density) {
+  const out = [];
+  for (let bar = 0; bar < bars; bar++) {
+    const last = bar === bars - 1;
+    for (let step = 0; step < 16; step++) {
+      let p = metre(step) * density * 1.6;
+      if (step % 2 === 1) p += feel.sync * .18 * density * 2;
+      else if (step % 4 === 2) p += feel.sync * .3 * density * 2;
+      // Leave breath at the end of the unit.
+      if (feel.breath && last && step >= 10) p *= .25;
+      if (bar === 0 && step === 0) p = feel.sync > .5 ? .45 : .85;
+      if (r() < p) out.push({at: bar * 16 + step});
+    }
+  }
+  if (!out.length) out.push({at: 0});
+  if (out.length > 1 && feel.breath && out.length > bars * 7) out.length = bars * 7;
+  // Lengths: held to the next onset, shortened by the articulation.
+  for (let i = 0; i < out.length; i++) {
+    const gap = (out[i + 1]?.at ?? bars * 16) - out[i].at;
+    out[i].len = Math.max(1, Math.round(gap * (feel.legato + (r() - .5) * .2)));
+    if (feel.breath && i === out.length - 1) out[i].len = Math.min(gap, Math.max(2, Math.round(gap * .6)));
+  }
+  return out;
+}
+
+function motifShape(r, count, leapiness) {
+  const intervals = [];
+  let direction = r() < .55 ? 1 : -1, leapt = 0;
+  for (let i = 1; i < count; i++) {
+    let step;
+    if (leapt) { step = -Math.sign(leapt) * (r() < .7 ? 1 : 2); leapt = 0; }
+    else if (r() < leapiness) { step = direction * (2 + Math.floor(r() * 3)); leapt = step; }
+    else step = r() < .12 ? 0 : direction * (r() < .7 ? 1 : 2);
+    if (r() < .22) direction = -direction;
+    intervals.push(step);
+  }
+  return intervals;
+}
+
+/** A motif to build tunes from. */
+export function makeMotif({kind = 'hook', r, density = 1, leapiness = .25, bars: unitBars} = {}) {
+  const feel = feels[kind] ?? feels.hook;
+  const bars = unitBars ?? feel.unitBars;
+  const rhythm = motifRhythm(feel, r, bars, feel.density * density);
+  return {kind, bars, rhythm, shape: motifShape(r, rhythm.length, leapiness), feel};
+}
+
+/**
+ * Write a melody over a section.
+ *   motif      from makeMotif; the same motif across sections keeps the piece about one idea
+ *   key        a parsed key
+ *   chords     bar strings of the section
+ *   form       period | sentence | free
+ *   develop    state | invert | stretch | fragment | climax | answer
+ *   low, high  range in key degrees from the tonic (0 = tonic)
+ *   colourful  0–1, how much strong beats prefer ninths and elevenths over plain chord tones
+ *   against    another line's notes [{bar, at, len, i}] to answer (fill its gaps) instead of doubling it
+ * Returns {text, notes}.
+ */
+export function writeMelody({motif, key, chords, r, form = 'period', develop = 'state', low = -2, high = 9, colourful = .4, against = null, center = null, glide = 0, accent = .15}) {
+  const grid = chordGrid(chords, key);
+  const bars = chords.length;
+  const L = key.steps.length;
+  const unit = motif.bars;
+  const units = Math.max(1, Math.round(bars / unit));
+  const home = center ?? Math.round((low + high) / 2);
+  // The plan of units: which statement each unit is.
+  const plan = [];
+  for (let u = 0; u < units; u++) {
+    const place = u % 4, last = u === units - 1;
+    if (last && units > 1) plan.push('cadence');
+    else if (form === 'sentence') plan.push(['state', 'sequence', 'fragment', 'cadence'][place]);
+    else if (form === 'free') plan.push(u % 2 ? 'vary' : 'state');
+    else plan.push(['state', 'answer', 'state', 'cadence'][place]);
+  }
+  // Occupied steps of the line being answered, by absolute step.
+  const busy = new Set();
+  if (against) for (const n of against) for (let s = 0; s < n.len + 2; s++) busy.add(n.bar * 16 + n.at + s - 1);
+
+  let rhythm = motif.rhythm, shape = motif.shape;
+  if (develop === 'invert') shape = shape.map(s => -s);
+  if (develop === 'stretch') rhythm = rhythm.filter(n => n.at < unit * 8).map(n => ({at: n.at * 2, len: n.len * 2}));
+  if (develop === 'fragment') {
+    const cut = Math.max(2, Math.ceil(rhythm.length / 2));
+    const piece = rhythm.slice(0, cut), span = Math.max(4, Math.ceil((piece.at(-1).at + piece.at(-1).len) / 4) * 4);
+    rhythm = []; for (let at = 0; at < unit * 16; at += span) for (const n of piece) if (at + n.at < unit * 16) rhythm.push({at: at + n.at, len: n.len});
+    shape = []; for (let i = 1; i < rhythm.length; i++) shape.push(motif.shape[(i - 1) % Math.max(1, cut - 1)] ?? 1);
+  }
+
+  const notes = [];
+  const peakUnit = Math.max(0, Math.round(units * .6) - (units > 2 ? 1 : 0));
+  let previous = null;
+  for (let u = 0; u < units; u++) {
+    const role = plan[u];
+    let unitRhythm = rhythm, unitShape = shape;
+    if (role === 'answer' || role === 'vary') {
+      // Same opening, new continuation: keep the first half of the rhythm, re-roll the rest and the shape.
+      const half = Math.ceil(unitRhythm.length / 2);
+      const tail = motifRhythm(motif.feel, r, unit, motif.feel.density).filter(n => n.at >= (unitRhythm[half - 1]?.at ?? 0) + 2);
+      unitRhythm = [...unitRhythm.slice(0, half), ...tail];
+      unitShape = [...shape.slice(0, half - 1), ...motifShape(r, unitRhythm.length - half + 1, .25)];
+    } else if (role === 'fragment') {
+      const cut = Math.max(2, Math.ceil(rhythm.length / 2)), piece = rhythm.slice(0, cut);
+      const span = 8;
+      unitRhythm = []; for (let at = 0; at < unit * 16; at += span) for (const n of piece) if (n.at < span && at + n.at < unit * 16) unitRhythm.push({at: at + n.at, len: Math.min(n.len, span - n.at)});
+      unitShape = []; for (let i = 1; i < unitRhythm.length; i++) unitShape.push(i % cut === 0 ? 1 : shape[(i - 1) % Math.max(1, cut - 1)] ?? 1);
+    } else if (role === 'cadence') {
+      // Open like the motif, then settle onto a long note on a stable degree.
+      const keep = unitRhythm.filter(n => n.at < unit * 16 - 8 - (unit > 1 ? 8 : 0));
+      const landing = unit * 16 - (unit > 1 ? 16 : 8);
+      unitRhythm = [...keep.slice(0, Math.max(1, keep.length)), {at: landing, len: unit > 1 ? 12 : 6, land: true}];
+      unitShape = [...shape.slice(0, unitRhythm.length - 2), -1];
+    }
+    if (!unitRhythm.length) continue;
+    // Where this unit starts: near the previous note, aiming upward toward the peak and down after it.
+    const arc = u <= peakUnit ? (u / Math.max(1, peakUnit)) : 1 - (u - peakUnit) / Math.max(1, units - peakUnit);
+    const aim = home - 2 + Math.round(arc * 4) + (develop === 'climax' ? 2 : 0);
+    let start;
+    {
+      const bar = u * unit + Math.floor(unitRhythm[0].at / 16), chord = chordAt(grid, bar, unitRhythm[0].at % 16);
+      let best = -Infinity;
+      for (let i = low; i <= high; i++) {
+        let score = worthOf(key, chord, i, colourful) * 1.2 - Math.abs(i - aim) * .55;
+        if (previous !== null) score -= Math.abs(i - previous) > 4 ? 2 : Math.abs(i - previous) * .2;
+        if (role === 'state' && u > 0 && notes.length) score += i === notes.find(n => n.unit === 0)?.i ? .8 : 0;   // a restatement likes its first note
+        score += r() * .6;
+        if (score > best) { best = score; start = i; }
+      }
+    }
+    let n = start;
+    unitRhythm.forEach((note, k) => {
+      if (k > 0) n += unitShape[k - 1] ?? (r() < .5 ? 1 : -1);
+      const absolute = u * unit * 16 + note.at, bar = Math.floor(absolute / 16), step = absolute % 16;
+      if (bar >= bars) return;
+      if (against && busy.has(absolute)) return;
+      const chord = chordAt(grid, bar, step);
+      const strong = step % 8 === 0 || note.len >= 4 || note.land;
+      // Keep inside the range by turning back.
+      if (n > high) n = high - (n - high);
+      if (n < low) n = low + (low - n);
+      if (strong) {
+        let best = -Infinity, choice = n;
+        for (let c = n - 2; c <= n + 2; c++) {
+          if (c < low || c > high) continue;
+          let score = worthOf(key, chord, c, colourful) - Math.abs(c - n) * .9;
+          if (note.land) score += [0, 2, 4].includes(mod(c, L)) ? 2.5 : mod(c, L) === 0 ? 1 : 0;
+          if (note.land && mod(c, L) === 0) score += 1.2;
+          score += r() * .3;
+          if (score > best) { best = score; choice = c; }
+        }
+        n = choice;
+      } else if (worthOf(key, chord, n, colourful) < -1) n += r() < .5 ? 1 : -1;   // a passing note that grinds steps aside
+      const len = Math.min(note.len, 16 * bars - absolute);
+      notes.push({bar, at: step, len, i: n, alter: alterFor(key, chord, n), unit: u, strong, land: !!note.land});
+      previous = n;
+    });
+  }
+  // Highest note in the phrase gets a small accent; glides on the odd step for synth leads.
+  const top = notes.reduce((m, x) => Math.max(m, x.i), -Infinity);
+  const perBar = Array.from({length: bars}, () => []);
+  let prior = null;
+  for (const note of notes) {
+    let tok = token(note.i, L, note.alter);
+    if (motif.feel.short) tok = 'q' + tok;
+    if (note.i === top && note.strong) tok = 'a' + tok;
+    else if (accent && note.strong && note.at % 4 !== 0 && r() < accent) tok = 'a' + tok;
+    if (glide && prior && Math.abs(note.i - prior.i) <= 2 && r() < glide) tok = 'p' + tok;
+    perBar[note.bar].push({at: note.at, len: note.len, tok});
+    prior = note;
+  }
+  const text = perBar.map(list => barText(list, 16));
+  return {text: 'K' + text.join(','), notes};
+}
+
+export function token(i, L, alter = 0) {
+  const octave = Math.floor(i / L);
+  return (alter > 0 ? 's' : alter < 0 ? 'b' : '') + (octave > 0 ? 'u'.repeat(octave) : 'd'.repeat(-octave)) + (mod(i, L) + 1);
+}
+
+/** A second voice a third (or sixth) under a written line: the same rhythm, harmonised in the key. */
+export function harmonise(notes, {key, chords, interval = -2, bars}) {
+  const grid = chordGrid(chords, key), L = key.steps.length;
+  const total = Math.max(bars, ...notes.map(n => n.bar + 1));
+  const perBar = Array.from({length: total}, () => []);
+  for (const note of notes) {
+    let i = note.i + interval;
+    const chord = chordAt(grid, note.bar % chords.length, note.at);
+    if (note.strong && worthOf(key, chord, i, .3) < 1) {
+      for (const c of [i - 1, i + 1, i - 2]) if (worthOf(key, chord, c, .3) >= 1.5) { i = c; break; }
+    }
+    perBar[note.bar].push({at: note.at, len: note.len, tok: token(i, L, alterFor(key, chord, i))});
+  }
+  return 'K' + joinBars(perBar.map(list => barText(list, 16)));
+}
+
+/**
+ * Guide tones: one held note per chord, the third or the seventh, each the nearest to the one before,
+ * so the line moves by step or not at all while the harmony turns under it.
+ */
+export function guideTones({key, chords, low = -2, high = 9}) {
+  const grid = chordGrid(chords, key), L = key.steps.length;
+  let previous = Math.round((low + high) / 2);
+  const bars = grid.map(slots => {
+    const notes = slots.map(({at, chord}, k) => {
+      const len = (slots[k + 1]?.at ?? 16) - at;
+      if (!chord) return null;
+      const wanted = [chord.tones[3], chord.tones[7] ?? chord.tones[6]].filter(n => n !== undefined).map(n => mod(chord.root + n, 12));
+      let best = null;
+      for (let i = low; i <= high; i++) {
+        for (const alter of [0, -1, 1]) {
+          if (!wanted.includes(mod(pcOf(key, i) + alter, 12))) continue;
+          const cost = Math.abs(i - previous) + (alter ? .6 : 0);
+          if (!best || cost < best.cost) best = {i, alter, cost};
+        }
+      }
+      if (!best) return null;
+      previous = best.i;
+      return {at, len, tok: token(best.i, L, best.alter)};
+    });
+    return barText(notes.filter(Boolean), 16);
+  });
+  return 'K' + joinBars(bars);
+}
+
+export {worthOf, alterFor, chordAt};

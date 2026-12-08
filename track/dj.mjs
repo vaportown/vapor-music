@@ -6,6 +6,7 @@ import {formatKey, mod, parseChord, parseKey} from './theory.mjs';
 import {isOpenScore, parseTrack} from './parse.mjs';
 import {generate, randomSource, surprise} from '../compose/generate.mjs';
 import {styleNames, styles} from '../compose/styles.mjs';
+import {interpret} from '../compose/prompt.mjs';
 
 const scoreLimit = 16384;
 const idPattern = /^[A-Za-z0-9._-]{1,128}$/;
@@ -255,7 +256,7 @@ function validContext(context) {
  * Default keeps exact key, tempo and meter; `follow: 'camelot'` steps across
  * compatible Camelot keys and tempo-compatible styles for continuous DJ sets.
  */
-export function generateForContext(context, {style, with: cross, seed = 1, title, follow} = {}) {
+export function generateForContext(context, {style, with: cross, seed = 1, title, follow, prompt = '', intent = null, drafts = 1} = {}) {
   validContext(context);
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new RangeError('Seed must be a 32-bit unsigned integer');
   if (follow !== undefined && follow !== 'exact' && follow !== 'camelot')
@@ -265,7 +266,12 @@ export function generateForContext(context, {style, with: cross, seed = 1, title
   const camelot = follow === 'camelot';
   const r = randomSource((seed ^ 0x9e3779b9) >>> 0);
   let recipe;
-  if (style) {
+  if (prompt || intent) {
+    // A described piece keeps its own styles; the context only lends key and, when it suits, tempo.
+    const wanted = intent ?? interpret(prompt);
+    const first = wanted.blend?.find(item => styleNames.includes(item?.style))?.style;
+    recipe = {style: style ?? first ?? surprise(seed).style, prompt, intent, drafts};
+  } else if (style) {
     recipe = {style, with: cross};
   } else if (camelot) {
     const close = styleNames.filter(name => {
@@ -283,7 +289,8 @@ export function generateForContext(context, {style, with: cross, seed = 1, title
   const [lo, hi] = styles[recipe.style].tempo;
   const tempoFits = !camelot || (context.tempo >= lo - 16 && context.tempo <= hi + 16);
   const tempo = tempoFits ? context.tempo : undefined;
-  let score = generate({...recipe, seed, title, key, ...(tempo !== undefined ? {tempo} : {})});
+  const ingredients = prompt || intent ? {style: style ?? null, prompt, intent, drafts} : recipe;
+  let score = generate({...ingredients, seed, title, key, ...(tempo !== undefined ? {tempo} : {})});
   const [beats, unit] = context.meter;
   if (tempoFits) {
     const meterLine = 'meter=' + beats + '.' + unit;

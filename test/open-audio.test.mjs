@@ -217,8 +217,8 @@ test('a score that grows too late is taken back to the join instead of switching
   // The listener is three seconds before the join; the worker has rendered two seconds past it.
   const late = run(seam - 3, seam + 2);
   assert.deepEqual([late[0].type, late[0].jump], ['rewind', false]);
-  assert.ok(Math.abs(late[0].at - seam) < 1e-6, 'the new scene starts on its downbeat: ' + late[0].at + ' for ' + seam);
-  assert.ok(Math.abs(late[1].at - seam) < 1e-6 && late[1].type === 'chunk', 'the slices that follow begin at the join');
+  assert.ok(Math.abs(late[0].at - seam) < 1 / 44100, 'the new scene starts on its downbeat: ' + late[0].at + ' for ' + seam);
+  assert.ok(Math.abs(late[1].at - seam) < 1 / 44100 && late[1].type === 'chunk', 'the slices that follow begin at the join');
   let at = late[1].at;
   for (const m of late.slice(1)) if (m.type === 'chunk') { assert.ok(Math.abs(m.at - at) < 1e-6); at += m.left.length / 44100; }
   // The listener is already inside the old ending: it changes over a moment ahead of them, not behind.

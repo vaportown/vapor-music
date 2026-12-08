@@ -69,6 +69,20 @@ function drumSteps(text, warn) {
 }
 
 /**
+ * Bars are separated by `,`; a bar followed by `*N` plays N times in a row
+ * (`x---*3,x-x-` is three bars of x--- and one of x-x-).
+ */
+export function splitBars(text) {
+  const bars = [];
+  for (const bar of text.split(',')) {
+    const m = /^(.*)\*(\d{1,2})$/.exec(bar);
+    if (m && +m[2] >= 1) for (let i = 0; i < +m[2]; i++) bars.push(m[1]);
+    else bars.push(bar);
+  }
+  return bars;
+}
+
+/**
  * Tokenise a clip. Each returned bar is a list of {at, span, ...step} where
  * `at` and `span` are fractions of the bar.
  */
@@ -76,7 +90,7 @@ export function readClip(text, kind = 'pitched', warn) {
   let frame = null, body = text;
   if (kind === 'pitched' && /^[KRV]/.test(body)) { frame = body[0]; body = body.slice(1); }
   const read = kind === 'drum' ? drumSteps : pitchedSteps;
-  const bars = body.split(',').map(barText => {
+  const bars = splitBars(body).map(barText => {
     const groups = barText.split('_');
     const placed = [];
     groups.forEach((group, g) => {
@@ -92,7 +106,7 @@ export function readClip(text, kind = 'pitched', warn) {
 
 /** Chords: bars by `,`, several chords in a bar by `.`, `-` keeps the previous chord. */
 export function readChords(text) {
-  return text.split(',').map(bar => {
+  return splitBars(text).map(bar => {
     const slots = bar.split('.').filter(Boolean);
     return (slots.length ? slots : ['-']).map((symbol, i, all) => ({symbol, at: i / all.length, span: 1 / all.length}));
   });

@@ -2,7 +2,7 @@ import {parseChord, parseKey, degreeSemitones, chordDegreeSemitones, voiceChord,
   displayChord, keyLabel, prefersFlats} from './theory.mjs';
 import {resolveScene, numberArg, sceneWords} from './parse.mjs';
 import {instrument as lookup, lane as laneId, lanes} from './catalog.mjs';
-import {readClip, readChords} from './clips.mjs';
+import {readClip, readChords, splitBars} from './clips.mjs';
 import {expandIdiom, idiomFrame} from './idioms.mjs';
 import {table} from './table.mjs';
 
@@ -105,7 +105,7 @@ function layout(track, parts, warn) {
       bars = chordBars?.length ?? 0;
       if (!bars) for (const seat of clips.values()) {
         for (const text of [seat.clip, ...seat.lanes.values()]) if (text && !text.startsWith('~'))
-          bars = Math.max(bars, text.split(',').length);
+          bars = Math.max(bars, splitBars(text).length);
       }
       bars ||= 4;
     }
@@ -248,6 +248,7 @@ export function perform(track, options) {
     const energy = section.energy === null ? 1 : clamp(.55 + .45 * section.energy / 100, .3, 1.1);
 
     const bassPlays = parts.some(p => p.entry.role === 'bass' && section.clips.get(p.id).clip);
+    const heldIn = new Map();   // chord span → pitches voiced by chord parts so far
     for (const part of parts) {
       const seat = section.clips.get(part.id);
       const params = new Map([...part.params, ...seat.params]);
@@ -309,8 +310,11 @@ export function perform(track, options) {
       const hands = new Map();
       const handFor = span => {
         if (!hands.has(span)) {
-          memory.hand = voiceChord(span.chord, {style, count, center, previous: memory.hand});
+          // Voice around what the band's other chord parts already hold in this chord.
+          const held = heldIn.get(span);
+          memory.hand = voiceChord(span.chord, {style, count, center, previous: memory.hand, avoid: held?.length ? held : null});
           hands.set(span, memory.hand);
+          if (held) held.push(...memory.hand); else heldIn.set(span, [...memory.hand]);
         }
         return hands.get(span);
       };
@@ -380,7 +384,14 @@ export function perform(track, options) {
         open = [];
         for (const note of step.notes) {
           if (note.all && frame !== 'F') {
-            let hand = frame === 'V' ? handFor(span) : voiceChord(span.chord, {style, count, center, previous: memory.hand});
+            // `n` before a chord plays the next chord early: an anticipation that ties into the bar line.
+            // In the voiced frame the early hand is the next chord's own hand, so the tie into the bar line holds.
+            const nextSpan = note.next ? spans[spans.indexOf(span) + 1] : null;
+            const early = note.next ? nextChord(span) : null;
+            let hand = early && frame === 'V' && nextSpan ? handFor(nextSpan)
+              : early ? voiceChord(early, {style, count, center, previous: memory.hand})
+              : frame === 'V' ? handFor(span) : voiceChord(span.chord, {style, count, center, previous: memory.hand});
+            if (early) memory.hand = hand;
             if (frame !== 'V') memory.hand = hand;
             // An upstroke catches only the upper strings.
             if (note.strum < 0 && hand.length > 3) hand = hand.slice(-4);

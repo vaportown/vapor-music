@@ -107,7 +107,7 @@ Qualities: nothing (major), `m`, `7`, `maj7`, `m7`, `6`, `69`, `9`, `11`, `13`, 
 
 ### Clips
 
-A clip is what one part plays. Bars are separated by commas; if the scene has more bars than the clip, the clip repeats.
+A clip is what one part plays. Bars are separated by commas; if the scene has more bars than the clip, the clip repeats. A bar followed by `*` and a count plays that many times in a row: `x---*3,x-x-` is three bars of `x---` and then one of `x-x-`. The count works in chord lines too (`Am*2,F,G`).
 
 Each bar is a row of steps that divide it evenly. Eight steps are eighth notes; sixteen are sixteenths; twelve are triplets; four are quarters.
 
@@ -173,7 +173,14 @@ const {warnings, performance} = check(text);    // read it; hear about every mis
 const {left, right, rate} = render(text);       // samples
 const longer = evolve(text).text;               // one more scene
 const fresh = generate({style: 'club', with: 'jazz', seed: 7});
+const asked = generate({prompt: 'rainy Tokyo night, Rhodes and brushes', seed: 7, drafts: 3});
 ```
+
+`generate` reads a prompt with a fixed vocabulary of genres, moods, places, instruments, tempos, and keys. `interpret(prompt)` shows the reading.
+
+A language model can read the same request into the same shape. Give it `intentInstructions()` and the JSON schema `intentSchema`. Fold its answer in with `mergeIntent(interpret(prompt), answer)` and pass the result as `intent`.
+
+`drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
 The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](../README.md).
 
