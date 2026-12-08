@@ -21,11 +21,15 @@ const pcOf = (key, i) => mod(key.tonic + semis(key, i), 12);
 
 /** Parse the bars of a section into [{at: step, chord}] per bar on a 16-step grid. */
 export function chordGrid(bars, key) {
+  // `-` holds the chord before it, across bar lines too, as the performer reads it.
+  let previous = null;
   return bars.map(bar => {
     const symbols = bar.split('.');
     return symbols.map((symbol, i) => {
       let chord = null;
-      try { chord = parseChord(symbol, key); } catch { /* unknown chords leave the line free */ }
+      if (symbol === '-' || symbol === '') chord = previous;
+      else try { chord = parseChord(symbol, key); } catch { /* unknown chords leave the line free */ }
+      previous = chord ?? previous;
       return {at: Math.round(16 * i / symbols.length), chord};
     });
   });
