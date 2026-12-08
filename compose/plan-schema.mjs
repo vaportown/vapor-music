@@ -9,7 +9,7 @@ import {instruments} from '../track/catalog.mjs';
 export const planStyles = styleNames;
 
 /** Instruments by name, from the catalogue. */
-export const planInstruments = Object.keys(instruments);
+export const planInstruments = instruments.map(entry => entry.id);
 
 export const planRoles = ['lead', 'counter', 'comp', 'pad', 'arp', 'bass', 'drums', 'perc', 'texture', 'voice2', 'voice3', 'voice4'];
 

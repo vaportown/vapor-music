@@ -14,6 +14,7 @@ import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {parseTrack, formatTrack, version} from '../track/parse.mjs';
 import {splitBars} from '../track/clips.mjs';
 import {instrument} from '../track/catalog.mjs';
+import {planOptions} from './plan.mjs';
 
 // The composer. It reads a request (words, or a style and a seed), decides on
 // a plan (a blend of styles, a tempo and key, a band, a form with an energy
@@ -159,6 +160,8 @@ export function plan(options = {}) {
     const named = kept.filter(s => s.named);
     if (named.length) kept = named.length === 1 && baseRole(named[0].role) === 'lead' ? [...named, ...kept.filter(s => baseRole(s.role) === 'pad').slice(0, 1)] : named;
   }
+  // A plan names its own band.
+  if (options.planned?.band?.length) kept = options.planned.band.map(seat => ({...seat}));
   if (!kept.length) kept = band.filter(s => baseRole(s.role) === 'pad' || baseRole(s.role) === 'comp').slice(0, 1);
   if (!kept.length) kept = [{id: 'keys', role: 'comp', inst: 'piano'}];
   // A melody instrument with no lead seat to fill becomes the lead.
@@ -180,7 +183,8 @@ export function plan(options = {}) {
   return {
     intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, tempo, keyText, key: parseKey(keyText), band: kept,
     space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: colour.master ?? (warm ? 'glue35.tape25' : null), title,
-    half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m
+    half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m,
+    planned: options.planned ?? null, meter: options.planned?.meter ?? null
   };
 }
 
@@ -188,6 +192,8 @@ export function plan(options = {}) {
 const S = (name, type, bars, energy, roles, extra = {}) => ({name, type, bars, energy, roles: new Set(roles.split(' ')), ...extra});
 
 function formFor(p) {
+  // A plan's sections are the form, as written.
+  if (p.planned?.sections?.length) return p.planned.sections.map(section => ({...section, roles: new Set(section.roles)}));
   const sections = baseForm(p);
   // Stretch toward a target duration: about two and three-quarter minutes, longer for slow, spacious forms.
   const beats = p.key && p.meter ? p.meter[0] : 4;
@@ -294,6 +300,11 @@ function baseForm(p) {
  *   drafts   write this many and keep the one the critic likes best (1 to 8)
  * Returns {text, plan}.
  */
+/** Realise a model's plan (see plan-schema.mjs). The plan is checked and clamped first. */
+export function composeFromPlan(plan, options = {}) {
+  return compose(planOptions(plan, options));
+}
+
 export function compose(options = {}) {
   const drafts = Number.isFinite(Number(options.drafts)) ? Math.max(1, Math.min(8, Math.floor(Number(options.drafts)))) : 1;
   if (drafts === 1) return draft(options);
@@ -363,7 +374,11 @@ function draft(options) {
   const leadSeat = band.find(s => baseRole(s.role) === 'lead');
   const leadKind = p.cd.lead.kind;
   const density = clamp(1 + .5 * p.mood.density + .2 * p.mood.energy, .5, 1.6);
-  const motif = makeMotif({kind: leadKind, r: r.fork(11), density, leapiness: .2 + .15 * Math.max(0, p.mood.complexity) + .1 * Math.max(0, p.mood.energy)});
+  // A plan may describe the tune: its rhythm picks the kind of motif, its range how far it leaps.
+  const hint = p.planned?.motif ?? {};
+  const hintKind = {long: 'long', running: 'line', syncopated: 'riff'}[hint.rhythm];
+  const leap = .2 + .15 * Math.max(0, p.mood.complexity) + .1 * Math.max(0, p.mood.energy);
+  const motif = makeMotif({kind: hintKind ?? leadKind, r: r.fork(11), density, leapiness: hint.range === 'narrow' ? .1 : hint.range === 'wide' ? leap + .2 : leap});
   const soloMotif = makeMotif({kind: 'line', r: r.fork(13), density: density * .9, leapiness: .3});
   const counterMotif = makeMotif({kind: 'sparse', r: r.fork(17), density: 1.2, leapiness: .2});
   const ranges = seat => {
@@ -415,7 +430,7 @@ function draft(options) {
       if (role === 'bass') {
         const kicks = kitParts[0]?.idiom ? kickSteps(kitParts[0].idiom) : [0, 8];
         const kind = (p.rd.bass ?? ['roots'])[(Math.floor(r.fork(19)() * (p.rd.bass?.length ?? 1)) + variation) % (p.rd.bass?.length ?? 1)];
-        const bassKind = energy < .4 && kind !== 'walk' ? 'pedal' : kind;
+        const bassKind = section.pedal ? 'pedal' : section.devices?.includes('walking-bass') ? 'walk' : energy < .4 && kind !== 'walk' ? 'pedal' : kind;
         // Bass lines are written above chord roots; an instrument that reads another frame is told so.
         const line = writeBass({kind: bassKind, chords, kicks, r: rr, energy, variation});
         fields.set(seat.id, entry?.frame === 'R' || line === '.' ? line : 'R' + line);
@@ -496,7 +511,8 @@ function draft(options) {
       const seat = band.find(s => baseRole(s.role) === role && active(s));
       if (seat) fields.set(seat.id + '.' + word, value);
     }
-    if (section.lift) {
+    if (section.keyText) fields.set('key', section.keyText);
+    else if (section.lift) {
       // The last chorus a step higher.
       const tonic = mod(key.tonic + (key.scale === 'maj' ? 2 : 1), 12);
       fields.set('key', pitchClassName(tonic) + (p.keyText.match(/(m|\.\w+)$/)?.[0] ?? ''));

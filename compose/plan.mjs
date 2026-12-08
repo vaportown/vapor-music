@@ -1,0 +1,160 @@
+// A model's plan, made safe and turned into the composer's own decisions.
+// Anything missing, unknown or out of range falls back to a musical default, so any plan makes a piece.
+
+import {planStyles, planInstruments, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from './plan-schema.mjs';
+import {styles} from './styles.mjs';
+import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
+
+const clampNumber = (value, lo, hi, fallback) => Number.isFinite(Number(value)) ? Math.max(lo, Math.min(hi, Number(value))) : fallback;
+const pickFrom = (list, value, fallback) => list.includes(value) ? value : fallback;
+const axes = ['energy', 'valence', 'space', 'density', 'complexity', 'warmth'];
+
+/** Key suffixes in the score language for each plan mode. */
+export const modeSuffix = {major: '', minor: 'm', dorian: '.dor', phrygian: '.phr', lydian: '.lyd', mixolydian: '.mix',
+  'harmonic-minor': '.hm', pentatonic: '.pent', blues: '.blues', pelog: '.pelog', hirajoshi: '.hira'};
+const minorish = new Set(['minor', 'dorian', 'phrygian', 'harmonic-minor', 'blues', 'hirajoshi']);
+
+/** Section roles the composer's realisers know, for the roles of classical forms. */
+const sectionType = {theme: 'chorus', variation: 'verse', exposition: 'verse', episode: 'bridge', development: 'build',
+  recapitulation: 'chorus', trio: 'bridge', interlude: 'break', coda: 'outro'};
+
+/** How a plan's harmony move reads as one of the composer's progression kinds. */
+const harmonyKind = {home: 'home', verse: 'verse', away: 'away', pre: 'pre', turnaround: 'turnaround', pedal: 'home',
+  relative: 'home', dominant: 'home', subdominant: 'home', 'up-step': 'home', chromatic: 'away', 'modal-drift': 'home'};
+
+/** A plan with every field present and in range. Unknown values are dropped, never trusted. */
+export function normalizePlan(raw) {
+  const plan = raw && typeof raw === 'object' ? raw : {};
+  const mood = Object.fromEntries(axes.map(axis => [axis, clampNumber(plan.mood?.[axis], -1, 1, 0)]));
+  const blend = (Array.isArray(plan.styles) ? plan.styles : [])
+    .filter(item => planStyles.includes(item?.style) && Number(item.weight) > 0).slice(0, 3)
+    .map(item => ({style: item.style, weight: clampNumber(item.weight, .01, 1, .5)}));
+  const sum = blend.reduce((a, item) => a + item.weight, 0);
+  const stylesOut = blend.length ? blend.map(item => ({style: item.style, weight: item.weight / sum})) : [{style: 'lofi', weight: 1}];
+  const seen = new Set();
+  const band = (Array.isArray(plan.band) ? plan.band : [])
+    .filter(seat => planRoles.includes(seat?.role) && planInstruments.includes(seat?.instrument))
+    .filter(seat => { const k = seat.role + ':' + seat.instrument; if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, 8).map(seat => ({role: seat.role, instrument: seat.instrument}));
+  const roles = new Set(band.map(seat => seat.role));
+  const sections = (Array.isArray(plan.sections) ? plan.sections : []).slice(0, 14).map((section, i) => {
+    const play = (Array.isArray(section?.play) ? section.play : []).filter(role => planRoles.includes(role) && (roles.has(role) || !band.length));
+    return {
+      name: typeof section?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(section.name) ? section.name : null,
+      role: pickFrom(sectionRoles, section?.role, i === 0 ? 'intro' : 'verse'),
+      bars: Math.round(clampNumber(section?.bars, 2, 32, 8)),
+      energy: clampNumber(section?.energy, 0, 1, .5),
+      play: play.length ? [...new Set(play)] : [...roles].slice(0, 3),
+      harmony: pickFrom(harmonyMoves, section?.harmony, null),
+      lead: pickFrom(leadMoves, section?.lead, null),
+      devices: (Array.isArray(section?.devices) ? section.devices : []).filter(d => devices.includes(d)).slice(0, 4),
+      drums: pickFrom(['full', 'half', 'sparse', 'none'], section?.drums, null),
+      into: pickFrom(['none', 'fill', 'rise', 'fade', 'crash', 'build', 'ritardando'], section?.into, null)
+    };
+  });
+  return {
+    title: typeof plan.title === 'string' ? plan.title.replace(/[^A-Za-z0-9 '&-]/g, '').trim().slice(0, 40) : '',
+    styles: stylesOut, mood,
+    tempo: Math.round(clampNumber(plan.tempo, 40, 200, 0)) || null,
+    tonic: pickFrom(tonics, plan.tonic, null),
+    mode: pickFrom(modes, plan.mode, null),
+    meter: pickFrom(meters, plan.meter, '4/4'),
+    swing: typeof plan.swing === 'boolean' ? plan.swing : null,
+    texture: pickFrom(textures, plan.texture, null),
+    band,
+    motif: plan.motif && typeof plan.motif === 'object' ? {
+      contour: pickFrom(['arch', 'rise', 'fall', 'wave', 'static', 'zigzag'], plan.motif.contour, null),
+      rhythm: pickFrom(['long', 'even', 'dotted', 'syncopated', 'running', 'lilting'], plan.motif.rhythm, null),
+      range: pickFrom(['narrow', 'medium', 'wide'], plan.motif.range, null)
+    } : null,
+    sections
+  };
+}
+
+/** The key of a plan in the score language, such as `Dm` or `F.lyd`. */
+export function planKey(plan) {
+  if (!plan.tonic) return null;
+  const text = plan.tonic.replace('#', 's') + (modeSuffix[plan.mode ?? 'major'] ?? '');
+  try { parseKey(text); return text; } catch { return null; }
+}
+
+// Seat ids the composer writes for each plan role.
+const seatId = {lead: 'lead', counter: 'counter', comp: 'keys', pad: 'pad', arp: 'arp', bass: 'bass', drums: 'drums', perc: 'perc', texture: 'air', voice2: 'v2', voice3: 'v3', voice4: 'v4'};
+
+/** The plan's band as composer seats, with the mix words a style gives that instrument when it has one. */
+export function planBand(plan) {
+  const used = new Set();
+  return plan.band.map(seat => {
+    let id = seatId[seat.role];
+    while (used.has(id)) id += '2';
+    used.add(id);
+    // Borrow a style's dressing for this instrument (reverb, filter, level) so a plan sounds produced.
+    const order = [...plan.styles.map(s => s.style), ...Object.keys(styles)];
+    let inst = seat.instrument;
+    for (const name of order) {
+      const found = styles[name]?.seats.flatMap(s => s.inst).find(text => text === seat.instrument || text.startsWith(seat.instrument + '.'));
+      if (found) { inst = found; break; }
+    }
+    // Extra contrapuntal voices are written as counter lines until the engine gives them their own writer.
+    const role = /^voice\d$/.test(seat.role) ? 'counter' : seat.role === 'comp' ? 'comp' : seat.role;
+    return {id, role, inst, named: true, voice: seat.role};
+  });
+}
+
+/** Where a section's key moves, as a key in the score language, or null to stay home. */
+function sectionKey(plan, move, homeText) {
+  if (!homeText) return null;
+  const home = parseKey(homeText), suffix = homeText.match(/(m|\.\w+)$/)?.[0] ?? '';
+  const name = semis => pitchClassName(mod(home.tonic + semis, 12));
+  const minor = minorish.has(plan.mode ?? 'major');
+  switch (move) {
+    case 'dominant': return name(7) + suffix;
+    case 'subdominant': return name(5) + suffix;
+    case 'up-step': return name(minor ? 1 : 2) + suffix;
+    case 'relative': return minor ? name(3) : name(9) + 'm';
+    case 'modal-drift': return minor ? name(0) + '.dor' : name(0) + '.mix';
+    default: return null;
+  }
+}
+
+/** The composer's sections for a plan. */
+export function planSections(plan) {
+  const homeText = planKey(plan);
+  const counts = new Map();
+  return plan.sections.map((section, i) => {
+    const base = section.name ?? section.role[0].toUpperCase() + section.role.slice(1);
+    const n = (counts.get(base) ?? 0) + 1;
+    counts.set(base, n);
+    const roles = new Set(section.play.map(role => /^voice\d$/.test(role) ? 'counter' : role));
+    if (section.lead === 'rest') roles.delete('lead');
+    const leadMove = section.lead && section.lead !== 'rest' ? ({answer: 'state', vary: 'state'}[section.lead] ?? section.lead) : (roles.has('lead') ? 'state' : null);
+    const out = {
+      name: n > 1 ? base + n : base, type: sectionType[section.role] ?? section.role, planRole: section.role,
+      bars: section.bars, energy: section.energy, roles,
+      harmony: section.harmony ? harmonyKind[section.harmony] : undefined,
+      lead: leadMove ?? undefined,
+      counter: section.devices.includes('call-response') ? 'answer' : section.devices.includes('octave-doubling') || section.devices.includes('unison') ? 'harmony' : undefined,
+      devices: section.devices,
+      drums: section.drums === 'full' ? undefined : section.drums ?? undefined,
+      into: section.into === 'ritardando' ? 'fade' : section.into ?? undefined,
+      keyText: section.harmony ? sectionKey(plan, section.harmony, homeText) : null,
+      pedal: section.harmony === 'pedal' || section.devices.includes('pedal-point')
+    };
+    if (out.harmony === undefined) delete out.harmony;
+    if (i === plan.sections.length - 1 && !out.into) out.into = 'fade';
+    return out;
+  });
+}
+
+/** Composer options for a plan: what `compose` needs to realise it. */
+export function planOptions(raw, extra = {}) {
+  const plan = normalizePlan(raw);
+  const key = planKey(plan);
+  return {
+    ...extra,
+    intent: {blend: plan.styles, mood: plan.mood, swing: plan.swing ?? undefined, meter: plan.meter},
+    tempo: plan.tempo ?? undefined, key: key ?? undefined, title: plan.title || undefined,
+    planned: {plan, band: plan.band.length ? planBand(plan) : null, sections: plan.sections.length ? planSections(plan) : null,
+      meter: plan.meter.split('/').map(Number), motif: plan.motif, texture: plan.texture}
+  };
+}
