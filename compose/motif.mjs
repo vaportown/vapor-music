@@ -217,7 +217,7 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
       if (bar >= bars) return;
       if (against && busy.has(absolute)) return;
       const chord = chordAt(grid, bar, step);
-      const strong = meter.weight(step) >= .8 || note.len >= 4 || note.land;
+      const strong = meter.weight(step) >= (meter.compound ? .7 : .8) || note.len >= 4 || note.land;
       // Keep inside the range by turning back.
       if (n > high) n = high - (n - high);
       if (n < low) n = low + (low - n);

@@ -115,7 +115,7 @@ const cellBank = {
  * `against` (a line) makes it complementary: it moves where the other holds, and holds where it runs.
  * The last bar ends on a long note when `cadence` is set.
  */
-export function rhythmFor({meter, bars, r, activity = .5, against = null, from = 0, cadence = true}) {
+export function rhythmFor({meter, bars, r, activity = .5, against = null, from = 0, cadence = true, finest = 1}) {
   const bank = meter.compound ? cellBank.compound : cellBank.simple, P = meter.pulse, out = [];
   const total = bars * meter.grid;
   const busyAt = against ? beatCounts(against, P, from + total) : null;
@@ -129,6 +129,8 @@ export function rhythmFor({meter, bars, r, activity = .5, against = null, from =
     if (busyAt) { const n = busyAt[Math.floor(at / P)] ?? 0; a = Math.min(activity + .3, (n >= 3 ? .1 : n === 2 ? .45 : .85) * Math.min(1, activity * 2)); }
     const pool = a < .3 ? bank.slow : a < .65 ? (r() < a ? bank.busy : bank.mid) : (r() < .75 ? bank.busy : bank.mid);
     let cell = pool[Math.floor(r() * pool.length)];
+    // A vocal style never runs faster than its finest note: shorter values are merged into pairs.
+    if (finest > 1 && cell.some(len => len < finest)) cell = cell.length > 2 ? [finest, finest] : [cell.reduce((x, y) => x + y, 0)];
     const span = cell.reduce((x, y) => x + y, 0);
     // Long cells start on a strong beat and never cross the bar line; any cell stays inside its bar.
     if (span > P && ((at % meter.grid) % (2 * P) !== 0 || at + span > from + total)) cell = [P];

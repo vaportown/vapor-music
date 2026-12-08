@@ -63,7 +63,8 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
   const ranges = new Map();
   const layout = layouts[Math.min(6, Math.max(1, all.length))];
   all.forEach((seat, i) => {
-    let [lo, hi] = layout[i] ?? layout.at(-1);
+    // The bass sings in the bass, however few voices are above it.
+    let [lo, hi] = ownBass && seat === bassSeat ? (all.length >= 5 ? [36, 55] : [38, 59]) : layout[i] ?? layout.at(-1);
     if (!ownBass && i === all.length - 1 && all.length > 1) [lo, hi] = [Math.max(lo, 50), Math.max(hi, 70)];
     const c = compass[entryOf(seat).id];
     if (c) { lo = Math.max(lo, c[0]); hi = Math.min(hi, c[1]); if (hi - lo < 12) { const m = (lo + hi) / 2; lo = Math.max(c[0], Math.round(m - 7)); hi = Math.min(c[1], lo + 14); } }
@@ -121,9 +122,10 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
       const avg = lead.reduce((a, n) => a + n.pitch, 0) / Math.max(1, lead.length);
       if (avg > hi + 2 || avg < lo - 2) { const k = Math.round(((lo + hi) / 2 - avg) / 12); for (const n of lead) n.pitch += 12 * k; }
     }
-    const free = (seat, {activity = .45, against = null, from = 0, first = null, cadence = true, contrary = 1} = {}) => {
+    const pace = period?.voice ?? .45, finest = period?.finest ?? 1;
+    const free = (seat, {activity = pace, against = null, from = 0, first = null, cadence = true, contrary = 1} = {}) => {
       const [lo, hi] = range(seat), isBass = ownBass && seat === bassSeat;
-      const notes = rhythmFor({meter, bars: bars - Math.floor(from / meter.grid), r: rr, activity, against, from, cadence}).filter(n => n.at >= from && n.at < total);
+      const notes = rhythmFor({meter, bars: bars - Math.floor(from / meter.grid), r: rr, activity: Math.min(activity, pace + .1), against, from, cadence, finest}).filter(n => n.at >= from && n.at < total);
       return writeLine({notes, chordAt, key, meter, others: others(seat), low: lo, high: hi, bass: isBass, outer: isOuter(seat), r: rr, last: ends ? 'tonic' : 'chord', first, contrary});
     };
     const bassLine = () => {
@@ -153,7 +155,7 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
       const walking = bassDevice === 'walking-bass';
       const activity = walking ? .5 : period?.bass ?? .35;
       const notes = walking ? Array.from({length: total / meter.pulse}, (_, i) => ({at: i * meter.pulse, len: meter.pulse}))
-        : rhythmFor({meter, bars, r: rr, activity, against: activity >= .4 && lines.size ? [...lines.values()][0] : null});
+        : rhythmFor({meter, bars, r: rr, activity, against: activity >= .4 && lines.size ? [...lines.values()][0] : null, finest});
       if (walking) notes.at(-1).len = meter.pulse;
       const tonicLow = lo + mod(key.tonic - lo, 12);
       lines.set(bassSeat.id, writeLine({notes, chordAt, key, meter, others: others(bassSeat), low: lo, high: hi, bass: true, outer: true, r: rr, first: tonicLow, last: ends ? 'tonic' : 'chord'}));
