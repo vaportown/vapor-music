@@ -28,8 +28,12 @@ export function scoreChecks(plan, checks = {}, seconds = 0) {
   if (checks.mode) add('mode', (checks.mode === 'minor') === minorModes.has(plan.mode));
   if (checks.meter) add('meter', plan.meter === checks.meter);
   for (const name of checks.instruments ?? []) {
-    const family = instrument(name)?.family;
-    add('instrument:' + name, plan.band.some(seat => seat.instrument === name || (family && instrument(seat.instrument)?.family === family && ['bowed', 'brass', 'winds', 'keys', 'plucked'].includes(family))));
+    // The same instrument, or one of its family (any kit for a kit, any pad for a pad): the prompt names a sound, the catalogue a preset.
+    const wanted = instrument(name);
+    add('instrument:' + name, plan.band.some(seat => {
+      const have = instrument(seat.instrument);
+      return seat.instrument === name || (wanted && have && (wanted.kind === 'kit' ? have.kind === 'kit' : have.family === wanted.family));
+    }));
   }
   if (checks.no_drums) add('no_drums', !roles.has('drums') && !roles.has('perc') && !plan.band.some(seat => instrument(seat.instrument)?.kind === 'kit'));
   if (checks.key_change) add('key_change', plan.sections.some(section => modulating.has(section.harmony)));
