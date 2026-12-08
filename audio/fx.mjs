@@ -415,7 +415,7 @@ export function createSpace(rate, settings = {}) {
   // Every delay here shares one write position; each line has a power-of-two slice of one buffer.
   const T = pow2(base[7] + modDepth * 2 + 4), tMask = T - 1, tank = new Float32Array(8 * T);
   // Highs decay over a fraction of the tail that shrinks as the room gets more damped.
-  const highT60 = t60 * clamp(.05 + .72 * (1 - damp) ** 1.2, .04, 1);
+  const highT60 = t60 * clamp(.03 + .6 * (1 - damp) ** 1.5, .03, 1);
   const damping = Array.from(base, length => lineDamping(length, t60, highT60, 6000, rate));
   const gains = Float64Array.from(damping, d => d[0]), poles = Float64Array.from(damping, d => d[1]), lowpass = new Float64Array(8);
   const rates = [.11, .17, .23, .29, .37, .43, .53, .61].map(hz => hz * (.6 + .8 * clamp(s.mod / 100, 0, 1)));
