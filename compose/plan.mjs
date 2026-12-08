@@ -4,6 +4,7 @@
 import {planStyles, planInstruments, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from './plan-schema.mjs';
 import {styles} from './styles.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
+import {instrument} from '../track/catalog.mjs';
 
 const clampNumber = (value, lo, hi, fallback) => Number.isFinite(Number(value)) ? Math.max(lo, Math.min(hi, Number(value))) : fallback;
 const pickFrom = (list, value, fallback) => list.includes(value) ? value : fallback;
@@ -25,7 +26,7 @@ const harmonyKind = {home: 'home', verse: 'verse', away: 'away', pre: 'pre', tur
 /** A section name the score language accepts: `into the woods` becomes `IntoTheWoods`. */
 function sectionName(text) {
   if (typeof text !== 'string') return null;
-  const name = text.normalize('NFKD').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean)
+  const name = text.normalize('NFKD').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/^[^A-Za-z]+/, '').trim().split(/\s+/).filter(Boolean)
     .map(word => word[0].toUpperCase() + word.slice(1)).join('').replace(/^[0-9]+/, '').slice(0, 16);
   return name || null;
 }
@@ -42,6 +43,9 @@ export function normalizePlan(raw) {
   const seen = new Set();
   const band = (Array.isArray(plan.band) ? plan.band : [])
     .filter(seat => planRoles.includes(seat?.role) && planInstruments.includes(seat?.instrument))
+    // Kits only drum, field recordings only lie underneath, and pitched instruments never take a drum seat.
+    .filter(seat => { const kind = instrument(seat.instrument)?.kind; const drumSeat = seat.role === 'drums' || seat.role === 'perc';
+      return kind === 'kit' ? drumSeat : kind === 'field' ? seat.role === 'texture' : !drumSeat; })
     .filter(seat => { const k = seat.role + ':' + seat.instrument; if (seen.has(k)) return false; seen.add(k); return true; })
     .slice(0, 8).map(seat => ({role: seat.role, instrument: seat.instrument}));
   const roles = new Set(band.map(seat => seat.role));
@@ -60,6 +64,10 @@ export function normalizePlan(raw) {
       into: pickFrom(['none', 'fill', 'rise', 'fade', 'crash', 'build', 'ritardando'], section?.into, null)
     };
   });
+  // A plan stays under about ten minutes: longer ones are shortened section by section.
+  const meterText = pickFrom(meters, plan.meter, '4/4'), [mb, mu] = meterText.split('/').map(Number);
+  const seconds = sections.reduce((t, s) => t + s.bars * mb * 4 / mu * 60 / (clampNumber(plan.tempo, 40, 200, 100)), 0);
+  if (seconds > 600) for (const s of sections) s.bars = Math.max(2, Math.floor(s.bars * 600 / seconds));
   return {
     title: typeof plan.title === 'string' ? plan.title.replace(/[^A-Za-z0-9 '&-]/g, '').trim().slice(0, 40) : '',
     styles: stylesOut, mood,
@@ -144,7 +152,8 @@ export function planSections(plan) {
       counter: section.devices.includes('call-response') ? 'answer' : section.devices.includes('octave-doubling') || section.devices.includes('unison') ? 'harmony' : undefined,
       devices: section.devices,
       drums: section.drums === 'full' ? undefined : section.drums ?? undefined,
-      into: section.into === 'ritardando' ? 'fade' : section.into ?? undefined,
+      // A ritardando mid-piece must not fade to silence; only the last section fades.
+      into: section.into === 'ritardando' ? (i === plan.sections.length - 1 ? 'fade' : 'none') : section.into ?? undefined,
       keyText: section.harmony ? sectionKey(plan, section.harmony, homeText) : null,
       pedal: section.harmony === 'pedal' || section.devices.includes('pedal-point')
     };

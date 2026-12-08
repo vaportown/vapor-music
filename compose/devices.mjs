@@ -249,7 +249,7 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
         const half = fitCopy(subject, {scale: .5, chordAt, key, meter, others: others(next2), low: lo, high: hi});
         const span = Math.max(meter.pulse, Math.ceil(subjectLen / 2 / meter.pulse) * meter.pulse);
         const copies = [];
-        for (let at = meter.grid; at + span <= total - meter.grid; at += span) copies.push(...fitCopy(half, {shift: at, steps: copies.length ? -1 * (at / span % 3) : 0, chordAt, key, meter, others: others(next2), low: lo, high: hi}));
+        for (let at = meter.grid, k = 0; at + span <= total - meter.grid; at += span, k++) copies.push(...fitCopy(half, {shift: at, steps: k ? -(k % 3) : 0, chordAt, key, meter, others: others(next2), low: lo, high: hi}));
         lines.set(next2.id, [...copies, ...free(next2, {from: copies.length ? copies.at(-1).at + copies.at(-1).len : 0})]);
       }
       const partner = rest.find(s => !lines.has(s.id));

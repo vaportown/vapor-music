@@ -207,7 +207,8 @@ export function plan(options = {}) {
   if (!kept.length) kept = band.filter(s => baseRole(s.role) === 'pad' || baseRole(s.role) === 'comp').slice(0, 1);
   if (!kept.length) kept = [{id: 'keys', role: 'comp', inst: 'piano'}];
   // A melody instrument with no lead seat to fill becomes the lead.
-  if (!kept.some(s => baseRole(s.role) === 'lead') && !excluded.has('lead')) {
+  // A plan's band is taken as written: no seat is promoted or added.
+  if (!options.planned?.band?.length && !kept.some(s => baseRole(s.role) === 'lead') && !excluded.has('lead')) {
     const counter = kept.find(s => s.role === 'counter');
     if (counter && cd.lead.kind !== 'riff') counter.role = 'lead';
     else if ((cd.leadInst || rd.leadInst) && !intent.only) kept.push({id: 'lead', role: 'lead', inst: r.pick(cd.leadInst ?? rd.leadInst)});
@@ -238,10 +239,21 @@ const S = (name, type, bars, energy, roles, extra = {}) => ({name, type, bars, e
 
 function formFor(p) {
   // A plan's sections are the form, as written.
-  if (p.planned?.sections?.length) return p.planned.sections.map(section => ({...section, roles: new Set(section.roles)}));
+  if (p.planned?.sections?.length) {
+    // A section whose roles no seat fills falls back to the band's harmony and tune, so something always plays.
+    const have = new Set(p.band.map(s => baseRole(s.role)));
+    return p.planned.sections.map(section => {
+      const roles = new Set([...section.roles].filter(role => have.has(role.replace(/\d$/, ''))));
+      if (!roles.size) for (const role of have) if (role !== 'drums' && role !== 'perc') roles.add(role);
+      return {...section, roles: roles.size ? roles : new Set(have)};
+    });
+  }
   const sections = baseForm(p);
+  // Drums the listener asked for play in the louder sections even when the form has none written in.
+  if (p.band.some(s => baseRole(s.role) === 'drums' && s.named) && !sections.some(s => s.roles.has('drums')))
+    for (const s of sections) if (s.energy >= .45) s.roles.add('drums');
   // Stretch toward a target duration: about two and three-quarter minutes, longer for slow, spacious forms.
-  const beats = p.key && p.meter ? p.meter[0] : 4;
+  const beats = p.meter ? p.meter[0] * 4 / p.meter[1] : 4;
   const seconds = sections.reduce((t, s) => t + s.bars * beats * 60 / p.tempo, 0);
   const target = 165 * p.length * (p.rd.form === 'ambient' ? 1.2 : 1);
   if (seconds < target * .85) {
@@ -541,7 +553,7 @@ function draft(options) {
       }
       if (role === 'texture') { fields.set(seat.id, 'x'); continue; }
       if (role === 'vox') {
-        const chop = makeMotif({kind: 'chop', r: r.fork(37), density: 1});
+        const chop = makeMotif({kind: 'chop', r: r.fork(37), density: 1, meter});
         const [low, high] = ranges(seat);
         fields.set(seat.id, writeMelody({motif: chop, key, chords, r: rr, form: 'free', low: Math.max(low, 2), high: Math.min(high, 9), colourful: .5}).text);
         continue;
@@ -551,7 +563,7 @@ function draft(options) {
     if (leadSeat && active(leadSeat) && section.lead) {
       const [low, high] = ranges(leadSeat);
       const develop = section.lead;
-      const useMotif = develop === 'solo' ? soloMotif : develop === 'verse' ? makeMotif({kind: leadKind === 'line' ? 'line' : 'sparse', r: r.fork(41), density: density * .8}) : motif;
+      const useMotif = develop === 'solo' ? soloMotif : develop === 'verse' ? makeMotif({kind: leadKind === 'line' ? 'line' : 'sparse', r: r.fork(41), density: density * .8, meter}) : motif;
       const id = develop + '|' + chords.join(',');
       const passes = Math.min(2, Math.floor(section.bars / chords.length));
       let line = written.get(id + '|' + passes);
@@ -626,7 +638,7 @@ function draft(options) {
         if (!['arp', 'pad', 'counter', 'texture', 'perc'].includes(baseRole(seat.role)) && seat.role !== 'pad2' && seat.role !== 'arp2') continue;
         if (instrument(seat.inst.split('.')[0])?.kind === 'kit' || rs2() > .55) continue;
         const frame = /^[KRV]/.test(value) ? value[0] : '', body = splitBars(frame ? value.slice(1) : value);
-        const wait = section.bars >= 32 && rs2() < .4 ? section.bars / 4 : section.bars / 2;
+        const wait = Math.floor(section.bars >= 32 && rs2() < .4 ? section.bars / 4 : section.bars / 2);
         const filled = Array.from({length: section.bars - wait}, (_, i) => body[(wait + i) % body.length]);
         fields.set(seat.id, frame + joinBars([...Array(wait).fill('.'), ...filled]));
       }
