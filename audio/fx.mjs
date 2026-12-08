@@ -680,7 +680,7 @@ export function createMaster(rate, settings = {}) {
   s.gain = clamp(s.gain, -24, 12); s.wide = clamp(s.wide, 0, 200); s.low = clamp(s.low, -12, 12); s.air = clamp(s.air, -12, 12); s.glue = clamp(s.glue, 0, 100);
   const sideCut = section(biquad('highpass', 120, rate, .7));
   // Rumble filter, a dip in the 300 Hz box and a lift in the air, run as three filters per side.
-  const tone = [biquad('highpass', 26, rate, .7), biquad('peak', 320, rate, .8, -1.2), biquad('highshelf', 10000, rate, .6, 2 + s.air)];
+  const tone = [biquad('highpass', 26, rate, .7), biquad('peak', 320, rate, .8, -1.2), biquad('highshelf', 8000, rate, .5, 2.5 + s.air)];
   const toneState = new Float64Array(12);
   const harshG = Math.tan(Math.PI * 3400 / rate), harshK = 1 / .9;
   const harsh = {a1: 1 / (1 + harshG * (harshG + harshK)), a2: 0, a3: 0, kq: harshK, l1: 0, l2: 0, r1: 0, r2: 0, band: 0, all: 0, count: 0, target: 0, cut: 0,
