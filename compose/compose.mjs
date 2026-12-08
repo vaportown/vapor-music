@@ -332,6 +332,10 @@ function draft(options) {
     if (chordReaders.length > 1 && !has('vo') && seat !== foundation && chordReaders.includes(seat)) {
       inst += seat.role === 'pad2' ? '.vo=rootless.n3.oct1' : '.vo=rootless.n3';
     }
+    // Width: pads and beds spread wide; in spacious pieces an arpeggio drifts slowly across the field.
+    const kind = baseRole(seat.role), entry = instrument(inst.split('.')[0]);
+    if ((kind === 'pad' || kind === 'texture') && !has('wide') && !has('pan')) inst += kind === 'pad' ? '.wide140' : '.wide160';
+    if (kind === 'arp' && p.mood.space > .2 && !has('apan') && !has('pan') && entry?.kind !== 'field') inst += '.apan35_4';
     seat.inst = inst;
     lines.push(seat.id + ':' + inst);
   }

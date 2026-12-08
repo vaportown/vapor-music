@@ -6,6 +6,8 @@ import {instrument, lane as laneId} from '../track/catalog.mjs';
 import {sceneFields, sceneChanges} from '../track/changes.mjs';
 import {writeScenes, randomSource} from './generate.mjs';
 import {writeLine} from './melody.mjs';
+import {makeMotif, writeMelody} from './motif.mjs';
+import {rng} from './write.mjs';
 import {writeEnding} from './transitions.mjs';
 
 // Evolving a score: given a track, write one more scene and append it to the
@@ -72,8 +74,18 @@ export function evolve(input, {seed = null, choose = null} = {}) {
       if (!clip || !clip.startsWith('K') || part.entry.role !== 'melody' || splitBars(clip).length < 2) continue;
       const digits = splitBars(clip.slice(1)).join(',').replace(/[^1-9]/g, '').length;
       const kind = /q\d/.test(clip) ? 'chop' : digits > chords.length * 5 ? 'line' : digits < chords.length * 1.5 ? 'sparse' : 'hook';
-      const line = writeLine({kind, key: sceneKey, chords, seed: (seed ?? track.seed) * 31 + count * 17 + variant + part.id.length * 7, against: other});
-      fields.set(part.id, line.text); other = line.degrees;
+      const lineSeed = (seed ?? track.seed) * 31 + count * 17 + variant + part.id.length * 7;
+      if (kind === 'chop') {
+        const line = writeLine({kind, key: sceneKey, chords, seed: lineSeed, against: null});
+        fields.set(part.id, line.text);
+        continue;
+      }
+      // The same motif writer the composer uses: a phrase that states an idea and answers it over these chords.
+      const r = rng(lineSeed);
+      const symbols = Array.from({length: chords.length}, (_, i) => bars[i % bars.length].map(slot => slot.symbol).join('.'));
+      const motif = makeMotif({kind, r: r.fork(1), density: 1});
+      const line = writeMelody({motif, key: sceneKey, chords: symbols, r: r.fork(2), form: other ? 'free' : 'period', develop: 'state', colourful: .45, against: other});
+      fields.set(part.id, line.text); other = line.notes;
     }
   };
 

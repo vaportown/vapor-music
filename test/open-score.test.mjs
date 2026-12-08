@@ -374,3 +374,12 @@ test('the prompt vocabulary names each word once', async () => {
   assert.deepEqual(repeated, [], 'a later entry would silently replace an earlier one');
   assert.ok(keys.length > 300);
 });
+
+test('a held chord slot keeps the melody fitted to the chord before it', async () => {
+  const {chordGrid} = await import('../compose/motif.mjs');
+  const {parseKey} = await import('../track/theory.mjs');
+  const grid = chordGrid(['i.-', 'bVII.-.V7.-'], parseKey('Am'));
+  assert.equal(grid[0][1].chord, grid[0][0].chord);
+  assert.equal(grid[1][1].chord, grid[1][0].chord);
+  assert.equal(grid[1][3].chord, grid[1][2].chord);
+});
