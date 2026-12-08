@@ -20,7 +20,7 @@ const sectionType = {theme: 'chorus', variation: 'verse', exposition: 'verse', e
 
 /** How a plan's harmony move reads as one of the composer's progression kinds. */
 const harmonyKind = {home: 'home', verse: 'verse', away: 'away', pre: 'pre', turnaround: 'turnaround', pedal: 'home',
-  relative: 'home', dominant: 'home', subdominant: 'home', 'up-step': 'home', chromatic: 'away', 'modal-drift': 'home'};
+  relative: 'away', dominant: 'verse', subdominant: 'verse', 'up-step': 'home', chromatic: 'away', 'modal-drift': 'verse'};
 
 /** A section name the score language accepts: `into the woods` becomes `IntoTheWoods`. */
 function sectionName(text) {
