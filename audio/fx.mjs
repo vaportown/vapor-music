@@ -374,17 +374,18 @@ export const spaces = table({
 
 // Pitch shifter for the shimmer: two read heads sweep through a short delay at the shifted speed,
 // each faded in and out with an equal-power window so the seam between grains is not heard as a flutter.
+// The heads' position is a function of track time, so a render cut into any blocks, or resumed after
+// the room has gone quiet, places every grain at the same sample.
 function pitchShifter(rate, ratio, seconds = .085) {
   const window = Math.round(rate * seconds), line = delayLine(window * 2 + 8);
-  let position = 0;
-  return x => {
-    line.write(x);
-    position += 1 - ratio;                               // delay shrinks when shifting up
-    if (position < 0) position += window;
-    if (position >= window) position -= window;
-    const second = (position + window / 2) % window;
-    const fade = sine(position / window * .5);
-    return line.read(position + 2) * fade + line.read(second + 2) * sine(second / window * .5);
+  return {
+    run(x, clock) {
+      line.write(x);
+      const position = ((clock * (1 - ratio)) % window + window) % window;     // delay shrinks when shifting up
+      const second = (position + window / 2) % window;
+      return line.read(position + 2) * sine(position / window * .5) + line.read(second + 2) * sine(second / window * .5);
+    },
+    clear() { line.clear(); }
   };
 }
 
@@ -435,23 +436,33 @@ export function createSpace(rate, settings = {}) {
   const meanLength = base.reduce((a, b) => a + b, 0) / 8, tankEnergy = 2 * t60 * rate / (13.8 * meanLength);
   const perTrip = clamp((s.shim ?? 0) / 100, 0, 1) * .7;
   const shimmer = s.shim ? [pitchShifter(rate, 2, .083), pitchShifter(rate, 2, .097)] : null, shimGain = Math.sqrt(perTrip / tankEnergy);
-  const feed = [0, 1].map(() => [section(biquad('highpass', 300, rate, .7)), section(biquad('lowpass', 4500, rate, .7))]);
+  const makeFeed = () => [0, 1].map(() => [section(biquad('highpass', 300, rate, .7)), section(biquad('lowpass', 4500, rate, .7))]);
+  let feed = makeFeed();
   // The send loses its rumble and its sizzle before it reaches the room.
   const [cb0, cb1, cb2, ca1, ca2] = biquad('highpass', clamp(s.lo ?? 160, 20, 2000), rate, .7);
   const top = 1 - Math.exp(-tau * clamp(16000 * (1 - damp) ** .7, 2500, 16000) / rate);
   // A longer tail piles up more energy; trim it so every space returns about the same loudness.
   const level = .57 * (2.8 / t60) ** .35 * (s.shim ? Math.sqrt(1 - perTrip) : 1);
-  const norm = 1 / Math.sqrt(8), silentAfter = Math.round(t60 * 1.6 * rate) + rate, wrap = Math.max(T, P, D) - 1, ys = new Float64Array(8);
-  let w = 0, upL = 0, upR = 0, quiet = 0, z1L = 0, z2L = 0, z1R = 0, z2R = 0, topL = 0, topR = 0;
+  const norm = 1 / Math.sqrt(8), wrap = Math.max(T, P, D) - 1, ys = new Float64Array(8);
+  // The room may stop working once every buffer it reads from holds only near-silence: the send
+  // and everything written into the lines must stay under `tiny` for longer than the longest buffer.
+  const tiny = 1e-6, settle = Math.max(T, P, D) + 64;
+  let w = 0, upL = 0, upR = 0, quiet = 0, asleep = false, z1L = 0, z2L = 0, z1R = 0, z2R = 0, topL = 0, topR = 0;
+  const sleep = () => {
+    tank.fill(0); preL.fill(0); preR.fill(0); diff.fill(0); lowpass.fill(0);
+    z1L = z2L = z1R = z2R = topL = topR = upL = upR = 0;
+    if (shimmer) { shimmer[0].clear(); shimmer[1].clear(); feed = makeFeed(); }
+    asleep = true;
+  };
   return {
     settings: s,
     /** Adds the room's answer to `inL`/`inR` into `outL`/`outR`. */
     process(inL, inR, outL, outR, n, ctx) {
-      // Once the tail has died away, a silent send costs nothing.
+      // Once the tail has died away, a silent send costs nothing; the room starts again from empty.
       let loud = false;
       for (let i = 0; i < n; i++) if (inL[i] !== 0 || inR[i] !== 0) { loud = true; break; }
-      if (loud) quiet = 0;
-      else if ((quiet += n) > silentAfter) return;
+      if (!loud && quiet >= settle) { if (!asleep) sleep(); return; }
+      asleep = false;
       const first = Math.round((ctx ? ctx.time : 0) * rate);
       for (let i = 0; i < n; i++) {
         // Line lengths are worked out every 32 samples of track time and drawn straight between, so the result does not depend on the block size.
@@ -502,9 +513,12 @@ export function createSpace(rate, settings = {}) {
         tank[6 * T + tw] = (b2 - b6) * norm - l; tank[7 * T + tw] = (b3 - b7) * norm + r;
         w++;
         if (shimmer) {
-          upL = clamp(shimmer[0](feed[0][1].run(feed[0][0].run(wetL))), -4, 4);
-          upR = clamp(shimmer[1](feed[1][1].run(feed[1][0].run(wetR))), -4, 4);
+          upL = clamp(shimmer[0].run(feed[0][1].run(feed[0][0].run(wetL)), clock), -4, 4);
+          upR = clamp(shimmer[1].run(feed[1][1].run(feed[1][0].run(wetR)), clock), -4, 4);
         }
+        const still = Math.abs(xl) + Math.abs(xr) + Math.abs(hl) + Math.abs(hr) + Math.abs(topL) + Math.abs(topR) + Math.abs(l) + Math.abs(r)
+          + Math.abs(y0) + Math.abs(y1) + Math.abs(y2) + Math.abs(y3) + Math.abs(y4) + Math.abs(y5) + Math.abs(y6) + Math.abs(y7) + Math.abs(upL) + Math.abs(upR);
+        quiet = still < tiny ? quiet + 1 : 0;
         outL[i] += (wetL + el) * level; outR[i] += (wetR + er) * level;
       }
       w &= wrap;                                         // every buffer size divides the wrap, so the masked positions do not move
@@ -541,16 +555,29 @@ export function createEcho(rate, settings = {}) {
   const smearL = delayLine(rate * .01), smearR = delayLine(rate * .01), smearTapL = Math.round(rate * .0047), smearTapR = Math.round(rate * .0061);
   const follow = Math.exp(-1 / (.12 * rate)), grab = Math.exp(-1 / (.004 * rate));
   const head = t => wobble * (1 + .8 * sine(t * .37) + .2 * sine(t * 3.1 + .3));
-  let delay = 0, lastL = 0, lastR = 0, level = 0, quiet = 0, m0 = 0, mStep = 0;
+  let delay = 0, lastL = 0, lastR = 0, level = 0, quiet = 0, asleep = false, m0 = 0, mStep = 0;
+  // The echo may stop working only once the whole tape holds near-silence: the send, every sample
+  // written back and every repeat read must have stayed under `tiny` for the length of the tape.
+  const tiny = 1e-6;
+  const sleep = () => {
+    d0.fill(0); d1.fill(0); smearL.clear(); smearR.clear();
+    lz1L = lz2L = lz1R = lz2R = hz1L = hz2L = hz1R = hz2R = 0;
+    lastL = lastR = level = 0;
+    asleep = true;
+  };
   return {
     settings: s,
     process(inL, inR, outL, outR, n, ctx) {
-      let loud = false;
-      for (let i = 0; i < n; i++) if (inL[i] !== 0 || inR[i] !== 0) { loud = true; break; }
-      if (loud) quiet = 0;
-      else if ((quiet += n) > rate * 3 && Math.abs(lastL) + Math.abs(lastR) < 1e-6) return;
       const target = clamp(beats * ctx.secondsPerBeat * rate, 32, rate * 2.9);
       if (!delay) delay = target;
+      let loud = false;
+      for (let i = 0; i < n; i++) if (inL[i] !== 0 || inR[i] !== 0) { loud = true; break; }
+      if (!loud && quiet >= len) {
+        if (!asleep) sleep();
+        delay = target + (delay - target) * .9996 ** n;   // the heads keep gliding to a new tempo while the tape is idle
+        return;
+      }
+      asleep = false;
       const first = Math.round(ctx.time * rate);
       for (let i = 0; i < n; i++) {
         const clock = first + i, at = clock & 31;
@@ -576,6 +603,8 @@ export function createEcho(rate, settings = {}) {
         const a = Math.abs(mono);
         level = a > level ? a + (level - a) * grab : a + (level - a) * follow;
         const duck = 1 / (1 + level * 4);
+        const still = Math.abs(mono) + Math.abs(l) + Math.abs(r) + Math.abs(lastL) + Math.abs(lastR) + Math.abs(hl) + Math.abs(hr) + Math.abs(vl) + Math.abs(vr);
+        quiet = still < tiny ? quiet + 1 : 0;
         outL[i] += lastL * .9 * duck; outR[i] += lastR * .9 * duck;
       }
     }
@@ -696,7 +725,7 @@ export function createMaster(rate, settings = {}) {
   // Limiter. `look` samples of delay; the gain is the minimum wanted over that window, released slowly, then averaged over the window.
   const look = Math.round(rate * .003), size = 1 << Math.ceil(Math.log2(look + 8)), mask = size - 1;
   const delayL = new Float32Array(size), delayR = new Float32Array(size), held = new Float64Array(size);
-  const queueAt = new Int32Array(size), queueWant = new Float64Array(size);
+  const queueAt = new Float64Array(size), queueWant = new Float64Array(size);
   const release = Math.exp(-1 / (.12 * rate));
   let head = 0, tail = 0, clock = 0, envelope = 1, sum = look, reduction = 0;
   held.fill(1);
@@ -756,7 +785,7 @@ export function createMaster(rate, settings = {}) {
         // Sliding minimum of `want` over the last `look` samples.
         while (tail !== head && queueWant[(tail - 1) & mask] >= want) tail = (tail - 1) & mask;
         queueAt[tail] = clock; queueWant[tail] = want; tail = (tail + 1) & mask;
-        while (queueAt[head] <= clock - look) head = (head + 1) & mask;
+        while (head !== tail && queueAt[head] <= clock - look) head = (head + 1) & mask;
         const lowest = queueWant[head];
         envelope = lowest < envelope ? lowest : lowest + (envelope - lowest) * release;
         sum += envelope - held[(clock - look) & mask]; held[clock & mask] = envelope;
