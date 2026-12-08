@@ -195,7 +195,7 @@ export function interpret(prompt = '') {
   // Exact numbers first: "92 bpm", "at 140".
   const bpm = /(\d{2,3})\s*(?:bpm|beats)/.exec(text) ?? /\bat\s+(\d{2,3})\b/.exec(text);
   if (bpm) { tempo = Math.max(40, Math.min(200, Number(bpm[1]))); heard.push(bpm[0].trim() + ' → ' + tempo + ' bpm'); }
-  const minutes = /(\d+(?:\.\d+)?|one|two|three|four|five|six)\s*(?:min|minute)/.exec(text);
+  const minutes = /\b(\d{1,3}(?:\.\d{1,2})?|one|two|three|four|five|six) ?(?:min|minute)/.exec(text);
   const n = minutes ? (Number.isFinite(Number(minutes[1])) ? Number(minutes[1]) : numberWords[minutes[1]]) : NaN;
   if (Number.isFinite(n) && n > 0) { length = Math.max(.4, Math.min(2.4, n / 3)); heard.push(minutes[0] + ' → about ' + n + ' minutes'); }
   if (/\b3\/4\b|\bthree four\b/.test(text)) meter = [3, 4];

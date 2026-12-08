@@ -132,7 +132,9 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
     const free = (seat, {activity = pace, against = null, from = 0, first = null, cadence = true, contrary = 1} = {}) => {
       const [lo, hi] = range(seat), isBass = ownBass && seat === bassSeat;
       const notes = rhythmFor({meter, bars: bars - Math.floor(from / meter.grid), r: rr, activity: Math.min(activity, pace + .1), against, from, cadence, finest}).filter(n => n.at >= from && n.at < total);
-      return writeLine({notes, chordAt, key, meter, others: others(seat), low: lo, high: hi, bass: isBass, outer: isOuter(seat), r: rr, last: ends ? 'tonic' : 'chord', first, contrary});
+      return writeLine({notes, chordAt, key, meter, others: others(seat), low: lo, high: hi, bass: isBass, outer: isOuter(seat), r: rr, last: ends ? 'tonic' : 'chord', first, contrary,
+        // Inner voices search a narrower beam: the outer voices carry the counterpoint the ear follows.
+        width: isOuter(seat) || isBass ? 5 : 3});
     };
     const bassLine = () => {
       if (!ownBass || lines.has(bassSeat.id)) return;

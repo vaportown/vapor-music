@@ -207,15 +207,53 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
     const now = voices.map(o => o.sound[at]);
     const held = [];
     if (n.len > 2) for (const o of voices) for (let s = at + 1; s < Math.min(total, at + n.len); s++) if (o.onset[s] && meter.weight(s % grid) >= .7) held.push(o.onset[s], chordAt[s]);
+    // Costs that depend only on the candidate (chord, range, the other voices now, held notes, the cadence) are
+    // reckoned once per note; only leaps and parallel motion depend on where the line came from.
+    const base = new Float64Array(candidates.length), cts = new Array(candidates.length);
+    for (let i = 0; i < candidates.length; i++) {
+      const p = candidates[i], pc = p % 12, ct = chord ? chord.pcs.has(pc) : true;
+      cts[i] = ct;
+      let c = 0;
+      if (!ct) c += strong ? 7 : .5;
+      if (bass && strong && chord && pc !== chord.bass) c += chord.third === pc && !n.cadence ? 1.6 : 4;
+      if (k === 0 && first !== null) c += Math.abs(p - first) * 2.5;
+      const out = Math.abs(p - mid) - half * .45;
+      if (out > 0) c += out * .3;
+      for (let v = 0; v < voices.length; v++) {
+        const o = voices[v], q = now[v];
+        if (!q) continue;
+        if (o.above ? p > q : p < q) c += 6;
+        if (p === q) c += 3;
+        const iv = Math.abs(p - q) % 12;
+        // Two notes of a seventh chord may rub (the seventh against the root); anything else that grinds is a fault.
+        const chordal = ct && chord && chord.pcs.has(q % 12);
+        const diss = DISSONANT.has(iv) ? !chordal || iv === 1 : iv === 5 && (bass || o.bass) && !chordal;
+        if (diss) c += strong ? 8 : ct ? 2.5 : 1.4;
+      }
+      // A held note against other voices' strong onsets.
+      for (let h = 0; h < held.length; h += 2) {
+        const q2 = held[h], ch = held[h + 1], iv = Math.abs(p - q2) % 12;
+        if (DISSONANT.has(iv) && !(iv !== 1 && ch && ch.pcs.has(pc) && ch.pcs.has(q2 % 12))) c += 3;
+      }
+      if (k === N - 1 && last) {
+        if (last === 'tonic') c += pc === tonic ? 0 : chord && chord.root === pc ? 2 : 6;
+        else if (chord && !chord.triad.has(pc)) c += 4;
+      }
+      base[i] = c;
+    }
+    // A candidate already far costlier than the best one cannot win: no leap or motion bonus closes that gap.
+    let floor = Infinity;
+    for (let i = 0; i < base.length; i++) if (base[i] < floor) floor = base[i];
+    const ceiling = floor + 16;
     const next = [];
     for (const state of beam) {
       const lastP = state.pitch, prevP = state.parent?.pitch ?? null;
-      for (const p of candidates) {
-        const pc = p % 12, ct = chord ? chord.pcs.has(pc) : true;
-        let c = state.cost;
-        if (!ct) c += strong ? 7 : .5;
-        if (bass && strong && chord && pc !== chord.bass) c += chord.third === pc && !n.cadence ? 1.6 : 4;
-        if (k === 0 && first !== null) c += Math.abs(p - first) * 2.5;
+      for (let i = 0; i < candidates.length; i++) {
+        const p = candidates[i], ct = cts[i];
+        if (base[i] > ceiling) continue;
+        // Leaps beyond an octave are never taken (they cost more than any line can repay).
+        if (lastP !== null && Math.abs(p - lastP) > 12 && candidates.length > 1) continue;
+        let c = state.cost + base[i];
         if (lastP !== null) {
           const d = p - lastP, ad = Math.abs(d);
           c += ad > 12 ? 20 : costs[ad];
@@ -234,42 +272,28 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
           }
           // The leading tone rises to the tonic over a tonic chord.
           if (lastP % 12 === lt && chord && chord.root === tonic) c += d === 1 ? -.8 : outer ? 3 : 1.2;
-        }
-        const out = Math.abs(p - mid) - half * .45;
-        if (out > 0) c += out * .3;
-        for (let v = 0; v < voices.length; v++) {
-          const o = voices[v], q = now[v];
-          if (q) {
-            if (o.above ? p > q : p < q) c += 6;
-            if (p === q) c += 3;
-            const iv = Math.abs(p - q) % 12;
-            // Two notes of a seventh chord may rub (the seventh against the root); anything else that grinds is a fault.
-            const chordal = ct && chord && chord.pcs.has(q % 12);
-            const diss = DISSONANT.has(iv) ? !chordal || iv === 1 : iv === 5 && (bass || o.bass) && !chordal;
-            if (diss) c += strong ? 8 : ct ? 2.5 : 1.4;
-            if (lastP !== null && state.at >= 0) {
-              const q0 = o.sound[state.at];
-              if (q0 && q0 !== q && lastP !== p && Math.sign(p - lastP) === Math.sign(q - q0)) {
-                const i0 = Math.abs(lastP - q0) % 12, i1 = Math.abs(p - q) % 12;
-                if ((i1 === 0 || i1 === 7) && i0 === i1) c += 14;
-                else if ((i1 === 0 || i1 === 7) && outer && o.outer && Math.abs(p - lastP) > 2) c += 2;
-                else if (o.lead) c += .6 * contrary;
-              } else if (o.lead && q0 && q0 !== q && lastP !== p) c -= .3 * contrary;
-            }
+          // Parallel fifths and octaves, and contrary motion against the lead.
+          if (state.at >= 0) for (let v = 0; v < voices.length; v++) {
+            const o = voices[v], q = now[v];
+            if (!q) continue;
+            const q0 = o.sound[state.at];
+            if (q0 && q0 !== q && lastP !== p && Math.sign(p - lastP) === Math.sign(q - q0)) {
+              const i0 = Math.abs(lastP - q0) % 12, i1 = Math.abs(p - q) % 12;
+              if ((i1 === 0 || i1 === 7) && i0 === i1) c += 14;
+              else if ((i1 === 0 || i1 === 7) && outer && o.outer && Math.abs(p - lastP) > 2) c += 2;
+              else if (o.lead) c += .6 * contrary;
+            } else if (o.lead && q0 && q0 !== q && lastP !== p) c -= .3 * contrary;
           }
-        }
-        // A held note against other voices' strong onsets.
-        for (let h = 0; h < held.length; h += 2) {
-          const q2 = held[h], ch = held[h + 1], iv = Math.abs(p - q2) % 12;
-          if (DISSONANT.has(iv) && !(iv !== 1 && ch && ch.pcs.has(pc) && ch.pcs.has(q2 % 12))) c += 3;
-        }
-        if (k === N - 1 && last) {
-          if (last === 'tonic') c += pc === tonic ? 0 : chord && chord.root === pc ? 2 : 6;
-          else if (chord && !chord.triad.has(pc)) c += 4;
         }
         c += r() * .3;
         next.push({cost: c, pitch: p, parent: state, nct: !ct, at});
       }
+    }
+    // Should pruning ever leave nothing, every state keeps its cheapest candidate so the line goes on.
+    if (!next.length) for (const state of beam) {
+      let best = 0;
+      for (let i = 1; i < candidates.length; i++) if (base[i] < base[best]) best = i;
+      next.push({cost: state.cost + base[best] + 20, pitch: candidates[best], parent: state, nct: !cts[best], at});
     }
     next.sort((a, b) => a.cost - b.cost);
     beam = [];
@@ -399,7 +423,7 @@ export function dominantOf(symbol) {
     if (s === '-') return s;
     const n = readNumeral(s);
     if (!n) return s;
-    return chordOn(n.semis + 7, n.minor ? 'm' : 'M').replace(/^bII$/, 'bII') + (n.quality === '7' ? '7' : '');
+    return chordOn(n.semis + 7, n.minor ? 'm' : 'M') + (n.quality === '7' ? '7' : '');
   }).join('.');
 }
 
@@ -470,7 +494,11 @@ export function realiseChorale({chords, key, meter, bars, r, ranges = RANGES, so
     const tones = Object.entries(c.tones).filter(([d]) => ['1', '3', '5', '7'].includes(d)).map(([d, t]) => ({d, pc: mod(c.root + t, 12)}));
     slots.push({at: bar * grid + s.at, len: s.len, chord: c, tones});
   }
-  const voicings = slots.map(slot => {
+  // Progressions repeat their chords, so each chord's voicings are found once (unless a soprano is given).
+  const voicingCache = new Map();
+  const voicings = slots.map((slot, slotIndex) => {
+    const cacheKey = soprano ? null : slot.chord.symbol + '|' + slot.chord.bass;
+    if (cacheKey && voicingCache.has(cacheKey)) return voicingCache.get(cacheKey);
     const pcs = slot.tones.map(t => t.pc), root = slot.chord.root, third = slot.tones.find(t => t.d === '3')?.pc, seventh = slot.tones.find(t => t.d === '7')?.pc;
     const within = ([lo, hi]) => { const out = []; for (let p = lo; p <= hi; p++) if (pcs.includes(mod(p, 12))) out.push(p); return out; };
     const bassPcs = [slot.chord.bass];
@@ -491,17 +519,19 @@ export function realiseChorale({chords, key, meter, bars, r, ranges = RANGES, so
             if (seventh !== undefined && count(seventh) > 1) cost += 6;
             if (count(root) < 2 && set.length === 4 && seventh === undefined) cost += .8;
             cost += Math.abs(s - 71) * .08 + Math.abs(b - 48) * .04;
-            if (soprano && soprano[slots.indexOf(slot)] !== undefined) cost += Math.abs(s - soprano[slots.indexOf(slot)]) * 3;
+            if (soprano && soprano[slotIndex] !== undefined) cost += Math.abs(s - soprano[slotIndex]) * 3;
             list.push({v: [b, t, a, s], cost});
           }
         }
       }
     }
     list.sort((x, y) => x.cost - y.cost);
-    return list.slice(0, 18);
+    const best = list.slice(0, 18);
+    if (cacheKey) voicingCache.set(cacheKey, best);
+    return best;
   });
   // Transitions: smooth inner voices, no parallels, leading tone up, soprano sings.
-  const move = (x, y, slot, prevSlot, k) => {
+  const move = (x, y, slot, prevSlot, k, facts) => {
     let c = 0;
     const [b0, t0, a0, s0] = x.v, [b1, t1, a1, s1] = y.v;
     c += Math.abs(t1 - t0) * .35 + Math.abs(a1 - a0) * .35 + Math.abs(s1 - s0) * .25 + Math.abs(b1 - b0) * .08;
@@ -519,12 +549,9 @@ export function realiseChorale({chords, key, meter, bars, r, ranges = RANGES, so
     const io = mod(s1 - b1, 12);
     if ((io === 0 || io === 7) && Math.sign(s1 - s0) === Math.sign(b1 - b0) && s1 !== s0 && Math.abs(s1 - s0) > 2) c += 6;
     // The leading tone resolves up in the outer voices, and does not fall far in the inner ones.
-    const tonicNext = slot.chord.root === key.tonic;
-    for (let i = 0; i < 4; i++) if (mod(x.v[i], 12) === lt && prevSlot.chord.root !== key.tonic) {
-      if (tonicNext && y.v[i] !== x.v[i] + 1) c += i === 0 || i === 3 ? 12 : 2.5;
-    }
+    const {tonicNext, fromAway, seventh} = facts;
+    if (fromAway && tonicNext) for (let i = 0; i < 4; i++) if (mod(x.v[i], 12) === lt && y.v[i] !== x.v[i] + 1) c += i === 0 || i === 3 ? 12 : 2.5;
     // A seventh falls by step.
-    const seventh = prevSlot.tones.find(t => t.d === '7')?.pc;
     if (seventh !== undefined) for (let i = 0; i < 4; i++) if (mod(x.v[i], 12) === seventh && !(x.v[i] - y.v[i] === 1 || x.v[i] - y.v[i] === 2 || x.v[i] === y.v[i])) c += 6;
     return c;
   };
@@ -532,9 +559,10 @@ export function realiseChorale({chords, key, meter, bars, r, ranges = RANGES, so
   for (let k = 1; k < voicings.length; k++) if (!voicings[k].length) voicings[k] = voicings[k - 1];
   let layer = voicings[0].map(v => ({cost: v.cost + r() * .2, v: v.v, back: null}));
   for (let k = 1; k < slots.length; k++) {
+    const facts = {tonicNext: slots[k].chord.root === key.tonic, fromAway: slots[k - 1].chord.root !== key.tonic, seventh: slots[k - 1].tones.find(t => t.d === '7')?.pc};
     layer = voicings[k].map(y => {
       let best = null;
-      for (const x of layer) { const c = x.cost + move(x, y, slots[k], slots[k - 1], k); if (!best || c < best.cost) best = {cost: c, back: x}; }
+      for (const x of layer) { const c = x.cost + move(x, y, slots[k], slots[k - 1], k, facts); if (!best || c < best.cost) best = {cost: c, back: x}; }
       return {cost: best.cost + y.cost + (k === slots.length - 1 && mod(y.v[3], 12) !== key.tonic ? 4 : 0) + r() * .2, v: y.v, back: best.back};
     });
   }
