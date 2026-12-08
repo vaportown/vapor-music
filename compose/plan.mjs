@@ -103,8 +103,8 @@ export function planBand(plan) {
       const found = styles[name]?.seats.flatMap(s => s.inst).find(text => text === seat.instrument || text.startsWith(seat.instrument + '.'));
       if (found) { inst = found; break; }
     }
-    // Extra contrapuntal voices are written as counter lines until the engine gives them their own writer.
-    const role = /^voice\d$/.test(seat.role) ? 'counter' : seat.role === 'comp' ? 'comp' : seat.role;
+    // Extra contrapuntal voices keep their role: compose/devices.mjs writes each as a line in its own register.
+    const role = seat.role;
     return {id, role, inst, named: true, voice: seat.role};
   });
 }
@@ -133,7 +133,7 @@ export function planSections(plan) {
     const base = section.name ?? section.role[0].toUpperCase() + section.role.slice(1);
     const n = (counts.get(base) ?? 0) + 1;
     counts.set(base, n);
-    const roles = new Set(section.play.map(role => /^voice\d$/.test(role) ? 'counter' : role));
+    const roles = new Set(section.play);
     if (section.lead === 'rest') roles.delete('lead');
     const leadMove = section.lead && section.lead !== 'rest' ? ({answer: 'state', vary: 'state'}[section.lead] ?? section.lead) : (roles.has('lead') ? 'state' : null);
     const out = {

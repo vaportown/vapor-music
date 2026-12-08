@@ -15,6 +15,9 @@ import {parseTrack, formatTrack, version} from '../track/parse.mjs';
 import {splitBars} from '../track/clips.mjs';
 import {instrument} from '../track/catalog.mjs';
 import {planOptions} from './plan.mjs';
+import {meterOf, fitChords, meterGroove} from './meter.mjs';
+import {planSection, arrange} from './devices.mjs';
+import {choosePeriodForm, periodForm, roleHarmony} from './classical.mjs';
 
 // The composer. It reads a request (words, or a style and a seed), decides on
 // a plan (a blend of styles, a tempo and key, a band, a form with an energy
@@ -179,12 +182,15 @@ export function plan(options = {}) {
   const shuffle = !swing && rhythm.shuffle ? r.range(rhythm.shuffle) : null;
   const warm = m.warmth > .45;
   const titleWord = intent.title.length ? r.pick(intent.title) : null;
+  // A concert style chooses its form first, since the form brings its meter (a minuet is in three).
+  const asked = options.planned?.meter ?? options.meter ?? intent.meter ?? null;
+  const period = choosePeriodForm(rd, seed, asked, intent.form);
   const title = options.title ?? (titleWord ? (r() < .5 ? r.pick(titleWords.first) + ' ' + titleWord : titleWord + ' ' + r.pick(titleWords.second)) : r.pick(titleWords.first) + ' ' + r.pick(titleWords.second));
   return {
     intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, tempo, keyText, key: parseKey(keyText), band: kept,
     space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: colour.master ?? (warm ? 'glue35.tape25' : null), title,
     half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m,
-    planned: options.planned ?? null, meter: options.planned?.meter ?? null
+    planned: options.planned ?? null, meter: asked ?? period?.meter ?? null, periodForm: period?.form ?? null
   };
 }
 
@@ -202,7 +208,7 @@ function formFor(p) {
   if (seconds < target * .85) {
     // Grow the sections that carry the piece, choruses and solos first, eight bars at a time.
     const order = {solo: 0, chorus: 1, verse: 2, bridge: 3};
-    const grow = sections.filter(s => s.type in order && s.bars >= 8).sort((a, b) => order[a.type] - order[b.type]);
+    const grow = sections.filter(s => s.type in order && s.bars >= 8 && !s.fixed).sort((a, b) => order[a.type] - order[b.type]);
     let total = seconds;
     for (let pass = 0; pass < 3 && grow.length; pass++) for (const s of grow) {
       if (total >= target * .9 || s.bars >= 32) continue;
@@ -216,6 +222,7 @@ function baseForm(p) {
   const long = p.length > 1.3, short = p.length < .7;
   const x = bars => Math.max(4, Math.round(bars * (long ? 1.5 : 1) / 4) * 4);
   const kind = p.formHint === 'loop' ? 'loop' : p.rd.form;
+  if (p.periodForm && kind !== 'loop') { const form = periodForm(p, S); if (form) return form; }
   switch (kind) {
     case 'edm': return [
       S('Intro', 'intro', x(8), .3, 'pad arp texture drums', {drums: 'sparse', fx: {arp: ['lp', '500~3200']}}),
@@ -325,6 +332,8 @@ function draft(options) {
   const kitParts = band.filter(s => instrument(s.inst.split('.')[0])?.kind === 'kit');
   const sections = formFor(p);
   const lines = ['v' + version + '.' + p.title.replace(/[^A-Za-z0-9]+/g, '-'), 'tempo=' + p.tempo, 'key=' + p.keyText];
+  const meter = meterOf(p.meter ?? [4, 4]);
+  if (!meter.common) lines.push('meter=' + meter.beats + '.' + meter.unit);
   if (p.swing) lines.push('swing=' + p.swing);
   if (p.shuffle) lines.push('shuffle=' + p.shuffle);
   if (p.human !== undefined) lines.push('human=' + p.human);
@@ -353,24 +362,22 @@ function draft(options) {
 
   // Harmony: one progression per kind of section, written once and reused so the piece has places to return to.
   const harmonyLang = {...p.cd.harmony, loops: p.colour.chords, away: p.colour.bridge};
-  const homeKey = key;
   const progressions = new Map();
   const harmonyFor = (section) => {
-    const baseKind = section.harmony ?? (section.type === 'chorus' || section.type === 'drop' || section.type === 'solo' ? 'home' : section.type === 'pre' ? 'pre' : section.type === 'bridge' || section.type === 'break' ? 'away' : section.type === 'verse' ? 'verse' : 'home');
-    // A section in another key writes its harmony in that key's own scale (a modulation to the relative major gets major numerals).
-    const key = section.keyText ? parseKey(section.keyText) : homeKey;
-    const kind = key === homeKey || key.scale === homeKey.scale ? baseKind : baseKind + '|' + key.scale;
-    if (!progressions.has(kind)) {
+    const kind = section.harmony ?? roleHarmony[section.planRole] ?? (section.type === 'chorus' || section.type === 'drop' || section.type === 'solo' ? 'home' : section.type === 'pre' ? 'pre' : section.type === 'bridge' || section.type === 'break' ? 'away' : section.type === 'verse' ? 'verse' : 'home');
+    // A section in another key (the relative, the dominant) is written in that key's own mode.
+    const at = section.keyText ? parseKey(section.keyText) : key, id = at.scale === key.scale ? kind : kind + '@' + at.scale;
+    if (!progressions.has(id)) {
       const bars = Math.min(8, section.bars);
       let chords;
       const rr = r.fork(kind.length * 977 + 3);
-      if (baseKind === 'verse' && key === homeKey && progressions.has('home') && rr() < .45) chords = progressions.get('home');
-      else if (baseKind === 'pre') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: {...harmonyLang, kind: harmonyLang.kind === 'modal' ? 'modal' : 'functional'}, role: 'bridge', bars: 4, r: rr, mood: p.mood});
-      else if (baseKind === 'turnaround') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: 'intro', bars: 4, r: rr, mood: p.mood});
-      else chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: baseKind === 'away' ? 'bridge' : baseKind === 'home' ? 'chorus' : 'verse', bars: bars >= 8 ? 8 : 4, r: rr, mood: p.mood});
-      progressions.set(kind, chords);
+      if (kind === 'verse' && id === kind && progressions.has('home') && rr() < .45) chords = progressions.get('home');
+      else if (kind === 'pre') chords = writeHarmony({scale: at.scale, steps: at.steps, lang: {...harmonyLang, kind: harmonyLang.kind === 'modal' ? 'modal' : 'functional'}, role: 'bridge', bars: 4, r: rr, mood: p.mood});
+      else if (kind === 'turnaround') chords = writeHarmony({scale: at.scale, steps: at.steps, lang: harmonyLang, role: 'intro', bars: 4, r: rr, mood: p.mood});
+      else chords = writeHarmony({scale: at.scale, steps: at.steps, lang: harmonyLang, role: kind === 'away' ? 'bridge' : kind === 'home' ? 'chorus' : kind === 'sequence' || kind === 'coda' ? kind : 'verse', bars: bars >= 8 ? 8 : 4, r: rr, mood: p.mood});
+      progressions.set(id, chords);
     }
-    const chords = progressions.get(kind);
+    const chords = progressions.get(id);
     return chords.length > section.bars ? chords.slice(0, section.bars) : chords;
   };
 
@@ -382,9 +389,9 @@ function draft(options) {
   const hint = p.planned?.motif ?? {};
   const hintKind = {long: 'long', running: 'line', syncopated: 'riff'}[hint.rhythm];
   const leap = .2 + .15 * Math.max(0, p.mood.complexity) + .1 * Math.max(0, p.mood.energy);
-  const motif = makeMotif({kind: hintKind ?? leadKind, r: r.fork(11), density, leapiness: hint.range === 'narrow' ? .1 : hint.range === 'wide' ? leap + .2 : leap});
-  const soloMotif = makeMotif({kind: 'line', r: r.fork(13), density: density * .9, leapiness: .3});
-  const counterMotif = makeMotif({kind: 'sparse', r: r.fork(17), density: 1.2, leapiness: .2});
+  const motif = makeMotif({kind: hintKind ?? leadKind, r: r.fork(11), density, leapiness: hint.range === 'narrow' ? .1 : hint.range === 'wide' ? leap + .2 : leap, meter});
+  const soloMotif = makeMotif({kind: 'line', r: r.fork(13), density: density * .9, leapiness: .3, meter});
+  const counterMotif = makeMotif({kind: 'sparse', r: r.fork(17), density: 1.2, leapiness: .2, meter});
   const ranges = seat => {
     const entry = instrument(seat.inst.split('.')[0]);
     const L = key.steps.length;
@@ -400,21 +407,27 @@ function draft(options) {
   let lastLead = null;
   for (const [index, section] of sections.entries()) {
     const fields = new Map();
-    const chords = harmonyFor(section);
-    fields.set('chords', chords.join(','));
-    if (section.bars > chords.length) fields.set('bars', String(section.bars));
+    let chords = fitChords(harmonyFor(section), meter);
     const rs = r.fork(index * 131 + 7);
-    const energy = clamp(section.energy + .15 * p.mood.energy, .15, 1);
-    const variation = section.variation ?? (variations.get(section.type) ?? 0);
-    variations.set(section.type, variation + 1);
     // With no keys to comp, the arpeggio carries the harmony wherever comping was asked for.
     const noComp = !band.some(s => baseRole(s.role) === 'comp');
     const active = seat => section.roles.has(seat.role) || section.roles.has(baseRole(seat.role)) && !/\d$/.test(seat.role)
       || noComp && seat.role === 'arp' && section.roles.has('comp');
+    // Devices that write voices together (a fugue, a canon, a chorale) plan first: they may need harmony of their own.
+    const sectionKey = section.keyText ? parseKey(section.keyText) : key;
+    const devices = planSection({section, p, band, key: sectionKey, chords, meter, active, r: rs.fork(211), period: p.cd.period ?? null});
+    if (devices?.chords) chords = devices.chords;
+    const owned = id => devices?.owns.has(id);
+    fields.set('chords', chords.join(','));
+    if (section.bars > chords.length) fields.set('bars', String(section.bars));
+    const energy = clamp(section.energy + .15 * p.mood.energy, .15, 1);
+    const variation = section.variation ?? (variations.get(section.type) ?? 0);
+    variations.set(section.type, variation + 1);
     let leadNotes = null;
     for (const seat of band) {
       const role = baseRole(seat.role);
       if (!active(seat)) { fields.set(seat.id, '.'); continue; }
+      if (owned(seat.id) && role !== 'lead') continue;
       const rr = rs.fork(seat.id.length * 31 + seat.id.charCodeAt(0));
       const entry = instrument(seat.inst.split('.')[0]);
       if (role === 'drums' || role === 'perc') {
@@ -423,6 +436,12 @@ function draft(options) {
         const idiomPool = role === 'perc' ? ['afro', 'son', 'samba', 'ticks'] : d.idioms;
         const idiom = idiomPool[(Math.floor(r.fork(5)() * idiomPool.length) + (section.type === 'chorus' && variation ? 1 : 0)) % idiomPool.length];
         if (section.drums === 'none') { fields.set(seat.id, '.'); continue; }
+        if (!meter.common) {
+          const groove = meterGroove({meter, bars: section.bars, energy, sparse: section.drums === 'sparse'});
+          fields.set(seat.id, groove.base);
+          for (const [lane, text] of Object.entries(groove.lanes)) fields.set(seat.id + '.' + lane, text);
+          continue;
+        }
         const groove = writeGroove({idiom, dna: role === 'perc' ? {...d, layers: [], fill: 'none'} : d, bars: section.bars, energy, fillEnd: !section.into || section.into === 'none', r: rr,
           sparse: section.drums === 'sparse', halfTime: section.drums === 'half' || p.half});
         fields.set(seat.id, groove.base);
@@ -436,7 +455,7 @@ function draft(options) {
         const kind = (p.rd.bass ?? ['roots'])[(Math.floor(r.fork(19)() * (p.rd.bass?.length ?? 1)) + variation) % (p.rd.bass?.length ?? 1)];
         const bassKind = section.pedal ? 'pedal' : section.devices?.includes('walking-bass') ? 'walk' : energy < .4 && kind !== 'walk' ? 'pedal' : kind;
         // Bass lines are written above chord roots; an instrument that reads another frame is told so.
-        const line = writeBass({kind: bassKind, chords, kicks, r: rr, energy, variation});
+        const line = writeBass({kind: bassKind, chords, kicks, r: rr, energy, variation, meter});
         fields.set(seat.id, entry?.frame === 'R' || line === '.' ? line : 'R' + line);
         continue;
       }
@@ -445,18 +464,18 @@ function draft(options) {
         const kind = section.type === 'intro' || section.type === 'outro' || section.type === 'break' ? (energy < .45 ? 'sustain' : kinds[0]) : kinds[(Math.floor(r.fork(23)() * kinds.length) + variation) % kinds.length];
         const strumOk = entry?.family === 'plucked';
         const k = !strumOk && ['strum', 'folk', 'ballad', 'skank'].includes(kind) ? (kind === 'skank' ? 'offbeat' : 'push') : kind;
-        fields.set(seat.id, k === 'sustain' && entry?.family !== 'pad' && entry?.family !== 'bowed' ? writeComp({kind: 'push', chords, r: rr, energy: .3, variation}) : writeComp({kind: k, chords, r: rr, energy, variation}));
+        fields.set(seat.id, k === 'sustain' && entry?.family !== 'pad' && entry?.family !== 'bowed' ? writeComp({kind: 'push', chords, r: rr, energy: .3, variation, meter}) : writeComp({kind: k, chords, r: rr, energy, variation, meter}));
         continue;
       }
       if (role === 'arp') {
         const kinds = p.cd.arp ?? ['up'];
         const kind = kinds[(Math.floor(r.fork(29)() * kinds.length) + variation + (seat.role === 'arp2' ? 1 : 0)) % kinds.length];
         const rate = section.type === 'intro' || energy < .4 || (entry?.family === 'plucked' && p.tempo > 110) ? 8 : 16;
-        fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9}));
+        fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9, meter}));
         continue;
       }
       if (role === 'pad') {
-        fields.set(seat.id, writePad({kind: seat.role === 'pad2' ? 'hold' : p.cd.pad, chords}));
+        fields.set(seat.id, writePad({kind: seat.role === 'pad2' ? 'hold' : p.cd.pad, chords, meter}));
         continue;
       }
       if (role === 'texture') { fields.set(seat.id, 'x'); continue; }
@@ -496,17 +515,20 @@ function draft(options) {
       lastLead = line;
     }
     for (const seat of band.filter(s => s.role === 'counter')) {
-      if (!active(seat)) continue;
+      if (!active(seat) || owned(seat.id)) continue;
       const [low, high] = ranges(seat);
       const mode = section.counter ?? 'answer';
       const leadBusy = leadNotes && leadNotes.length > chords.length * 5;
-      if (mode === 'harmony' && leadNotes && !leadBusy) fields.set(seat.id, harmonise(leadNotes, {key, chords, interval: r() < .7 ? -2 : -5, bars: chords.length}));
+      if (mode === 'harmony' && leadNotes && !leadBusy) fields.set(seat.id, harmonise(leadNotes, {key, chords, interval: r() < .7 ? -2 : -5, bars: chords.length, meter}));
       else if (leadBusy) {
         // Against a busy tune, the second voice holds guide tones: thirds and sevenths that move by step.
-        fields.set(seat.id, guideTones({key, chords, low, high: Math.min(high, low + 9)}));
+        fields.set(seat.id, guideTones({key, chords, low, high: Math.min(high, low + 9), meter}));
       }
       else fields.set(seat.id, writeMelody({motif: counterMotif, key, chords, r: rs.fork(47), form: 'free', low, high, colourful: .6, against: leadNotes ?? lastLead?.notes ?? null}).text);
     }
+    // The voices a device owns are written now, against the tune.
+    if (devices) for (const [id, text] of devices.write({leadNotes})) fields.set(id, text);
+    arrange({section, fields, band, meter, active, key: sectionKey, previous: scenes.at(-1)?.fields ?? null, r: rs.fork(223)});
     // Where keys comp, the pad holds the lower structure (root, third, seventh) and leaves the colours to them.
     const comping = band.some(s => baseRole(s.role) === 'comp' && active(s) && fields.get(s.id) !== '.');
     if (comping) for (const seat of band.filter(s => s.role === 'pad' && active(s))) { fields.set(seat.id + '.vo', 'shell'); fields.set(seat.id + '.n', '3'); }
@@ -526,7 +548,7 @@ function draft(options) {
     // Before the drums first come in, the way in is chosen: a pickup that quotes one lane of the groove,
     // a riser, a crash, a stop, or nothing at all.
     const next = sections[index + 1], kit = kitParts[0];
-    if (!section.into && kit && next && !section.roles.has('drums') && next.roles.has('drums') && next.drums !== 'none') {
+    if (!section.into && kit && meter.common && next && !section.roles.has('drums') && next.roles.has('drums') && next.drums !== 'none') {
       const d = p.rd.drums ?? dna.club.drums;
       const idiom = d.idioms[Math.floor(r.fork(5)() * d.idioms.length) % d.idioms.length];
       writeEnding(fields, rs.fork(71), {kit: kit.id, groove: '~' + idiom, entering: true, lift: energy > .5, canStop: true});

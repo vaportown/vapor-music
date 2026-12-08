@@ -490,6 +490,12 @@ A score plays for at most 30 minutes and 120,000 notes, a form names at most 1,0
 | `shoegaze` | A wall of overdriven guitar and reverb with a soft melody buried in it. |
 | `folk` | A strummed steel-string, an upright bass and one plain tune. |
 | `chamber` | Independent lines for strings and winds over a moving bass, in the manner of a baroque trio. |
+| `baroque` | Bach and Handel: a fugue, an invention or a dance, voices that imitate each other over a walking continuo bass. |
+| `classical` | Haydn and Mozart: a singing tune in balanced phrases over an Alberti bass, a sonata, a minuet and trio, a rondo. |
+| `romantic` | Chopin and Schumann: a singing melody over wide arpeggios, chromatic harmony, a nocturne or a song without words. |
+| `impressionist` | Debussy and Ravel: parallel ninth chords, whole steps and modes, harp and flute in a soft haze. |
+| `renaissance` | Palestrina and Byrd: four voices in modal polyphony, points of imitation, suspensions at the cadence. |
+| `process` | Reich, Glass and Pärt: interlocking ostinatos on mallets and piano, slow harmony, a long line floating above. |
 | `minimal` | Mallets and pianos repeating short cells that slip against each other. |
 | `dub` | A one-drop, a heavy melodic bass, organ on the offbeat, and everything thrown into the echo. |
 | `disco` | Four on the floor with open hats, octave bass, clavinet, string lines and brass stabs. |
