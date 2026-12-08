@@ -31,7 +31,7 @@ export const kitMix = Object.freeze({
   rise: [-12, 0], fall: [-12, 0], imp: [-5, 0], rev: [-11, 0], nz: [-11, 0]
 });
 const keySpread = {keys: .3, mallets: .38, plucked: .22, pluck: .3};
-export const programmeLevel = -17.5;        // where the dry sum of all parts is set before the master; finished mixes land near -15 LUFS
+export const programmeLevel = -17.5;        // where the dry sum of all parts is set before the master; finished mixes land near -14.5 LUFS
 const reference = -18;                      // every patch is trimmed so one firm note measures this
 
 // The loudest stretch of a note, K-weighted. Pitched notes are judged over 400 ms, the span the ear
@@ -228,6 +228,10 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   const kicks = [];
   const byPart = parts.map(() => []);
   for (const e of events) byPart[e.part].push(e);
+  // Under a bass line the accompaniment gives up the bottom octave it does not need, so the bass
+  // and kick own the low end; every pitched part loses what lies well below its lowest note.
+  const isBass = part => part.role === 'bass' || part.family === 'bass';
+  const hasBass = parts.some((part, index) => part.kind === 'pitched' && isBass(part) && byPart[index].length);
   parts.forEach((part, index) => {
     const list = byPart[index];
     if (!list.length) return;
@@ -257,6 +261,11 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       }
       part.loudness = gated(timeline);
       part.gain = dbToGain(clamp(part.target - part.loudness, -40, 30));
+      if (part.kind === 'pitched' && !isBass(part)) {
+        const accompanies = part.role === 'chords' || part.role === 'arp' || part.role === 'texture' || part.family === 'pad';
+        const hz = Math.min(accompanies ? 160 : 120, Math.max(440 * 2 ** ((low - 69) / 12) * .5, accompanies && hasBass ? 90 : 0));
+        if (hz >= 35) part.cut = [section(biquad('highpass', hz, rate, .6)), section(biquad('highpass', hz, rate, .6))];
+      }
     }
     list.forEach((e, n) => {
       const patch = part.patchFor[e.section] ?? part.base;
@@ -289,10 +298,24 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
 
   // ---- the programme. With every part's loudness known, so is the whole mix's; one trim before the
   // master brings every score, sparse or dense, to the same playback level.
+  // What a part sends to the room and the echo comes back on top of it (each returns about a third
+  // of the energy sent, the echo less), and a part ducked under the kick plays quieter on average.
   const programme = new Float64Array(hopCount);
-  for (const part of parts) {
+  const spb = 60 / (sections[0]?.tempo ?? 120);
+  let kickGap = Infinity;
+  if (kicks.length > 1) { let sum = 0, count = 0; for (let i = 1; i < kicks.length; i++) { const gap = kicks[i] - kicks[i - 1]; if (gap < 2) { sum += gap; count++; } } if (count) kickGap = sum / count; }
+  const averageOver = (index, word) => { let sum = 0; for (const sec of tables[index]) sum += word(sec); return sum / Math.max(1, tables[index].length); };
+  for (const [index, part] of parts.entries()) {
     if (!part.timeline || (solo !== null && part.index !== solo)) continue;
-    const g = (part.gain * dbToGain(clamp(Number(part.params.get('vol')?.[0]) || 0, -60, 18))) ** 2;
+    const send = name => averageOver(index, sec => clamp((sec.get(name)?.ramp[0]?.[0] ?? 0) / 100, 0, 1.5) ** 2);
+    const ducked = averageOver(index, sec => {
+      const depth = clamp((sec.get('duck')?.ramp[0]?.[0] ?? 0) / 100, 0, 1) * .88, division = sec.get('duck')?.ramp[1]?.[0];
+      const period = division ? spb * 4 / division : kickGap;
+      if (!depth || !Number.isFinite(period)) return 1;
+      const r = clamp(spb * .8 / period, 0, .95);
+      return 1 - 2 * depth * .54 * r + depth * depth * .425 * r;
+    });
+    const g = (part.gain * dbToGain(clamp(Number(part.params.get('vol')?.[0]) || 0, -60, 18))) ** 2 * (1 + send('rev') * .33 + send('dly') * .12) * ducked;
     for (let i = 0; i < hopCount; i++) programme[i] += part.timeline[i] * g;
   }
   const estimate = gated(programme);
@@ -388,6 +411,7 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
         }
         if (done) { part.active[v] = part.active.at(-1); part.active.pop(); }
       }
+      if (part.cut) { const [cl, cr] = part.cut; for (let i = 0; i < n; i++) { L[i] = cl.run(L[i]); R[i] = cr.run(R[i]); } }
       const table = part.perSection[sectionIndex];
       const value = name => {
         const entry = table.get(name);

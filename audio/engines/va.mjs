@@ -33,9 +33,13 @@ export function render(patch, note, rate) {
   for (let u = 0; u < unison; u++) {
     const position = unison === 1 ? 0 : u / (unison - 1) * 2 - 1;
     const pan = stereo ? position * p.spread : 0;
-    const cents = position * p.detune + (noise() * p.drift);
+    // The inner voices sit closer to the centre pitch than the outer ones, as on a supersaw, so the
+    // stack beats slowly near the middle and shimmers at its edges instead of pulsing at one rate.
+    const cents = Math.sign(position) * Math.abs(position) ** 1.4 * p.detune + (noise() * p.drift);
     voices.push({
-      freqRatio: cents ? 2 ** (cents / 1200) : 1,
+      freqRatio: cents ? 2 ** (cents / 1200) : 1, ratio: 1,
+      // Each stacked voice also wanders a few cents on its own slow cycle, like free-running analog oscillators.
+      wander: unison > 1 ? 1.5 + p.detune * .06 : 0, wanderRate: .09 + .05 * u + .04 * (noise() + 1), wanderPhase: (noise() + 1) / 2,
       gl: Math.cos((pan + 1) * Math.PI / 4), gr: Math.sin((pan + 1) * Math.PI / 4),
       phases: Float64Array.from({length: oscCount}, () => unison === 1 ? 0 : (noise() + 1) / 2)
     });
@@ -65,6 +69,7 @@ export function render(patch, note, rate) {
     if (second) for (let ch = 0; ch < second.length; ch++) second[ch].set(cutoffHz, p.res * .5);
     const vibDepth = p.vib ? p.vib * clamp((t - p.vibDelay) / .3, 0, 1) : 0;
     const width = .5 + (p.pwm ? p.pwm * .45 * sine(pwmPhase + t * p.pwmRate) : 0);
+    for (const voice of voices) voice.ratio = voice.wander ? voice.freqRatio * 2 ** (voice.wander * sine(voice.wanderPhase + t * voice.wanderRate) / 1200) : voice.freqRatio;
     const end = Math.min(count, start + block);
     let a0 = amp(t) * velGain;
     const aStep = (amp(end * invRate) * velGain - a0) / (end - start);
@@ -76,7 +81,7 @@ export function render(patch, note, rate) {
       const baseHz = hz * bend;
       let l = 0, r = 0;
       for (let v = 0; v < unison; v++) {
-        const voice = voices[v], voiceHz = baseHz * voice.freqRatio, phases = voice.phases;
+        const voice = voices[v], voiceHz = baseHz * voice.ratio, phases = voice.phases;
         let sample = 0;
         for (let o = 0; o < oscCount; o++) {
           const osc = oscSpecs[o];
