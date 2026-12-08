@@ -245,11 +245,8 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
       }
       base[i] = c;
     }
-    // A candidate already far costlier than the best one cannot win: no leap or motion bonus closes that gap.
-    let floor = Infinity;
-    for (let i = 0; i < base.length; i++) if (base[i] < floor) floor = base[i];
-    const ceiling = floor + 16;
     // The best of each (pitch, previous pitch) pair, kept as candidates are scored.
+    if (pairEpoch >= 0x7ffffffe) { pairStamp.fill(0); pairEpoch = 0; }
     const epoch = ++pairEpoch, unique = [];
     const before = new Array(voices.length);
     for (const state of beam) {
@@ -265,9 +262,6 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
       const leading = lastP !== null && lastP % 12 === lt && chord && chord.root === tonic;
       for (let i = 0; i < candidates.length; i++) {
         const p = candidates[i], ct = cts[i];
-        if (base[i] > ceiling) continue;
-        // Leaps beyond an octave are never taken (they cost more than any line can repay).
-        if (lastP !== null && Math.abs(p - lastP) > 12 && candidates.length > 1) continue;
         let c = state.cost + base[i];
         if (lastP !== null) {
           const d = p - lastP, ad = Math.abs(d);

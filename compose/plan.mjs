@@ -66,7 +66,8 @@ export function normalizePlan(raw) {
   });
   // A plan stays under about ten minutes: longer ones are shortened section by section.
   const meterText = pickFrom(meters, plan.meter, '4/4'), [mb, mu] = meterText.split('/').map(Number);
-  const seconds = sections.reduce((t, s) => t + s.bars * mb * 4 / mu * 60 / (clampNumber(plan.tempo, 40, 200, 100)), 0);
+  // With no tempo given the style chooses one later, so the slowest likely tempo bounds the length.
+  const seconds = sections.reduce((t, s) => t + s.bars * mb * 4 / mu * 60 / (typeof plan.tempo === 'number' ? clampNumber(plan.tempo, 40, 200, 100) : 56), 0);
   if (seconds > 600) for (const s of sections) s.bars = Math.max(2, Math.floor(s.bars * 600 / seconds));
   return {
     title: typeof plan.title === 'string' ? plan.title.replace(/[^A-Za-z0-9 '&-]/g, '').trim().slice(0, 40) : '',

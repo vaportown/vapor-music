@@ -45,8 +45,8 @@ export function render(patch, note, rate) {
     const both = Math.min(e1, e2);
     let i = 0;
     for (; i < both; i++) {
-      const v = p1 + p2;
-      out[i] += v * gl; right[i] += v * gr;
+      // Two additions in the original order, so the sum rounds exactly as two separate passes did.
+      out[i] += p1 * gl; out[i] += p2 * gl; right[i] += p1 * gr; right[i] += p2 * gr;
       const y1 = a1 * p1 - b1 * q1; q1 = p1; p1 = y1;
       const y2 = a2 * p2 - b2 * q2; q2 = p2; p2 = y2;
     }
