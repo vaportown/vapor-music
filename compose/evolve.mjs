@@ -1,6 +1,6 @@
 import {parseTrack, formatTrack} from '../track/parse.mjs';
 import {parseKey, parseChord, pitchClassName, mod} from '../track/theory.mjs';
-import {readChords} from '../track/clips.mjs';
+import {readChords, splitBars} from '../track/clips.mjs';
 import {instrument, lane as laneId} from '../track/catalog.mjs';
 import {sceneFields, sceneChanges} from '../track/changes.mjs';
 import {writeScenes, randomSource} from './generate.mjs';
@@ -68,7 +68,7 @@ export function evolve(input, {seed = null, choose = null} = {}) {
     let other = null;
     for (const part of parts) {
       const clip = fields.get(part.id);
-      if (!clip || !clip.startsWith('K') || part.entry.role !== 'melody' || clip.split(',').length < 2) continue;
+      if (!clip || !clip.startsWith('K') || part.entry.role !== 'melody' || splitBars(clip).length < 2) continue;
       const kind = /q\d/.test(clip) ? 'chop' : clip.replace(/[^1-9]/g, '').length > chords.length * 5 ? 'line' : clip.replace(/[^1-9]/g, '').length < chords.length * 1.5 ? 'sparse' : 'hook';
       const line = writeLine({kind, key: sceneKey, chords, seed: (seed ?? track.seed) * 31 + count * 17 + variant + part.id.length * 7, against: other});
       fields.set(part.id, line.text); other = line.degrees;

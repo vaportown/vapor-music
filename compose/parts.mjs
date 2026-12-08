@@ -1,0 +1,214 @@
+import {readNumeral} from './harmony.mjs';
+import {barText, joinBars, euclid} from './write.mjs';
+
+// Writing the band under the tune: bass lines that lock to the kick and walk
+// into each new chord, comping rhythms that push across the bar line, and
+// arpeggios whose cells drift against the bar. Every writer returns clip text
+// in the score language, so its output can be read and edited by hand.
+
+const firstChord = bar => bar.split('.')[0];
+const lastChord = bar => bar.split('.').at(-1);
+const sameRoot = (a, b) => { const x = readNumeral(a), y = readNumeral(b); return x && y && x.semis === y.semis; };
+
+/**
+ * A bass line, in degrees above the chord root (the bass frame).
+ *   kind    pump | synth | octave | walk | slide | reese | dub | eighths | funk | bossa | pedal | roots | gallop | two | tumbao
+ *   chords  one string per bar
+ *   kicks   the groove's kick steps (0–15), to lock to
+ */
+export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 16, variation = 0}) {
+  const bars = chords.length;
+  const out = [];
+  const busy = energy > .75;
+  for (let bar = 0; bar < bars; bar++) {
+    const next = chords[(bar + 1) % bars], here = chords[bar];
+    const changes = !sameRoot(lastChord(here), firstChord(next));
+    const approach = () => r.pick(changes ? ['bn1', 'sn1', 'n5', 'bn1'] : ['5', 'u1', 'b7', '3']);
+    const end = bar === bars - 1 || bar % 4 === 3;
+    const notes = [];
+    const at = (step, tok, len = 1) => notes.push({at: step, len, tok});
+    switch (kind) {
+      case 'pump': {
+        for (const step of [2, 6, 10, 14]) at(step, step === 14 && r() < .3 ? 'u1' : step === 10 && r() < .2 ? '5' : '1', 2);
+        if (busy && r() < .5) at(r.pick([3, 7, 11]), 'g1', 1);
+        if (changes && end) at(15, approach(), 1);
+        break;
+      }
+      case 'synth': {
+        const rhythms = [[0, 3, 6, 8, 11, 14], [0, 3, 6, 10, 12, 14], [0, 2, 6, 8, 10, 14], [0, 3, 7, 10, 13], [0, 6, 8, 11, 14]];
+        const rhythm = rhythms[(Math.floor(r() * rhythms.length) + variation) % rhythms.length];
+        rhythm.forEach((step, i) => at(step, i === 0 ? '1' : r() < .25 ? 'u1' : r() < .15 ? '5' : r() < .1 ? 'b7' : '1', step % 4 === 0 ? 2 : 1));
+        if (changes && end) at(15, approach());
+        break;
+      }
+      case 'octave': {
+        for (let step = 0; step < 16; step += 2) at(step, step % 4 === 0 ? '1' : 'u1', 1);
+        if (busy && r() < .4) at(r.pick([7, 11]), 'gu1');
+        if (changes && end) { at(14, r() < .5 ? '5' : 'u1'); at(15, approach()); }
+        break;
+      }
+      case 'walk': {
+        // Quarter notes: root on one, chord tones and scale steps between, a chromatic step into the next root.
+        // Chord tones on one and three; steps and chromatic approaches on two and four.
+        const paths = [['1', '3', '5', '6'], ['1', '2', '3', '5'], ['1', '5', 'u1', '5'], ['1', '3', '5', 's5'], ['1', 'd7', 'd5', 'd6'], ['1', '2', '3', '4'], ['1', 'u1', '5', '3']];
+        const path = r.pick(paths);
+        for (let beat = 0; beat < 4; beat++) at(beat * 4, beat === 3 && changes ? r.pick(['bn1', 'sn1', 'n5', 'bn1']) : path[beat], 4);
+        if (r() < .25 + .3 * energy) at(10, 'g' + path[2]), notes.splice(notes.findIndex(n => n.at === 8), 1, {at: 8, len: 2, tok: path[2]});
+        break;
+      }
+      case 'slide': {
+        // An 808 that follows the kick, holds, and glides to the next note.
+        const steps = kicks.length ? kicks : [0, 10];
+        steps.forEach((step, i) => {
+          const len = (steps[i + 1] ?? 16) - step;
+          at(step, i === 0 ? '1' : r() < .35 ? 'pu1' : r() < .3 ? 'p5' : r() < .2 ? 'pb7' : '1', len);
+        });
+        if (changes && end && r() < .6) at(14, 'p' + approach().replace(/^[bs]?n/, m => m), 2);
+        break;
+      }
+      case 'reese': {
+        const shapes = [[[0, 16, '1']], [[0, 10, '1'], [10, 6, '5']], [[0, 12, '1'], [12, 4, 'u1']], [[0, 6, '1'], [6, 10, 'b7']], [[0, 8, '1'], [8, 8, 'b3']]];
+        for (const [step, len, tok] of r.pick(shapes)) at(step, tok, len);
+        break;
+      }
+      case 'dub': {
+        const riffs = [[[0, 3, '1'], [3, 2, '3'], [6, 2, '5'], [8, 3, '1']], [[0, 2, '1'], [3, 3, '1'], [8, 2, '5'], [10, 2, 'b7'], [12, 3, 'u1']], [[0, 4, '1'], [6, 2, 'b3'], [8, 2, '4'], [10, 4, '5']],
+          [[0, 3, '1'], [4, 2, '5'], [6, 2, 'b7'], [8, 4, 'u1'], [12, 2, 'b7'], [14, 2, '5']]];
+        const riff = riffs[(Math.floor(r() * riffs.length) + variation) % riffs.length];
+        for (const [step, len, tok] of riff) at(step, tok, len);
+        break;
+      }
+      case 'eighths': {
+        for (let step = 0; step < 16; step += 2) at(step, '1', 2);
+        if (end) { at(12, r() < .5 ? '5' : 'u1', 2); if (changes) at(14, approach(), 2); }
+        else if (r() < .3) at(10, '5', 2);
+        break;
+      }
+      case 'gallop': {
+        for (let beat = 0; beat < 4; beat++) { at(beat * 4, '1', 2); at(beat * 4 + 2, '1'); at(beat * 4 + 3, beat === 3 && changes ? approach() : '1'); }
+        break;
+      }
+      case 'funk': {
+        const rhythm = r.pick([[0, 3, 6, 7, 10, 12, 14], [0, 2, 3, 6, 8, 11, 13, 14], [0, 3, 5, 8, 10, 11, 14]]);
+        rhythm.forEach((step, i) => at(step, i === 0 ? 'a1' : step % 2 ? (r() < .4 ? 'g1' : 'u1') : r() < .3 ? 'b7' : r() < .2 ? '5' : '1'));
+        if (changes && end) at(15, approach());
+        break;
+      }
+      case 'bossa': {
+        at(0, '1', 3); at(3, '5', 1); at(4, '5', 4); at(8, '1', 3); at(11, '5', 1); at(12, changes ? r.pick(['n1', '5']) : '5', 4);
+        break;
+      }
+      case 'tumbao': {
+        at(6, '5', 4); at(12, 'n1', 4);
+        if (bar === 0) at(0, '1', 4);
+        break;
+      }
+      case 'two': {
+        at(0, '1', 7); at(8, r() < .6 ? '5' : 'd5', changes && end ? 6 : 8);
+        if (changes && end) at(14, approach(), 2);
+        break;
+      }
+      case 'roots': {
+        for (let beat = 0; beat < 4; beat++) at(beat * 4, beat === 3 && changes && end ? approach() : beat === 2 && r() < .3 ? '5' : '1', 3);
+        break;
+      }
+      case 'pedal':
+      default: {
+        at(0, '1', 16);
+        if (changes && end && r() < .4) { notes[0].len = 12; at(12, r() < .5 ? '5' : 'b7', 4); }
+      }
+    }
+    out.push(barText(notes, grid));
+  }
+  return joinBars(out);
+}
+
+// Comping rhythms on sixteen steps: [step, length, mark] with mark x (chord), X (accented), o (soft), D/U strums.
+const comps = {
+  stabs: [[[0, 2, 'x'], [3, 2, 'x'], [6, 2, 'x']], [[0, 2, 'X'], [3, 1, 'x'], [6, 2, 'x'], [10, 2, 'o']], [[2, 1, 'x'], [6, 2, 'x'], [10, 1, 'x'], [14, 2, 'x']], [[0, 3, 'x'], [6, 1, 'o'], [8, 3, 'x'], [14, 1, 'o']]],
+  push: [[[0, 6, 'x'], [6, 10, 'x']], [[2, 6, 'x'], [8, 8, 'x']], [[0, 3, 'x'], [3, 9, 'x'], [14, 2, 'o']], [[0, 10, 'x'], [10, 6, 'x']]],
+  offbeat: [[[2, 2, 'x'], [6, 2, 'x'], [10, 2, 'x'], [14, 2, 'x']], [[2, 1, 'x'], [6, 1, 'x'], [10, 1, 'x'], [14, 1, 'x'], [15, 1, 'o']], [[2, 2, 'x'], [6, 2, 'x'], [10, 2, 'x'], [13, 2, 'o']]],
+  charleston: [[[0, 3, 'x'], [3, 2, 'X']], [[0, 2, 'x'], [6, 2, 'x'], [10, 3, 'x']], [[2, 2, 'x'], [8, 3, 'x'], [14, 2, 'o']], [[0, 2, 'X'], [11, 3, 'x']]],
+  strum: [[[0, 2, 'D'], [2, 2, 'D'], [4, 2, 'U'], [6, 2, 'U'], [8, 2, 'D'], [10, 2, 'U'], [12, 2, 'D'], [14, 2, 'U']], [[0, 3, 'D'], [3, 3, 'D'], [6, 2, 'U'], [10, 2, 'U'], [12, 2, 'D'], [14, 2, 'U']], [[0, 4, 'D'], [6, 2, 'U'], [8, 2, 'D'], [10, 2, 'U'], [14, 2, 'U']]],
+  folk: [[[0, 6, 'D'], [6, 2, 'D'], [8, 2, 'U'], [12, 2, 'D'], [14, 2, 'U']], [[0, 4, 'D'], [4, 2, 'D'], [6, 2, 'U'], [10, 2, 'U'], [12, 2, 'D'], [14, 2, 'U']]],
+  ballad: [[[0, 8, 'D'], [8, 4, 'D'], [12, 2, 'D'], [14, 2, 'U']], [[0, 12, 'D'], [12, 4, 'U']]],
+  bossa: [[[0, 3, 'x'], [3, 3, 'x'], [6, 4, 'x'], [10, 3, 'x'], [13, 3, 'x']], [[2, 2, 'x'], [6, 3, 'x'], [10, 2, 'x'], [12, 3, 'x']]],
+  skank: [[[4, 1, 'U'], [12, 1, 'U']], [[2, 1, 'U'], [6, 1, 'U'], [10, 1, 'U'], [14, 1, 'U']], [[4, 2, 'U'], [12, 2, 'U'], [14, 1, 'o']]],
+  clav: [[[0, 1, 'x'], [3, 1, 'x'], [6, 1, 'x'], [8, 1, 'o'], [10, 1, 'x'], [13, 1, 'x']], [[2, 1, 'x'], [3, 1, 'o'], [6, 1, 'x'], [9, 1, 'x'], [11, 1, 'o'], [14, 1, 'x']]],
+  sustain: [[[0, 16, 'x']], [[0, 8, 'x'], [8, 8, 'x']]],
+  gospel: [[[0, 4, 'x'], [6, 2, 'o'], [8, 4, 'x'], [14, 2, 'o']], [[0, 3, 'X'], [3, 5, 'x'], [10, 2, 'o'], [12, 4, 'x']]],
+  pulse: [[[0, 2, 'x'], [2, 2, 'x'], [4, 2, 'x'], [6, 2, 'x'], [8, 2, 'x'], [10, 2, 'x'], [12, 2, 'x'], [14, 2, 'x']], [[0, 1, 'x'], [2, 1, 'o'], [4, 1, 'x'], [6, 1, 'o'], [8, 1, 'x'], [10, 1, 'o'], [12, 1, 'x'], [14, 1, 'o']]]
+};
+
+/**
+ * Comping: chords played in a rhythm, the same idea each bar with small turns,
+ * and an anticipation of the next chord at the end of a phrase.
+ */
+export function writeComp({kind, chords, r, energy = .7, variation = 0}) {
+  const pool = comps[kind] ?? comps.stabs;
+  const main = pool[(Math.floor(r() * pool.length) + variation) % pool.length], other = pool[(pool.indexOf(main) + 1) % pool.length];
+  const out = [];
+  let tie = false;
+  for (let bar = 0; bar < chords.length; bar++) {
+    const phraseEnd = bar % 4 === 3, next = chords[(bar + 1) % chords.length];
+    const shape = bar % 4 === 2 && r() < .5 ? other : main;
+    let notes = shape.map(([at, len, mark]) => ({at, len, tok: mark}));
+    if (energy < .45) notes = notes.filter((n, i) => i === 0 || n.at % 4 === 0 || r() < .5);
+    // Push the next chord in early: an anticipation on the last eighth.
+    if (phraseEnd && !sameRoot(lastChord(chords[bar]), firstChord(next)) && kind !== 'skank' && kind !== 'sustain' && r() < .65) {
+      notes = notes.filter(n => n.at < 14);
+      for (const n of notes) if (n.at + n.len > 14) n.len = 14 - n.at;
+      notes.push({at: 14, len: 2, tok: kind === 'strum' || kind === 'folk' || kind === 'ballad' ? 'nD' : 'nx'});
+    }
+    // After an anticipation the next bar's first chord is already sounding: tie into it.
+    let text = barText(notes, 16);
+    if (tie && /^[xXoD]/.test(text)) text = '-' + text.slice(1);
+    tie = notes.some(n => n.at === 14 && /^n/.test(n.tok));
+    out.push(text);
+  }
+  if (tie && /^[xXoD]/.test(out[0])) out[0] = out[0];   // the first bar is struck afresh when the clip repeats
+  return joinBars(out);
+}
+
+// Arpeggio cells over the fingers of the voiced chord. Cells of 3, 5 or 7 against sixteen drift and return.
+const cells = {
+  up: ['1', '2', '3', '4'], down: ['4', '3', '2', '1'], updown: ['1', '2', '3', '4', '3', '2'], alberti: ['1', '3', '2', '3'], broken: ['1', '3', '2', '4'],
+  pinky: ['1', 'u1', '2', 'u1', '3', 'u1'], wide: ['1', '3', 'u1', 'u3'], three: ['1', '2', '3'], five: ['1', '2', '3', '4', '5'], seven: ['1', '3', '5', '2', '4', '6', 'u1'],
+  climb: ['1', '2', '3', '4', 'u1', 'u2'], ripple: ['1', '3', '4', '3', '2', '4'], pedal: ['1', '3', '1', '4', '1', '2']
+};
+
+/**
+ * An arpeggio or ostinato: a cell of fingers stepped through on a grid, some steps rested to make a rhythm.
+ *   kind   a cell name, or 'phase' to pick a cell that drifts against the bar
+ *   rate   16 (sixteenths) or 8 (eighths)
+ */
+export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false}) {
+  const name = kind === 'phase' ? r.pick(['three', 'five', 'seven', 'ripple']) : cells[kind] ? kind : r.pick(Object.keys(cells));
+  const cell = cells[name];
+  // A rhythm mask: mostly every step, with rests placed by a Euclidean pattern for character.
+  const density = Math.max(.45, Math.min(1, .55 + energy * .5));
+  const hits = density > .92 ? Array(rate).fill(true) : euclid(Math.round(rate * density), rate, Math.floor(r() * 4) + variation);
+  const out = [];
+  let index = 0;
+  for (let bar = 0; bar < chords.length; bar++) {
+    const notes = [];
+    for (let step = 0; step < rate; step++) {
+      if (!hits[step]) continue;
+      let tok = cell[index % cell.length];
+      index++;
+      if (octaveLift && step % 8 === 6) tok = tok.startsWith('u') ? tok : 'u' + tok;
+      notes.push({at: step * (16 / rate), len: 16 / rate, tok});
+    }
+    // Each new chord starts the cell again only for even cells, so odd cells keep drifting.
+    if (cell.length % 2 === 0) index = 0;
+    out.push(barText(notes, 16));
+  }
+  return 'V' + joinBars(out);
+}
+
+/** A sustained part: the chord held for each bar, or swelling in halves. */
+export function writePad({kind = 'hold', chords}) {
+  if (kind === 'halves') return joinBars(chords.map(() => 'x-------x-------'));
+  if (kind === 'swell') return joinBars(chords.map((_, i) => i % 2 ? '--------........' : 'x---------------'));
+  return 'x';
+}

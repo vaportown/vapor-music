@@ -1,3 +1,4 @@
+import {splitBars} from '../track/clips.mjs';
 import {kitIdioms} from '../track/idioms.mjs';
 
 // A pickup quotes a single lane from the incoming groove. Keep its own grid
@@ -8,7 +9,7 @@ function pickup(random, clip, bars) {
   const fraction = random.pick([.5, .75]);
   const lanes = [];
   for (const [lane, line] of Object.entries(pattern)) {
-    const lastBar = line.split(',').at(-1);
+    const lastBar = splitBars(line).at(-1);
     const from = Math.floor(lastBar.length * fraction);
     const tail = lastBar.slice(from);
     if (/[^.-]/.test(tail)) lanes.push([lane, '.,'.repeat(bars - 1) + '-'.repeat(from) + tail]);
