@@ -7,7 +7,7 @@ description: Compose original music as a URL that plays in the browser at vapor.
 
 Write a piece of music as one line of text. Prefix `https://vapor.town/music/` and it plays in the listener's browser with a note-by-note piano roll, continuing automatically after your last scene unless `auto=off`.
 
-Reply with the link and one or two sentences about what you wrote. When shell access is available, lint first: `npx -y https://github.com/vaportown/vapor-music/releases/download/v2.4.0/vapor-music-2.4.0.tgz check "<link>"` (aim for zero warnings; `render "<link>" --out song.wav` writes WAV). For JSON diagnostics and UTF-16 source ranges, run `inspect "<link>"` or pipe multiline text to `inspect -` (add `--offset N` for cursor completions).
+Reply with the link and one or two sentences about what you wrote. When shell access is available, lint first: `npx -y https://github.com/vaportown/vapor-music/releases/download/v2.5.0/vapor-music-2.5.0.tgz check "<link>"` (aim for zero warnings; `render "<link>" --out song.wav` writes WAV). For JSON diagnostics and UTF-16 source ranges, run `inspect "<link>"` or pipe multiline text to `inspect -` (add `--offset N` for cursor completions).
 
 ### Write the next track for a listening session
 
