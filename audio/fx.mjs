@@ -409,7 +409,7 @@ export function createSpace(rate, settings = {}) {
   const s = {...type, ...settings};
   const size = clamp(s.size / 100, .05, 1.2), t60 = clamp(s.decay / 10, .15, 30), damp = clamp(s.damp / 100, 0, .98);
   const pow2 = samples => 1 << Math.ceil(Math.log2(Math.max(4, samples + 2)));
-  const scale = (.35 + 1.25 * size) * rate / 1000;
+  const scale = (.5 + 1.1 * size) * rate / 1000;
   const base = Int32Array.from([29.7, 34.3, 39.1, 43.7, 48.9, 54.1, 60.7, 67.3], ms => nearestPrime(Math.round(ms * scale)));
   const modDepth = clamp(s.mod / 100, 0, 1) * 11 * rate / 44100;
   // Every delay here shares one write position; each line has a power-of-two slice of one buffer.
