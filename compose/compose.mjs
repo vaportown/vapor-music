@@ -12,6 +12,7 @@ import {rng, clamp, joinBars} from './write.mjs';
 import {writeScenes} from './scenes.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {parseTrack, formatTrack, version} from '../track/parse.mjs';
+import {splitBars} from '../track/clips.mjs';
 import {instrument} from '../track/catalog.mjs';
 
 // The composer. It reads a request (words, or a style and a seed), decides on
@@ -329,7 +330,7 @@ function draft(options) {
     // Only the foundation (the pad, or the first chord part) holds the root; upper chord parts play rootless.
     const foundation = chordReaders.find(s => s.role === 'pad') ?? chordReaders[0];
     if (chordReaders.length > 1 && !has('vo') && seat !== foundation && chordReaders.includes(seat)) {
-      inst += seat.role === 'pad2' ? '.vo=rootless.oct1' : '.vo=rootless';
+      inst += seat.role === 'pad2' ? '.vo=rootless.n3.oct1' : '.vo=rootless.n3';
     }
     seat.inst = inst;
     lines.push(seat.id + ':' + inst);
@@ -505,6 +506,23 @@ function draft(options) {
       const d = p.rd.drums ?? dna.club.drums;
       const idiom = d.idioms[Math.floor(r.fork(5)() * d.idioms.length) % d.idioms.length];
       writeEnding(fields, rs.fork(71), {kit: kit.id, groove: '~' + idiom, entering: true, lift: energy > .5, canStop: true});
+    }
+    // Staggered entrances: in a long section, a part that was not playing before may wait and come in halfway,
+    // so the arrangement keeps building inside the section instead of only at its edges.
+    const before = scenes.at(-1)?.fields;
+    if (section.bars >= 16 && before && section.type !== 'outro') {
+      const rs2 = rs.fork(97);
+      for (const seat of band) {
+        const value = fields.get(seat.id);
+        const silent = v => !v || /^[KRV]?[.,]*$/.test(v);
+        if (silent(value) || !silent(before.get(seat.id))) continue;
+        if (!['arp', 'pad', 'counter', 'texture', 'perc'].includes(baseRole(seat.role)) && seat.role !== 'pad2' && seat.role !== 'arp2') continue;
+        if (instrument(seat.inst.split('.')[0])?.kind === 'kit' || rs2() > .55) continue;
+        const frame = /^[KRV]/.test(value) ? value[0] : '', body = splitBars(frame ? value.slice(1) : value);
+        const wait = section.bars >= 32 && rs2() < .4 ? section.bars / 4 : section.bars / 2;
+        const filled = Array.from({length: section.bars - wait}, (_, i) => body[(wait + i) % body.length]);
+        fields.set(seat.id, frame + joinBars([...Array(wait).fill('.'), ...filled]));
+      }
     }
     scenes.push({name: section.name, fields});
   }

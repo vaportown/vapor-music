@@ -364,3 +364,13 @@ test('editing a parsed track in place, cutting a long form, and resetting scene 
   const longForm = check('v19.T/tempo=300/keys:piano/A=chords:C;keys:x---/form=' + Array(1200).fill('A').join('.'));
   assert.ok(longForm.warnings.includes('The form is cut at 1000 scenes'));
 });
+
+test('the prompt vocabulary names each word once', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const source = await readFile(new URL('../compose/prompt.mjs', import.meta.url), 'utf8');
+  const start = source.indexOf('export const lexicon'), body = source.slice(start, source.indexOf('});', start));
+  const keys = [...body.matchAll(/(?:^|[\s{,])'?([a-z0-9 &-]+)'?: w\(/g)].map(m => m[1].trim());
+  const repeated = keys.filter((key, i) => keys.indexOf(key) !== i);
+  assert.deepEqual(repeated, [], 'a later entry would silently replace an earlier one');
+  assert.ok(keys.length > 300);
+});
