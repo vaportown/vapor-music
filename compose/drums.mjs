@@ -44,7 +44,11 @@ const fills = {
     [['s', 12, 6], ['s', 13, 3], ['s', 14, 7], ['s', 15, 4], ['k', 14, 6]]
   ],
   brush: [[['s', 12, 4], ['s', 14, 5], ['s', 15, 6]], [['s', 13, 3], ['s', 14, 4], ['s', 15, 5]]],
-  perc: [[['cgh', 12, 5], ['cgh', 13, 4], ['cgl', 14, 6], ['cgl', 15, 7]], [['bgh', 12, 5], ['bgl', 14, 6], ['bgh', 15, 5]], [['tk', 12, 7], ['tk', 14, 7], ['tk', 15, 9]]]
+  perc: [[['cgh', 12, 5], ['cgh', 13, 4], ['cgl', 14, 6], ['cgl', 15, 7]], [['bgh', 12, 5], ['bgl', 14, 6], ['bgh', 15, 5]], [['tk', 12, 7], ['tk', 14, 7], ['tk', 15, 9]]],
+  // Hand drums only: conga and bongo runs into the next phrase, for styles where a taiko would be wrong.
+  conga: [[['cgh', 12, 5], ['cgh', 13, 4], ['cgl', 14, 6], ['cgl', 15, 7]], [['bgh', 12, 5], ['bgl', 14, 6], ['bgh', 15, 5]], [['cgh', 10, 4], ['cgh', 12, 6], ['cgl', 13, 5], ['cgl', 14, 7], ['cgh', 15, 6]]],
+  // A frame drum: a roll that swells on the low head.
+  bodhran: [[['lt', 12, 5], ['lt', 13, 5], ['lt', 14, 6], ['lt', 15, 7]], [['lt', 10, 4], ['lt', 12, 6], ['lt', 13, 4], ['lt', 14, 7], ['cgl', 15, 6]]]
 };
 
 // Lanes that can be layered over a groove, with how many hits in sixteen they sound best at.

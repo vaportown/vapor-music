@@ -202,6 +202,85 @@ export const styles = table({
     chords: ['I,vi,IV,V7', 'I,V_3,vi,iii_5,IV,I_3,ii7,V7', 'i,iv,V7,i', 'i,bVII,bVI,V7', 'I,IV,viidim,iii,vi,ii,V7,I'],
     bridge: ['vi,ii7,V7,I', 'IV,V,iii,vi', 'iv,bVII7,bIII,V7']
   },
+  baroque: {
+    name: 'Baroque', about: 'Bach and Handel: a fugue, an invention or a dance, voices that imitate each other over a walking continuo bass.',
+    tempo: [66, 108], modes: ['min', 'maj'], tonics: ['D', 'G', 'C', 'A', 'F', 'E', 'Bb'], space: 'hall', human: 14, master: 'glue20',
+    seats: [
+      seat('lead', ['violin', 'flute', 'oboe', 'violin.vol-1'], {write: 'line', in: 'gibkp'}),
+      seat('second', ['violin.vol-2', 'oboe.vol-1', 'flute.vol-1'], {write: 'line', in: 'gbkp', chance: .85}),
+      seat('alto', ['viola', 'bassoon.oct1.vol-2', 'horn.vol-3'], {write: 'line', in: 'gbkp', chance: .55}),
+      seat('bass', ['cello', 'bassoon', 'cello.vol1'], {clip: ['~walk'], in: 'gibkp'}),
+      seat('cont', ['harpsi.vol-4', 'organ.vol-6', 'church.vol-7'], {clip: ['~hold'], in: 'gbkp', chance: .7})
+    ],
+    chords: ['I,IV,V,I', 'i,iv,V,i', 'I,vi,ii,V', 'i,bVI,iv,V'],
+    bridge: ['vi,ii,V,I', 'bIII,bVII,iv,V']
+  },
+  classical: {
+    name: 'Classical', about: 'Haydn and Mozart: a singing tune in balanced phrases over an Alberti bass, a sonata, a minuet and trio, a rondo.',
+    tempo: [72, 132], modes: ['maj', 'maj', 'min'], tonics: ['C', 'G', 'D', 'F', 'Bb', 'Eb', 'A'], space: 'hall', human: 16, master: 'glue20',
+    seats: [
+      seat('lead', ['violin', 'flute', 'piano.vol1', 'oboe'], {write: 'hook', in: 'gibkp'}),
+      seat('alberti', ['piano.oct-1.vol-4', 'harpsi.oct-1.vol-4', 'piano.oct-1.vol-3'], {clip: ['~alberti'], in: 'gibkp'}),
+      seat('bass', ['cello.vol-2', 'contrabass.vol-3', 'bassoon.vol-3'], {clip: ['~roots'], in: 'gbkp', chance: .8}),
+      seat('second', ['viola', 'clarinet', 'horn.vol-2'], {write: 'long', in: 'bp', chance: .7}),
+      seat('bed', ['strings.vol-6', 'horn.vol-6'], {clip: ['x'], in: 'p', chance: .45})
+    ],
+    chords: ['I,IV,V,I', 'I,V7,V7,I', 'i,iv,V,i'],
+    bridge: ['V,V7,I,V', 'II7,V,II7,V']
+  },
+  romantic: {
+    name: 'Romantic', about: 'Chopin and Schumann: a singing melody over wide arpeggios, chromatic harmony, a nocturne or a song without words.',
+    tempo: [52, 96], modes: ['min', 'maj', 'min'], tonics: ['Db', 'Eb', 'Ab', 'C', 'F', 'B', 'E'], space: 'hall.decay60', human: 26, master: 'glue20.tape15',
+    seats: [
+      seat('lead', ['piano.vol2', 'cello.oct1', 'violin', 'clarinet', 'horn'], {write: 'long', in: 'gibkp'}),
+      seat('waves', ['piano.vol-3', 'piano.oct-1.vol-3', 'harp.vol-2'], {clip: ['~cascade'], in: 'gibkp'}),
+      seat('bass', ['piano.oct-1.vol-2', 'contrabass.vol-3', 'cello.vol-2'], {clip: ['~roots'], in: 'gbkp', chance: .7}),
+      seat('second', ['viola.vol-1', 'horn.vol-2', 'cello.vol-1', 'clarinet.vol-1'], {write: 'long', in: 'bp', chance: .5}),
+      seat('bed', ['strings.vol-5', 'stringpad.vol-6'], {clip: ['x'], in: 'bp', chance: .45})
+    ],
+    chords: ['I,vi,IV,V7', 'i,bVI,iv,V7'],
+    bridge: ['bVI,IV,iv,V7', 'bVI,bII,V7,i']
+  },
+  impressionist: {
+    name: 'Impressionist', about: 'Debussy and Ravel: parallel ninth chords, whole steps and modes, harp and flute in a soft haze.',
+    tempo: [50, 84], modes: ['lyd', 'maj', 'dor', 'mix'], tonics: ['Db', 'E', 'Gb', 'A', 'F', 'B'], space: 'cathedral', human: 24, echo: '4d.fb30',
+    seats: [
+      seat('lead', ['flute', 'oboe', 'clarinet', 'violin.vol-1'], {write: 'long', in: 'gibkp'}),
+      seat('harp', ['harp', 'piano.vol-2', 'celesta.vol-3'], {clip: ['~cascade', '~broken', '~up'], in: 'gibkp'}),
+      seat('mist', ['strings.vol-6', 'oohs.vol-6', 'stringpad.vol-6'], {clip: ['x'], in: 'gibkp'}),
+      seat('second', ['celesta.vol-4', 'clarinet.vol-2', 'horn.vol-4', 'vibes.vol-4'], {write: 'sparse', in: 'bp', chance: .55}),
+      seat('bass', ['contrabass.vol-4', 'cello.vol-3'], {clip: ['~pedal'], in: 'gbkp', chance: .55})
+    ],
+    chords: ['Imaj9,IImaj7,Imaj9,IImaj7', 'Imaj7,iii7,IVmaj7,iii7'],
+    bridge: ['bVImaj7,bVIImaj9,IVmaj7,Vsus']
+  },
+  renaissance: {
+    name: 'Renaissance', about: 'Palestrina and Byrd: four voices in modal polyphony, points of imitation, suspensions at the cadence.',
+    tempo: [56, 84], modes: ['dor', 'min', 'maj', 'mix'], tonics: ['D', 'G', 'F', 'A', 'C', 'E'], space: 'cathedral', human: 18,
+    seats: [
+      seat('sop', ['choir', 'flute', 'choir.vol1'], {write: 'long', in: 'gibkp'}),
+      seat('alto', ['choir.vol-1', 'viola', 'oboe.vol-2'], {write: 'long', in: 'gibkp'}),
+      seat('tenor', ['choir.vol-1', 'viola.vol-1', 'trombone.vol-2'], {write: 'long', in: 'gibkp', chance: .9}),
+      seat('bassus', ['choir', 'cello', 'trombone', 'bassoon'], {clip: ['~roots'], in: 'gibkp'}),
+      seat('lute', ['harp.vol-4', 'nylon.vol-4', 'organ.vol-8'], {clip: ['x'], in: 'bp', chance: .25})
+    ],
+    chords: ['i,bVII,i,V', 'I,IV,I,V'],
+    bridge: ['bIII,bVII,iv,V']
+  },
+  process: {
+    name: 'Process', about: 'Reich, Glass and Pärt: interlocking ostinatos on mallets and piano, slow harmony, a long line floating above.',
+    tempo: [96, 144], modes: ['maj', 'min', 'dor', 'lyd'], tonics: ['A', 'E', 'D', 'C', 'F', 'B'], space: 'hall', human: 6,
+    seats: [
+      seat('one', ['marimba', 'piano.vol-1', 'vibes'], {clip: ['~broken'], in: 'gibkp'}),
+      seat('two', ['marimba.oct1.vol-2', 'piano.oct1.vol-3', 'celesta.vol-3', 'vibes.vol-2'], {clip: ['~phase3'], in: 'gbkp'}),
+      seat('low', ['cello.vol-2', 'contrabass.vol-3', 'clarinet.oct-1.vol-2'], {clip: ['~pedal'], in: 'gbkp'}),
+      seat('organ', ['organ.vol-6', 'strings.vol-6', 'oohs.vol-5'], {clip: ['x'], in: 'bkp', chance: .7}),
+      seat('line', ['clarinet', 'flute', 'violin', 'voice.vol-2'], {write: 'long', in: 'bp', chance: .7}),
+      seat('third', ['clarinet.vol-2', 'viola.vol-2', 'horn.vol-3'], {write: 'long', in: 'bp', chance: .5})
+    ],
+    chords: ['I,I,vi,vi', 'i,i,bVI,bVI'],
+    bridge: ['IV,IV,V,V']
+  },
   minimal: {
     name: 'Minimal', about: 'Mallets and pianos repeating short cells that slip against each other.',
     tempo: [104, 132], modes: ['maj', 'lyd', 'dor', 'mix'], tonics: ['D', 'E', 'A', 'B', 'G', 'F'], space: 'studio', echo: '8.fb20', human: 8,
@@ -287,6 +366,108 @@ export const styles = table({
     ],
     chords: ['isus2', 'isus2,isus2,ivsus2,ivsus2'],
     bridge: ['ivsus2', 'vsus2,vsus2,isus2,isus2']
+  },
+  latin: {
+    name: 'Latin', about: 'Salsa, son, cumbia, merengue and latin jazz: the clave, a piano montuno, a tumbao bass that anticipates the chord, congas and bell, brass mambos.',
+    tempo: [88, 200], modes: ['min', 'maj'], tonics: ['C', 'G', 'D', 'A', 'F', 'Bb', 'E'], space: 'studio', echo: '8d.fb18', human: 14,
+    seats: [
+      seat('drums', ['perc', 'perc.vol-1'], {clip: ['~salsa', '~cascara', '~son', '~cumbia'], in: 'gibkp'}),
+      seat('bass', ['ubass', 'fingerbass', 'ubass.lp1500'], {clip: ['~tumbao'], in: 'gbkp'}),
+      seat('piano', ['piano', 'piano.vol1', 'epiano.vol-1'], {clip: ['V1-x-3-x-..x-2-x-,..x-1.x-3-x-..x-'], in: 'gibkp'}),
+      seat('horn', ['trumpet', 'brass', 'trombone', 'sax', 'flute'], {write: 'hook', in: 'gbp'}),
+      seat('second', ['trombone.vol-2', 'sax.vol-2', 'vibes.vol-2', 'flute.vol-2'], {write: 'long', in: 'p', chance: .7})
+    ],
+    chords: ['i,iv,V7,iv', 'im7,ivm7,bVII7,bIIImaj7', 'i.iv,V7.iv', 'im7,V7,V7,im7', 'iim7b5,V7b9,im7,im7', 'I.IV,V7.IV', 'ii7,V7,Imaj7,Imaj7', 'I,IV,V7,IV', 'I,vi7,ii7,V7'],
+    bridge: ['iv,iv,V7,V7', 'bVI7,V7,i,i', 'IV,IV,V7,V7', 'ivm7,bVII7,bIIImaj7,V7b9']
+  },
+  afro: {
+    name: 'Afro', about: 'Afrobeat, highlife and amapiano: interlocking guitars over polyrhythmic drums and percussion, a hypnotic bass, horn riffs or a log-drum bass.',
+    tempo: [96, 128], modes: ['dor', 'min'], tonics: ['E', 'A', 'D', 'G', 'C', 'F'], space: 'room', echo: '8d.fb28', human: 14,
+    seats: [
+      seat('drums', ['kit', 'kit.vol-1'], {clip: ['~afrobeat', '~afro', '~amapiano']}),
+      seat('perc', ['perc.vol-5'], {clip: ['~afro'], in: 'gbp', idioms: ['afro']}),
+      seat('bass', ['fingerbass', 'pickbass.lp2200', 'fingerbass.lp1200'], {clip: ['1-.1..5-7-.u1-.5-']}),
+      seat('gtr', ['clean.vol-1', 'muted', 'clean.cho20.vol-1'], {clip: ['..32..x.3.23..x.'], in: 'gibkp'}),
+      seat('gtr2', ['muted.vol-1', 'clean.vol-2'], {clip: ['X.ox..xo..xo..x.'], comp: ['scratch', 'palm']}),
+      seat('organ', ['organ.vol-3', 'epiano.vol-2'], {clip: ['x'], in: 'bkp', chance: .6}),
+      seat('horn', ['brass', 'sax', 'trumpet', 'altosax'], {write: 'riff', in: 'gbp'}),
+      seat('second', ['sax.vol-2', 'trombone.vol-2', 'trumpet.vol-3'], {write: 'long', in: 'p', chance: .6})
+    ],
+    chords: ['im7', 'im9,im9,bVII9,bVII9', 'im7,im7,vm7,vm7', 'im7,bVII', 'im11,im11,bIIImaj7,bVII'],
+    bridge: ['bVII,bVII,im7,im7', 'bIIImaj7,bVII,im7,im7', 'vm7,vm7,bVII,bVII']
+  },
+  funk: {
+    name: 'Funk', about: 'A sixteenth-note groove on the one: ghosted snare, slap or finger bass, clavinet, a choppy muted guitar and horn stabs.',
+    tempo: [92, 118], modes: ['dor'], tonics: ['E', 'A', 'D', 'G', 'C', 'F', 'Bb'], space: 'studio', echo: '16d.fb15', human: 10,
+    seats: [
+      seat('drums', ['kit', 'kit.drive10'], {clip: ['~funk', '~strut']}),
+      seat('bass', ['slap', 'fingerbass', 'moog'], {clip: ['a1..g1u1.7g1.1..u1.1b7']}),
+      seat('clav', ['clav', 'clav.pha20', 'wurli'], {clip: ['x..x..x.o.x..x..'], in: 'gibkp'}),
+      seat('gtr', ['muted', 'clean.vol-1'], {clip: ['X.ox..xo..xo..x.'], comp: ['scratch']}),
+      seat('brass', ['brass', 'brass.vol-1'], {clip: ['X-....x...X-....'], comp: ['hits'], in: 'p'}),
+      seat('lead', ['sax', 'altosax', 'trumpet', 'saw.lp3200'], {write: 'riff', in: 'bp'}),
+      seat('perc', ['perc.vol-3'], {clip: ['~afro'], in: 'bp', chance: .5, idioms: ['afro', 'son']})
+    ],
+    chords: ['im7', 'im7,im7,IV7,IV7', 'im9,im9,bVII9,bVII9', 'im7,IV9', 'im7,bIIImaj7,IV9,IV9', 'im9,vm7'],
+    bridge: ['bVImaj7,bVII9,im7,im7', 'IV9,IV9,bVII9,bVII9', 'bIIImaj7,IV9,bVII9,bVII9']
+  },
+  rock: {
+    name: 'Rock', about: 'Drums, electric bass and guitars: anthems with power chords, indie with ringing picked lines, ballads, and post-rock that builds slowly to a wall.',
+    tempo: [70, 160], modes: ['maj', 'min', 'mix', 'dor'], tonics: ['E', 'A', 'D', 'G', 'C', 'B'], space: 'room', echo: '8d.fb22', human: 14,
+    seats: [
+      seat('drums', ['kit', 'kit.drive15'], {clip: ['~rock', '~anthem', '~indie', '~postrock']}),
+      seat('bass', ['pickbass', 'fingerbass', 'pickbass.drive20'], {clip: ['~eighths', '~roots']}),
+      seat('gtr', ['crunch.vo=power', 'crunch.vo=triad', 'crunch.vo=power.drive15'], {clip: ['X-x-x-x-X-x-x-x-'], comp: ['drive']}),
+      seat('gtr2', ['clean.cho30.dly25.vo=triad', 'clean.dly30.vo=triad', 'steel.vol-1.vo=triad'], {clip: ['~broken', '~updown'], in: 'gbkp'}),
+      seat('lead', ['voice', 'crunch.dly25', 'clean.dly30.rev25'], {write: 'hook', in: 'gbp'}),
+      seat('organ', ['organ.vol-4', 'strings.vol-3', 'piano.vol-2'], {clip: ['x'], in: 'bp', chance: .5})
+    ],
+    chords: ['I,V,vi,IV', 'I,bVII,IV,I', 'vi,IV,I,V', 'I,IV,vi,V', 'i,bVI,bIII,bVII', 'I,iii,IV,IV', 'IV,I,V,vi', 'i,bVII,bVI,bVII'],
+    bridge: ['IV,V,vi,vi', 'bVI,bVII,I,I', 'ii,IV,vi,V', 'bVI,bVII,i,i']
+  },
+  hiphop: {
+    name: 'Hip hop', about: 'Boom bap: hard swung drums, a looped phrase of keys or horns that sounds sampled, and a deep bass on the kick.',
+    tempo: [80, 98], modes: ['min', 'dor'], tonics: ['C', 'D', 'F', 'G', 'A', 'Eb', 'Bb'], space: 'room', echo: '8d.fb20', shuffle: [57, 63], human: 18,
+    master: 'tape25',
+    seats: [
+      seat('drums', ['kit.drive25.lp9000', 'klofi', 'kit.drive15'], {clip: ['~boombap', '~bap']}),
+      seat('bass', ['sub', 'ubass.lp900', 'fingerbass.lp800'], {clip: ['1------1--1-----']}),
+      seat('keys', ['epiano.wow20', 'piano.lp3500.wow20', 'wurli.wow20.lp4000'], {clip: ['x-----x---------,--x-----x-------'], in: 'gibkp'}),
+      seat('loop', ['vibes.vol-2.lp5000', 'harp.vol-2.lp4000', 'jazzgtr.vol-2', 'strings.vol-3.wow25'], {clip: ['~broken', '~alberti'], in: 'gibp', chance: .7}),
+      seat('horn', ['sax.wow15', 'mutetrumpet.wow15', 'flute.wow20', 'trumpet.lp4000'], {write: 'sparse', in: 'bp'}),
+      seat('vox', ['chop.vol-5.dly30'], {write: 'chop', in: 'p', chance: .3}),
+      seat('dust', ['vinyl'], {clip: ['x'], in: 'gibkp', chance: .8})
+    ],
+    chords: ['im9,im9,ivm9,ivm9', 'im7,bVImaj7,ivm7,V7', 'ii9,V13,Imaj9,Imaj9', 'im9,bVII13', 'ivm9,bIIImaj7,bVImaj7,V7s9', 'im9,im9,bVImaj7,bVImaj7'],
+    bridge: ['bVImaj7,bVImaj7,V7b9,V7b9', 'ivm9,ivm9,bVII13,bVII13']
+  },
+  reggae: {
+    name: 'Reggae', about: 'The skank on the off-beat, a one-drop or rockers beat, a melodic bass with room on the one, and the organ bubble.',
+    tempo: [64, 84], modes: ['maj', 'min'], tonics: ['A', 'G', 'D', 'C', 'F', 'E'], space: 'room', echo: '8d.fb35', shuffle: [53, 58], human: 16,
+    seats: [
+      seat('drums', ['kit', 'kit.rev15'], {clip: ['~onedrop', '~rockers', '~steppers', '~ska']}),
+      seat('bass', ['fingerbass.lp900', 'ubass.lp1200', 'fingerbass.lp700'], {clip: ['..1-3-5-u1--5-3-']}),
+      seat('skank', ['clean.vol-1', 'muted', 'clean.dly15'], {clip: ['~skank'], in: 'gbkp', comp: ['skank']}),
+      seat('organ', ['organ.vol-2', 'organ.vol-3.lp3000'], {clip: ['..ox..ox..ox..ox'], comp: ['bubble']}),
+      seat('lead', ['voice', 'harmonica', 'sax', 'voice.vowel=o', 'trombone'], {write: 'hook', in: 'gbp'}),
+      seat('horns', ['trombone.vol-2', 'brass.vol-2', 'sax.vol-2'], {write: 'long', in: 'p', chance: .6})
+    ],
+    chords: ['I,IV,I,IV', 'I,IV,V,IV', 'im7,ivm7,im7,ivm7', 'I,vi,IV,V', 'ii7,V7,ii7,V7', 'i,bVII,bVI,bVII', 'I,ii,IV,I'],
+    bridge: ['IV,V,IV,V', 'vi,V,IV,IV', 'ivm7,ivm7,V7,V7']
+  },
+  celtic: {
+    name: 'Celtic', about: 'Irish and Scottish tunes: reels and hornpipes on fiddle and whistle over a bodhran and a strummed guitar, or a slow air over harp.',
+    tempo: [80, 180], modes: ['dor', 'mix', 'maj', 'min'], tonics: ['D', 'G', 'A', 'E'], space: 'room', human: 20,
+    seats: [
+      seat('drums', ['perc', 'perc.vol-1'], {clip: ['~bodhran'], in: 'gbp'}),
+      seat('gtr', ['steel', 'steel.vol-1', 'nylon'], {clip: ['~strum', '~folk'], in: 'gibkp'}),
+      seat('harp', ['harp', 'harp.vol-1'], {clip: ['~broken', '~alberti'], in: 'gibkp', chance: .7}),
+      seat('drone', ['accordion.vol-5', 'drone.vol-4', 'cello.vol-3'], {clip: ['~pedal'], in: 'gibkp', chance: .7}),
+      seat('fiddle', ['violin', 'whistle', 'flute'], {write: 'line', in: 'gbp'}),
+      seat('whistle', ['whistle.vol-2', 'flute.vol-2', 'accordion.vol-2'], {write: 'long', in: 'bp', chance: .7})
+    ],
+    chords: ['i,bVII,i,bVII', 'I,bVII,I,bVII', 'I,IV,I,V', 'i,i,bVII,bVII', 'I,V,IV,I', 'i,bIII,bVII,i', 'I,I,IV,V'],
+    bridge: ['bIII,bVII,i,i', 'IV,I,V,V', 'bVII,IV,I,I', 'bVII,bVII,i,i']
   }
 });
 

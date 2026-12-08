@@ -35,6 +35,53 @@ export function render(patch, note, rate) {
       y2 = y1; y1 = y;
     }
   };
+  // Both stages of one string's partial (the quick ring and the long aftersound) in a single pass over the buffers.
+  const add2 = (f, g1, d1, g2, d2, lean) => {
+    const w = tau * f / rate, c = Math.cos(w), sn = Math.sin(w), gl = 1 - lean, gr = 1 + lean;
+    const r1 = Math.exp(-1 / (d1 * rate)), r2 = Math.exp(-1 / (d2 * rate));
+    const a1 = 2 * r1 * c, b1 = r1 * r1, a2 = 2 * r2 * c, b2 = r2 * r2;
+    let p1 = g1 * sn, q1 = 0, p2 = g2 * sn, q2 = 0;
+    const e1 = Math.min(count, Math.ceil(d1 * 6.5 * rate)), e2 = Math.min(count, Math.ceil(d2 * 6.5 * rate));
+    const both = Math.min(e1, e2);
+    let i = 0;
+    for (; i < both; i++) {
+      // Two additions in the original order, so the sum rounds exactly as two separate passes did.
+      out[i] += p1 * gl; out[i] += p2 * gl; right[i] += p1 * gr; right[i] += p2 * gr;
+      const y1 = a1 * p1 - b1 * q1; q1 = p1; p1 = y1;
+      const y2 = a2 * p2 - b2 * q2; q2 = p2; p2 = y2;
+    }
+    if (e2 > e1) for (; i < e2; i++) { out[i] += p2 * gl; right[i] += p2 * gr; const y = a2 * p2 - b2 * q2; q2 = p2; p2 = y; }
+    else for (; i < e1; i++) { out[i] += p1 * gl; right[i] += p1 * gr; const y = a1 * p1 - b1 * q1; q1 = p1; p1 = y; }
+  };
+  // Both strings of a partial share its decay, so their four resonators run in one pass. The additions keep the
+  // order of separate passes (first string quick then long, second string quick then long), so the sum rounds the same.
+  const add4 = (fa, qa, la, lna, fb, qb, lb, lnb, d1, d2) => {
+    const r1 = Math.exp(-1 / (d1 * rate)), r2 = Math.exp(-1 / (d2 * rate)), b1 = r1 * r1, b2 = r2 * r2;
+    const wa = tau * fa / rate, wb = tau * fb / rate, ca = Math.cos(wa), cb = Math.cos(wb), sa = Math.sin(wa), sb = Math.sin(wb);
+    const a1a = 2 * r1 * ca, a2a = 2 * r2 * ca, a1b = 2 * r1 * cb, a2b = 2 * r2 * cb;
+    const gla = 1 - lna, gra = 1 + lna, glb = 1 - lnb, grb = 1 + lnb;
+    let pa1 = qa * sa, qa1 = 0, pa2 = la * sa, qa2 = 0, pb1 = qb * sb, qb1 = 0, pb2 = lb * sb, qb2 = 0;
+    const e1 = Math.min(count, Math.ceil(d1 * 6.5 * rate)), e2 = Math.min(count, Math.ceil(d2 * 6.5 * rate));
+    const both = Math.min(e1, e2);
+    let i = 0;
+    for (; i < both; i++) {
+      out[i] += pa1 * gla; out[i] += pa2 * gla; out[i] += pb1 * glb; out[i] += pb2 * glb;
+      right[i] += pa1 * gra; right[i] += pa2 * gra; right[i] += pb1 * grb; right[i] += pb2 * grb;
+      let y = a1a * pa1 - b1 * qa1; qa1 = pa1; pa1 = y;
+      y = a2a * pa2 - b2 * qa2; qa2 = pa2; pa2 = y;
+      y = a1b * pb1 - b1 * qb1; qb1 = pb1; pb1 = y;
+      y = a2b * pb2 - b2 * qb2; qb2 = pb2; pb2 = y;
+    }
+    if (e2 > e1) for (; i < e2; i++) {
+      out[i] += pa2 * gla; out[i] += pb2 * glb; right[i] += pa2 * gra; right[i] += pb2 * grb;
+      let y = a2a * pa2 - b2 * qa2; qa2 = pa2; pa2 = y;
+      y = a2b * pb2 - b2 * qb2; qb2 = pb2; pb2 = y;
+    } else for (; i < e1; i++) {
+      out[i] += pa1 * gla; out[i] += pb1 * glb; right[i] += pa1 * gra; right[i] += pb1 * grb;
+      let y = a1a * pa1 - b1 * qa1; qa1 = pa1; pa1 = y;
+      y = a1b * pb1 - b1 * qb1; qb1 = pb1; pb1 = y;
+    }
+  };
   let norm = 0;
   for (let k = 1; k <= partials; k++) {
     const f = k * hz * Math.sqrt(1 + stiffness * k * k);
@@ -45,12 +92,10 @@ export function render(patch, note, rate) {
     if (gain < 2e-4) continue;
     norm += gain;
     const decay = ringTime / (1 + .22 * (k - 1) ** 1.25);
-    for (let s = 0; s < strings; s++) {
-      const mistune = s ? 2 ** (p.detune * (1 + .13 * k) / 1200) : 1, share = strings === 2 ? (s ? .42 : .58) : 1;
-      const lean = strings === 2 ? (s ? .35 : -.35) : 0;
-      add(f * mistune, gain * share * .72, decay * .32, lean);
-      add(f * mistune, gain * share * .28, decay * 1.7, lean);
-    }
+    if (strings === 2) {
+      const mistune = 2 ** (p.detune * (1 + .13 * k) / 1200);
+      add4(f, gain * .58 * .72, gain * .58 * .28, -.35, f * mistune, gain * .42 * .72, gain * .42 * .28, .35, decay * .32, decay * 1.7);
+    } else add2(f, gain * .72, decay * .32, gain * .28, decay * 1.7, 0);
   }
   const level = 1 / Math.max(.5, norm) * (1 - p.velAmp + p.velAmp * vel ** 1.3);
   // The hammer itself: a low knock and a little felt noise.

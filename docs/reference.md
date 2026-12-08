@@ -389,6 +389,11 @@ A scene ends the way its `into:` says. Combine with dots: `into:build.drop`.
 | `~lofi` | `k:8------6--7-----` `s:----7-------7--2` `h:6-3-5-3-6-3-5-4-` |
 | `~breaks` | `k:x-x-------xx----` `s:----x--2-2--x---` `h:x-x-x-x-x-x-x-x-` |
 | `~ballad` | `k:x---------x-----` `r:----x-------x---` `h:5-3-5-3-5-3-5-3-` |
+| `~strut` | `k:x-x-------x--x--` `s:----X--3-3-3X--3` `h:x5x5x5x5x5x5x5-5` `o:--------------x-` |
+| `~bap` | `k:x--x------x-----,x-x-------x--x--` `s:----x-------x---` `h:x-6-x-6-x-6-x-6-` |
+| `~indie` | `k:x---x---x---x---` `s:----x-------x---` `h:x-x-x-x-x-x-x-x-` |
+| `~anthem` | `k:x-----x-x-------` `s:----X-------X---` `rd:x-x-x-x-x-x-x-x-` `cr:x---------------,----------------,----------------,----------------` |
+| `~postrock` | `k:x-------x-------` `lt:x--x--x-x--x--x-` `rd:x---x---x---x---` |
 | `~half` | `k:x---------x-----` `s:--------x-------` `h:x-5-x-5-x-5-x-5-` |
 | `~trap` | `k:x------x--x-----,x-----x---x--x--` `c:--------x-------` `h:x-x-x-x-x-xtx-x-,x-x-x-xrx-x-x-rr` `o:----------------,------------6---` |
 | `~drill` | `k:x--x------x-----,x-----x--x------` `s:--------x-------,--------x-----x-` `h:x--x--x-x--x--x-` |
@@ -403,6 +408,15 @@ A scene ends the way its `into:` says. Combine with dots: `into:build.drop`.
 | `~afro` | `k:x-----x---x-----` `r:---x--x----x--x-` `sh:x-xxx-xxx-xxx-xx` `cgl:------x-------x-` |
 | `~onedrop` | `k:--------x-------` `r:--------x-------` `h:x-xxx-xxx-xxx-xx` |
 | `~steppers` | `k:x---x---x---x---` `r:--------x-------` `h:--x---x---x---x-` |
+| `~salsa` | `cb:X-5-x-5-X-5-x-5-` `cl:x--x--x---x-x---` `cgh:3-3-8-3-3-3-----` `cgl:------------7-7-` `k:------5-------6-` |
+| `~cascara` | `r:x-x-xx-x-xx-x-x-` `cl:x--x--x---x-x---` `cgh:3-3-8-3-3-3-----` `cgl:------------7-7-` `k:------5-------6-` |
+| `~cumbia` | `k:x-------x-------` `gu:7-447-447-447-44` `cgh:----8-------8---` `cgl:--------------6-` `r:------5-------5-` |
+| `~merengue` | `k:x---x---x---x---` `gu:7353735373537353` `cgh:------x-----x-6x` `cgl:x-------x-------` |
+| `~afrobeat` | `k:x-----x---x-----` `s:----x--2--2-x---` `h:x-x5x---x-x5x---` `o:------x-------x-` `sh:4242424242424242` |
+| `~amapiano` | `k:7---6---7---6---` `c:----x-------x---` `sh:4635463546354635` `r:------x--x----x-` |
+| `~rockers` | `k:x-------x-------` `r:--------x-------` `h:x-xxx---x-xxx---` `o:------x-------x-` |
+| `~ska` | `k:x-------x-------` `s:----x-------x---` `h:--x---x---x---x-` `p:x---x---x---x---` |
+| `~bodhran` | `lt:8-3-6-3-7-3-6-36` `cgl:--4---4---4-4-4-` |
 | `~swing` | `rd:x--x-xx--x-x` `p:---x-----x--` `k:2-----2-----` |
 | `~brush` | `s:4-34-34-34-3` `p:---x-----x--` `k:2-----------` |
 | `~shuffle` | `k:x-----x-----` `s:---x-----x--` `h:x-xx-xx-xx-x` |
@@ -490,9 +504,22 @@ A score plays for at most 30 minutes and 120,000 notes, a form names at most 1,0
 | `shoegaze` | A wall of overdriven guitar and reverb with a soft melody buried in it. |
 | `folk` | A strummed steel-string, an upright bass and one plain tune. |
 | `chamber` | Independent lines for strings and winds over a moving bass, in the manner of a baroque trio. |
+| `baroque` | Bach and Handel: a fugue, an invention or a dance, voices that imitate each other over a walking continuo bass. |
+| `classical` | Haydn and Mozart: a singing tune in balanced phrases over an Alberti bass, a sonata, a minuet and trio, a rondo. |
+| `romantic` | Chopin and Schumann: a singing melody over wide arpeggios, chromatic harmony, a nocturne or a song without words. |
+| `impressionist` | Debussy and Ravel: parallel ninth chords, whole steps and modes, harp and flute in a soft haze. |
+| `renaissance` | Palestrina and Byrd: four voices in modal polyphony, points of imitation, suspensions at the cadence. |
+| `process` | Reich, Glass and Pärt: interlocking ostinatos on mallets and piano, slow harmony, a long line floating above. |
 | `minimal` | Mallets and pianos repeating short cells that slip against each other. |
 | `dub` | A one-drop, a heavy melodic bass, organ on the offbeat, and everything thrown into the echo. |
 | `disco` | Four on the floor with open hats, octave bass, clavinet, string lines and brass stabs. |
 | `cinematic` | Strings, horns and choir over low drums: slow harmony that swells. |
 | `chiptune` | Three square waves and a noise channel. |
 | `gamelan` | Paired bronze, bowls and kalimba in a five-note scale, struck in interlocking patterns. |
+| `latin` | Salsa, son, cumbia, merengue and latin jazz: the clave, a piano montuno, a tumbao bass that anticipates the chord, congas and bell, brass mambos. |
+| `afro` | Afrobeat, highlife and amapiano: interlocking guitars over polyrhythmic drums and percussion, a hypnotic bass, horn riffs or a log-drum bass. |
+| `funk` | A sixteenth-note groove on the one: ghosted snare, slap or finger bass, clavinet, a choppy muted guitar and horn stabs. |
+| `rock` | Drums, electric bass and guitars: anthems with power chords, indie with ringing picked lines, ballads, and post-rock that builds slowly to a wall. |
+| `hiphop` | Boom bap: hard swung drums, a looped phrase of keys or horns that sounds sampled, and a deep bass on the kick. |
+| `reggae` | The skank on the off-beat, a one-drop or rockers beat, a melodic bass with room on the one, and the organ bubble. |
+| `celtic` | Irish and Scottish tunes: reels and hornpipes on fiddle and whistle over a bodhran and a strummed guitar, or a slow air over harp. |

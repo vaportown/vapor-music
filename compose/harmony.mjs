@@ -1,4 +1,5 @@
 import {parseChord, mod} from '../track/theory.mjs';
+import {periodHarmony, periodHarmonies} from './classical.mjs';
 
 // Writing harmony. A section's chords come from one of a few ways of thinking
 // about harmony, chosen by the style:
@@ -158,6 +159,8 @@ export function writeHarmony({scale, steps = null, lang, role = 'verse', bars = 
   const complexity = Math.max(0, Math.min(1, .5 + .5 * (mood.complexity ?? 0)));
   const tension = Math.max(0, Math.min(1, .5 + .5 * (mood.tension ?? 0)));
   const ext = Math.max(0, Math.min(3, Math.round(lang.ext + (mood.complexity ?? 0) * 1.2 + (mood.warmth ?? 0) * .3)));
+  // The concert periods think in their own phrases and cadences.
+  if (family && periodHarmonies.has(lang.kind)) return periodHarmony({kind: lang.kind, family, role, bars, r});
   if (!family) return Array.from({length: bars}, (_, i) => lang.loops?.[0]?.split(',')[i % (lang.loops?.[0]?.split(',').length || 1)] ?? 'isus2');
   let kind = lang.kind;
   if (role === 'bridge' && kind === 'modal') kind = r() < .5 ? 'loop' : 'modal';

@@ -1,5 +1,6 @@
 import {readNumeral} from './harmony.mjs';
 import {barText, joinBars, euclid} from './write.mjs';
+import {meterBass, meterComp, meterPad} from './meter.mjs';
 
 // Writing the band under the tune: bass lines that lock to the kick and walk
 // into each new chord, comping rhythms that push across the bar line, and
@@ -13,13 +14,16 @@ const sameRoot = (a, b) => { const x = readNumeral(a), y = readNumeral(b); retur
 /**
  * A bass line, in degrees above the chord root (the bass frame).
  *   kind    pump | synth | octave | walk | slide | reese | dub | eighths | funk | bossa | pedal | roots | gallop | two | tumbao
+ *           cumbia | afro | log | groove | lock | reggae
  *   chords  one string per bar
  *   kicks   the groove's kick steps (0–15), to lock to
  */
-export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 16, variation = 0}) {
+export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 16, variation = 0, meter = null}) {
+  if (meter && !meter.common) return meterBass({kind, chords, meter, r, energy});
   const bars = chords.length;
   const out = [];
   const busy = energy > .75;
+  let riffIndex = null;   // riffs that hold for the whole section pick once
   for (let bar = 0; bar < bars; bar++) {
     const next = chords[(bar + 1) % bars], here = chords[bar];
     const changes = !sameRoot(lastChord(here), firstChord(next));
@@ -112,6 +116,51 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
         for (let beat = 0; beat < 4; beat++) at(beat * 4, beat === 3 && changes && end ? approach() : beat === 2 && r() < .3 ? '5' : '1', 3);
         break;
       }
+      case 'cumbia': {
+        // Root on the one, the low fifth on three, a pickup back to the root.
+        at(0, '1', 4); at(8, 'd5', 4); at(12, 'd5', 2); at(14, changes && end ? approach() : '1', 2);
+        break;
+      }
+      case 'afro': {
+        // One riff, the same every bar, so the band can lock to it and the groove turns hypnotic.
+        const riffs = [[[0, 2, '1'], [3, 1, '1'], [6, 2, '5'], [8, 2, '7'], [11, 2, 'u1'], [14, 2, '5']], [[0, 3, '1'], [3, 3, 'b7'], [6, 2, '1'], [10, 2, '5'], [12, 2, '7'], [14, 1, '5']],
+          [[0, 2, '1'], [2, 1, 'g1'], [3, 3, '5'], [8, 2, '1'], [10, 1, '3'], [11, 3, '4'], [14, 2, '5']]];
+        const riff = riffs[((riffIndex ??= Math.floor(r() * riffs.length)) + variation) % riffs.length];
+        for (const [step, len, tok] of riff) at(step, tok, len);
+        break;
+      }
+      case 'log': {
+        // An amapiano log drum: short, round hits that bend between notes.
+        const riffs = [[[0, 2, '1'], [3, 2, '1'], [7, 2, 'pu1'], [10, 2, '1'], [13, 3, 'p5']], [[0, 3, '1'], [6, 2, 'p5'], [8, 2, '1'], [11, 2, 'pu1'], [14, 2, '7']], [[2, 2, '1'], [5, 2, '1'], [8, 3, 'p5'], [12, 2, '1'], [14, 2, 'pu1']]];
+        const riff = riffs[((riffIndex ??= Math.floor(r() * riffs.length)) + variation) % riffs.length];
+        for (const [step, len, tok] of riff) at(step, tok, len);
+        break;
+      }
+      case 'groove': {
+        // Funk: one riff on the one, ghosted and popped, played the same each bar so it locks with the drums.
+        const riffs = [[[0, 2, 'a1'], [3, 1, 'g1'], [4, 1, 'u1'], [6, 1, '7'], [7, 1, 'g1'], [10, 1, '1'], [11, 1, 'u1'], [13, 1, '5'], [14, 1, '7'], [15, 1, 'g1']],
+          [[0, 3, 'a1'], [3, 1, '1'], [6, 1, 'u1'], [7, 1, 'g1'], [8, 1, '5'], [10, 1, '7'], [11, 1, 'u1'], [12, 1, 'g1'], [14, 1, '5'], [15, 1, '4']],
+          [[0, 2, 'a1'], [2, 1, 'g1'], [3, 1, '1'], [5, 1, 'u1'], [6, 1, 'g1'], [8, 2, '7'], [10, 1, '5'], [11, 1, 'g1'], [12, 2, '1'], [14, 1, 'u1']]];
+        const riff = riffs[((riffIndex ??= Math.floor(r() * riffs.length)) + variation) % riffs.length];
+        for (const [step, len, tok] of riff) at(step, step === 15 && changes && end ? approach() : tok, len);
+        if (changes && end && !riff.some(([step]) => step === 15)) at(15, approach());
+        break;
+      }
+      case 'lock': {
+        // Hip hop: a deep note on each kick, held until the next, with a fifth or seventh now and then.
+        const steps = kicks.length ? kicks : [0, 7, 10];
+        steps.forEach((step, i) => at(step, i === 0 ? '1' : r() < .2 ? '5' : r() < .15 ? 'b7' : '1', Math.min(6, (steps[i + 1] ?? 16) - step)));
+        if (changes && end && !steps.includes(14)) at(14, approach(), 2);
+        break;
+      }
+      case 'reggae': {
+        // A melodic line that leaves room on the one and walks the chord.
+        const riffs = [[[2, 2, '1'], [4, 2, '3'], [6, 2, '5'], [8, 4, 'u1'], [12, 2, '5'], [14, 2, '3']], [[0, 3, '1'], [4, 1, '1'], [6, 2, '5'], [8, 2, '6'], [10, 2, '5'], [12, 4, '3']],
+          [[2, 3, '1'], [6, 2, '1'], [8, 2, '3'], [10, 2, '5'], [12, 3, '6'], [15, 1, '5']]];
+        const riff = riffs[((riffIndex ??= Math.floor(r() * riffs.length)) + variation) % riffs.length];
+        for (const [step, len, tok] of riff) at(step, step === 14 && changes ? approach() : tok, len);
+        break;
+      }
       case 'pedal':
       default: {
         at(0, '1', 16);
@@ -137,28 +186,42 @@ const comps = {
   clav: [[[0, 1, 'x'], [3, 1, 'x'], [6, 1, 'x'], [8, 1, 'o'], [10, 1, 'x'], [13, 1, 'x']], [[2, 1, 'x'], [3, 1, 'o'], [6, 1, 'x'], [9, 1, 'x'], [11, 1, 'o'], [14, 1, 'x']]],
   sustain: [[[0, 16, 'x']], [[0, 8, 'x'], [8, 8, 'x']]],
   gospel: [[[0, 4, 'x'], [6, 2, 'o'], [8, 4, 'x'], [14, 2, 'o']], [[0, 3, 'X'], [3, 5, 'x'], [10, 2, 'o'], [12, 4, 'x']]],
-  pulse: [[[0, 2, 'x'], [2, 2, 'x'], [4, 2, 'x'], [6, 2, 'x'], [8, 2, 'x'], [10, 2, 'x'], [12, 2, 'x'], [14, 2, 'x']], [[0, 1, 'x'], [2, 1, 'o'], [4, 1, 'x'], [6, 1, 'o'], [8, 1, 'x'], [10, 1, 'o'], [12, 1, 'x'], [14, 1, 'o']]]
+  pulse: [[[0, 2, 'x'], [2, 2, 'x'], [4, 2, 'x'], [6, 2, 'x'], [8, 2, 'x'], [10, 2, 'x'], [12, 2, 'x'], [14, 2, 'x']], [[0, 1, 'x'], [2, 1, 'o'], [4, 1, 'x'], [6, 1, 'o'], [8, 1, 'x'], [10, 1, 'o'], [12, 1, 'x'], [14, 1, 'o']]],
+  // A piano montuno: a two-bar figure of broken chord and octave that answers the clave.
+  montuno: [[[0, 2, '1'], [2, 2, 'x'], [4, 2, '3'], [6, 2, 'x'], [10, 2, 'x'], [12, 2, '2'], [14, 2, 'x']], [[2, 2, 'x'], [4, 1, '1'], [6, 2, 'x'], [8, 2, '3'], [10, 2, 'x'], [14, 2, 'x']]],
+  // The organ bubble: a soft hit on each off-beat with a sixteenth after it.
+  bubble: [[[2, 1, 'o'], [3, 1, 'x'], [6, 1, 'o'], [7, 1, 'x'], [10, 1, 'o'], [11, 1, 'x'], [14, 1, 'o'], [15, 1, 'x']], [[2, 1, 'x'], [3, 1, 'o'], [6, 1, 'x'], [10, 1, 'x'], [11, 1, 'o'], [14, 1, 'x']]],
+  // Funk guitar: muted sixteenth scratches with the chord on the accents.
+  scratch: [[[0, 1, 'X'], [2, 1, 'o'], [3, 1, 'x'], [6, 1, 'x'], [7, 1, 'o'], [10, 1, 'x'], [11, 1, 'o'], [14, 1, 'x']], [[1, 1, 'o'], [2, 1, 'x'], [4, 1, 'o'], [6, 1, 'X'], [9, 1, 'o'], [10, 1, 'x'], [13, 1, 'x'], [14, 1, 'o']]],
+  // Horn hits: short and loud, on the one and against it.
+  hits: [[[0, 2, 'X'], [6, 1, 'x'], [10, 2, 'X']], [[3, 1, 'x'], [4, 2, 'X'], [14, 2, 'x']], [[0, 1, 'X'], [11, 1, 'x'], [12, 2, 'X']]],
+  // Interlocking highlife guitar: a bright off-beat figure on the upper fingers.
+  palm: [[[2, 1, '3'], [3, 1, '2'], [6, 1, 'x'], [8, 1, '3'], [10, 1, '2'], [11, 1, '3'], [14, 1, 'x']], [[0, 1, '2'], [3, 1, '3'], [4, 1, '2'], [7, 1, 'x'], [10, 1, '3'], [12, 1, '2'], [15, 1, '3']]],
+  // Rock: driving eighths, accented on the beat; and a held chord that rings across the bar.
+  drive: [[[0, 2, 'X'], [2, 2, 'x'], [4, 2, 'x'], [6, 2, 'x'], [8, 2, 'X'], [10, 2, 'x'], [12, 2, 'x'], [14, 2, 'x']], [[0, 3, 'X'], [3, 3, 'x'], [6, 2, 'x'], [8, 3, 'X'], [11, 3, 'x'], [14, 2, 'x']]],
+  ring: [[[0, 16, 'D']], [[0, 10, 'D'], [10, 6, 'U']]]
 };
 
 /**
  * Comping: chords played in a rhythm, the same idea each bar with small turns,
  * and an anticipation of the next chord at the end of a phrase.
  */
-export function writeComp({kind, chords, r, energy = .7, variation = 0}) {
+export function writeComp({kind, chords, r, energy = .7, variation = 0, meter = null}) {
+  if (meter && !meter.common) return meterComp({kind, chords, meter, r});
   const pool = comps[kind] ?? comps.stabs;
   const main = pool[(Math.floor(r() * pool.length) + variation) % pool.length], other = pool[(pool.indexOf(main) + 1) % pool.length];
   const out = [];
   let tie = false;
   for (let bar = 0; bar < chords.length; bar++) {
     const phraseEnd = bar % 4 === 3, next = chords[(bar + 1) % chords.length];
-    const shape = bar % 4 === 2 && r() < .5 ? other : main;
+    const shape = kind === 'montuno' ? (bar % 2 ? other : main) : bar % 4 === 2 && r() < .5 ? other : main;
     let notes = shape.map(([at, len, mark]) => ({at, len, tok: mark}));
     if (energy < .45) notes = notes.filter((n, i) => i === 0 || n.at % 4 === 0 || r() < .5);
     // Push the next chord in early: an anticipation on the last eighth.
     if (phraseEnd && !sameRoot(lastChord(chords[bar]), firstChord(next)) && kind !== 'skank' && kind !== 'sustain' && r() < .65) {
       notes = notes.filter(n => n.at < 14);
       for (const n of notes) if (n.at + n.len > 14) n.len = 14 - n.at;
-      notes.push({at: 14, len: 2, tok: kind === 'strum' || kind === 'folk' || kind === 'ballad' ? 'nD' : 'nx'});
+      notes.push({at: 14, len: 2, tok: kind === 'strum' || kind === 'folk' || kind === 'ballad' || kind === 'ring' ? 'nD' : 'nx'});
     }
     // After an anticipation the next bar's first chord is already sounding: tie into it.
     let text = barText(notes, 16);
@@ -182,32 +245,37 @@ const cells = {
  *   kind   a cell name, or 'phase' to pick a cell that drifts against the bar
  *   rate   16 (sixteenths) or 8 (eighths)
  */
-export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false}) {
-  const name = kind === 'phase' ? r.pick(['three', 'five', 'seven', 'ripple']) : cells[kind] ? kind : r.pick(Object.keys(cells));
+export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false, meter = null}) {
+  const grid = meter?.grid ?? 16;
+  // In a compound meter the figure falls in threes, the way a barcarolle or a gigue moves.
+  const name = meter?.compound && !['three', 'pedal'].includes(kind) ? (kind === 'alberti' ? 'pedal' : 'three')
+    : kind === 'phase' ? r.pick(['three', 'five', 'seven', 'ripple']) : cells[kind] ? kind : r.pick(Object.keys(cells));
   const cell = cells[name];
+  const per = rate === 16 && !meter?.compound ? grid : grid / 2, size = grid / per;
   // A rhythm mask: mostly every step, with rests placed by a Euclidean pattern for character.
   const density = Math.max(.45, Math.min(1, .55 + energy * .5));
-  const hits = density > .92 ? Array(rate).fill(true) : euclid(Math.round(rate * density), rate, Math.floor(r() * 4) + variation);
+  const hits = density > .92 || meter && !meter.common ? Array(per).fill(true) : euclid(Math.round(per * density), per, Math.floor(r() * 4) + variation);
   const out = [];
   let index = 0;
   for (let bar = 0; bar < chords.length; bar++) {
     const notes = [];
-    for (let step = 0; step < rate; step++) {
+    for (let step = 0; step < per; step++) {
       if (!hits[step]) continue;
       let tok = cell[index % cell.length];
       index++;
       if (octaveLift && step % 8 === 6) tok = tok.startsWith('u') ? tok : 'u' + tok;
-      notes.push({at: step * (16 / rate), len: 16 / rate, tok});
+      notes.push({at: step * size, len: size, tok});
     }
     // Each new chord starts the cell again only for even cells, so odd cells keep drifting.
-    if (cell.length % 2 === 0) index = 0;
-    out.push(barText(notes, 16));
+    if (cell.length % 2 === 0 || meter?.compound) index = 0;
+    out.push(barText(notes, grid));
   }
   return 'V' + joinBars(out);
 }
 
 /** A sustained part: the chord held for each bar, or swelling in halves. */
-export function writePad({kind = 'hold', chords}) {
+export function writePad({kind = 'hold', chords, meter = null}) {
+  if (meter && !meter.common) return meterPad({chords, meter, kind});
   // A held chord is struck again wherever the harmony changes inside the bar.
   const struck = bar => { const n = bar.split('.').length, len = 16 / n; return Array.from({length: n}, () => 'x' + '-'.repeat(len - 1)).join(''); };
   if (kind === 'halves') return joinBars(chords.map(bar => bar.includes('.') ? struck(bar) : 'x-------x-------'));
