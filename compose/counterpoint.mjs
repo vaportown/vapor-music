@@ -575,9 +575,15 @@ export function realiseChorale({chords, key, meter, bars, r, ranges = RANGES, so
   let layer = voicings[0].map(v => ({cost: v.cost + r() * .2, v: v.v, back: null}));
   for (let k = 1; k < slots.length; k++) {
     const facts = {tonicNext: slots[k].chord.root === key.tonic, fromAway: slots[k - 1].chord.root !== key.tonic, seventh: slots[k - 1].tones.find(t => t.d === '7')?.pc};
+    // Transitions never cost less than nothing, so a predecessor already dearer than the best path so far cannot win.
+    const from = layer.slice().sort((a, b) => a.cost - b.cost);
     layer = voicings[k].map(y => {
       let best = null;
-      for (const x of layer) { const c = x.cost + move(x, y, slots[k], slots[k - 1], k, facts); if (!best || c < best.cost) best = {cost: c, back: x}; }
+      for (const x of from) {
+        if (best && x.cost >= best.cost) break;
+        const c = x.cost + move(x, y, slots[k], slots[k - 1], k, facts);
+        if (!best || c < best.cost) best = {cost: c, back: x};
+      }
       return {cost: best.cost + y.cost + (k === slots.length - 1 && mod(y.v[3], 12) !== key.tonic ? 4 : 0) + r() * .2, v: y.v, back: best.back};
     });
   }
