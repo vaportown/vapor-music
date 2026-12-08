@@ -68,10 +68,10 @@ export const planSchema = {
         role: {enum: sectionRoles},
         bars: {type: 'integer', minimum: 2, maximum: 32},
         energy: {type: 'number', minimum: 0, maximum: 1},
-        play: {type: 'array', minItems: 1, items: {enum: planRoles}},
+        play: {type: 'array', minItems: 1, maxItems: 8, uniqueItems: true, items: {enum: planRoles}},
         harmony: {enum: harmonyMoves},
         lead: {enum: leadMoves},
-        devices: {type: 'array', maxItems: 4, items: {enum: devices}},
+        devices: {type: 'array', maxItems: 4, uniqueItems: true, items: {enum: devices}},
         drums: {enum: ['full', 'half', 'sparse', 'none']},
         into: {enum: ['none', 'fill', 'rise', 'fade', 'crash', 'build', 'ritardando']}
       }}}

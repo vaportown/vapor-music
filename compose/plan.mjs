@@ -22,6 +22,14 @@ const sectionType = {theme: 'chorus', variation: 'verse', exposition: 'verse', e
 const harmonyKind = {home: 'home', verse: 'verse', away: 'away', pre: 'pre', turnaround: 'turnaround', pedal: 'home',
   relative: 'home', dominant: 'home', subdominant: 'home', 'up-step': 'home', chromatic: 'away', 'modal-drift': 'home'};
 
+/** A section name the score language accepts: `into the woods` becomes `IntoTheWoods`. */
+function sectionName(text) {
+  if (typeof text !== 'string') return null;
+  const name = text.normalize('NFKD').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean)
+    .map(word => word[0].toUpperCase() + word.slice(1)).join('').replace(/^[0-9]+/, '').slice(0, 16);
+  return name || null;
+}
+
 /** A plan with every field present and in range. Unknown values are dropped, never trusted. */
 export function normalizePlan(raw) {
   const plan = raw && typeof raw === 'object' ? raw : {};
@@ -40,7 +48,7 @@ export function normalizePlan(raw) {
   const sections = (Array.isArray(plan.sections) ? plan.sections : []).slice(0, 14).map((section, i) => {
     const play = (Array.isArray(section?.play) ? section.play : []).filter(role => planRoles.includes(role) && (roles.has(role) || !band.length));
     return {
-      name: typeof section?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(section.name) ? section.name : null,
+      name: sectionName(section?.name),
       role: pickFrom(sectionRoles, section?.role, i === 0 ? 'intro' : 'verse'),
       bars: Math.round(clampNumber(section?.bars, 2, 32, 8)),
       energy: clampNumber(section?.energy, 0, 1, .5),
