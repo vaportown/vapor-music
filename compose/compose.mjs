@@ -62,6 +62,39 @@ function chooseBlend(intent, r, style, cross) {
   return r() < .3 ? [{style: first, weight: .65}, {style: r.pick(styleNames.filter(n => n !== first)), weight: .35}] : [{style: first, weight: 1}];
 }
 
+/**
+ * The feel a style plays when it has several (dna `feels`): the one asked for by name, else one whose
+ * tempo range holds a named tempo and whose energy suits the mood, else any by seed. Styles without
+ * feels draw nothing from the seed here, so their pieces are unchanged.
+ */
+function chooseFeel(feels, wanted, tempo, energy, r) {
+  if (!feels?.length) return null;
+  const names = [].concat(wanted ?? []);
+  const named = feels.find(f => names.includes(f.name));
+  if (named) return named;
+  let pool = tempo ? feels.filter(f => tempo >= f.tempo[0] - 4 && tempo <= f.tempo[1] + 4) : feels;
+  if (!pool.length) pool = feels;
+  const suited = pool.filter(f => f.energy === undefined || Math.abs(f.energy - energy) < 1);
+  return r.pick(suited.length ? suited : pool);
+}
+
+/** A style and its dna as one of its feels plays them: the feel's tempo, grooves, parts and band over the style's own. */
+function applyFeel(feel, style, d) {
+  const seats = style.seats.flatMap(seat => {
+    const change = feel.seats?.[seat.id];
+    if (change === null) return [];
+    return [change ? {...seat, ...change, inst: change.inst ? [].concat(change.inst) : seat.inst} : seat];
+  });
+  const pick = (key, base) => feel[key] !== undefined ? feel[key] : base;
+  const merge = (key, base) => feel[key] && base ? {...base, ...feel[key]} : feel[key] ?? base;
+  return [
+    {...style, tempo: pick('tempo', style.tempo), modes: pick('modes', style.modes), tonics: pick('tonics', style.tonics), swing: pick('swing', style.swing), shuffle: pick('shuffle', style.shuffle), human: pick('human', style.human),
+      space: pick('space', style.space), echo: pick('echo', style.echo), chords: pick('chords', style.chords), bridge: pick('bridge', style.bridge), seats: [...seats, ...(feel.add ?? [])]},
+    {...d, form: pick('form', d.form), harmony: merge('harmony', d.harmony), drums: merge('drums', d.drums), bass: pick('bass', d.bass), comp: pick('comp', d.comp),
+      arp: pick('arp', d.arp), arpRate: pick('arpRate', d.arpRate), pad: pick('pad', d.pad), lift: pick('lift', d.lift), lead: merge('lead', d.lead), roles: merge('roles', d.roles), leadInst: pick('leadInst', d.leadInst)}
+  ];
+}
+
 /** A plan from an intent: everything decided before a note is written. */
 export function plan(options = {}) {
   // An intent from elsewhere (a model, a caller) is folded over the vocabulary's reading so every field is present.
@@ -73,8 +106,14 @@ export function plan(options = {}) {
   // Harmony and voices come from a second style when it has real weight in the blend.
   const colourName = blend[1] && blend[1].weight >= .2 ? blend[1].style : rhythmName;
   const accentName = blend[2] && blend[2].weight >= .12 ? blend[2].style : null;
-  const rhythm = styles[rhythmName], colour = styles[colourName], m = intent.mood;
-  const rd = dna[rhythmName], cd = dna[colourName];
+  let rhythm = styles[rhythmName], colour = styles[colourName], rd = dna[rhythmName], cd = dna[colourName];
+  const m = intent.mood;
+  // A style with several feels (salsa or cumbia, one-drop or rockers) plays one of them.
+  const feel = chooseFeel(rd.feels, options.feel ?? intent.feel, options.tempo ?? intent.tempo, m.energy, r);
+  if (feel) {
+    [rhythm, rd] = applyFeel(feel, rhythm, rd);
+    if (colourName === rhythmName) [colour, cd] = [rhythm, rd];
+  }
 
   // Tempo: the rhythm style's range, leaned by energy and any speed words.
   const [lo, hi] = rhythm.tempo;
@@ -108,10 +147,10 @@ export function plan(options = {}) {
   const isRhythm = role => role === 'drums' || role === 'perc' || role === 'bass';
   const seats = [];
   const take = (style, d, filter) => {
-    for (const seat of styles[style].seats) {
+    for (const seat of (style === rhythmName ? rhythm : style === colourName ? colour : styles[style]).seats) {
       const role = d.roles[seat.id];
       if (!role || !filter(baseRole(role))) continue;
-      seats.push({id: seat.id, role, inst: seat.inst, chance: seat.chance ?? 1, from: style});
+      seats.push({id: seat.id, role, inst: seat.inst, chance: seat.chance ?? 1, from: style, ...(seat.comp && {comp: seat.comp}), ...(seat.idioms && {idioms: seat.idioms})});
     }
   };
   if (rhythmName === colourName) take(rhythmName, rd, () => true);
@@ -133,7 +172,7 @@ export function plan(options = {}) {
     let id = seat.id;
     while (used.has(id)) id += '2';
     used.add(id);
-    band.push({id, role: seat.role, inst: r.pick(seat.inst), from: seat.from});
+    band.push({id, role: seat.role, inst: r.pick(seat.inst), from: seat.from, ...(seat.comp && {comp: seat.comp}), ...(seat.idioms && {idioms: seat.idioms})});
   }
   // Instruments the listener named take over the seat of their role, or join.
   for (const name of intent.include) {
@@ -187,7 +226,7 @@ export function plan(options = {}) {
   const period = choosePeriodForm(rd, seed, asked, intent.form);
   const title = options.title ?? (titleWord ? (r() < .5 ? r.pick(titleWords.first) + ' ' + titleWord : titleWord + ' ' + r.pick(titleWords.second)) : r.pick(titleWords.first) + ' ' + r.pick(titleWords.second));
   return {
-    intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, tempo, keyText, key: parseKey(keyText), band: kept,
+    intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, feel: feel?.name ?? null, tempo, keyText, key: parseKey(keyText), band: kept,
     space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: colour.master ?? (warm ? 'glue35.tape25' : null), title,
     half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m,
     planned: options.planned ?? null, meter: asked ?? period?.meter ?? null, periodForm: period?.form ?? null
@@ -281,6 +320,28 @@ function baseForm(p) {
       ...(short ? [] : [S('Five', 'chorus', 8, .8, 'arp arp2 comp bass pad lead counter texture drums perc', {lead: 'state'})]),
       S('Six', 'outro', 8, .35, 'arp pad texture', {into: 'fade'})
     ];
+    case 'tune': return [
+      // A traditional tune: a strain and its answer, each played through, then the whole again with more of the band.
+      S('Intro', 'intro', 4, .4, 'comp bass', {}),
+      S('A', 'chorus', 8, .7, 'drums comp bass arp lead', {lead: 'state'}),
+      S('B', 'bridge', 8, .75, 'drums comp bass arp lead', {lead: 'climax', harmony: 'away'}),
+      ...(short ? [] : [
+        S('A2', 'chorus', 8, .85, 'drums comp bass arp lead counter perc', {lead: 'state', counter: 'harmony'}),
+        S('B2', 'bridge', 8, .9, 'drums comp bass arp lead counter', {lead: 'climax', harmony: 'away', counter: 'answer'})]),
+      S('A3', 'chorus', 8, 1, 'drums comp bass arp lead counter pad perc', {lead: 'state', counter: 'harmony', into: 'none'}),
+      S('Outro', 'outro', 4, .4, 'comp bass lead', {lead: 'stretch', into: 'fade'})
+    ];
+    case 'band': {
+      // A song for a band with more than one comping part: the second (a rhythm guitar, an organ) plays wherever
+      // the first does past the intro, and a third (horn hits) joins in the choruses.
+      const song = baseForm({...p, formHint: null, rd: {...p.rd, form: 'song'}});
+      for (const s of song) {
+        if (s.roles.has('comp') && s.type !== 'intro' && s.type !== 'outro') s.roles.add('comp2');
+        if (s.type === 'chorus') s.roles.add('comp3');
+        if (!p.rd.lift) delete s.lift;   // a vamp stays in its key; a style that lifts says so
+      }
+      return song;
+    }
     case 'song':
     default: return [
       S('Intro', 'intro', 4, .4, 'comp pad arp texture', {drums: 'sparse'}),
@@ -433,7 +494,7 @@ function draft(options) {
       if (role === 'drums' || role === 'perc') {
         if (entry?.kind !== 'kit') { fields.set(seat.id, 'x'); continue; }
         const d = p.rd.drums ?? dna.club.drums;
-        const idiomPool = role === 'perc' ? ['afro', 'son', 'samba', 'ticks'] : d.idioms;
+        const idiomPool = seat.idioms ?? (role === 'perc' ? ['afro', 'son', 'samba', 'ticks'] : d.idioms);
         const idiom = idiomPool[(Math.floor(r.fork(5)() * idiomPool.length) + (section.type === 'chorus' && variation ? 1 : 0)) % idiomPool.length];
         if (section.drums === 'none') { fields.set(seat.id, '.'); continue; }
         if (!meter.common) {
@@ -460,17 +521,17 @@ function draft(options) {
         continue;
       }
       if (role === 'comp') {
-        const kinds = p.cd.comp;
+        const kinds = seat.comp ?? p.cd.comp;
         const kind = section.type === 'intro' || section.type === 'outro' || section.type === 'break' ? (energy < .45 ? 'sustain' : kinds[0]) : kinds[(Math.floor(r.fork(23)() * kinds.length) + variation) % kinds.length];
         const strumOk = entry?.family === 'plucked';
-        const k = !strumOk && ['strum', 'folk', 'ballad', 'skank'].includes(kind) ? (kind === 'skank' ? 'offbeat' : 'push') : kind;
+        const k = !strumOk && ['strum', 'folk', 'ballad', 'skank', 'ring'].includes(kind) ? (kind === 'skank' ? 'offbeat' : 'push') : kind;
         fields.set(seat.id, k === 'sustain' && entry?.family !== 'pad' && entry?.family !== 'bowed' ? writeComp({kind: 'push', chords, r: rr, energy: .3, variation, meter}) : writeComp({kind: k, chords, r: rr, energy, variation, meter}));
         continue;
       }
       if (role === 'arp') {
         const kinds = p.cd.arp ?? ['up'];
         const kind = kinds[(Math.floor(r.fork(29)() * kinds.length) + variation + (seat.role === 'arp2' ? 1 : 0)) % kinds.length];
-        const rate = section.type === 'intro' || energy < .4 || (entry?.family === 'plucked' && p.tempo > 110) ? 8 : 16;
+        const rate = p.cd.arpRate ?? (section.type === 'intro' || energy < .4 || (entry?.family === 'plucked' && p.tempo > 110) ? 8 : 16);
         fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9, meter}));
         continue;
       }
@@ -587,7 +648,7 @@ function draft(options) {
 function describe(p, sections) {
   const styleLabel = p.blend.slice(0, 3).map(b => (styles[b.style]?.name ?? b.style) + (p.blend.length > 1 ? ' ' + Math.round(b.weight * 100) + '%' : '')).join(' · ');
   return {
-    title: p.title, styles: p.blend.map(b => b.style), label: styleLabel, rhythm: p.rhythmName, colour: p.colourName, tempo: p.tempo, key: p.keyText,
+    title: p.title, styles: p.blend.map(b => b.style), label: styleLabel, rhythm: p.rhythmName, colour: p.colourName, feel: p.feel, tempo: p.tempo, key: p.keyText,
     band: p.band.map(s => ({id: s.id, role: baseRole(s.role), inst: s.inst.split('.')[0]})), form: sections.map(s => s.name), heard: p.intent.heard, mood: p.mood
   };
 }

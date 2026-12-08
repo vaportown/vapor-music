@@ -121,13 +121,18 @@ Starting points, not rules. Tempo, the kit and its idiom, the bass, and what mak
 | city pop | 96–112 | `k80s` `~citypop` | `contour` or `slap` | maj7 and 13sus chords, `dx`, and sax or `voice` |
 | synthwave | 84–110 | `k80s` `~synthpop` | `fmbass` `~eighths` | `warm` pad, `pulse` lead, `plate` |
 | pop | 96–124 | `kit` `~pop` | `fingerbass` `~roots` | four chords, a hook, a bigger chorus |
-| rock | 110–150 | `kit` `~rock` | `pickbass` `~eighths` | `crunch` power chords (`vo=power`), `organ` |
+| rock | 110–150 | `kit` `~rock` or `~anthem` | `pickbass` `~eighths` | `crunch` power chords (`vo=power`), `organ` |
+| post-rock | 72–120 | `kit` `~postrock` | `pickbass` `~roots` | picked `clean` with `dly`, `glock`, a slow build to `crunch` |
 | shoegaze | 80–120 | `kit` `~rock` | `pickbass` | `shoegaze` guitar wall, `shimmer`, buried `voice` |
 | folk | 80–120 | none or `perc` | `ubass` `~two` | `steel` `~folk`, `whistle` or `voice`, and `room` |
+| celtic reel | 96–120 | `perc` `~bodhran` | none, or an `accordion` drone | `violin` or `whistle` in running sixteenths, `steel` `~strum`, `harp` |
 | bossa nova | 120–140 | `brushes` `~bossa` | `ubass` `~bossa` | `nylon` comping, maj7 and 6/9, and flute |
-| son, salsa | 160–200 | `perc` `~son` | `ubass` `~tumbao` | piano montuno, `~clave`, brass |
-| afrobeat | 100–118 | `kit` `~afro` | `fingerbass`, repeating | `muted` guitar ostinato, `brass` answers |
-| reggae, dub | 68–84 | `kit` `~onedrop` | `fingerbass` `~dub` | `~skank` on the off-beat, `echo=8d.fb60`, `dark` |
+| son, salsa | 160–200 | `perc` `~salsa` or `~cascara` | `ubass` `~tumbao` | piano montuno, `~clave`, brass |
+| cumbia | 88–108 | `perc` `~cumbia` | `ubass`, root and low fifth | guiro, off-beat `accordion` or guitar, a minor-key tune |
+| afrobeat | 100–118 | `kit` `~afrobeat` | `fingerbass`, repeating | `muted` guitar ostinato, `brass` answers |
+| amapiano | 108–116 | `kit` `~amapiano` | `b808` log drum, short gliding notes | `epiano` 9ths, a shaker, `sax` or `flute` |
+| reggae, dub | 68–84 | `kit` `~onedrop` or `~rockers` | `fingerbass` `~dub` | `~skank` on the off-beat, `echo=8d.fb60`, `dark` |
+| ska, rocksteady | 76–84 | `kit` `~ska` | `fingerbass` `~walk` | off-beat `piano` and guitar, `trumpet`, `swing=60` |
 | jazz swing | 110–200 | `brushes` `~swing` | `ubass` `~walk` | `swing=66`, rootless piano, ii–V–I |
 | ballad | 56–76 | `brushes` `~ballad` | `ubass` `~two` | `piano`, `strings`, one voice |
 | chamber | 60–110 | none | `cello` | `violin`, `viola`, `flute`, `oboe`; counterpoint |
