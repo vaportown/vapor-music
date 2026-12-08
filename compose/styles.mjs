@@ -306,7 +306,7 @@ export const styles = table({
     tempo: [96, 128], modes: ['dor', 'min'], tonics: ['E', 'A', 'D', 'G', 'C', 'F'], space: 'room', echo: '8d.fb28', human: 14,
     seats: [
       seat('drums', ['kit', 'kit.vol-1'], {clip: ['~afrobeat', '~afro', '~amapiano']}),
-      seat('perc', ['perc.vol-2'], {clip: ['~afro'], in: 'gbp', idioms: ['afro', 'son']}),
+      seat('perc', ['perc.vol-5'], {clip: ['~afro'], in: 'gbp', idioms: ['afro']}),
       seat('bass', ['fingerbass', 'pickbass.lp2200', 'fingerbass.lp1200'], {clip: ['1-.1..5-7-.u1-.5-']}),
       seat('gtr', ['clean.vol-1', 'muted', 'clean.cho20.vol-1'], {clip: ['..32..x.3.23..x.'], in: 'gibkp'}),
       seat('gtr2', ['muted.vol-1', 'clean.vol-2'], {clip: ['X.ox..xo..xo..x.'], comp: ['scratch', 'palm']}),
