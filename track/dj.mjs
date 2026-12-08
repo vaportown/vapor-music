@@ -269,7 +269,8 @@ export function generateForContext(context, {style, with: cross, seed = 1, title
   if (prompt || intent) {
     // A described piece keeps its own styles; the context only lends key and, when it suits, tempo.
     const wanted = intent ?? interpret(prompt);
-    recipe = {style: style ?? wanted.blend?.[0]?.style ?? surprise(seed).style, prompt, intent, drafts};
+    const first = wanted.blend?.find(item => styleNames.includes(item?.style))?.style;
+    recipe = {style: style ?? first ?? surprise(seed).style, prompt, intent, drafts};
   } else if (style) {
     recipe = {style, with: cross};
   } else if (camelot) {

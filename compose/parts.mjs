@@ -23,7 +23,7 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
   for (let bar = 0; bar < bars; bar++) {
     const next = chords[(bar + 1) % bars], here = chords[bar];
     const changes = !sameRoot(lastChord(here), firstChord(next));
-    const approach = () => r.pick(changes ? ['bn1', 'sn1', 'n5', 'bn1'] : ['5', 'u1', 'b7', '3']);
+    const approach = () => r.pick(changes ? ['bn1', 'sn1', 'n5', 'bn1'] : ['5', 'u1', '7', '3']);
     const end = bar === bars - 1 || bar % 4 === 3;
     const notes = [];
     const at = (step, tok, len = 1) => notes.push({at: step, len, tok});
@@ -37,7 +37,7 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
       case 'synth': {
         const rhythms = [[0, 3, 6, 8, 11, 14], [0, 3, 6, 10, 12, 14], [0, 2, 6, 8, 10, 14], [0, 3, 7, 10, 13], [0, 6, 8, 11, 14]];
         const rhythm = rhythms[(Math.floor(r() * rhythms.length) + variation) % rhythms.length];
-        rhythm.forEach((step, i) => at(step, i === 0 ? '1' : r() < .25 ? 'u1' : r() < .15 ? '5' : r() < .1 ? 'b7' : '1', step % 4 === 0 ? 2 : 1));
+        rhythm.forEach((step, i) => at(step, i === 0 ? '1' : r() < .25 ? 'u1' : r() < .15 ? '5' : r() < .1 ? '7' : '1', step % 4 === 0 ? 2 : 1));
         if (changes && end) at(15, approach());
         break;
       }
@@ -61,19 +61,19 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
         const steps = kicks.length ? kicks : [0, 10];
         steps.forEach((step, i) => {
           const len = (steps[i + 1] ?? 16) - step;
-          at(step, i === 0 ? '1' : r() < .35 ? 'pu1' : r() < .3 ? 'p5' : r() < .2 ? 'pb7' : '1', len);
+          at(step, i === 0 ? '1' : r() < .35 ? 'pu1' : r() < .3 ? 'p5' : r() < .2 ? 'p7' : '1', len);
         });
         if (changes && end && r() < .6) at(14, 'p' + approach().replace(/^[bs]?n/, m => m), 2);
         break;
       }
       case 'reese': {
-        const shapes = [[[0, 16, '1']], [[0, 10, '1'], [10, 6, '5']], [[0, 12, '1'], [12, 4, 'u1']], [[0, 6, '1'], [6, 10, 'b7']], [[0, 8, '1'], [8, 8, 'b3']]];
+        const shapes = [[[0, 16, '1']], [[0, 10, '1'], [10, 6, '5']], [[0, 12, '1'], [12, 4, 'u1']], [[0, 6, '1'], [6, 10, '7']], [[0, 8, '1'], [8, 8, '3']]];
         for (const [step, len, tok] of r.pick(shapes)) at(step, tok, len);
         break;
       }
       case 'dub': {
-        const riffs = [[[0, 3, '1'], [3, 2, '3'], [6, 2, '5'], [8, 3, '1']], [[0, 2, '1'], [3, 3, '1'], [8, 2, '5'], [10, 2, 'b7'], [12, 3, 'u1']], [[0, 4, '1'], [6, 2, 'b3'], [8, 2, '4'], [10, 4, '5']],
-          [[0, 3, '1'], [4, 2, '5'], [6, 2, 'b7'], [8, 4, 'u1'], [12, 2, 'b7'], [14, 2, '5']]];
+        const riffs = [[[0, 3, '1'], [3, 2, '3'], [6, 2, '5'], [8, 3, '1']], [[0, 2, '1'], [3, 3, '1'], [8, 2, '5'], [10, 2, '7'], [12, 3, 'u1']], [[0, 4, '1'], [6, 2, '3'], [8, 2, '4'], [10, 4, '5']],
+          [[0, 3, '1'], [4, 2, '5'], [6, 2, '7'], [8, 4, 'u1'], [12, 2, '7'], [14, 2, '5']]];
         const riff = riffs[(Math.floor(r() * riffs.length) + variation) % riffs.length];
         for (const [step, len, tok] of riff) at(step, tok, len);
         break;
@@ -90,7 +90,7 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
       }
       case 'funk': {
         const rhythm = r.pick([[0, 3, 6, 7, 10, 12, 14], [0, 2, 3, 6, 8, 11, 13, 14], [0, 3, 5, 8, 10, 11, 14]]);
-        rhythm.forEach((step, i) => at(step, i === 0 ? 'a1' : step % 2 ? (r() < .4 ? 'g1' : 'u1') : r() < .3 ? 'b7' : r() < .2 ? '5' : '1'));
+        rhythm.forEach((step, i) => at(step, i === 0 ? 'a1' : step % 2 ? (r() < .4 ? 'g1' : 'u1') : r() < .3 ? '7' : r() < .2 ? '5' : '1'));
         if (changes && end) at(15, approach());
         break;
       }
@@ -115,7 +115,7 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
       case 'pedal':
       default: {
         at(0, '1', 16);
-        if (changes && end && r() < .4) { notes[0].len = 12; at(12, r() < .5 ? '5' : 'b7', 4); }
+        if (changes && end && r() < .4) { notes[0].len = 12; at(12, r() < .5 ? '5' : '7', 4); }
       }
     }
     out.push(barText(notes, grid));
@@ -208,7 +208,9 @@ export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variat
 
 /** A sustained part: the chord held for each bar, or swelling in halves. */
 export function writePad({kind = 'hold', chords}) {
-  if (kind === 'halves') return joinBars(chords.map(() => 'x-------x-------'));
-  if (kind === 'swell') return joinBars(chords.map((_, i) => i % 2 ? '--------........' : 'x---------------'));
-  return 'x';
+  // A held chord is struck again wherever the harmony changes inside the bar.
+  const struck = bar => { const n = bar.split('.').length, len = 16 / n; return Array.from({length: n}, () => 'x' + '-'.repeat(len - 1)).join(''); };
+  if (kind === 'halves') return joinBars(chords.map(bar => bar.includes('.') ? struck(bar) : 'x-------x-------'));
+  if (kind === 'swell') return joinBars(chords.map((bar, i) => bar.includes('.') ? struck(bar) : i % 2 && !chords[i - 1].includes('.') && chords[i - 1] === bar ? '--------........' : 'x---------------'));
+  return chords.some(bar => bar.includes('.')) ? joinBars(chords.map(bar => bar.includes('.') ? struck(bar) : 'x')) : 'x';
 }

@@ -1,14 +1,14 @@
 import {styles, styleNames} from './styles.mjs';
 import {dna} from './dna.mjs';
-import {interpret} from './prompt.mjs';
+import {interpret, mergeIntent} from './prompt.mjs';
 import {writeHarmony} from './harmony.mjs';
 import {writeGroove, kickSteps} from './drums.mjs';
 import {writeBass, writeComp, writeArp, writePad} from './parts.mjs';
 import {writeEnding} from './transitions.mjs';
 import {critique} from './critic.mjs';
 import {perform} from '../track/perform.mjs';
-import {makeMotif, writeMelody, harmonise} from './motif.mjs';
-import {rng, clamp} from './write.mjs';
+import {makeMotif, writeMelody, harmonise, guideTones} from './motif.mjs';
+import {rng, clamp, joinBars} from './write.mjs';
 import {writeScenes} from './scenes.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {parseTrack, formatTrack, version} from '../track/parse.mjs';
@@ -59,7 +59,8 @@ function chooseBlend(intent, r, style, cross) {
 
 /** A plan from an intent: everything decided before a note is written. */
 export function plan(options = {}) {
-  const intent = options.intent ?? interpret(options.prompt ?? '');
+  // An intent from elsewhere (a model, a caller) is folded over the vocabulary's reading so every field is present.
+  const intent = options.intent ? mergeIntent(interpret(options.intent.prompt ?? options.prompt ?? ''), options.intent) : interpret(options.prompt ?? '');
   const seed = (options.seed >>> 0) || 1;
   const r = rng(seed * 2654435761 + 97);
   const blend = chooseBlend(intent, r, options.style, options.with);
@@ -243,10 +244,10 @@ function baseForm(p) {
     case 'ambient': return [
       S('Dawn', 'intro', 8, .2, 'pad texture', {fx: {pad: ['lp', '500~4000']}}),
       S('Drift', 'verse', 8, .35, 'pad pad2 arp texture bass'),
-      S('Swell', 'chorus', 8, .5, 'pad pad2 arp counter bass texture', {harmony: 'away'}),
+      S('Swell', 'chorus', 8, .5, 'pad pad2 arp counter bass texture lead', {harmony: 'away', lead: 'fragment'}),
       S('Light', 'chorus', x(8), .6, 'pad pad2 arp counter lead bass texture', {lead: 'state'}),
       ...(short ? [] : [S('Bloom', 'bridge', 8, .55, 'pad pad2 lead counter texture bass', {lead: 'stretch', harmony: 'away'})]),
-      S('Dusk', 'outro', 8, .25, 'pad texture arp', {into: 'fade', fx: {pad: ['lp', '5000~500']}})
+      S('Dusk', 'outro', 8, .25, 'pad texture arp lead', {lead: 'state', into: 'fade', fx: {pad: ['lp', '5000~500']}})
     ];
     case 'classical': return [
       S('Prelude', 'intro', 4, .35, 'pad arp', {}),
@@ -293,13 +294,13 @@ function baseForm(p) {
  * Returns {text, plan}.
  */
 export function compose(options = {}) {
-  const drafts = Math.max(1, Math.min(8, Math.floor(options.drafts ?? 1)));
+  const drafts = Number.isFinite(Number(options.drafts)) ? Math.max(1, Math.min(8, Math.floor(Number(options.drafts)))) : 1;
   if (drafts === 1) return draft(options);
   // Several drafts from neighbouring seeds; the critic keeps the one with the fewest faults.
   let best = null;
   for (let i = 0; i < drafts; i++) {
     const piece = draft({...options, seed: (options.seed ?? 1) + i * 7919});
-    const review = critique(perform(parseTrack(piece.text)));
+    const review = critique(perform(parseTrack(piece.text)), {melodies: piece.plan.band.filter(s => s.role === 'lead' || s.role === 'counter').map(s => s.id)});
     if (!best || review.score < best.review.score) best = {...piece, review};
   }
   best.plan.review = best.review;
@@ -448,14 +449,23 @@ function draft(options) {
       const develop = section.lead;
       const useMotif = develop === 'solo' ? soloMotif : develop === 'verse' ? makeMotif({kind: leadKind === 'line' ? 'line' : 'sparse', r: r.fork(41), density: density * .8}) : motif;
       const id = develop + '|' + chords.join(',');
-      let line = written.get(id);
+      const passes = Math.min(2, Math.floor(section.bars / chords.length));
+      let line = written.get(id + '|' + passes);
       if (!line) {
-        line = writeMelody({
-          motif: useMotif, key, chords, r: rs.fork(43), form: develop === 'verse' ? 'sentence' : p.cd.lead.form ?? 'period',
-          develop: develop === 'verse' || develop === 'solo' || develop === 'state' ? 'state' : develop, low, high: develop === 'verse' ? high - 2 : high,
-          colourful: p.cd.lead.colourful + .2 * Math.max(0, p.mood.complexity), glide: p.cd.lead.glide, center: develop === 'climax' ? Math.round((low + high) / 2) + 2 : null
+        const write = (how, seed) => writeMelody({
+          motif: useMotif, key, chords, r: rs.fork(seed), form: develop === 'verse' ? 'sentence' : p.cd.lead.form ?? 'period',
+          develop: how === 'verse' || how === 'solo' || how === 'state' ? 'state' : how, low, high: how === 'verse' ? high - 2 : high,
+          colourful: p.cd.lead.colourful + .2 * Math.max(0, p.mood.complexity), glide: p.cd.lead.glide, center: how === 'climax' ? Math.round((low + high) / 2) + 2 : null
         });
-        written.set(id, line);
+        line = write(develop, 43);
+        // When the tune would loop inside the section, the second time round answers the first:
+        // a solo keeps going, a stated tune climbs or turns over, a developed one comes home.
+        if (passes === 2) {
+          const again = develop === 'solo' || develop === 'verse' ? develop : 'state';
+          const second = write(again, 45);
+          line = {text: line.text + ',' + second.text.slice(1), notes: [...line.notes, ...second.notes.map(n => ({...n, bar: (n.bar ?? 0) + chords.length}))]};
+        }
+        written.set(id + '|' + passes, line);
       }
       fields.set(leadSeat.id, line.text);
       leadNotes = line.notes;
@@ -465,7 +475,12 @@ function draft(options) {
       if (!active(seat)) continue;
       const [low, high] = ranges(seat);
       const mode = section.counter ?? 'answer';
-      if (mode === 'harmony' && leadNotes) fields.set(seat.id, harmonise(leadNotes, {key, chords, interval: r() < .7 ? -2 : -5, bars: chords.length}));
+      const leadBusy = leadNotes && leadNotes.length > chords.length * 5;
+      if (mode === 'harmony' && leadNotes && !leadBusy) fields.set(seat.id, harmonise(leadNotes, {key, chords, interval: r() < .7 ? -2 : -5, bars: chords.length}));
+      else if (leadBusy) {
+        // Against a busy tune, the second voice holds guide tones: thirds and sevenths that move by step.
+        fields.set(seat.id, guideTones({key, chords, low, high: Math.min(high, low + 9)}));
+      }
       else fields.set(seat.id, writeMelody({motif: counterMotif, key, chords, r: rs.fork(47), form: 'free', low, high, colourful: .6, against: leadNotes ?? lastLead?.notes ?? null}).text);
     }
     // Where keys comp, the pad holds the lower structure (root, third, seventh) and leaves the colours to them.

@@ -40,7 +40,7 @@ export function writeEnding(fields, random, {kit, groove, entering = false, lift
   // derive them from parts alone. Only write a pickup when its end is known.
   const count = fields.get('bars');
   const chords = fields.get('chords');
-  const bars = count && count !== '.' ? Number(count) : chords && chords !== '.' ? chords.split(',').length : 0;
+  const bars = count && count !== '.' ? Number(count) : chords && chords !== '.' ? splitBars(chords).length : 0;
   if (!Number.isInteger(bars)) return;
   const hit = pickup(random, groove, bars);
   if (hit) fields.set(kit + '.' + hit[0], hit[1]);

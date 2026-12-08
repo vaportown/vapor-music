@@ -248,7 +248,7 @@ function voicingClasses(chord, style, count) {
     case 'rootless': {
       // The root is left to the bass; it returns only when the chord has too few other notes to stand.
       order = [third, seventh, ...colours, fifth].filter(n => n !== undefined);
-      if (order.length < 3) order.push(0);
+      if (order.length < Math.max(3, count)) order.push(0);
       break;
     }
     case 'quartal': {
@@ -337,6 +337,8 @@ function stack(classes, rotation, base, style) {
 function clashCost(hand, avoid) {
   let cost = 0;
   for (const pitch of hand) for (const other of avoid) {
+    // Pitches both hands share are doublings, not clashes.
+    if (avoid.includes(pitch) || hand.includes(other)) continue;
     const gap = Math.abs(pitch - other);
     if (gap % 12 === 1 && gap < 26) cost += gap === 1 ? 12 : 9;
   }
@@ -351,9 +353,10 @@ function voicingCost(hand, previous, center, span) {
   for (let i = 1; i < hand.length; i++) {
     const gap = hand[i] - hand[i - 1];
     if (hand[i - 1] < 52 && gap < 5) cost += (5 - gap) * (52 - hand[i - 1]) * .22;
-    if (gap === 1) cost += 2.5;
+    if (gap === 1) cost += 6;
   }
-  for (let i = 0; i < hand.length - 1; i++) if (hand.at(-1) - hand[i] === 13) cost += 4;
+  // A minor ninth anywhere in the hand grinds; against the top voice most of all.
+  for (let i = 0; i < hand.length - 1; i++) for (let j = i + 1; j < hand.length; j++) if (hand[j] - hand[i] === 13) cost += j === hand.length - 1 ? 5 : 3;
   if (previous?.length) {
     const size = Math.min(hand.length, previous.length);
     for (let i = 0; i < size; i++) {

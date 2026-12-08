@@ -23,6 +23,8 @@ export const axes = Object.freeze(['energy', 'valence', 'tension', 'space', 'den
 
 // A word: {s: style weights, m: mood pushes, i: instruments, t: tempo hint, k: mode hint, f: form hints, title: words to title with}
 const w = (s = {}, m = {}, extra = {}) => ({s, m, ...extra});
+// Word tables are looked up by user text, so only their own keys count (never `constructor` and friends).
+const own = (table, key) => Object.hasOwn(table, key);
 
 export const lexicon = Object.freeze({
   // ---- genres
@@ -149,7 +151,8 @@ export function interpret(prompt = '') {
   const bpm = /(\d{2,3})\s*(?:bpm|beats)/.exec(text) ?? /\bat\s+(\d{2,3})\b/.exec(text);
   if (bpm) { tempo = Math.max(40, Math.min(200, Number(bpm[1]))); heard.push(bpm[0].trim() + ' → ' + tempo + ' bpm'); }
   const minutes = /(\d+(?:\.\d+)?|one|two|three|four|five|six)\s*(?:min|minute)/.exec(text);
-  if (minutes) { const n = Number(minutes[1]) || numberWords[minutes[1]]; length = Math.max(.4, Math.min(2.4, n / 3)); heard.push(minutes[0] + ' → about ' + n + ' minutes'); }
+  const n = minutes ? (Number.isFinite(Number(minutes[1])) ? Number(minutes[1]) : numberWords[minutes[1]]) : NaN;
+  if (Number.isFinite(n) && n > 0) { length = Math.max(.4, Math.min(2.4, n / 3)); heard.push(minutes[0] + ' → about ' + n + ' minutes'); }
   if (/\b3\/4\b|\bthree four\b/.test(text)) meter = [3, 4];
   if (/\b6\/8\b/.test(text)) meter = [6, 8];
   const named = keyPattern.exec(text.replace(/\bin a\b(?!\s*(?:major|minor|flat|sharp|b|#))/g, ''));
@@ -163,16 +166,22 @@ export function interpret(prompt = '') {
 
   // Words and two-word phrases. A negation applies to the next few words; an intensifier to the next one.
   const tokens = text.split(/[\s,./+]+/).filter(Boolean);
-  let negate = 0, boost = 1;
+  let negate = 0, boost = 1, pendingOnly = false;
   for (let i = 0; i < tokens.length; i++) {
     const one = tokens[i], two = i + 1 < tokens.length ? one + ' ' + tokens[i + 1] : null, three = i + 2 < tokens.length ? two + ' ' + tokens[i + 2] : null;
     if (negations.has(one)) { negate = 3; continue; }
-    if (intensity[one]) { boost = intensity[one]; continue; }
-    if (one === 'only' || one === 'solo' || one === 'just') { only = true; continue; }
+    if (own(intensity, one)) { boost = intensity[one]; continue; }
+    // "solo piano", "only strings", "piano only": restrictive only when it sits next to an instrument.
+    if (one === 'only' || one === 'solo') {
+      const after = tokens[i + 1], last = include.at(-1);
+      if (after && own(instrumentWords, after)) { pendingOnly = true; continue; }
+      if (one === 'only' && last && tokens[i - 1] && own(instrumentWords, tokens[i - 1])) { only = true; if (include.length === 1) exclude.add('others'); }
+      continue;
+    }
     let phrase = null, entry = null;
     for (const candidate of [three, two, one]) {
       if (!candidate) continue;
-      if (lexicon[candidate] || instrumentWords[candidate] || (negate && roleWords[candidate])) { phrase = candidate; break; }
+      if (own(lexicon, candidate) || own(instrumentWords, candidate) || (negate && own(roleWords, candidate))) { phrase = candidate; break; }
     }
     if (!phrase) { negate = Math.max(0, negate - 1); continue; }
     i += phrase.split(' ').length - 1;
@@ -185,7 +194,7 @@ export function interpret(prompt = '') {
     if (instrumentWords[phrase] && !(lexicon[phrase] && !instrument(instrumentWords[phrase]))) {
       const id = instrumentWords[phrase];
       if (!include.includes(id)) { include.push(id); heard.push(phrase + ' → ' + (instrument(id)?.name ?? id)); }
-      if (only && include.length === 1) exclude.add('others');
+      if (pendingOnly) { only = true; pendingOnly = false; if (include.length === 1) exclude.add('others'); }
       if (!lexicon[phrase]) { boost = 1; continue; }
     }
     entry = lexicon[phrase];
@@ -257,12 +266,14 @@ export function mergeIntent(base, extra) {
     if (sum > 0) out.blend = known.map(item => ({style: item.style, weight: item.weight / sum})).sort((a, b) => b.weight - a.weight);
   }
   if (extra.mood) for (const axis of axes) if (Number.isFinite(extra.mood[axis])) out.mood[axis] = Math.max(-1, Math.min(1, (out.mood[axis] + 2 * extra.mood[axis]) / 3));
+  for (const field of ['swing', 'half', 'only', 'form', 'mode', 'meter']) if (extra[field] !== undefined && base[field] == null) out[field] = extra[field];
+  if (Number.isFinite(extra.length)) out.length = Math.max(.35, Math.min(2.4, extra.length));
   if (Number.isFinite(extra.tempo) && !base.tempo) out.tempo = Math.max(40, Math.min(200, Math.round(extra.tempo)));
   if (typeof extra.key === 'string' && !base.key && /^[A-G][bs]?(m|\.(dor|lyd|mix|phr))?$/.test(extra.key)) out.key = extra.key;
   if (Array.isArray(extra.include)) for (const word of extra.include) {
     if (typeof word !== 'string') continue;
-    const id = instrument(word) ? word : instrumentWords[word.toLowerCase()];
-    if (id && instrument(id) && !out.include.includes(id)) { out.include = [...out.include, id]; out.heard.push('model: ' + word); }
+    const id = own(instrumentWords, word.toLowerCase()) ? instrumentWords[word.toLowerCase()] : word;
+    if (typeof id === 'string' && instrument(id) && !out.include.includes(id)) { out.include = [...out.include, id]; out.heard.push('model: ' + word); }
   }
   if (Array.isArray(extra.exclude)) out.exclude = [...new Set([...out.exclude, ...extra.exclude.filter(role => typeof role === 'string')])];
   if (Array.isArray(extra.title)) out.title = [...extra.title.filter(word => typeof word === 'string' && /^[A-Za-z]{2,12}$/.test(word)), ...out.title].slice(0, 3);

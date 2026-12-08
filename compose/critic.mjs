@@ -13,10 +13,12 @@ import {parseChord} from '../track/theory.mjs';
 
 const mod = (n, m) => ((n % m) + m) % m;
 
-export function critique(performance) {
+export function critique(performance, {melodies = null} = {}) {
   const {events, parts, sections} = performance;
+  // The composer can say which parts carry tunes; otherwise the catalog role decides.
+  const tune = melodies ? new Set(melodies) : null;
   const pitched = events.filter(e => e.lane === undefined && parts[e.part] && !parts[e.part].hidden && parts[e.part].kind !== 'field');
-  const role = e => parts[e.part].role;
+  const role = e => tune ? (tune.has(parts[e.part].id) ? 'melody' : parts[e.part].role === 'melody' ? 'line' : parts[e.part].role) : parts[e.part].role;
   const parsed = new Map();
   const chordOf = (c, key) => { if (!parsed.has(c)) { try { parsed.set(c, parseChord(c.symbol, key)); } catch { parsed.set(c, null); } } return parsed.get(c); };
   const beatOf = e => e.beat ?? 0;

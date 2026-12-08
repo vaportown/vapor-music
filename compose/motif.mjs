@@ -1,5 +1,5 @@
 import {parseChord, mod} from '../track/theory.mjs';
-import {barText, clamp} from './write.mjs';
+import {barText, clamp, joinBars} from './write.mjs';
 
 // Writing tunes from motifs. A tune is a short idea, its rhythm and its shape,
 // stated, answered, developed and brought home:
@@ -255,16 +255,46 @@ export function token(i, L, alter = 0) {
 /** A second voice a third (or sixth) under a written line: the same rhythm, harmonised in the key. */
 export function harmonise(notes, {key, chords, interval = -2, bars}) {
   const grid = chordGrid(chords, key), L = key.steps.length;
-  const perBar = Array.from({length: bars}, () => []);
+  const total = Math.max(bars, ...notes.map(n => n.bar + 1));
+  const perBar = Array.from({length: total}, () => []);
   for (const note of notes) {
     let i = note.i + interval;
-    const chord = chordAt(grid, note.bar, note.at);
+    const chord = chordAt(grid, note.bar % chords.length, note.at);
     if (note.strong && worthOf(key, chord, i, .3) < 1) {
       for (const c of [i - 1, i + 1, i - 2]) if (worthOf(key, chord, c, .3) >= 1.5) { i = c; break; }
     }
     perBar[note.bar].push({at: note.at, len: note.len, tok: token(i, L, alterFor(key, chord, i))});
   }
-  return 'K' + perBar.map(list => barText(list, 16)).join(',');
+  return 'K' + joinBars(perBar.map(list => barText(list, 16)));
+}
+
+/**
+ * Guide tones: one held note per chord, the third or the seventh, each the nearest to the one before,
+ * so the line moves by step or not at all while the harmony turns under it.
+ */
+export function guideTones({key, chords, low = -2, high = 9}) {
+  const grid = chordGrid(chords, key), L = key.steps.length;
+  let previous = Math.round((low + high) / 2);
+  const bars = grid.map(slots => {
+    const notes = slots.map(({at, chord}, k) => {
+      const len = (slots[k + 1]?.at ?? 16) - at;
+      if (!chord) return null;
+      const wanted = [chord.tones[3], chord.tones[7] ?? chord.tones[6]].filter(n => n !== undefined).map(n => mod(chord.root + n, 12));
+      let best = null;
+      for (let i = low; i <= high; i++) {
+        for (const alter of [0, -1, 1]) {
+          if (!wanted.includes(mod(pcOf(key, i) + alter, 12))) continue;
+          const cost = Math.abs(i - previous) + (alter ? .6 : 0);
+          if (!best || cost < best.cost) best = {i, alter, cost};
+        }
+      }
+      if (!best) return null;
+      previous = best.i;
+      return {at, len, tok: token(best.i, L, best.alter)};
+    });
+    return barText(notes.filter(Boolean), 16);
+  });
+  return 'K' + joinBars(bars);
 }
 
 export {worthOf, alterFor, chordAt};

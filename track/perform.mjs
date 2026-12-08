@@ -385,8 +385,11 @@ export function perform(track, options) {
         for (const note of step.notes) {
           if (note.all && frame !== 'F') {
             // `n` before a chord plays the next chord early: an anticipation that ties into the bar line.
+            // In the voiced frame the early hand is the next chord's own hand, so the tie into the bar line holds.
+            const nextSpan = note.next ? spans[spans.indexOf(span) + 1] : null;
             const early = note.next ? nextChord(span) : null;
-            let hand = early ? voiceChord(early, {style, count, center, previous: memory.hand})
+            let hand = early && frame === 'V' && nextSpan ? handFor(nextSpan)
+              : early ? voiceChord(early, {style, count, center, previous: memory.hand})
               : frame === 'V' ? handFor(span) : voiceChord(span.chord, {style, count, center, previous: memory.hand});
             if (early) memory.hand = hand;
             if (frame !== 'V') memory.hand = hand;

@@ -176,7 +176,11 @@ const fresh = generate({style: 'club', with: 'jazz', seed: 7});
 const asked = generate({prompt: 'rainy Tokyo night, Rhodes and brushes', seed: 7, drafts: 3});
 ```
 
-`generate` reads a prompt with a fixed vocabulary of genres, moods, places, instruments, tempos and keys (`interpret(prompt)` shows the reading). A language model can read the same request into the same shape: give it `intentInstructions()` and the JSON schema `intentSchema`, fold its answer in with `mergeIntent(interpret(prompt), answer)`, and pass the result as `intent`. `drafts` writes several versions and keeps the one `critique` finds the fewest faults in (grinding semitones, tune notes off the chord, crowded low register, aimless or stuck melodies, flat arcs).
+`generate` reads a prompt with a fixed vocabulary of genres, moods, places, instruments, tempos, and keys. `interpret(prompt)` shows the reading.
+
+A language model can read the same request into the same shape. Give it `intentInstructions()` and the JSON schema `intentSchema`. Fold its answer in with `mergeIntent(interpret(prompt), answer)` and pass the result as `intent`.
+
+`drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
 The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](../README.md).
 

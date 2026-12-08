@@ -338,8 +338,10 @@ test('evolving never reuses a scene name, never writes a warning, and says so wh
   assert.throws(() => evolve('v19.X/keys:piano'), /no scene that plays/);
   for (const [style, seed] of [['techno', 7], ['ambient', 1], ['jazz', 3]]) {
     let text = generate({style, seed});
-    for (let i = 0; i < 20; i++) {
-      text = evolve(text).text;
+    for (let i = 0; i < 40; i++) {
+      let step;
+      try { step = evolve(text); } catch (error) { assert.match(error.message, /as long as a score can be/); break; }
+      text = step.text;
       assert.deepEqual(check(text).warnings, [], style + ' step ' + (i + 1));
     }
   }
