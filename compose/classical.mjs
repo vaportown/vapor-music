@@ -211,11 +211,12 @@ const languages = {
     coda: {maj: [['I', 'iv', 'I', 'I']], min: [['i', 'iv', 'i_5.V7', 'i']]}
   },
   impressionist: {
-    home: {maj: [['Imaj9', 'IImaj7', 'Imaj9', 'IImaj7'], ['Imaj7', 'iii7', 'IVmaj7', 'iii7'], ['Imaj9', 'bVIImaj9', 'bVImaj9', 'bVIImaj9'], ['I69', 'vi9', 'IVmaj7s11', 'Vsus']],
-      min: [['im9', 'IV9', 'im9', 'IV9'], ['im9', 'bVIImaj7', 'bVImaj7', 'bVIImaj7'], ['im11', 'bIIImaj7', 'ivm9', 'bVImaj9']]},
-    away: {maj: [['bVImaj7', 'bVIImaj9', 'IVmaj7', 'Vsus'], ['iii7', 'IVmaj7s11', 'iii7', 'IImaj7'], ['bIIImaj7', 'bIImaj7', 'Imaj9', 'Imaj9']],
-      min: [['bVImaj9', 'bVIImaj7', 'IV9', 'ivm9'], ['bIImaj7', 'im9', 'bIImaj7', 'im9']]},
-    coda: {maj: [['IVmaj7s11', 'Imaj9', 'IVmaj7s11', 'I69']], min: [['IV9', 'im9', 'IV9', 'im9']]}
+    // Planing in sixths and added ninths, Lydian and whole-tone colour; few semitones inside a chord, so the haze stays soft.
+    home: {maj: [['I69', 'IIadd9', 'I69', 'IIadd9'], ['Iadd9', 'iii7', 'IVadd9', 'iii7'], ['I69', 'bVII69', 'bVI69', 'bVII69'], ['I69', 'vi7', 'IVadd9', 'Vsus']],
+      min: [['i7', 'IV69', 'i7', 'IV69'], ['isus2', 'bVII69', 'bVIadd9', 'bVII69'], ['i7', 'bIII69', 'iv7', 'bVI69']]},
+    away: {maj: [['bVI69', 'bVII69', 'IVadd9', 'Vsus'], ['iii7', 'IIadd9', 'iii7', 'IIadd9'], ['bIIIadd9', 'bIIadd9', 'I69', 'Iaug']],
+      min: [['bVI69', 'bVIIadd9', 'IV69', 'iv7'], ['bIIadd9', 'i7', 'bIIadd9', 'i7']]},
+    coda: {maj: [['IVadd9', 'I69', 'IVadd9', 'I69']], min: [['IV69', 'i7', 'IV69', 'isus2']]}
   },
   renaissance: {
     home: {maj: [['I', 'IV', 'I', 'V', 'vi', 'IV', 'V', 'I'], ['I', 'vi', 'IV', 'V', 'I', 'iii', 'IV.V', 'I'], ['I', 'bVII', 'I', 'IV', 'I', 'V', 'IV.V', 'I']],

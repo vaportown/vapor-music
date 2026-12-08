@@ -365,17 +365,19 @@ function draft(options) {
   const progressions = new Map();
   const harmonyFor = (section) => {
     const kind = section.harmony ?? roleHarmony[section.planRole] ?? (section.type === 'chorus' || section.type === 'drop' || section.type === 'solo' ? 'home' : section.type === 'pre' ? 'pre' : section.type === 'bridge' || section.type === 'break' ? 'away' : section.type === 'verse' ? 'verse' : 'home');
-    if (!progressions.has(kind)) {
+    // A section in another key (the relative, the dominant) is written in that key's own mode.
+    const at = section.keyText ? parseKey(section.keyText) : key, id = at.scale === key.scale ? kind : kind + '@' + at.scale;
+    if (!progressions.has(id)) {
       const bars = Math.min(8, section.bars);
       let chords;
       const rr = r.fork(kind.length * 977 + 3);
-      if (kind === 'verse' && progressions.has('home') && rr() < .45) chords = progressions.get('home');
-      else if (kind === 'pre') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: {...harmonyLang, kind: harmonyLang.kind === 'modal' ? 'modal' : 'functional'}, role: 'bridge', bars: 4, r: rr, mood: p.mood});
-      else if (kind === 'turnaround') chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: 'intro', bars: 4, r: rr, mood: p.mood});
-      else chords = writeHarmony({scale: key.scale, steps: key.steps, lang: harmonyLang, role: kind === 'away' ? 'bridge' : kind === 'home' ? 'chorus' : kind === 'sequence' || kind === 'coda' ? kind : 'verse', bars: bars >= 8 ? 8 : 4, r: rr, mood: p.mood});
-      progressions.set(kind, chords);
+      if (kind === 'verse' && id === kind && progressions.has('home') && rr() < .45) chords = progressions.get('home');
+      else if (kind === 'pre') chords = writeHarmony({scale: at.scale, steps: at.steps, lang: {...harmonyLang, kind: harmonyLang.kind === 'modal' ? 'modal' : 'functional'}, role: 'bridge', bars: 4, r: rr, mood: p.mood});
+      else if (kind === 'turnaround') chords = writeHarmony({scale: at.scale, steps: at.steps, lang: harmonyLang, role: 'intro', bars: 4, r: rr, mood: p.mood});
+      else chords = writeHarmony({scale: at.scale, steps: at.steps, lang: harmonyLang, role: kind === 'away' ? 'bridge' : kind === 'home' ? 'chorus' : kind === 'sequence' || kind === 'coda' ? kind : 'verse', bars: bars >= 8 ? 8 : 4, r: rr, mood: p.mood});
+      progressions.set(id, chords);
     }
-    const chords = progressions.get(kind);
+    const chords = progressions.get(id);
     return chords.length > section.bars ? chords.slice(0, section.bars) : chords;
   };
 

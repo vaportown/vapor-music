@@ -209,7 +209,7 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
       for (const p of candidates) {
         const pc = p % 12, ct = chord ? chord.pcs.has(pc) : true;
         let c = state.cost;
-        if (!ct) c += strong ? 7 : 1.1;
+        if (!ct) c += strong ? 7 : .5;
         if (bass && strong && chord && pc !== chord.bass) c += chord.third === pc && !n.cadence ? 1.6 : 4;
         if (k === 0 && first !== null) c += Math.abs(p - first) * 2.5;
         if (lastP !== null) {
@@ -224,6 +224,8 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
             if (Math.abs(pd) >= 5 && Math.sign(pd) === Math.sign(d)) c += 2.5;
             else if (Math.abs(pd) >= 5 && ad <= 2) c -= .5;
             if (Math.abs(pd) >= 3 && ad >= 3 && Math.sign(pd) === Math.sign(d)) c += 1.5;
+            // A line that only rocks between two notes goes nowhere.
+            if (p === prevP && ad > 0 && !bass) c += Math.abs(pd) >= 3 ? 1.2 : .6;
           }
           // The leading tone rises to the tonic over a tonic chord.
           if (lastP % 12 === lt && chord && chord.root === tonic) c += d === 1 ? -.8 : outer ? 3 : 1.2;
@@ -241,7 +243,7 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
             if (lastP !== null && state.at >= 0) {
               const q0 = o.sound[state.at];
               if (q0 && q0 !== q && lastP !== p && Math.sign(p - lastP) === Math.sign(q - q0)) {
-                const i0 = (lastP - q0 + 120) % 12, i1 = (p - q + 120) % 12;
+                const i0 = Math.abs(lastP - q0) % 12, i1 = Math.abs(p - q) % 12;
                 if ((i1 === 0 || i1 === 7) && i0 === i1) c += 14;
                 else if ((i1 === 0 || i1 === 7) && outer && o.outer && Math.abs(p - lastP) > 2) c += 2;
                 else if (o.lead) c += .6 * contrary;
@@ -315,7 +317,7 @@ export function fitCopy(source, {shift = 0, semis = 0, steps = 0, invert = false
         if (p === q) c += 1;
         const prev = out[i - 1];
         if (prev && o.sound[prev.at] && prev.pitch !== p) {
-          const q0 = o.sound[prev.at], i0 = mod(prev.pitch - q0, 12), i1 = mod(p - q, 12);
+          const q0 = o.sound[prev.at], i0 = Math.abs(prev.pitch - q0) % 12, i1 = Math.abs(p - q) % 12;
           if (q0 !== q && Math.sign(p - prev.pitch) === Math.sign(q - q0) && (i1 === 0 || i1 === 7) && i0 === i1) c += 5;
         }
       }
