@@ -166,6 +166,10 @@ function soundOf(line, total) {
 const leapCost = [1.1, 0, 0, .5, .6, 1.2, 7, 1.4, 3.2, 3.4, 9, 9, 2.6];
 const bassLeapCost = [1, 0, 0, .5, .5, .6, 7, .6, 3, 3.5, 9, 9, 1.6];
 
+// A table of (pitch, previous pitch) pairs seen at the current note, reused across calls: a stamp marks the live entries.
+const pairStamp = new Int32Array(128 * 128), pairSlot = new Int32Array(128 * 128);
+let pairEpoch = 0;
+
 /**
  * Write a line over a rhythm against the voices already written.
  *   notes     [{at, len}] the rhythm
@@ -245,7 +249,8 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
     let floor = Infinity;
     for (let i = 0; i < base.length; i++) if (base[i] < floor) floor = base[i];
     const ceiling = floor + 16;
-    const next = [];
+    // The best of each (pitch, previous pitch) pair, kept as candidates are scored.
+    const epoch = ++pairEpoch, unique = [];
     const before = new Array(voices.length);
     for (const state of beam) {
       const lastP = state.pitch, prevP = state.parent?.pitch ?? null;
@@ -295,23 +300,20 @@ export function writeLine({notes, chordAt, key, meter, others = [], low, high, f
           }
         }
         c += r() * .3;
-        next.push({cost: c, pitch: p, parent: state, nct: !ct, at});
+        const id = p * 128 + (lastP ?? 0);
+        if (pairStamp[id] !== epoch) { pairStamp[id] = epoch; pairSlot[id] = unique.length; unique.push({cost: c, pitch: p, parent: state, nct: !ct, at}); }
+        else { const o = unique[pairSlot[id]]; if (c < o.cost) { o.cost = c; o.parent = state; o.nct = !ct; } }
       }
     }
     // Should pruning ever leave nothing, every state keeps its cheapest candidate so the line goes on.
-    if (!next.length) for (const state of beam) {
+    if (!unique.length) for (const state of beam) {
       let best = 0;
       for (let i = 1; i < candidates.length; i++) if (base[i] < base[best]) best = i;
-      next.push({cost: state.cost + base[best] + 20, pitch: candidates[best], parent: state, nct: !cts[best], at});
+      unique.push({cost: state.cost + base[best] + 20, pitch: candidates[best], parent: state, nct: !cts[best], at});
     }
-    // The best few, one per (pitch, previous pitch): the cheapest of each pair, then the cheapest pairs.
-    const bestOf = new Map();
-    for (const s of next) {
-      const id = s.pitch * 200 + (s.parent.pitch ?? 0), o = bestOf.get(id);
-      if (!o || s.cost < o.cost) bestOf.set(id, s);
-    }
+    // The cheapest pairs make the beam.
     beam = [];
-    for (const s of bestOf.values()) {
+    for (const s of unique) {
       if (beam.length === width && s.cost >= beam[width - 1].cost) continue;
       let j = beam.length < width ? beam.length : width - 1;
       while (j > 0 && beam[j - 1].cost > s.cost) { if (j < width) beam[j] = beam[j - 1]; j--; }
