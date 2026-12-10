@@ -16,7 +16,10 @@
     "access": "public"
   },
   "exports": {
-    ".": "./index.mjs",
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    },
     "./track": "./track/index.mjs",
     "./language": {
       "types": "./track/language.d.mts",
@@ -27,7 +30,18 @@
       "import": "./track/dj.mjs"
     },
     "./dj/schema": "./track/dj-v1.schema.json",
-    "./audio": "./audio/index.mjs",
+    "./audio": {
+      "types": "./audio/index.d.mts",
+      "import": "./audio/index.mjs"
+    },
+    "./dsp": {
+      "types": "./audio/dsp.d.mts",
+      "import": "./audio/dsp.mjs"
+    },
+    "./analyze": {
+      "types": "./audio/analyze.d.mts",
+      "import": "./audio/analyze.mjs"
+    },
     "./compose": "./compose/index.mjs",
     "./play": "./audio/play.mjs",
     "./worker": "./audio/worker.mjs",
@@ -54,6 +68,7 @@
     "performance.d.mts",
     "transport.d.mts",
     "index.mjs",
+    "index.d.mts",
     "check.mjs",
     "track/",
     "audio/",

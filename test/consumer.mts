@@ -48,3 +48,24 @@ const context = djContext(buffer, performedScore, 0);
 const following = generateForContext(context, {style:'lofi',seed:7});
 const request: DjSubmission | null = readSubmission(submissionURL(following, {sessionId:'demo'}));
 void [request,planTransition(performedScore,performedScore,{at:0})];
+
+import {adsr, midiHz, pulseWave, sawWave, sine, svf, triWave} from 'vapor-music/dsp';
+import {envelopeCurve, harmonics, oscilloscope, spectrum, svfResponse} from 'vapor-music/analyze';
+import {encodeWav, patches, renderNote} from 'vapor-music/audio';
+import {render} from 'vapor-music';
+
+const hz = midiHz(69);
+const filt = svf(44100);
+filt.set(1200, 0.5);
+const sample = filt.run(sawWave(0.25, hz / 44100) + pulseWave(0.25, hz / 44100, 0.5) + triWave(0.25) + sine(0.25));
+const envFn = adsr({a: 0.01, d: 0.2, s: 0.6, r: 0.3}, 0.5);
+const buf = new Float32Array(4096);
+const scope = oscilloscope(buf, 44100, {fundamentalHz: hz, cycles: 2});
+const spec = spectrum(buf, 44100, {bins: 48});
+const harms = harmonics(buf, 44100, hz, {count: 8});
+const bode = svfResponse(1200, 0.6, 44100, {mode: 'low'});
+const envPlot = envelopeCurve({a: 0.02, d: 0.2, s: 0.5, r: 0.3}, 0.6);
+const renderedNote = renderNote(patches['saw'] ?? {}, {hz, pitch: 69, dur: 0.5, vel: 0.8}, 44100);
+const wavBytes: Uint8Array = encodeWav(renderedNote.left, renderedNote.right ?? renderedNote.left, 44100);
+const mixed = render('v19/keys:piano/A=chords:C,G');
+void [sample, envFn(0.1), scope, spec, harms, bode, envPlot, wavBytes, mixed];
