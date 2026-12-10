@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseParams} from '../track/parse.mjs';
 import {patches} from './patches.mjs';
 import {insertNames, spaces, divisionBeats} from './fx.mjs';

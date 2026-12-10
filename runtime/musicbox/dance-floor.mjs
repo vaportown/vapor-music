@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, pick, randomFor} from './forms.mjs';
 
 // Five sustained rhythmic dialects. Slots are sixteenths in simple meter and

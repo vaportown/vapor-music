@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // The plan a model writes and the composer realises. It is the whole interface between a language model
 // and the engine: the model decides what the piece is and how it unfolds; the engine writes every note.
 // Every field is checked and clamped by `normalizePlan`, so a poor plan still makes music.

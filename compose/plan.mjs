@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // A model's plan, made safe and turned into the composer's own decisions.
 // Anything missing, unknown or out of range falls back to a musical default, so any plan makes a piece.
 

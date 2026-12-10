@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 export type InstrumentId =
   | 'celesta' | 'pocket-flute' | 'silk-pulse' | 'glass-bells' | 'soft-triangle' | 'gut-lute'
   | 'reed-organ' | 'velvet-bass' | 'wire-harp' | 'air-choir' | 'bowed-silk' | 'drum-kit'

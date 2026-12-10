@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 export const openingGuides = Object.freeze({blend: 3, harmony: 3, density: 3, atmosphere: 1});
 export const openingHarmony = edition => edition >= 13 ? openingGuides.harmony : 2;
 export const guideEditions = Object.freeze({blend: 6, harmony: 8, density: 8, atmosphere: 12});

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Voice indices are part of the score format. Drum pitches follow General MIDI.
 export const parts = [
   {name: 'Melody', color: '#f6cc78', pan: -0.07, channel: 0},

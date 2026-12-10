@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, colors, keyName, mod, pick, randomFor, timbres} from './forms.mjs';
 import {formAt} from './ground.mjs';
 import {harmonicAt} from './harmonic-writing.mjs';

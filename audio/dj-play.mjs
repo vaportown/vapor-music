@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {isTransitionPlan} from '../track/dj-contract.mjs';
 import {createAudioContext} from './play.mjs';
 // Two independent rendering workers feed one AudioContext. Incoming PCM must cover

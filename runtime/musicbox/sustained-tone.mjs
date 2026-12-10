@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {blockSeconds, zoneBlock} from './mix-levels.mjs';
 
 // Estimate the part of a generated zone that projects through other players.

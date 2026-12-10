@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 /** Zero-based, half-open UTF-16 offsets into the exact input string. */
 export interface SourceRange { from: number; to: number }
 export interface ScoreToken extends SourceRange {

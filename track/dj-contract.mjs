@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // The bounded pre-render window is shared by the planner and the audio transport.
 export const maxTransitionSeconds = 30;
 

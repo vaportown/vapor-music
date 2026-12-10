@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {kitIdioms} from '../track/idioms.mjs';
 import {laneText, joinBars, euclid, clamp} from './write.mjs';
 

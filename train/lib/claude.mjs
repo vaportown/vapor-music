@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Calls `claude -p` as a pure function: our system prompt, no tools, no settings, no MCP, structured output.
 // Every call is logged with its usage so the run can be measured and paced.
 

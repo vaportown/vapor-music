@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {expressivePatches} from './strummed-strings.mjs';
 import {electronicPlucks, studioPatches, balladPatches, retroPatches} from './studio-patches.mjs';
 import {shoegazeGuitar} from './guitar-pickup.mjs';

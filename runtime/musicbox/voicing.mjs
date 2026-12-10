@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Evaluate the replaceable accompaniment against the already composed subject,
 // canons, cadences and tuned string parts. Passing tones keep their timing.
 import {peakFor, releaseFloor, releaseFor, usesPedal} from './production.mjs';

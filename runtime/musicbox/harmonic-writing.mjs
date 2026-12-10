@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {keyName, mod, pick, randomFor} from './forms.mjs';
 import {closeHand, guideSonority} from './harmonic-guide.mjs';
 import {cadentialReading} from './thematic-phrases.mjs';

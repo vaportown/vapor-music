@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Three independent glottal sources, each radiating through a moving vocal tract.
 import {rate} from './modal.mjs';
 export const vowels = ['oo', 'oh', 'ah', 'eh', 'ee'];

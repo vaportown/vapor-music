@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Circuit-inspired layers rendered into the same attack zone as the acoustic
 // skin or plate. One played drum still has one MIDI note and one audio source.
 import {rate} from './modal.mjs';

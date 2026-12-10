@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {vowelMotion, tracts, choirRelease} from './choir.mjs';
 
 // Oral areas (cm²) from larynx to lips. Rounded lips and a back-tongue

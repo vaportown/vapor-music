@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
 import {engines, patches, renderNote, shapePatch, shapers} from './patches.mjs';
 import {createCloud, createEcho, createInserts, createMaster, createSpace, insertNames, spaces} from './fx.mjs';

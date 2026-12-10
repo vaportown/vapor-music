@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 3: render every candidate plan and score it without any model: does it compose cleanly, how does the
 // critic rate it, and does it meet the prompt's machine checks?
 // usage: node train/03-render.mjs [--in plans.jsonl] [--out rendered.jsonl]

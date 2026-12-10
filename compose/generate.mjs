@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {styleNames} from './styles.mjs';
 import {compose} from './compose.mjs';
 import {writeScenes} from './scenes.mjs';

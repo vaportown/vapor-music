@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // A compact grammar for plans, for constrained decoding in the browser (WebLLM / xgrammar EBNF).
 // Keys come in one fixed order with no spaces, exactly as the training targets are written, so the model never
 // spends tokens on whitespace or key order and can only write values the engine accepts.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, mod, pulseQuarters, randomFor, stringFamilies, timbres} from './forms.mjs';
 import {swingAt} from './dance-floor.mjs';
 import {fingerFigure} from './tuning.mjs';

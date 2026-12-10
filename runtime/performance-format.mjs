@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {currentEdition} from './edition.mjs';
 import {instruments, toneAvailable, voices} from './performance.mjs';
 import {validBend, checkEnvironment, checkGrain, checkPhraseAutomation} from './texture-gestures.mjs';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, mod, pick, randomFor, timbres} from './forms.mjs';
 import {pipeLow, pipeHigh} from './panpipes.mjs';
 

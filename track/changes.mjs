@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {resolveScene, sceneWords} from './parse.mjs';
 import {instrument, lane as laneId, lanes} from './catalog.mjs';
 import {parseKey, keyLabel} from './theory.mjs';

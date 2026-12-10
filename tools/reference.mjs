@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Writes docs/reference.md from the code, so the reference cannot drift from the language.
 //   node tools/reference.mjs          write the file
 //   node tools/reference.mjs --check  exit 1 if the file is out of date

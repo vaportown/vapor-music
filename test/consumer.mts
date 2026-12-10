@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {addressOf, createScore, loadConductor, readAddress, replay, midiFile, popHarmony,
   type Bar, type Plan, type Rule} from 'vapor-music/score';
 import {createInstrument, createBar, definePatch, instrument, type PcmPatch, type SoundEngine} from 'vapor-music/sound';

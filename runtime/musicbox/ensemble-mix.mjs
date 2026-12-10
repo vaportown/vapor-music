@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {timbres} from './forms.mjs';
 import {guitarPedalFor} from './guitar-pickup.mjs';
 import {ceilings, measureZone, patchTrim, section, zoneBlock} from './mix-levels.mjs';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, clamp, dbToGain, delayLine, noiseSource, section, sine, svf, tau} from './dsp.mjs';
 import {table} from '../track/table.mjs';
 

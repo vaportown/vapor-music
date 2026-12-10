@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Listening for mistakes. The critic reads a performance (the notes as they
 // will sound) and measures what a careful arranger would check by ear:
 //   clash      two parts grinding a semitone (or a minor ninth) apart on a strong beat

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Serve the package root, then run this with VAPOR_MUSIC_URL and an installed
 // Playwright browser. Set VAPOR_WEBKIT=1 to exercise the workerless renderer.
 const assert = require('node:assert/strict');

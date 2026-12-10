@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, randomFor} from './forms.mjs';
 
 const memory = 1.4, headCount = 4;

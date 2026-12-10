@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // A bandwidth-limited send goes through oppositely modulated delay lines.
 // The dry oscillator keeps the centre intact, especially below the chord.
 export function polyChorus(ctx, destination, pan, start, after) {

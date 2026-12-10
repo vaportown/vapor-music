@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 5: requests made to a piece that already exists. Edits ("make it darker") revise a whole plan; continuations
 // (Extend mode) add the next sections to a piece that has played to its end. Built from accepted compose plans.
 // usage: node train/05-followups.mjs [--accepted accepted.jsonl] [--edits 1200] [--continues 500] [--parallel 4]

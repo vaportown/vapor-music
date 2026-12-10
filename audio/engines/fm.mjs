@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {adsr, clamp, sine} from '../dsp.mjs';
 
 // Frequency modulation in carrier–modulator pairs. Each pair has its own

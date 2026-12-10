@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 1: realistic prompts, written by Opus from combinations sampled here.
 // usage: node train/01-prompts.mjs [count=3600] [parallel=4]
 

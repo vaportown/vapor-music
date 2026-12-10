@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {instrument} from './catalog.mjs';
 
 // A performance as a Standard MIDI File (format 1): one track per part,

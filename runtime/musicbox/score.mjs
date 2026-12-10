@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {writingDesign, writingAt, writingTempo, writeMovementEnsemble} from './movement-writing.mjs';
 import {easePopEntrance, isPopWriting} from './pop-writing.mjs';
 import {thematicDesign, beginThematicBar, rememberThematicBar, hearThematicPair} from './thematic-phrases.mjs';

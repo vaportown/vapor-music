@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {table} from './table.mjs';
 // Named patterns: the stock phrases of rhythm sections, written in the score
 // language itself. A clip that reads `~house` or `~walk` expands to one of

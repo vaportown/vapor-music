@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {makeInstrument} from './runtime/musicbox/sound.mjs';
 export {makeInstrument};
 export {environmentRegions} from './runtime/musicbox/environment-timeline.mjs';

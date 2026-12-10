@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseTrack, formatTrack, isOpenScore, perform, instruments, instrument, families, lanes, kitIdioms, clipIdioms, expandIdiom, readClip,

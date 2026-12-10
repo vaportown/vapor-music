@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {splitBars} from '../track/clips.mjs';
 import {kitIdioms} from '../track/idioms.mjs';
 

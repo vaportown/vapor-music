@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {lane as laneId} from '../track/catalog.mjs';
 
 // Writing scenes as text: each scene is written as its differences from the

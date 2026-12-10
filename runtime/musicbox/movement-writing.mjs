@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {pipeLow, pipeHigh} from './panpipes.mjs';
 import {clamp, mod, pick, randomFor} from './forms.mjs';
 import {composeCounterpoint, counterpointSubject, inspectCounterpoint} from './counterpoint.mjs';

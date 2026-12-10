@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Every cell starts on the structural bass. Its remaining notes describe how
 // the player travels through this chord and into the next downbeat.
 const courses = [28, 33, 38, 43]; // E1 A1 D2 G2

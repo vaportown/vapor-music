@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // An electronic movement has a long pedal, a two-bar drum and bass cell and
 // eight-bar changes of instrumentation. Its place and colours survive replay.
 import {pick, randomFor} from './forms.mjs';

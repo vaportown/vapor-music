@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {currentEdition} from './edition.mjs';
 import {validBend, checkEnvironment, checkGrain, checkPhraseAutomation} from './texture-gestures.mjs';
 import {barQuarters, keyName, timbres} from './musicbox/forms.mjs';

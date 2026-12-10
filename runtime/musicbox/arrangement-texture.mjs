@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, randomFor, timbres} from './forms.mjs';
 import {textureSinger} from './studio-arrangement.mjs';
 import {fingerFigure, tunings} from './tuning.mjs';

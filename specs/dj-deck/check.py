@@ -1,3 +1,6 @@
+# Copyright (c) 2026 XTE Industries LLC
+# SPDX-License-Identifier: MIT
+
 """Check DualDeckTransition.tla and implementation traces with Everystate v0.4.6."""
 
 import argparse

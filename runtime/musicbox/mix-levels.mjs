@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {stringFamilies, timbres} from './forms.mjs';
 import {chokeGroup, chokeTime} from './production.mjs';
 

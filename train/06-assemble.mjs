@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 6: keep the best plans, hold out a test set, and write the training files.
 //   node train/06-assemble.mjs accept   -> accepted.jsonl (train pool), test.jsonl (held out), audit agreement
 //   node train/06-assemble.mjs sft      -> sft/train.jsonl, sft/valid.jsonl (compose + edits + continuations)

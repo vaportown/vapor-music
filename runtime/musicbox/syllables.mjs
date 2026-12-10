@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {rate} from './modal.mjs';
 import {profiles} from './vocal-gesture.mjs';
 import {chopSlices} from './studio-patches.mjs';

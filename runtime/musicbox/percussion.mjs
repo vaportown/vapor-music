@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Reduced-order physical models. State is rendered once per strike zone.
 // The impact is a short force pulse; the instrument stores and loses its energy.
 import {randomFor} from './forms.mjs';

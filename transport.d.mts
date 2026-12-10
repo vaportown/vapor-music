@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import type {Bar, SoundEngine} from './sound.mjs';
 
 export interface TransportOptions {

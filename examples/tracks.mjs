@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Scores written by hand, one per corner of the language. Each is the text
 // after https://vapor.town/music/ and plays as it stands. They are the worked
 // examples the documentation and the composing skill point at, and the test

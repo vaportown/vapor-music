@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {readFile, writeFile} from 'node:fs/promises';
 import {parseArgs} from 'node:util';
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {mod} from './forms.mjs';
 
 // Roots, basses and fingers are semitones from the key. The bass supplies

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Velocity waves travel from the bow to each end of the string and back.
 // A compliant stick/slip junction adds equal velocity to both outgoing waves.
 import {rate} from './modal.mjs';

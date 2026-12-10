@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {scoreStart} from './parse.mjs';
 
 export function documentPath(source) {

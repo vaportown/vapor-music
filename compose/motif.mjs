@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseChord, mod} from '../track/theory.mjs';
 import {barText, clamp, joinBars} from './write.mjs';
 import {common} from './meter.mjs';

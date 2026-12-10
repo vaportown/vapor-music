@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 4: an Opus judge compares each prompt's two rendered plans, picks the better one, and rates it.
 // A small sample is judged again by Fable to measure how far the Opus judge can be trusted.
 // usage: node train/04-judge.mjs [--in rendered.jsonl] [--out judged.jsonl] [--parallel 4] [--audit 0.03]

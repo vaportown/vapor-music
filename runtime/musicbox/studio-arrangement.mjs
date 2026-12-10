@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, randomFor, timbres} from './forms.mjs';
 import {syllableVowels} from './studio-patches.mjs';
 

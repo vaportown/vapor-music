@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {Score, fallbackPlan} from './runtime/musicbox/score.mjs';
 import {currentEdition} from './runtime/musicbox/address.mjs';
 import {randomFor} from './runtime/musicbox/forms.mjs';

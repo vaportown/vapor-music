@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 /** Encode stereo float samples as a 16-bit WAV file (Uint8Array), with triangular dither. */
 export function encodeWav(left, right, rate) {
   const frames = left.length, bytes = new Uint8Array(44 + frames * 4), view = new DataView(bytes.buffer);

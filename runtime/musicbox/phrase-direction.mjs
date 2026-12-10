@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {randomFor} from './forms.mjs';
 
 // These four words share the signed rhythm byte with the drum and swing choices.
