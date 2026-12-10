@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import * as va from './engines/va.mjs';
 import * as fm from './engines/fm.mjs';
 import * as modal from './engines/modal.mjs';

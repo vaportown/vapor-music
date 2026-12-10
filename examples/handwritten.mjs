@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {createBar} from 'vapor-music/sound';
 
 // The same plain data can be passed to the score entry's MIDI writer.

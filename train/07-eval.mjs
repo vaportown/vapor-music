@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 7: how well does each system follow held-out prompts?
 // Systems: the word-list composer (baseline), a model served by mlx_lm.server (stock or fine-tuned), and the teacher plan.
 // Each system's output is rendered, summarised from the score itself, auto-checked, and ranked by an Opus judge.

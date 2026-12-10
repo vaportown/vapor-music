@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {randomFor} from './forms.mjs';
 import {strikeDrum} from './percussion.mjs';
 import {circuitDrum} from './circuit-drums.mjs';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
 import {perform, performWords, transitionWords} from './track/perform.mjs';
 import {instrument, lane} from './track/catalog.mjs';

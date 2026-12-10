@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // A scored Ambient passage opens one distant shore. Each swell has a low
 // approach, a brighter spilling crest, then a darker, longer return.
 import {shoreControls, shoreRandom, shoreRelease as release, shoreShape, controlPair} from './environment-timeline.mjs';

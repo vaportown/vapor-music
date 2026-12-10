@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {randomFor} from './musicbox/forms.mjs';
 import {createPerformance} from './performance-format.mjs';
 

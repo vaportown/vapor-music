@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {peakFor} from './production.mjs';
 import {createShoreWash} from './shore-wash.mjs';
 import {hasShore} from './environment-timeline.mjs';

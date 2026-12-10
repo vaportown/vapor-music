@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, noiseSource, tau} from '../dsp.mjs';
 
 // Struck bars, bells, tines and bowls: a handful of decaying partials whose

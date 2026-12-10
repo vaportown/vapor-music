@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 /**
  * The fine-tuned composer's conversation format, shared by the training data and the browser,
  * so what the model learned and what it is asked always match.

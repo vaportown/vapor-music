@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, mod, randomFor, timbres} from './forms.mjs';
 
 const bass = timbres.findIndex(t => t.id === 'muted-synth-bass');

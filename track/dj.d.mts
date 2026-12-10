@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 /** The fields of check(score).performance read by the DJ planner. All times are seconds. */
 export interface DjPerformance {
   track: {title: string; meter: number[]};

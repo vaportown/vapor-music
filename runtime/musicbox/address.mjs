@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {currentEdition} from '../edition.mjs';
 import {cadenceDirections, developmentWords, motifTechniques, writingFor} from './writing-words.mjs';
 import {pickWindow} from './tuning.mjs';

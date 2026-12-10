@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // An original stereo reverse-gated room. Early reflections rise toward a
 // hard gate and a short, damped tail. The excitation always plays forwards.
 export function reverseRoom(ctx) {

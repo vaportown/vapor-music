@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {styles, styleNames} from './styles.mjs';
 import {dna} from './dna.mjs';
 import {interpret, mergeIntent} from './prompt.mjs';

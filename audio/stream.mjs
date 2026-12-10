@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseTrack} from '../track/parse.mjs';
 import {perform} from '../track/perform.mjs';
 import {createRenderer, noteCache} from './mixer.mjs';

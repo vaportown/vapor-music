@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {contentDigest, readBoundedBytes} from '../content-bytes.mjs';
 
 export const revision = '0bd21da7698eaf29a0d7de3992de8a46ef624add';

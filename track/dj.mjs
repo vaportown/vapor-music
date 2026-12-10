@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // The DJ handoff is a normal, complete score. Browser ownership and audio
 // scheduling live with the player; the same musical plan runs in Node or a tab.
 import {maxTransitionSeconds} from './dj-contract.mjs';

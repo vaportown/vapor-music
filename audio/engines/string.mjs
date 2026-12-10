@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, clamp, noiseSource, section} from '../dsp.mjs';
 
 // A plucked string: a burst of noise circulating in a tuned delay that loses

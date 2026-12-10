@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Stage 2: two plans per prompt. Fable takes the hardest strata (see axes.writerFor), Opus the rest.
 // usage: node train/02-plans.mjs [--in prompts.jsonl] [--out plans.jsonl] [--parallel 4] [--limit N] [--model opus|fable] [--examples gold.jsonl]
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {createScore} from 'vapor-music/score';
 import {createInstrument} from 'vapor-music/sound';
 import {handwritten} from './handwritten.mjs';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {loadTinyStoriesAssets, verifyTinyStoriesAssets} from '../painter/tiny-assets.mjs';
 import {createConductor} from './conductor.mjs';
 import {rehearsePhrase} from './phrase-dialogue.mjs';

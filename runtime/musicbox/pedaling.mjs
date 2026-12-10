@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // One damper rail serves the whole piano. Times are in quarter notes, in
 // the same coordinate system as the key strikes; depth is MIDI CC64 (0–127).
 export function pedalMarks(bar, keys) {

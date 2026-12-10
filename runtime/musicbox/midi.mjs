@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {touchNames, spaceNames} from './ground.mjs';
 import {tunings} from './tuning.mjs';
 import {timbres} from './forms.mjs';

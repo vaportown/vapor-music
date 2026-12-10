@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {definePatch} from 'vapor-music/sound';
 
 // A pure PCM patch. Each cache key starts with the same random phase.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {mod} from '../track/theory.mjs';
 
 // Writing a line. The rules here are the ordinary ones of tune-writing:

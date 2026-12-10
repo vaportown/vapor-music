@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Playing a score in a browser. The worker renders stereo slices ahead of the
 // listener; this schedules them on an AudioContext sample-accurately and keeps
 // one clock, `time`, that visuals can follow.

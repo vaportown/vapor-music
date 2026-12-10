@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Code-enforced synthesis and DJ planner performance gate for vaportown/vapor-music.
 import {appendFileSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';

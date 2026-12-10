@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {table} from './table.mjs';
 // Pitch, scale and chord arithmetic for the open score. Everything here is a
 // pure function of its arguments, so a score means the same notes everywhere.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {developmentWords} from './writing-words.mjs';
 import {readVocabulary, tinyStories} from '../painter/tiny-stories.mjs';
 import {interplayWords} from './phrase-direction.mjs';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {adsr, clamp, noiseSource, pulseWave, sawWave, sine, svf, triWave} from '../dsp.mjs';
 
 // Subtractive synthesis: up to three oscillators, optionally stacked in a

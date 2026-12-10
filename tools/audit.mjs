@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // One held note from every instrument, measured: where its energy sits, how bright it is, how it decays.
 import {instruments} from '../track/catalog.mjs';
 import {patches, renderNote} from '../audio/patches.mjs';

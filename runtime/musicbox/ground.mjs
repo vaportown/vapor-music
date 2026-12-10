@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, mod, pick, randomFor, touchesFor} from './forms.mjs';
 
 // A subject, bass ground and phase clocks belong to the whole movement.

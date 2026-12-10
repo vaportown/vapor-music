@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 export const rate = 32000;
 export function impact(ms) {
   const n = Math.max(3, Math.round((ms * rate) / 1000)),

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {makeInstrument} from './musicbox/sound.mjs';
 
 // A source may come from a score, a sequencer, or an async feed. Keep the

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Two upper voices in a tonal texture. Pitches are MIDI notes, and all times are quarter notes.
 import {mod, pick, randomFor, timbres} from './forms.mjs';
 

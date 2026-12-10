@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Serve the package root and set VAPOR_MUSIC_URL. VAPOR_WEBKIT=1 checks
 // rendering without a worker; VAPOR_AUDIO_DIR keeps matched, unnormalized WAVs.
 const assert = require('node:assert/strict');

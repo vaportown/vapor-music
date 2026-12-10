@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {rate} from './modal.mjs';
 // Group is the existing UI instrument group. Keep each edition's programs
 // together so historical numeric timbre IDs stay fixed in forms.mjs.

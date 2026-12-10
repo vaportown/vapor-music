@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, clamp, noiseSource, section, tau} from '../dsp.mjs';
 
 // A piano note as its partials: stretched slightly sharp by string

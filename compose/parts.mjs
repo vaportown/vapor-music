@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {readNumeral} from './harmony.mjs';
 import {barText, joinBars, euclid} from './write.mjs';
 import {meterBass, meterComp, meterPad} from './meter.mjs';

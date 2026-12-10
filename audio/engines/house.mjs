@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {noiseSource, sine, tau} from '../dsp.mjs';
 
 // The house voices: the plucks, harp, muted bass and glass that the earlier

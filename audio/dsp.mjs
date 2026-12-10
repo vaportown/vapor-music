@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Signal-processing primitives shared by the synthesizers and the mixer. All
 // of it is plain arithmetic on Float32Arrays, so the same code renders in a
 // browser worker, in Node and in a test.

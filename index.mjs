@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Vapor Music: a score is plain text in a URL.
 //
 //   import {parseTrack, perform, renderAll, encodeWav} from 'vapor-music';

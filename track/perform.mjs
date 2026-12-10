@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseChord, parseKey, degreeSemitones, chordDegreeSemitones, voiceChord, pitchClass, mod, clamp,
   displayChord, keyLabel, prefersFlats} from './theory.mjs';
 import {resolveScene, numberArg, sceneWords} from './parse.mjs';

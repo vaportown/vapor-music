@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {rate, body} from './modal.mjs';
 // A free hammer compresses a power-law felt spring and rebounds. Higher entry
 // velocity shortens contact, so the same string receives more high frequencies.

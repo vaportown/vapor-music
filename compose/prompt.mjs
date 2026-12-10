@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {styleNames, styles} from './styles.mjs';
 import {instrument} from '../track/catalog.mjs';
 

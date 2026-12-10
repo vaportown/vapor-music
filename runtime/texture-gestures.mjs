@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 const within = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 const seed = n => Number.isInteger(n) && within(n, 0, 0xffffffff);
 

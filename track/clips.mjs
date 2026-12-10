@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Step strings. A clip is bars separated by `,`. A bar divides evenly into its
 // steps, or first into `_`-separated groups (usually beats) that each divide
 // evenly into their own steps, so `x-x-_xxx_x-x-_x---` puts a triplet on beat

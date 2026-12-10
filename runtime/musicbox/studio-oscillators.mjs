@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {rate} from './modal.mjs';
 import {ribbonLoopFrames} from './studio-patches.mjs';
 

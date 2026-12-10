@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // What the training prompts are about, sampled by code so the spread is guaranteed rather than hoped for.
 // Each tradition carries a weight; the classical, early and contrapuntal group is about a quarter of the total.
 

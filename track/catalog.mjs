@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {table} from './table.mjs';
 // Every instrument a score can name. The list is organised the way a starter
 // DAW library is: twelve families that do not overlap, each covering its

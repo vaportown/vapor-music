@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, pulseQuarters} from './forms.mjs';
 import {scoreClubParts} from './machine-groove.mjs';
 

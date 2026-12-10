@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {clamp, pick, randomFor} from './forms.mjs';
 
 // Choose a contiguous stretch of the existing form. An atmospheric movement

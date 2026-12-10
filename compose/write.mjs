@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Small tools shared by the writers: turning placed notes into clip text,
 // Euclidean rhythms, and squeezing repeated bars out of a clip.
 

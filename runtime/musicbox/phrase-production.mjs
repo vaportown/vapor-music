@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // The arrangement determines what gets the listener's attention. These
 // decisions operate on the performed notes, after the instrumental voicings
 // and before the sampler balances the actual patches.

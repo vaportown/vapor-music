@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {Score} from './score.mjs';
 
 const printed = new WeakMap();

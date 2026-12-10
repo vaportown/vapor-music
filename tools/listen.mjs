@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Render a score and print what a mixing engineer would look at first.
 //   node tools/listen.mjs <url-or-path> [--wav out.wav] [--png out.png] [--stems] [--from s] [--to s]
 import {writeFileSync} from 'node:fs';

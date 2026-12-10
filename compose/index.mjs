@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 export {styles, styleNames} from './styles.mjs';
 export {generate, surprise, writeScenes} from './generate.mjs';
 export {evolve, moves} from './evolve.mjs';

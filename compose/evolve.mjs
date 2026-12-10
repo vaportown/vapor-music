@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseTrack, formatTrack} from '../track/parse.mjs';
 import {perform, limits} from '../track/perform.mjs';
 import {parseKey, parseChord, pitchClassName, mod} from '../track/theory.mjs';

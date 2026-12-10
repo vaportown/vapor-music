@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {guitarPedalFor} from './guitar-pickup.mjs';
 import {pickWindow} from './tuning.mjs';
 

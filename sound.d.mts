@@ -1,4 +1,7 @@
 /// <reference lib="dom" />
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import type {Bar, PcmPatch, PatchDefinition} from './performance.mjs';
 export * from './performance.mjs';
 export interface SoundOptions {

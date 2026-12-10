@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {mod, randomFor} from './forms.mjs';
 import {closeHand} from './harmonic-guide.mjs';
 import {formAt} from './ground.mjs';

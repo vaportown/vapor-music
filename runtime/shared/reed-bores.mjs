@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Each tube has a stopped foot and an open rim. The effective bore is a
 // quarter wavelength. An unflanged opening extends it by about 0.6 radius.
 // The DSP round trip is half a period, with the small delay of its loss filter.

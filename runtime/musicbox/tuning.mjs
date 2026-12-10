@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Six courses, low to high. A fret is a semitone above its actual open string.
 // Attacks closer than this many quarter notes form one physical gesture.
 export const pickWindow = 0.07;

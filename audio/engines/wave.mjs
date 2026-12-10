@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {adsr, biquad, clamp, noiseSource, section, sine, tau} from '../dsp.mjs';
 
 // A harmonic series shaped by a spectral envelope: the method behind bowed

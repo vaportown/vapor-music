@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Performance instructions in quarter notes and cents. Both renderers consume
 // these exact gestures, including the tempo and position of each tape head.
 import {isBowed, bowRelease} from './bowed.mjs';

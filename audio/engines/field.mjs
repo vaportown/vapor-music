@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, noiseSource, section, tau} from '../dsp.mjs';
 
 // Unpitched air, water and surface noise. Each texture is rendered once as a

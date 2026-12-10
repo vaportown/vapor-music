@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {rng} from './write.mjs';
 

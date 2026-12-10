@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {table} from '../track/table.mjs';
 // Styles are recipes, not code: a tempo range, a palette of keys, a band, and
 // banks of progressions and patterns to draw from. The generator reads them;

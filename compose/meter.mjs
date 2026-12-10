@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {barText, joinBars} from './write.mjs';
 
 // Bar lengths. The writers think in sixteenth-note steps; a meter says how

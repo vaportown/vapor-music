@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // The plan writer's guide: what every field means and how a composer with taste fills it.
 // This text is the teacher's whole education, so it is written with care and kept in one place.
 

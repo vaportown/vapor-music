@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, clamp, noiseSource, section, tau} from '../dsp.mjs';
 
 // Drum and percussion synthesis. Every kit answers the same lane names; the

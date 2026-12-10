@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Source-facing tools for the v19 score. All ranges address the original editor
 // buffer, including its indentation, URL prefix, escaping and line endings.
 import {documentPath} from './source.mjs';

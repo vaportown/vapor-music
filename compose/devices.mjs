@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {mod} from '../track/theory.mjs';
 import {instrument} from '../track/catalog.mjs';
 import {splitBars} from '../track/clips.mjs';

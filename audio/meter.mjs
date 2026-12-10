@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 import {biquad, section, tau} from './dsp.mjs';
 
 // Measurement for tests and for composing without ears: loudness, the

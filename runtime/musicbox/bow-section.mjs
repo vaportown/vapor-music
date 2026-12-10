@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // Write the sustained section after the foreground and its audible tails.
 import {occupied, spectralFit} from './spectral.mjs';
 import {vowels} from './choir.mjs';

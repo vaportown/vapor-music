@@ -1,3 +1,6 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
 // TinyStories 260K, a CPU-only forward pass for the pinned llama2.c checkpoint.
 // Upstream weight layout, tokenizer and architecture: /licenses/tinyllamas.txt.
 export function readVocabulary(buffer) {
