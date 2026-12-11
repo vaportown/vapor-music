@@ -446,13 +446,25 @@ export function createSpace(rate, settings = {}) {
   const top = 1 - Math.exp(-tau * clamp(16000 * (1 - damp) ** .7, 2500, 16000) / rate);
   // A longer tail piles up more energy; trim it so every space returns about the same loudness.
   const level = .57 * (2.8 / t60) ** .35 * (s.shim ? Math.sqrt(1 - perTrip) : 1);
-  const norm = 1 / Math.sqrt(8), wrap = Math.max(T, P, D) - 1, ys = new Float64Array(8);
+  const norm = 1 / Math.sqrt(8), wrapBase = Math.max(T, P, D), wrap = wrapBase - 1;
   // The room may stop working once every buffer it reads from holds only near-silence: the send
   // and everything written into the lines must stay under `tiny` for longer than the longest buffer.
-  const tiny = 1e-6, settle = Math.max(T, P, D) + 64;
-  let w = 0, upL = 0, upR = 0, quiet = 0, asleep = false, z1L = 0, z2L = 0, z1R = 0, z2R = 0, topL = 0, topR = 0;
+  const tiny = 1e-6, settle = wrapBase + 64;
+  let w = wrapBase, upL = 0, upR = 0, quiet = 0, asleep = false, z1L = 0, z2L = 0, z1R = 0, z2R = 0, topL = 0, topR = 0;
+  const eAt0 = earlyAt[0], eAt1 = earlyAt[1], eAt2 = earlyAt[2], eAt3 = earlyAt[3], eAt4 = earlyAt[4], eAt5 = earlyAt[5];
+  const eAt6 = earlyAt[6], eAt7 = earlyAt[7], eAt8 = earlyAt[8], eAt9 = earlyAt[9], eAt10 = earlyAt[10], eAt11 = earlyAt[11];
+  const eG0 = earlyGain[0], eG1 = earlyGain[1], eG2 = earlyGain[2], eG3 = earlyGain[3], eG4 = earlyGain[4], eG5 = earlyGain[5];
+  const eG6 = earlyGain[6], eG7 = earlyGain[7], eG8 = earlyGain[8], eG9 = earlyGain[9], eG10 = earlyGain[10], eG11 = earlyGain[11];
+  const dt0 = diffTap[0], dt1 = diffTap[1], dt2 = diffTap[2], dt3 = diffTap[3], dt4 = diffTap[4], dt5 = diffTap[5], dt6 = diffTap[6], dt7 = diffTap[7];
+  const dg0 = diffGain[0], dg2 = diffGain[2], dg4 = diffGain[4], dg6 = diffGain[6];
+  const T2 = 2 * T, T3 = 3 * T, T4 = 4 * T, T5 = 5 * T, T6 = 6 * T, T7 = 7 * T;
+  const D2 = 2 * D, D3 = 3 * D, D4 = 4 * D, D5 = 5 * D, D6 = 6 * D, D7 = 7 * D;
+  const g0 = gains[0], g1 = gains[1], g2 = gains[2], g3 = gains[3], g4 = gains[4], g5 = gains[5], g6 = gains[6], g7 = gains[7];
+  const po0 = poles[0], po1 = poles[1], po2 = poles[2], po3 = poles[3], po4 = poles[4], po5 = poles[5], po6 = poles[6], po7 = poles[7];
+  let lp0 = 0, lp1 = 0, lp2 = 0, lp3 = 0, lp4 = 0, lp5 = 0, lp6 = 0, lp7 = 0;
   const sleep = () => {
-    tank.fill(0); preL.fill(0); preR.fill(0); diff.fill(0); lowpass.fill(0);
+    tank.fill(0); preL.fill(0); preR.fill(0); diff.fill(0);
+    lp0 = lp1 = lp2 = lp3 = lp4 = lp5 = lp6 = lp7 = 0;
     z1L = z2L = z1R = z2R = topL = topR = upL = upR = 0;
     if (shimmer) { shimmer[0].clear(); shimmer[1].clear(); feed = makeFeed(); }
     asleep = true;
@@ -467,6 +479,11 @@ export function createSpace(rate, settings = {}) {
       if (!loud && quiet >= settle) { if (!asleep) sleep(); return; }
       asleep = false;
       const first = Math.round((ctx ? ctx.time : 0) * rate);
+      let off0 = offsets[0], off1 = offsets[1], off2 = offsets[2], off3 = offsets[3], off4 = offsets[4], off5 = offsets[5], off6 = offsets[6], off7 = offsets[7];
+      let st0 = steps[0], st1 = steps[1], st2 = steps[2], st3 = steps[3], st4 = steps[4], st5 = steps[5], st6 = steps[6], st7 = steps[7];
+      let lw = w, lupL = upL, lupR = upR, lquiet = quiet;
+      let lz1L = z1L, lz2L = z2L, lz1R = z1R, lz2R = z2R, ltopL = topL, ltopR = topR;
+      let llp0 = lp0, llp1 = lp1, llp2 = lp2, llp3 = lp3, llp4 = lp4, llp5 = lp5, llp6 = lp6, llp7 = lp7;
       for (let i = 0; i < n; i++) {
         // Line lengths are worked out every 32 samples of track time and drawn straight between, so the result does not depend on the block size.
         const clock = first + i, at = clock & 31;
@@ -476,55 +493,61 @@ export function createSpace(rate, settings = {}) {
             const a = modDepth * (1 + sine(cell / rate * rates[k] + k * .131)), b = modDepth * (1 + sine((cell + 32) / rate * rates[k] + k * .131));
             offsets[k] = base[k] - a; steps[k] = (a - b) / 32;
           }
+          off0 = offsets[0]; off1 = offsets[1]; off2 = offsets[2]; off3 = offsets[3]; off4 = offsets[4]; off5 = offsets[5]; off6 = offsets[6]; off7 = offsets[7];
+          st0 = steps[0]; st1 = steps[1]; st2 = steps[2]; st3 = steps[3]; st4 = steps[4]; st5 = steps[5]; st6 = steps[6]; st7 = steps[7];
         }
         const xl = inL[i], xr = inR[i];
-        const hl = cb0 * xl + z1L; z1L = cb1 * xl - ca1 * hl + z2L; z2L = cb2 * xl - ca2 * hl;
-        const hr = cb0 * xr + z1R; z1R = cb1 * xr - ca1 * hr + z2R; z2R = cb2 * xr - ca2 * hr;
-        topL += top * (hl - topL); topR += top * (hr - topR);
-        const pw = w & pMask;
-        preL[pw] = topL + upL * shimGain; preR[pw] = topR + upR * shimGain;
-        let l = preL[(w - preDelay) & pMask], r = preR[(w - preDelay) & pMask], el = 0, er = 0;
-        for (let j = 0; j < 12; j += 2) {
-          el += preR[(w - earlyAt[j]) & pMask] * earlyGain[j];
-          er += preL[(w - earlyAt[j + 1]) & pMask] * earlyGain[j + 1];
-        }
+        const hl = cb0 * xl + lz1L; lz1L = cb1 * xl - ca1 * hl + lz2L; lz2L = cb2 * xl - ca2 * hl;
+        const hr = cb0 * xr + lz1R; lz1R = cb1 * xr - ca1 * hr + lz2R; lz2R = cb2 * xr - ca2 * hr;
+        ltopL += top * (hl - ltopL); ltopR += top * (hr - ltopR);
+        const pw = lw & pMask;
+        preL[pw] = ltopL + lupL * shimGain; preR[pw] = ltopR + lupR * shimGain;
+        let l = preL[(lw - preDelay) & pMask], r = preR[(lw - preDelay) & pMask];
+        const el = preR[(lw - eAt0) & pMask] * eG0 + preR[(lw - eAt2) & pMask] * eG2 + preR[(lw - eAt4) & pMask] * eG4
+          + preR[(lw - eAt6) & pMask] * eG6 + preR[(lw - eAt8) & pMask] * eG8 + preR[(lw - eAt10) & pMask] * eG10;
+        const er = preL[(lw - eAt1) & pMask] * eG1 + preL[(lw - eAt3) & pMask] * eG3 + preL[(lw - eAt5) & pMask] * eG5
+          + preL[(lw - eAt7) & pMask] * eG7 + preL[(lw - eAt9) & pMask] * eG9 + preL[(lw - eAt11) & pMask] * eG11;
         l += el * .7; r += er * .7;
-        const dw = w & dMask;
-        for (let d = 0; d < 8; d += 2) {
-          const offL = d * D, offR = offL + D, gl = diffGain[d];
-          const yl = diff[offL + ((w - diffTap[d]) & dMask)], vl = l + gl * yl;
-          diff[offL + dw] = vl; l = yl - gl * vl;
-          const yr = diff[offR + ((w - diffTap[d + 1]) & dMask)], vr = r + gl * yr;
-          diff[offR + dw] = vr; r = yr - gl * vr;
-        }
-        const tw = w & tMask;
-        for (let k = 0; k < 8; k++) {
-          const pos = w - (offsets[k] + steps[k] * at), idx = Math.floor(pos), f = pos - idx, off = k * T;
-          const x0 = tank[off + (idx & tMask)], x = x0 + (tank[off + ((idx + 1) & tMask)] - x0) * f;
-          const lp = x + poles[k] * (lowpass[k] - x);
-          lowpass[k] = lp;
-          ys[k] = lp * gains[k];
-        }
-        const y0 = ys[0], y1 = ys[1], y2 = ys[2], y3 = ys[3], y4 = ys[4], y5 = ys[5], y6 = ys[6], y7 = ys[7];
+        const dw = lw & dMask;
+        let yd = diff[(lw - dt0) & dMask], vd = l + dg0 * yd; diff[dw] = vd; l = yd - dg0 * vd;
+        yd = diff[D + ((lw - dt1) & dMask)]; vd = r + dg0 * yd; diff[D + dw] = vd; r = yd - dg0 * vd;
+        yd = diff[D2 + ((lw - dt2) & dMask)]; vd = l + dg2 * yd; diff[D2 + dw] = vd; l = yd - dg2 * vd;
+        yd = diff[D3 + ((lw - dt3) & dMask)]; vd = r + dg2 * yd; diff[D3 + dw] = vd; r = yd - dg2 * vd;
+        yd = diff[D4 + ((lw - dt4) & dMask)]; vd = l + dg4 * yd; diff[D4 + dw] = vd; l = yd - dg4 * vd;
+        yd = diff[D5 + ((lw - dt5) & dMask)]; vd = r + dg4 * yd; diff[D5 + dw] = vd; r = yd - dg4 * vd;
+        yd = diff[D6 + ((lw - dt6) & dMask)]; vd = l + dg6 * yd; diff[D6 + dw] = vd; l = yd - dg6 * vd;
+        yd = diff[D7 + ((lw - dt7) & dMask)]; vd = r + dg6 * yd; diff[D7 + dw] = vd; r = yd - dg6 * vd;
+        const tw = lw & tMask;
+        let pos, idx, x0, x;
+        pos = lw - (off0 + st0 * at); idx = pos | 0; x0 = tank[idx & tMask]; x = x0 + (tank[(idx + 1) & tMask] - x0) * (pos - idx); llp0 = x + po0 * (llp0 - x); const y0 = llp0 * g0;
+        pos = lw - (off1 + st1 * at); idx = pos | 0; x0 = tank[T + (idx & tMask)]; x = x0 + (tank[T + ((idx + 1) & tMask)] - x0) * (pos - idx); llp1 = x + po1 * (llp1 - x); const y1 = llp1 * g1;
+        pos = lw - (off2 + st2 * at); idx = pos | 0; x0 = tank[T2 + (idx & tMask)]; x = x0 + (tank[T2 + ((idx + 1) & tMask)] - x0) * (pos - idx); llp2 = x + po2 * (llp2 - x); const y2 = llp2 * g2;
+        pos = lw - (off3 + st3 * at); idx = pos | 0; x0 = tank[T3 + (idx & tMask)]; x = x0 + (tank[T3 + ((idx + 1) & tMask)] - x0) * (pos - idx); llp3 = x + po3 * (llp3 - x); const y3 = llp3 * g3;
+        pos = lw - (off4 + st4 * at); idx = pos | 0; x0 = tank[T4 + (idx & tMask)]; x = x0 + (tank[T4 + ((idx + 1) & tMask)] - x0) * (pos - idx); llp4 = x + po4 * (llp4 - x); const y4 = llp4 * g4;
+        pos = lw - (off5 + st5 * at); idx = pos | 0; x0 = tank[T5 + (idx & tMask)]; x = x0 + (tank[T5 + ((idx + 1) & tMask)] - x0) * (pos - idx); llp5 = x + po5 * (llp5 - x); const y5 = llp5 * g5;
+        pos = lw - (off6 + st6 * at); idx = pos | 0; x0 = tank[T6 + (idx & tMask)]; x = x0 + (tank[T6 + ((idx + 1) & tMask)] - x0) * (pos - idx); llp6 = x + po6 * (llp6 - x); const y6 = llp6 * g6;
+        pos = lw - (off7 + st7 * at); idx = pos | 0; x0 = tank[T7 + (idx & tMask)]; x = x0 + (tank[T7 + ((idx + 1) & tMask)] - x0) * (pos - idx); llp7 = x + po7 * (llp7 - x); const y7 = llp7 * g7;
         const wetL = (y0 + y1 - y2 - y3 + y4 + y5 - y6 - y7) * norm, wetR = (y0 - y1 + y2 - y3 - y4 + y5 - y6 + y7) * norm;
         // Fast Hadamard transform: every line feeds every other with equal energy.
         const a0 = y0 + y1, a1 = y0 - y1, a2 = y2 + y3, a3 = y2 - y3, a4 = y4 + y5, a5 = y4 - y5, a6 = y6 + y7, a7 = y6 - y7;
         const b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3, b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
         tank[tw] = (b0 + b4) * norm + l; tank[T + tw] = (b1 + b5) * norm + r;
-        tank[2 * T + tw] = (b2 + b6) * norm - l; tank[3 * T + tw] = (b3 + b7) * norm - r;
-        tank[4 * T + tw] = (b0 - b4) * norm + l; tank[5 * T + tw] = (b1 - b5) * norm - r;
-        tank[6 * T + tw] = (b2 - b6) * norm - l; tank[7 * T + tw] = (b3 - b7) * norm + r;
-        w++;
+        tank[T2 + tw] = (b2 + b6) * norm - l; tank[T3 + tw] = (b3 + b7) * norm - r;
+        tank[T4 + tw] = (b0 - b4) * norm + l; tank[T5 + tw] = (b1 - b5) * norm - r;
+        tank[T6 + tw] = (b2 - b6) * norm - l; tank[T7 + tw] = (b3 - b7) * norm + r;
+        lw++;
         if (shimmer) {
-          upL = clamp(shimmer[0].run(feed[0][1].run(feed[0][0].run(wetL)), clock), -4, 4);
-          upR = clamp(shimmer[1].run(feed[1][1].run(feed[1][0].run(wetR)), clock), -4, 4);
+          lupL = clamp(shimmer[0].run(feed[0][1].run(feed[0][0].run(wetL)), clock), -4, 4);
+          lupR = clamp(shimmer[1].run(feed[1][1].run(feed[1][0].run(wetR)), clock), -4, 4);
         }
-        const still = Math.abs(xl) + Math.abs(xr) + Math.abs(hl) + Math.abs(hr) + Math.abs(topL) + Math.abs(topR) + Math.abs(l) + Math.abs(r)
-          + Math.abs(y0) + Math.abs(y1) + Math.abs(y2) + Math.abs(y3) + Math.abs(y4) + Math.abs(y5) + Math.abs(y6) + Math.abs(y7) + Math.abs(upL) + Math.abs(upR);
-        quiet = still < tiny ? quiet + 1 : 0;
+        const still = Math.abs(xl) + Math.abs(xr) + Math.abs(hl) + Math.abs(hr) + Math.abs(ltopL) + Math.abs(ltopR) + Math.abs(l) + Math.abs(r)
+          + Math.abs(y0) + Math.abs(y1) + Math.abs(y2) + Math.abs(y3) + Math.abs(y4) + Math.abs(y5) + Math.abs(y6) + Math.abs(y7) + Math.abs(lupL) + Math.abs(lupR);
+        lquiet = still < tiny ? lquiet + 1 : 0;
         outL[i] += (wetL + el) * level; outR[i] += (wetR + er) * level;
       }
-      w &= wrap;                                         // every buffer size divides the wrap, so the masked positions do not move
+      w = wrapBase + (lw & wrap); upL = lupL; upR = lupR; quiet = lquiet;
+      z1L = lz1L; z2L = lz2L; z1R = lz1R; z2R = lz2R; topL = ltopL; topR = ltopR;
+      lp0 = llp0; lp1 = llp1; lp2 = llp2; lp3 = llp3; lp4 = llp4; lp5 = llp5; lp6 = llp6; lp7 = llp7;
     }
   };
 }
@@ -710,14 +733,17 @@ export function createMaster(rate, settings = {}) {
   const s = {glue: 35, sat: 12, air: 0, low: 0, wide: 100, tape: 0, ceil: -1, gain: 0, ...settings};
   // Every setting has a range, so no score can turn the master into a wall of limiting.
   s.gain = clamp(s.gain, -24, 12); s.wide = clamp(s.wide, 0, 200); s.low = clamp(s.low, -12, 12); s.air = clamp(s.air, -12, 12); s.glue = clamp(s.glue, 0, 100);
-  const sideCut = section(biquad('highpass', 120, rate, .7));
+  const [sb0, sb1, sb2, sa1, sa2] = biquad('highpass', 120, rate, .7);
+  let sz1 = 0, sz2 = 0;
   // Rumble filter, a dip in the 300 Hz box and a lift in the air, run as three filters per side.
-  const tone = [biquad('highpass', 26, rate, .7), biquad('peak', 320, rate, .8, -1.2), biquad('highshelf', 8000, rate, .5, 2.5 + s.air)];
-  const toneState = new Float64Array(12);
+  const [t0b0, t0b1, t0b2, t0a1, t0a2] = biquad('highpass', 26, rate, .7);
+  const [t1b0, t1b1, t1b2, t1a1, t1a2] = biquad('peak', 320, rate, .8, -1.2);
+  const [t2b0, t2b1, t2b2, t2a1, t2a2] = biquad('highshelf', 8000, rate, .5, 2.5 + s.air);
+  let z0 = 0, z1 = 0, z2 = 0, z3 = 0, z4 = 0, z5 = 0, z6 = 0, z7 = 0, z8 = 0, z9 = 0, z10 = 0, z11 = 0;
   const harshG = Math.tan(Math.PI * 3400 / rate), harshK = 1 / .9;
-  const harsh = {a1: 1 / (1 + harshG * (harshG + harshK)), a2: 0, a3: 0, kq: harshK, l1: 0, l2: 0, r1: 0, r2: 0, band: 0, all: 0, count: 0, target: 0, cut: 0,
-    follow: 1 - Math.exp(-1 / (.08 * rate)), glide: 1 - Math.exp(-1 / (.05 * rate)), threshold: -10};
-  harsh.a2 = harshG * harsh.a1; harsh.a3 = harshG * harsh.a2;
+  const hA1 = 1 / (1 + harshG * (harshG + harshK)), hA2 = harshG * hA1, hA3 = harshG * hA2;
+  const hFollow = 1 - Math.exp(-1 / (.08 * rate)), hGlide = 1 - Math.exp(-1 / (.05 * rate)), hThreshold = -10;
+  let hl1 = 0, hl2 = 0, hr1 = 0, hr2 = 0, hBand = 0, hAll = 0, hCount = 0, hTarget = 0, hCut = 0;
   const glue = makeGlue(rate);
   const low = s.low ? makeShelf(rate, 'lowshelf', 90) : null;
   const tapeWow = s.tape ? makeWow(rate, 77) : null, tapeTop = s.tape ? makeFilter(rate, 'low') : null, hiss = noiseSource(31);
@@ -732,36 +758,46 @@ export function createMaster(rate, settings = {}) {
   const release = Math.exp(-1 / (.12 * rate));
   let head = 0, tail = 0, clock = 0, envelope = 1, sum = look, reduction = 0;
   held.fill(1);
-  const history = new Float64Array(6);                 // the last three samples of each channel, for the inter-sample estimate
+  let histL0 = 0, histL1 = 0, histL2 = 0, histR0 = 0, histR1 = 0, histR2 = 0;
+  const width = s.wide / 100, invLook = 1 / look;
   return {
     settings: s,
     get reduction() { return reduction; },
     process(L, R, n, ctx = null) {
-      const z = toneState, width = s.wide / 100, h = harsh;
+      let lz0 = z0, lz1 = z1, lz2 = z2, lz3 = z3, lz4 = z4, lz5 = z5, lz6 = z6, lz7 = z7, lz8 = z8, lz9 = z9, lz10 = z10, lz11 = z11;
+      let lhl1 = hl1, lhl2 = hl2, lhr1 = hr1, lhr2 = hr2, lhBand = hBand, lhAll = hAll, lhCount = hCount, lhTarget = hTarget, lhCut = hCut;
+      let lsz1 = sz1, lsz2 = sz2;
       for (let i = 0; i < n; i++) {
         let l = L[i] * gain, r = R[i] * gain;
-        for (let f = 0; f < 3; f++) {
-          const [b0, b1, b2, a1, a2] = tone[f], k = f * 4;
-          const yl = b0 * l + z[k]; z[k] = b1 * l - a1 * yl + z[k + 1]; z[k + 1] = b2 * l - a2 * yl; l = yl;
-          const yr = b0 * r + z[k + 2]; z[k + 2] = b1 * r - a1 * yr + z[k + 3]; z[k + 3] = b2 * r - a2 * yr; r = yr;
-        }
+        let yl = t0b0 * l + lz0; lz0 = t0b1 * l - t0a1 * yl + lz1; lz1 = t0b2 * l - t0a2 * yl; l = yl;
+        let yr = t0b0 * r + lz2; lz2 = t0b1 * r - t0a1 * yr + lz3; lz3 = t0b2 * r - t0a2 * yr; r = yr;
+        yl = t1b0 * l + lz4; lz4 = t1b1 * l - t1a1 * yl + lz5; lz5 = t1b2 * l - t1a2 * yl; l = yl;
+        yr = t1b0 * r + lz6; lz6 = t1b1 * r - t1a1 * yr + lz7; lz7 = t1b2 * r - t1a2 * yr; r = yr;
+        yl = t2b0 * l + lz8; lz8 = t2b1 * l - t2a1 * yl + lz9; lz9 = t2b2 * l - t2a2 * yl; l = yl;
+        yr = t2b0 * r + lz10; lz10 = t2b1 * r - t2a1 * yr + lz11; lz11 = t2b2 * r - t2a2 * yr; r = yr;
         // Harshness guard: when the 2.5–5 kHz band carries more than its share of the mix, a band-pass
         // copy of it is taken away, up to 3 dB, and handed back as the band settles.
-        const vl = l - h.l2, bl = h.a1 * h.l1 + h.a2 * vl, ll = h.l2 + h.a2 * h.l1 + h.a3 * vl;
-        h.l1 = 2 * bl - h.l1; h.l2 = 2 * ll - h.l2;
-        const vr = r - h.r2, br = h.a1 * h.r1 + h.a2 * vr, lr = h.r2 + h.a2 * h.r1 + h.a3 * vr;
-        h.r1 = 2 * br - h.r1; h.r2 = 2 * lr - h.r2;
-        h.band += (bl * bl + br * br - h.band) * h.follow; h.all += (l * l + r * r - h.all) * h.follow;
-        if (++h.count === 32) {
-          h.count = 0;
-          const over = 10 * Math.log10((h.band + 1e-12) / (h.all + 1e-12)) - h.threshold;
-          h.target = over > 0 && h.all > 1e-5 ? 1 - dbToGain(-Math.min(3, over * .6)) : 0;
+        const vl = l - lhl2, bl = hA1 * lhl1 + hA2 * vl, ll = lhl2 + hA2 * lhl1 + hA3 * vl;
+        lhl1 = 2 * bl - lhl1; lhl2 = 2 * ll - lhl2;
+        const vr = r - lhr2, br = hA1 * lhr1 + hA2 * vr, lr = lhr2 + hA2 * lhr1 + hA3 * vr;
+        lhr1 = 2 * br - lhr1; lhr2 = 2 * lr - lhr2;
+        lhBand += (bl * bl + br * br - lhBand) * hFollow; lhAll += (l * l + r * r - lhAll) * hFollow;
+        if (++lhCount === 32) {
+          lhCount = 0;
+          const over = 10 * Math.log10((lhBand + 1e-12) / (lhAll + 1e-12)) - hThreshold;
+          lhTarget = over > 0 && lhAll > 1e-5 ? 1 - dbToGain(-Math.min(3, over * .6)) : 0;
         }
-        h.cut += (h.target - h.cut) * h.glide;
-        l -= bl * h.cut * h.kq; r -= br * h.cut * h.kq;
-        const mid = (l + r) * .5, side = sideCut.run((l - r) * .5) * width;
+        lhCut += (lhTarget - lhCut) * hGlide;
+        const cutK = lhCut * harshK;
+        l -= bl * cutK; r -= br * cutK;
+        const mid = (l + r) * .5, sx = (l - r) * .5;
+        const sy = sb0 * sx + lsz1; lsz1 = sb1 * sx - sa1 * sy + lsz2; lsz2 = sb2 * sx - sa2 * sy;
+        const side = sy * width;
         L[i] = mid + side; R[i] = mid - side;
       }
+      z0 = lz0; z1 = lz1; z2 = lz2; z3 = lz3; z4 = lz4; z5 = lz5; z6 = lz6; z7 = lz7; z8 = lz8; z9 = lz9; z10 = lz10; z11 = lz11;
+      hl1 = lhl1; hl2 = lhl2; hr1 = lhr1; hr2 = lhr2; hBand = lhBand; hAll = lhAll; hCount = lhCount; hTarget = lhTarget; hCut = lhCut;
+      sz1 = lsz1; sz2 = lsz2;
       if (low) low(L, R, n, s.low);
       if (tape) {
         tapeWow(L, R, n, tape * 45, ctx);
@@ -770,36 +806,47 @@ export function createMaster(rate, settings = {}) {
       }
       if (s.glue > 0) glue(L, R, n, -8 - s.glue * .2, 1.4 + s.glue * .02, s.glue * .045);
       const drive = 1 + (sat + tape * .6) * 1.6, match = 1 / drive * (1 + (drive - 1) * .12);
-      reduction = 0;
+      const doSat = sat || tape;
+      let lHead = head, lTail = tail, lClock = clock, lEnv = envelope, lSum = sum, lRed = 0;
+      let l0 = histL0, l1 = histL1, l2 = histL2, r0 = histR0, r1 = histR1, r2 = histR2;
       for (let i = 0; i < n; i++) {
         // The level the glue has settled is lifted into the clipper and limiter.
         let l = L[i] * lift, r = R[i] * lift;
         // Gentle odd-harmonic curve, level-matched at small signals.
-        if (sat || tape) { l = softClip(l * drive) * match; r = softClip(r * drive) * match; }
+        if (doSat) { l = softClip(l * drive) * match; r = softClip(r * drive) * match; }
         const al = l < 0 ? -l : l, ar = r < 0 ? -r : r;
         if (al > knee) l = (l < 0 ? -1 : 1) * (knee + room * Math.tanh((al - knee) / room));
         if (ar > knee) r = (r < 0 ? -1 : 1) * (knee + room * Math.tanh((ar - knee) / room));
         // The peak between the previous two samples, estimated from four (a cubic through them), stands for the true peak.
-        const l0 = history[0], l1 = history[1], l2 = history[2], r0 = history[3], r1 = history[4], r2 = history[5];
-        history[0] = l1; history[1] = l2; history[2] = l; history[3] = r1; history[4] = r2; history[5] = r;
-        const ml = (9 * (l1 + l2) - l0 - l) * .0625, mr = (9 * (r1 + r2) - r0 - r) * .0625;
-        const peak = Math.max(Math.abs(l2), Math.abs(r2), Math.abs(ml), Math.abs(mr));
+        const pl0 = l0, pl1 = l1, pl2 = l2, pr0 = r0, pr1 = r1, pr2 = r2;
+        l0 = pl1; l1 = pl2; l2 = l; r0 = pr1; r1 = pr2; r2 = r;
+        const ml = (9 * (pl1 + pl2) - pl0 - l) * .0625, mr = (9 * (pr1 + pr2) - pr0 - r) * .0625;
+        const al2 = pl2 < 0 ? -pl2 : pl2, ar2 = pr2 < 0 ? -pr2 : pr2, aml = ml < 0 ? -ml : ml, amr = mr < 0 ? -mr : mr;
+        let peak = al2 > ar2 ? al2 : ar2;
+        if (aml > peak) peak = aml;
+        if (amr > peak) peak = amr;
         const want = peak > ceiling ? ceiling / peak : 1;
         // Sliding minimum of `want` over the last `look` samples.
-        while (tail !== head && queueWant[(tail - 1) & mask] >= want) tail = (tail - 1) & mask;
-        queueAt[tail] = clock; queueWant[tail] = want; tail = (tail + 1) & mask;
-        while (head !== tail && queueAt[head] <= clock - look) head = (head + 1) & mask;
-        const lowest = queueWant[head];
-        envelope = lowest < envelope ? lowest : lowest + (envelope - lowest) * release;
-        sum += envelope - held[(clock - look) & mask]; held[clock & mask] = envelope;
+        while (lTail !== lHead && queueWant[(lTail - 1) & mask] >= want) lTail = (lTail - 1) & mask;
+        queueAt[lTail] = lClock; queueWant[lTail] = want; lTail = (lTail + 1) & mask;
+        while (lHead !== lTail && queueAt[lHead] <= lClock - look) lHead = (lHead + 1) & mask;
+        const lowest = queueWant[lHead];
+        lEnv = lowest < lEnv ? lowest : lowest + (lEnv - lowest) * release;
+        const ci = lClock & mask;
+        lSum += lEnv - held[(lClock - look) & mask]; held[ci] = lEnv;
         // Delay the audio to line up with the averaged gain (one sample more for the estimate's own delay).
-        delayL[clock & mask] = l2; delayR[clock & mask] = r2;
-        const g = sum / look, at = (clock - look + 1) & mask;
-        clock++;
-        if ((clock & 65535) === 0) { sum = 0; for (let k = 0; k < look; k++) sum += held[(clock - 1 - k) & mask]; }
-        L[i] = clamp(delayL[at] * g, -ceiling, ceiling); R[i] = clamp(delayR[at] * g, -ceiling, ceiling);
-        if (1 - g > reduction) reduction = 1 - g;
+        delayL[ci] = pl2; delayR[ci] = pr2;
+        const g = lSum * invLook, at = (lClock - look + 1) & mask;
+        lClock++;
+        if ((lClock & 65535) === 0) { lSum = 0; for (let k = 0; k < look; k++) lSum += held[(lClock - 1 - k) & mask]; }
+        let outl = delayL[at] * g, outr = delayR[at] * g;
+        if (outl > ceiling) outl = ceiling; else if (outl < -ceiling) outl = -ceiling;
+        if (outr > ceiling) outr = ceiling; else if (outr < -ceiling) outr = -ceiling;
+        L[i] = outl; R[i] = outr;
+        if (1 - g > lRed) lRed = 1 - g;
       }
+      head = lHead; tail = lTail; clock = lClock; envelope = lEnv; sum = lSum; reduction = lRed;
+      histL0 = l0; histL1 = l1; histL2 = l2; histR0 = r0; histR1 = r1; histR2 = r2;
     }
   };
 }

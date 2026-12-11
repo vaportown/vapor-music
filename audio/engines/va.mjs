@@ -64,18 +64,121 @@ export function render(patch, note, rate) {
   const penvMul = hasPenv ? Math.exp(-1 / (rate * p.pdecay)) : 1;
   const baseCutExp = p.track * (note.pitch - 60) / 12 + p.velCut * (note.vel - .7);
   const block = 16;
+  const blockL = new Float64Array(block), blockR = stereo ? new Float64Array(block) : null;
+  const f0 = filters[0], f1 = stereo ? filters[1] : null;
+  const s0 = second ? second[0] : null, s1 = second && stereo ? second[1] : null;
   for (let start = 0; start < count; start += block) {
     const t = start * invRate;
     const envCut = cut(t), lfo = p.lfoCut ? sine(lfoPhase + t * p.lfoRate) * p.lfoCut : 0;
     const cutoffHz = p.cutoff * 2 ** (baseCutExp + p.env * envCut + lfo);
-    for (let ch = 0; ch < filters.length; ch++) filters[ch].set(cutoffHz, p.res);
-    if (second) for (let ch = 0; ch < second.length; ch++) second[ch].set(cutoffHz, p.res * .5);
+    f0.set(cutoffHz, p.res);
+    if (f1) f1.set(cutoffHz, p.res);
+    if (s0) { s0.set(cutoffHz, p.res * .5); if (s1) s1.set(cutoffHz, p.res * .5); }
     const vibDepth = p.vib ? p.vib * clamp((t - p.vibDelay) / .3, 0, 1) : 0;
     const width = .5 + (p.pwm ? p.pwm * .45 * sine(pwmPhase + t * p.pwmRate) : 0);
-    for (const voice of voices) voice.ratio = voice.wander ? voice.freqRatio * 2 ** (voice.wander * sine(voice.wanderPhase + t * voice.wanderRate) / 1200) : voice.freqRatio;
-    const end = Math.min(count, start + block);
+    for (let v = 0; v < unison; v++) {
+      const voice = voices[v];
+      voice.ratio = voice.wander ? voice.freqRatio * 2 ** (voice.wander * sine(voice.wanderPhase + t * voice.wanderRate) / 1200) : voice.freqRatio;
+    }
+    const end = Math.min(count, start + block), len = end - start;
     let a0 = amp(t) * velGain;
-    const aStep = (amp(end * invRate) * velGain - a0) / (end - start);
+    const aStep = (amp(end * invRate) * velGain - a0) / len;
+    if (hz === target && vibDepth === 0 && !hasPenv) {
+      vibPhase += vibStep * len;
+      blockL.fill(0, 0, len);
+      if (stereo) blockR.fill(0, 0, len);
+      for (let v = 0; v < unison; v++) {
+        const voice = voices[v], voiceHz = hz * voice.ratio, phases = voice.phases;
+        const vgl = stereo ? voice.gl : (voice.gl + voice.gr) * .707, vgr = voice.gr;
+        for (let o = 0; o < oscCount; o++) {
+          const osc = oscSpecs[o];
+          let step = voiceHz * osc.stepScale;
+          if (step > .45) step = .45;
+          let phase = phases[o];
+          const w = osc.wave, gl = osc.level * vgl, gr = osc.level * vgr;
+          if (w === 0) {
+            const invStep = 1 / step, high = 1 - step;
+            for (let j = 0; j < len; j++) {
+              phase += step;
+              if (phase >= 1) phase -= 1;
+              let s = 2 * phase - 1;
+              if (phase < step) { const u = phase * invStep; s -= u + u - u * u - 1; }
+              else if (phase > high) { const u = (phase - 1) * invStep; s -= u * u + u + u + 1; }
+              blockL[j] += s * gl;
+              if (stereo) blockR[j] += s * gr;
+            }
+          } else if (w === 1) {
+            const pw = osc.width ?? width, dc = 1 - 2 * pw, invStep = 1 / step, high = 1 - step, shift = 1 - pw;
+            for (let j = 0; j < len; j++) {
+              phase += step;
+              if (phase >= 1) phase -= 1;
+              let secondP = phase + shift;
+              if (secondP >= 1) secondP -= 1;
+              let s = (phase < pw ? 1 : -1) + dc;
+              if (phase < step) { const u = phase * invStep; s += u + u - u * u - 1; }
+              else if (phase > high) { const u = (phase - 1) * invStep; s += u * u + u + u + 1; }
+              if (secondP < step) { const u = secondP * invStep; s -= u + u - u * u - 1; }
+              else if (secondP > high) { const u = (secondP - 1) * invStep; s -= u * u + u + u + 1; }
+              blockL[j] += s * gl;
+              if (stereo) blockR[j] += s * gr;
+            }
+          } else if (w === 2) {
+            for (let j = 0; j < len; j++) {
+              phase += step;
+              if (phase >= 1) phase -= 1;
+              const s = 4 * (phase >= .5 ? phase - .5 : .5 - phase) - 1;
+              blockL[j] += s * gl;
+              if (stereo) blockR[j] += s * gr;
+            }
+          } else {
+            for (let j = 0; j < len; j++) {
+              phase += step;
+              if (phase >= 1) phase -= 1;
+              const s = sine(phase);
+              blockL[j] += s * gl;
+              if (stereo) blockR[j] += s * gr;
+            }
+          }
+          phases[o] = phase;
+        }
+      }
+      if (subGain) {
+        const subStep = hz * .5 * invRate, subMul = stereo ? subGain * 1.2 * .707 : subGain * 1.2 * .707 * 1.414;
+        for (let j = 0; j < len; j++) {
+          subPhase += subStep;
+          if (subPhase >= 1) subPhase -= 1;
+          const sub = sine(subPhase) * subMul;
+          blockL[j] += sub;
+          if (stereo) blockR[j] += sub;
+        }
+      }
+      if (noiseGain) {
+        const nMul = stereo ? noiseGain * .707 : noiseGain * .707 * 1.414;
+        for (let j = 0; j < len; j++) {
+          const nv = noise() * nMul;
+          blockL[j] += nv;
+          if (stereo) blockR[j] += nv;
+        }
+      }
+      for (let j = 0; j < len; j++) {
+        let l = blockL[j] * scale;
+        if (hasDrive) l = Math.tanh(l * driveGain) * driveNorm;
+        const a = a0; a0 += aStep;
+        f0.run(l);
+        let x0 = filterMode === 1 ? f0.band : filterMode === 2 ? f0.high : f0.low;
+        if (s0) { s0.run(x0); x0 = s0.low; }
+        left[start + j] = x0 * a;
+        if (stereo) {
+          let r = blockR[j] * scale;
+          if (hasDrive) r = Math.tanh(r * driveGain) * driveNorm;
+          f1.run(r);
+          let x1 = filterMode === 1 ? f1.band : filterMode === 2 ? f1.high : f1.low;
+          if (s1) { s1.run(x1); x1 = s1.low; }
+          right[start + j] = x1 * a;
+        }
+      }
+      continue;
+    }
     for (let i = start; i < end; i++) {
       if (hz !== target) hz = glideRate ? target + (hz - target) * glideRate : target;
       let bend = vibDepth ? 2 ** (vibDepth * sine(vibPhase) / 1200) : 1;
@@ -112,16 +215,14 @@ export function render(patch, note, rate) {
       if (!stereo) l = (l + r) * .707;
       if (hasDrive) { l = Math.tanh(l * driveGain) * driveNorm; if (stereo) r = Math.tanh(r * driveGain) * driveNorm; }
       const a = a0; a0 += aStep;
-      const f0 = filters[0];
       f0.run(l);
       let x0 = filterMode === 1 ? f0.band : filterMode === 2 ? f0.high : f0.low;
-      if (second) { second[0].run(x0); x0 = second[0].low; }
+      if (s0) { s0.run(x0); x0 = s0.low; }
       left[i] = x0 * a;
       if (stereo) {
-        const f1 = filters[1];
         f1.run(r);
         let x1 = filterMode === 1 ? f1.band : filterMode === 2 ? f1.high : f1.low;
-        if (second) { second[1].run(x1); x1 = second[1].low; }
+        if (s1) { s1.run(x1); x1 = s1.low; }
         right[i] = x1 * a;
       }
     }

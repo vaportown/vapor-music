@@ -41,17 +41,34 @@ const reference = -18;                      // every patch is trimmed so one fir
 // integrates loudness over, so a pluck and a held pad that measure the same also sound the same;
 // kit pieces are compared with each other over 100 ms.
 function noteLoudness(out, rate, seconds = .4) {
-  const [L, R] = Array.isArray(out) ? out : [out, out];
-  const shelf = [section(biquad('highshelf', 1500, rate, .707, 4)), section(biquad('highshelf', 1500, rate, .707, 4))];
-  const high = [section(biquad('highpass', 60, rate, .5)), section(biquad('highpass', 60, rate, .5))];
-  const window = Math.round(rate * seconds);
+  const stereo = Array.isArray(out);
+  const L = stereo ? out[0] : out, R = stereo ? out[1] : out;
+  const [sb0, sb1, sb2, sa1, sa2] = biquad('highshelf', 1500, rate, .707, 4);
+  const [hb0, hb1, hb2, ha1, ha2] = biquad('highpass', 60, rate, .5);
+  const window = Math.round(rate * seconds), invWin = 1 / window;
   let best = 1e-12, sum = 0, count = 0;
-  for (let i = 0; i < L.length; i++) {
-    const l = high[0].run(shelf[0].run(L[i])), r = high[1].run(shelf[1].run(R[i]));
-    sum += (l * l + r * r) * .5;
-    if (++count === window) { best = Math.max(best, sum / count); sum = 0; count = 0; }
+  let sz1L = 0, sz2L = 0, hz1L = 0, hz2L = 0;
+  if (!stereo) {
+    for (let i = 0; i < L.length; i++) {
+      const x = L[i];
+      const sl = sb0 * x + sz1L; sz1L = sb1 * x - sa1 * sl + sz2L; sz2L = sb2 * x - sa2 * sl;
+      const l = hb0 * sl + hz1L; hz1L = hb1 * sl - ha1 * l + hz2L; hz2L = hb2 * sl - ha2 * l;
+      sum += l * l;
+      if (++count === window) { const avg = sum * invWin; if (avg > best) best = avg; sum = 0; count = 0; }
+    }
+  } else {
+    let sz1R = 0, sz2R = 0, hz1R = 0, hz2R = 0;
+    for (let i = 0; i < L.length; i++) {
+      const xl = L[i], xr = R[i];
+      const sl = sb0 * xl + sz1L; sz1L = sb1 * xl - sa1 * sl + sz2L; sz2L = sb2 * xl - sa2 * sl;
+      const l = hb0 * sl + hz1L; hz1L = hb1 * sl - ha1 * l + hz2L; hz2L = hb2 * sl - ha2 * l;
+      const sr = sb0 * xr + sz1R; sz1R = sb1 * xr - sa1 * sr + sz2R; sz2R = sb2 * xr - sa2 * sr;
+      const r = hb0 * sr + hz1R; hz1R = hb1 * sr - ha1 * r + hz2R; hz2R = hb2 * sr - ha2 * r;
+      sum += (l * l + r * r) * .5;
+      if (++count === window) { const avg = sum * invWin; if (avg > best) best = avg; sum = 0; count = 0; }
+    }
   }
-  best = Math.max(best, sum / window);
+  if (sum * invWin > best) best = sum * invWin;
   return 10 * Math.log10(best);
 }
 
@@ -157,12 +174,42 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   // high in the range the part uses; short and long), keeps each as K-weighted energy in 100 ms hops,
   // lays those along the part's timeline note by note, and reads the result the way a loudness meter
   // would (400 ms windows, gated), so sparse ringing lines and dense sustained ones are judged alike.
+  const [hopSb0, hopSb1, hopSb2, hopSa1, hopSa2] = biquad('highshelf', 1681, rate, .707, 4);
+  const [hopHb0, hopHb1, hopHb2, hopHa1, hopHa2] = biquad('highpass', 38, rate, .5);
+  const hopSize = Math.round(hop * rate), invRate = 1 / rate;
   function hopEnergy(out) {
-    const [L, R] = Array.isArray(out) ? out : [out, out], size = Math.round(hop * rate);
-    const shelf = [section(biquad('highshelf', 1681, rate, .707, 4)), section(biquad('highshelf', 1681, rate, .707, 4))];
-    const high = [section(biquad('highpass', 38, rate, .5)), section(biquad('highpass', 38, rate, .5))];
-    const hops = new Float64Array(Math.ceil(L.length / size));
-    for (let i = 0; i < L.length; i++) { const l = high[0].run(shelf[0].run(L[i])), r = high[1].run(shelf[1].run(R[i])); hops[(i / size) | 0] += (l * l + r * r) / rate; }
+    const stereo = Array.isArray(out);
+    const L = stereo ? out[0] : out, R = stereo ? out[1] : out;
+    const len = L.length, nHops = Math.ceil(len / hopSize), hops = new Float64Array(nHops);
+    let sz1L = 0, sz2L = 0, hz1L = 0, hz2L = 0;
+    if (!stereo) {
+      for (let h = 0, start = 0; h < nHops; h++, start += hopSize) {
+        const end = start + hopSize < len ? start + hopSize : len;
+        let sum = 0;
+        for (let i = start; i < end; i++) {
+          const x = L[i];
+          const sl = hopSb0 * x + sz1L; sz1L = hopSb1 * x - hopSa1 * sl + sz2L; sz2L = hopSb2 * x - hopSa2 * sl;
+          const l = hopHb0 * sl + hz1L; hz1L = hopHb1 * sl - hopHa1 * l + hz2L; hz2L = hopHb2 * sl - hopHa2 * l;
+          sum += l * l;
+        }
+        hops[h] = sum * 2 * invRate;
+      }
+    } else {
+      let sz1R = 0, sz2R = 0, hz1R = 0, hz2R = 0;
+      for (let h = 0, start = 0; h < nHops; h++, start += hopSize) {
+        const end = start + hopSize < len ? start + hopSize : len;
+        let sum = 0;
+        for (let i = start; i < end; i++) {
+          const xl = L[i], xr = R[i];
+          const sl = hopSb0 * xl + sz1L; sz1L = hopSb1 * xl - hopSa1 * sl + sz2L; sz2L = hopSb2 * xl - hopSa2 * sl;
+          const l = hopHb0 * sl + hz1L; hz1L = hopHb1 * sl - hopHa1 * l + hz2L; hz2L = hopHb2 * sl - hopHa2 * l;
+          const sr = hopSb0 * xr + sz1R; sz1R = hopSb1 * xr - hopSa1 * sr + sz2R; sz2R = hopSb2 * xr - hopSa2 * sr;
+          const r = hopHb0 * sr + hz1R; hz1R = hopHb1 * sr - hopHa1 * r + hz2R; hz2R = hopHb2 * sr - hopHa2 * r;
+          sum += l * l + r * r;
+        }
+        hops[h] = sum * invRate;
+      }
+    }
     return hops;
   }
   const total_ = hops => { let sum = 0; for (const h of hops) sum += h; return sum; };
