@@ -15,6 +15,8 @@
   ·
   <a href="#limits">Limits</a>
   ·
+  <a href="#faq">FAQ</a>
+  ·
   <a href="#verification--architecture">Architecture</a>
   ·
   <a href="https://vapor.town/music">vapor.town/music</a>
@@ -178,6 +180,24 @@ Use the offline acoustic inspection scripts to measure mix balance and patch dec
 node tools/listen.mjs "<link>" --png mix.png --stems     # LUFS, band balance, stereo width, spectrogram, and isolated stems
 node tools/audit.mjs pad                                 # spectrum, decay, and stereo width across an instrument family
 ```
+
+## FAQ
+
+### How does Vapor Music work as a Web Audio synth with zero dependencies?
+
+Every instrument patch (~120 patches across eight synthesis engines) synthesizes audio directly from oscillators, physical models, and filtered noise in pure JavaScript. In the browser, `vapor-music/play` renders stereo `Float32Array` samples inside a module Worker ahead of the playhead while the main thread schedules glitch-free Web Audio playback and two-deck DJ transitions.
+
+### Can I use Vapor Music for generative music in JavaScript and Node.js?
+
+Yes. Import `generate`, `evolve`, `check`, `render`, and `encodeWav` from `vapor-music` in Node.js 20+, Cloudflare Workers, or browsers. You can generate seeded style crossovers (`generate({prompt, seed})`), append evolved scenes without stopping playback (`playback.extend(...)`), export stereo WAV or Standard MIDI files, and verify loudness (LUFS) and warnings programmatically with `check()`.
+
+### How do I use Vapor Music with Claude Code skills or other coding agents?
+
+Point Claude Code, Codex, or Antigravity to [`skill/SKILL.md`](skill/SKILL.md). The bundled skill teaches an agent the URL-safe score grammar, `vapor-music check` acoustic linting, and the `vapor-music dj-context` / `vapor-music submit` workflow so the model can compose, revise, and queue beat-aligned tracks into an open listening tab at [vapor.town/music](https://vapor.town/music).
+
+### Why encode a full music score in a URL?
+
+A slash-separated ASCII score fits inside a link with no backend database, sign-in, or audio hosting. Both humans and language models can read, diff, and edit the exact tempo, key, chords, instruments, and groove idioms as UTF-8 text, and opening the link at [vapor.town/music](https://vapor.town/music) plays the piece immediately.
 
 ## Vapor suite
 
