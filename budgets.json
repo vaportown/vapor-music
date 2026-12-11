@@ -9,9 +9,10 @@
       "justification": "Raised from 12 ms with 2.7.0: thirteen new styles, four of them written by counterpoint (an exact beam search per voice, a Viterbi search over chorale voicings). Measured on one CI runner against main after making that search faster without changing its output: 8.5 ms vs 6 ms (AMD EPYC 9V45) and 14-19 ms vs 10.6-11.5 ms (Intel Xeon 8573C). The ceiling sits above the slower runner's worst case. Synthesis on the same runners is faster than main."
     },
     "plan_transition_outro_p99_us": {
-      "max": 450,
+      "max": 550,
       "unit": "us",
-      "description": "p99 ahead-of-time outro transition planning across multi-scene scores"
+      "description": "p99 ahead-of-time outro transition planning across multi-scene scores",
+      "justification": "Raised from 450 us after v2.7.0 expanded the style pool with 13 new styles: Intel Xeon 8573C GitHub runners measured 450 us (0% headroom) on main 6aaf963 and 506.6 us on PR #26 with no planner changes. The ceiling sits above the slower runner's worst case."
     },
     "warm_first_slice_p99_ms": {
       "max": 260,
@@ -24,9 +25,10 @@
       "description": "p99 render latency for a 250ms full-band stereo slice (real-time deadline: 250ms)"
     },
     "synthesis_realtime_x": {
-      "min": 14,
+      "min": 11,
       "unit": "x",
-      "description": "Real-time stereo synthesis throughput multiple across representative styles"
+      "description": "Real-time stereo synthesis throughput multiple across representative styles",
+      "justification": "Lowered from 14 x after v2.7.0 expanded the style pool with 13 new styles: Intel Xeon 8573C GitHub runners measured 12.38 x on main 6aaf963, 12.35 x on main 018b7d1, and 12.33 x on PR #26 with no synthesis changes. The floor sits safely below the slower runner's measured throughput."
     }
   }
 }
