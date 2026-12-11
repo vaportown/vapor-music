@@ -84,44 +84,60 @@ function cues(performance, after, before) {
 // Collapse overlapping note intervals before checking a handful of cues. A
 // written clip can contain only rests, while a held note can cross many bars.
 function soundingIntervals(events) {
-  const intervals = [];
-  for (const event of events) {
-    const last = intervals.at(-1);
-    const end = event.t + Math.max(.03, event.d);
-    if (last && event.t <= last.end + eps) last.end = Math.max(last.end, end);
-    else intervals.push({start: event.t, end});
+  const starts = [], ends = [];
+  let lastEnd = -Infinity, len = 0;
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i], t = event.t, d = event.d;
+    const end = t + (d > .03 ? d : .03);
+    if (len > 0 && t <= lastEnd + eps) {
+      if (end > lastEnd) { lastEnd = end; ends[len - 1] = end; }
+    } else {
+      starts.push(t); ends.push(end); lastEnd = end; len++;
+    }
   }
-  return intervals;
+  return {starts, ends, len};
 }
 function audible(intervals, start, duration) {
-  let left = 0, right = intervals.length;
+  const {starts, ends, len} = intervals;
+  let left = 0, right = len;
   while (left < right) {
     const mid = (left + right) >>> 1;
-    if (intervals[mid].end <= start) left = mid + 1;
+    if (ends[mid] <= start) left = mid + 1;
     else right = mid;
   }
-  return left < intervals.length && intervals[left].start < start + duration;
+  return left < len && starts[left] < start + duration;
+}
+const compatibleRootMask = (1 << 0) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 9);
+function scaleMask({tonic, steps}) {
+  let mask = 0;
+  for (let i = 0; i < steps.length; i++) mask |= 1 << ((steps[i] + tonic) % 12);
+  return mask;
+}
+function popcount12(m) {
+  let c = 0;
+  while (m) { m &= m - 1; c++; }
+  return c;
 }
 function harmonyMatches(a, b, duration) {
-  const scale = ({tonic, steps}) => new Set(steps.map(n => (n + tonic) % 12));
-  const left = scale(a.section.key), right = scale(b.section.key);
-  const common = [...left].filter(n => right.has(n)).length;
+  const leftMask = scaleMask(a.section.key), rightMask = scaleMask(b.section.key);
+  const leftSize = popcount12(leftMask), rightSize = popcount12(rightMask);
+  const common = popcount12(leftMask & rightMask);
   // Check the harmony wherever either score changes chord during the overlap.
   // Compatible keys alone can still place two bass lines a semitone apart.
-  if (common < Math.min(left.size, right.size) - 1) return false;
+  if (common < (leftSize < rightSize ? leftSize : rightSize) - 1) return false;
   const aChords = a.section.chords, bChords = b.section.chords;
   let i = chordIndex(aChords, a.at), j = chordIndex(bChords, b.at);
   for (;;) {
     const x = aChords[i], y = bChords[j];
     if (!x || !y) return false;
     const distance = (x.root - y.root + 12) % 12;
-    if (![0,3,4,5,7,8,9].includes(distance)) return false;
+    if ((compatibleRootMask & (1 << distance)) === 0) return false;
     if (distance === 0) {
       const leftThird = parseChord(x.symbol, a.section.key).tones[3], rightThird = parseChord(y.symbol, b.section.key).tones[3];
       if (leftThird !== undefined && rightThird !== undefined && leftThird !== rightThird) return false;
     }
     const xEnd = x.end - a.at, yEnd = y.end - b.at;
-    const next = Math.min(xEnd, yEnd);
+    const next = xEnd < yEnd ? xEnd : yEnd;
     if (next >= duration - eps) return true;
     if (xEnd <= next + eps) i++;
     if (yEnd <= next + eps) j++;

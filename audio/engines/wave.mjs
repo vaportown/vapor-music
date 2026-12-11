@@ -24,9 +24,11 @@ export const vowelFormants = Object.freeze({
   m: [[280, 12, 4], [1100, -2, 6], [2500, -4, 8]]
 });
 
-const size = 2048;
+const size = 2048, sizeMask = size - 1;
+const sinTable = Float64Array.from({length: size}, (_, i) => Math.sin(tau * i / size));
 const wavetableCache = new Map();
 const LN2_OVER_1200 = Math.LN2 / 1200;
+const INV_2P31 = 1 / 2147483648;
 
 function table(p, hz, rate, tilt, formants) {
   const key = (p.id ?? '') + '|' + Math.round(hz * 100) + '|' + rate + '|' + tilt + '|' + p.slope + '|' + p.odd + '|'
@@ -50,12 +52,12 @@ function table(p, hz, rate, tilt, formants) {
     }
     const amp = 10 ** (gainDb / 20);
     if (amp < 1e-4) continue;
-    const step = tau * h / size;
-    for (let i = 0; i <= size; i++) data[i] += amp * Math.sin(step * i);
+    for (let i = 0; i <= size; i++) data[i] += amp * sinTable[(h * i) & sizeMask];
   }
   let peak = 1e-9;
   for (let i = 0; i <= size; i++) peak = Math.max(peak, Math.abs(data[i]));
-  for (let i = 0; i <= size; i++) data[i] /= peak;
+  const invPeak = 1 / peak;
+  for (let i = 0; i <= size; i++) data[i] *= invPeak;
   wavetableCache.set(key, data);
   if (wavetableCache.size > 512) wavetableCache.delete(wavetableCache.keys().next().value);
   return data;
@@ -63,79 +65,209 @@ function table(p, hz, rate, tilt, formants) {
 
 export function render(patch, note, rate) {
   const p = {...defaults, ...patch};
-  const env = adsr(p.env, note.dur);
-  const count = Math.ceil((note.dur + p.env.r * 1.6 + .03) * rate);
+  const envSpec = p.env, envA = envSpec.a ?? .005, envD = envSpec.d ?? .2, envS = envSpec.s ?? .7, envR = envSpec.r ?? .2;
+  const held = note.dur, peakAt = Math.max(1e-4, envA), invPeak = 1 / peakAt;
+  const invDecay = -1 / Math.max(1e-4, envD / 3), span = 1 - envS;
+  const atRelease = held <= peakAt ? held * invPeak : envS + span * Math.exp((held - peakAt) * invDecay);
+  const invRel = -1 / Math.max(1e-4, envR / 4.6);
+  const count = Math.ceil((note.dur + envR * 1.6 + .03) * rate);
   const voices = clamp(Math.round(p.voices), 1, 8), stereo = voices > 1;
   const left = new Float32Array(count), right = stereo ? new Float32Array(count) : null;
   const shapes = p.vowels ? p.vowels.map(v => vowelFormants[v] ?? vowelFormants.a) : [p.formants];
   const dark = shapes.map(f => table(p, note.hz, rate, p.bright, f));
   const light = shapes.map(f => table(p, note.hz, rate, 0, f));
-  const noise = noiseSource(note.seed);
+  let ns = (note.seed >>> 0) || 1;
+  const nextNoise = () => { ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0; return ns * INV_2P31 - 1; };
   const velGain = 1 - p.velAmp + p.velAmp * note.vel;
   const open = clamp(.5 + p.velBright * (note.vel - .6), 0, 1);
   const invRate = 1 / rate;
-  const players = Array.from({length: voices}, (_, v) => {
+  const pPhase = new Float64Array(voices), pBaseRatio = new Float64Array(voices);
+  const pVibPhase = new Float64Array(voices), pVibStep = new Float64Array(voices);
+  const pWander = new Float64Array(voices), pGl = new Float64Array(voices), pGr = new Float64Array(voices);
+  for (let v = 0; v < voices; v++) {
     const position = voices === 1 ? 0 : v / (voices - 1) * 2 - 1, pan = position * p.spread;
-    const baseCents = voices === 1 ? 0 : position * p.detune + noise() * 2;
-    return {
-      phase: voices === 1 ? 0 : (noise() + 1) / 2,
-      baseRatio: baseCents ? 2 ** (baseCents / 1200) : 1,
-      vibPhase: (noise() + 1) / 2,
-      vibStep: p.vibRate * (1 + noise() * (voices === 1 ? 0 : .12)) * invRate,
-      wander: 0, gl: Math.cos((pan + 1) * Math.PI / 4), gr: Math.sin((pan + 1) * Math.PI / 4)
-    };
-  });
-  const from = note.glideFrom ? 440 * 2 ** ((note.glideFrom - 69) / 12) : note.hz;
+    const baseCents = voices === 1 ? 0 : position * p.detune + nextNoise() * 2;
+    pPhase[v] = voices === 1 ? 0 : (nextNoise() + 1) / 2;
+    pBaseRatio[v] = baseCents ? 2 ** (baseCents / 1200) : 1;
+    pVibPhase[v] = (nextNoise() + 1) / 2;
+    pVibStep[v] = p.vibRate * (1 + nextNoise() * (voices === 1 ? 0 : .12)) * invRate;
+    pGl[v] = Math.cos((pan + 1) * Math.PI / 4);
+    pGr[v] = Math.sin((pan + 1) * Math.PI / 4);
+  }
+  const targetHz = note.hz;
+  const from = note.glideFrom ? 440 * 2 ** ((note.glideFrom - 69) / 12) : targetHz;
   const glide = Math.exp(-1 / (.07 * rate / 3));
   let hz = from;
-  const scale = 1 / Math.sqrt(voices);
+  const scale = 1 / Math.sqrt(voices), velScale = velGain * scale;
   const glideSamples = Math.max(1, p.vowelGlide * Math.min(note.dur, 1.2) * rate);
+  const invGlideSamples = 1 / glideSamples;
   const multiVowel = shapes.length > 1, driftScale = p.drift * 30;
-  for (let i = 0; i < count; i++) {
-    const t = i * invRate, level = env(t);
-    if (hz !== note.hz) hz = note.hz + (hz - note.hz) * glide;
-    // The tone brightens with the envelope, so an attack speaks and a release dulls.
-    const bright = clamp(open * (.35 + .65 * level) + p.swell * level, 0, 1), darkWeight = 1 - bright;
-    const vibDepth = p.vib ? p.vib * clamp((t - p.vibDelay) / .35, 0, 1) : 0;
-    const vowel = multiVowel ? clamp(i / glideSamples, 0, 1) * (shapes.length - 1) : 0;
-    const v0 = multiVowel ? Math.min(shapes.length - 1, vowel | 0) : 0;
-    const v1 = multiVowel ? Math.min(shapes.length - 1, v0 + 1) : 0;
-    const vf = vowel - v0;
-    const d0 = dark[v0], l0 = light[v0], d1 = dark[v1], l1 = light[v1];
-    const baseStep = hz * invRate;
-    let l = 0, r = 0;
-    for (let v = 0; v < voices; v++) {
-      const player = players[v];
-      player.wander += .0004 * (noise() - player.wander);
-      const modCents = (vibDepth ? vibDepth * sine(player.vibPhase) : 0) + driftScale * player.wander;
-      player.vibPhase += player.vibStep;
-      if (player.vibPhase >= 1) player.vibPhase -= 1;
+  const hasVib = p.vib !== 0, vibAmt = p.vib, vibDelay = p.vibDelay, hasTrem = p.trem !== 0, tremAmt = p.trem, tremRate = p.tremRate;
+  const swell = p.swell;
+  const decayStepMul = Math.exp(invRate * invDecay), relStepMul = Math.exp(invRate * invRel);
+  const heldSample = Math.ceil(held * rate), peakSample = Math.min(heldSample, Math.floor(peakAt * rate));
+  const relEndSample = Math.min(count, Math.ceil((held + -14 / invRel) * rate));
+  let decayExp = peakSample < heldSample ? Math.exp(((peakSample + 1) * invRate - peakAt) * invDecay) / decayStepMul : 0;
+  let relExp = heldSample < count ? Math.exp((heldSample * invRate - held) * invRel) / relStepMul : 0;
+
+  if (!multiVowel && voices === 1) {
+    const d0 = dark[0], l0 = light[0], baseRatio0 = pBaseRatio[0], vibStep0 = pVibStep[0];
+    const monoGain = (pGl[0] + pGr[0]) * .707 * velScale;
+    let phase = pPhase[0], vibPhase = pVibPhase[0], wander = 0;
+    for (let i = 0; i < count; i++) {
+      const t = i * invRate;
+      let level;
+      if (i < heldSample) {
+        if (i <= peakSample) level = t * invPeak;
+        else { decayExp *= decayStepMul; level = envS + span * decayExp; }
+      } else if (i < relEndSample) {
+        relExp *= relStepMul; level = atRelease * relExp;
+      } else level = 0;
+      if (hz !== targetHz) hz = targetHz + (hz - targetHz) * glide;
+      let bright = open * (.35 + .65 * level) + swell * level;
+      if (bright < 0) bright = 0; else if (bright > 1) bright = 1;
+      const darkWeight = 1 - bright;
+      ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0;
+      wander += .0004 * (ns * INV_2P31 - 1 - wander);
+      let modCents = driftScale * wander;
+      if (hasVib) {
+        if (t > vibDelay) {
+          let vd = (t - vibDelay) * (1 / .35);
+          if (vd > 1) vd = 1;
+          modCents += vibAmt * vd * sine(vibPhase);
+        }
+        vibPhase += vibStep0;
+        if (vibPhase >= 1) vibPhase -= 1;
+      }
       const x = modCents * LN2_OVER_1200;
-      const modRatio = 1 + x * (1 + .5 * x * (1 + x * .33333333));
-      player.phase += baseStep * player.baseRatio * modRatio;
-      if (player.phase >= 1) player.phase -= 1;
-      const position = player.phase * size, index = position | 0, f = position - index;
+      phase += hz * invRate * baseRatio0 * (1 + x * (1 + .5 * x * (1 + x * .33333333)));
+      if (phase >= 1) phase -= 1;
+      const position = phase * size, index = position | 0, f = position - index;
       const sDark0 = d0[index] + (d0[index + 1] - d0[index]) * f;
       const sLight0 = l0[index] + (l0[index + 1] - l0[index]) * f;
-      let sample = darkWeight * sDark0 + bright * sLight0;
-      if (vf > 0) {
-        const sDark1 = d1[index] + (d1[index + 1] - d1[index]) * f;
-        const sLight1 = l1[index] + (l1[index + 1] - l1[index]) * f;
-        sample = sample * (1 - vf) + vf * (darkWeight * sDark1 + bright * sLight1);
-      }
-      l += sample * player.gl; r += sample * player.gr;
+      const sample = darkWeight * sDark0 + bright * sLight0;
+      const gain = level * monoGain * (hasTrem ? 1 - tremAmt * (.5 + .5 * sine(tremRate * t)) : 1);
+      left[i] = sample * gain;
     }
-    const gain = level * velGain * scale * (p.trem ? 1 - p.trem * (.5 + .5 * sine(p.tremRate * t)) : 1);
-    if (stereo) { left[i] = l * gain; right[i] = r * gain; } else left[i] = (l + r) * .707 * gain;
+  } else if (!multiVowel) {
+    const d0 = dark[0], l0 = light[0];
+    for (let i = 0; i < count; i++) {
+      const t = i * invRate;
+      let level;
+      if (i < heldSample) {
+        if (i <= peakSample) level = t * invPeak;
+        else { decayExp *= decayStepMul; level = envS + span * decayExp; }
+      } else if (i < relEndSample) {
+        relExp *= relStepMul; level = atRelease * relExp;
+      } else level = 0;
+      if (hz !== targetHz) hz = targetHz + (hz - targetHz) * glide;
+      let bright = open * (.35 + .65 * level) + swell * level;
+      if (bright < 0) bright = 0; else if (bright > 1) bright = 1;
+      const darkWeight = 1 - bright;
+      let vibDepth = 0;
+      if (hasVib && t > vibDelay) {
+        let vd = (t - vibDelay) * (1 / .35);
+        if (vd > 1) vd = 1;
+        vibDepth = vibAmt * vd;
+      }
+      const baseStep = hz * invRate;
+      let l = 0, r = 0;
+      for (let v = 0; v < voices; v++) {
+        ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0;
+        const w = pWander[v] + .0004 * (ns * INV_2P31 - 1 - pWander[v]);
+        pWander[v] = w;
+        let modCents = driftScale * w;
+        if (hasVib) {
+          let vp = pVibPhase[v];
+          if (vibDepth) modCents += vibDepth * sine(vp);
+          vp += pVibStep[v];
+          if (vp >= 1) vp -= 1;
+          pVibPhase[v] = vp;
+        }
+        const x = modCents * LN2_OVER_1200;
+        let ph = pPhase[v] + baseStep * pBaseRatio[v] * (1 + x * (1 + .5 * x * (1 + x * .33333333)));
+        if (ph >= 1) ph -= 1;
+        pPhase[v] = ph;
+        const position = ph * size, index = position | 0, f = position - index;
+        const sDark0 = d0[index] + (d0[index + 1] - d0[index]) * f;
+        const sLight0 = l0[index] + (l0[index + 1] - l0[index]) * f;
+        const sample = darkWeight * sDark0 + bright * sLight0;
+        l += sample * pGl[v]; r += sample * pGr[v];
+      }
+      const gain = level * velScale * (hasTrem ? 1 - tremAmt * (.5 + .5 * sine(tremRate * t)) : 1);
+      left[i] = l * gain; right[i] = r * gain;
+    }
+  } else {
+    const lastShape = shapes.length - 1;
+    for (let i = 0; i < count; i++) {
+      const t = i * invRate;
+      let level;
+      if (i < heldSample) {
+        if (i <= peakSample) level = t * invPeak;
+        else { decayExp *= decayStepMul; level = envS + span * decayExp; }
+      } else if (i < relEndSample) {
+        relExp *= relStepMul; level = atRelease * relExp;
+      } else level = 0;
+      if (hz !== targetHz) hz = targetHz + (hz - targetHz) * glide;
+      let bright = open * (.35 + .65 * level) + swell * level;
+      if (bright < 0) bright = 0; else if (bright > 1) bright = 1;
+      const darkWeight = 1 - bright;
+      let vibDepth = 0;
+      if (hasVib && t > vibDelay) {
+        let vd = (t - vibDelay) * (1 / .35);
+        if (vd > 1) vd = 1;
+        vibDepth = vibAmt * vd;
+      }
+      let frac = i * invGlideSamples;
+      if (frac > 1) frac = 1;
+      const vowel = frac * lastShape;
+      const v0 = Math.min(lastShape, vowel | 0);
+      const v1 = Math.min(lastShape, v0 + 1);
+      const vf = vowel - v0;
+      const d0 = dark[v0], l0 = light[v0], d1 = dark[v1], l1 = light[v1];
+      const baseStep = hz * invRate;
+      let l = 0, r = 0;
+      for (let v = 0; v < voices; v++) {
+        ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0;
+        const w = pWander[v] + .0004 * (ns * INV_2P31 - 1 - pWander[v]);
+        pWander[v] = w;
+        let modCents = driftScale * w;
+        if (hasVib) {
+          let vp = pVibPhase[v];
+          if (vibDepth) modCents += vibDepth * sine(vp);
+          vp += pVibStep[v];
+          if (vp >= 1) vp -= 1;
+          pVibPhase[v] = vp;
+        }
+        const x = modCents * LN2_OVER_1200;
+        let ph = pPhase[v] + baseStep * pBaseRatio[v] * (1 + x * (1 + .5 * x * (1 + x * .33333333)));
+        if (ph >= 1) ph -= 1;
+        pPhase[v] = ph;
+        const position = ph * size, index = position | 0, f = position - index;
+        const sDark0 = d0[index] + (d0[index + 1] - d0[index]) * f;
+        const sLight0 = l0[index] + (l0[index + 1] - l0[index]) * f;
+        let sample = darkWeight * sDark0 + bright * sLight0;
+        if (vf > 0) {
+          const sDark1 = d1[index] + (d1[index + 1] - d1[index]) * f;
+          const sLight1 = l1[index] + (l1[index + 1] - l1[index]) * f;
+          sample = sample * (1 - vf) + vf * (darkWeight * sDark1 + bright * sLight1);
+        }
+        l += sample * pGl[v]; r += sample * pGr[v];
+      }
+      const gain = level * velScale * (hasTrem ? 1 - tremAmt * (.5 + .5 * sine(tremRate * t)) : 1);
+      if (stereo) { left[i] = l * gain; right[i] = r * gain; } else left[i] = (l + r) * .707 * gain;
+    }
   }
   // Air: breath or bow noise through the instrument's own resonance, strongest at the attack.
   if (p.breath || p.chiff || p.consonant) {
+    const env = adsr(p.env, note.dur);
     const air = new Float32Array(count);
     let onset = 1, cons = 1;
     const onsetMul = Math.exp(-invRate / .03), consMul = Math.exp(-invRate / .012);
     for (let i = 0; i < count; i++) {
       const t = i * invRate;
-      air[i] = noise() * (p.breath * env(t) + p.chiff * onset + p.consonant * cons) * velGain;
+      ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0;
+      air[i] = (ns * INV_2P31 - 1) * (p.breath * env(t) + p.chiff * onset + p.consonant * cons) * velGain;
       onset *= onsetMul; cons *= consMul;
     }
     section(biquad('bandpass', p.breathHz, rate, 1.1)).block(air);
