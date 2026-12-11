@@ -7,4 +7,5 @@ export {patches, engines, shapers, shapePatch, shaperChanges, renderNote} from '
 export {insertOrder, spaces, divisionBeats, busWords} from './fx.mjs';
 export {encodeWav} from './wav.mjs';
 export {loudness, balance, stats, spectrogram, report, bands} from './meter.mjs';
+export {fft, oscilloscope, spectrum, harmonics, svfResponse, envelopeCurve} from './analyze.mjs';
 export {describeSound, describeBuses, effectTables} from './describe.mjs';
