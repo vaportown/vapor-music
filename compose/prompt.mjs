@@ -30,6 +30,10 @@ const w = (s = {}, m = {}, extra = {}) => ({s, m, ...extra});
 // Word tables are looked up by user text, so only their own keys count (never `constructor` and friends).
 const own = (table, key) => Object.hasOwn(table, key);
 
+const hyperpop = w({hyperpop: 1.4}, {energy: .7, density: .55, complexity: .35, warmth: -.4});
+const industrial = w({industrial: 1.4}, {energy: .65, tension: .6, valence: -.4, warmth: -.5});
+const hardTechno = w({industrial: 1.4}, {energy: .9, tension: .6, warmth: -.5}, {feel: 'hardtechno'});
+
 export const lexicon = Object.freeze({
   // ---- genres
   house: w({club: 1}, {energy: .3}), 'deep house': w({club: 1.2}, {warmth: .3, space: .2}), club: w({club: 1}, {energy: .4}), dance: w({club: .7, disco: .3}, {energy: .5}),
@@ -93,7 +97,9 @@ export const lexicon = Object.freeze({
   lagos: w({afro: 1}, {energy: .4}, {feel: 'afrobeat', title: ['Lagos']}), accra: w({afro: 1}, {valence: .5}, {feel: 'highlife', title: ['Accra']}), johannesburg: w({afro: 1}, {}, {feel: 'amapiano', title: ['Jozi']}),
  ska: w({reggae: 1}, {energy: .6, valence: .6}, {feel: 'ska'}), tango: w({chamber: .6, bossa: .4}, {tension: .5, warmth: .4}, {i: ['accordion', 'violin'], title: ['Tango']}),
   gospel: w({citypop: .5, jazz: .3, chamber: .2}, {valence: .7, warmth: .7, energy: .3}, {i: ['choir', 'organ'], title: ['Glory']}), choral: w({renaissance: .7, ambient: .3}, {space: .6}, {i: ['choir']}), hymn: w({renaissance: .8, ambient: .2}, {energy: -.4, space: .5}, {i: ['church', 'choir'], f: 'hymn'}),
-  hyperpop: w({chiptune: .5, club: .3, trap: .2}, {energy: .9, density: .8, valence: .4, warmth: -.6}, {i: ['supersaw'], title: ['Glitter']}), glitch: w({techno: .5, chiptune: .3, minimal: .2}, {complexity: .6, warmth: -.5}),
+  hyperpop, 'hyper pop': hyperpop, 'hyper-pop': hyperpop, digicore: w({hyperpop: 1.4}, {energy: .8, complexity: .5, warmth: -.55}, {feel: 'digicore'}),
+  industrial, 'industrial techno': industrial, 'hard techno': hardTechno, hardtechno: hardTechno, 'hard-techno': hardTechno,
+  glitch: w({techno: .5, chiptune: .3, minimal: .2}, {complexity: .6, warmth: -.5}),
   muzak: w({bossa: .6, jazz: .4}, {energy: -.4, valence: .4, tension: -.6}), elevator: w({bossa: .6, jazz: .4}, {energy: -.4, valence: .4, tension: -.6}),
   satie: w({impressionist: .6, process: .4}, {energy: -.6, space: .3}, {i: ['piano']}),
   // ---- moods
@@ -171,6 +177,10 @@ export const instrumentWords = Object.freeze({
   trumpet: 'trumpet', 'muted trumpet': 'mutetrumpet', trombone: 'trombone', horn: 'horn', 'french horn': 'horn', horns: 'brass', brass: 'brass', tuba: 'tuba',
   flute: 'flute', clarinet: 'clarinet', oboe: 'oboe', bassoon: 'bassoon', sax: 'sax', saxophone: 'sax', 'tenor sax': 'sax', 'alto sax': 'altosax', 'pan flute': 'panflute', shakuhachi: 'shakuhachi', ocarina: 'ocarina', whistle: 'whistle', harmonica: 'harmonica',
   choir: 'choir', voices: 'oohs', vocals: 'voice', voice: 'voice', singer: 'voice', 'vocal chops': 'chop', chops: 'chop', humming: 'hum', vocoder: 'vocoder',
+  emma: 'emma', kokoro: 'emma', 'bf emma': 'emma', 'kokoro bf emma': 'emma', 'chopped vocals': 'emma', 'chopped voice': 'emma', 'chopped vocal': 'emma',
+  kimpact: 'kimpact', 'hard kick': 'kimpact', 'hard kicks': 'kimpact', 'impact kit': 'kimpact', 'compressed drums': 'kimpact',
+  fuse: 'fuse', 'gliding bass': 'fuse', 'distorted bass': 'fuse', 'repeated bass': 'fuse', 'repeated-note bass': 'fuse', 'portamento bass': 'fuse',
+  shard: 'shard', 'gliding supersaw': 'shard', filament: 'filament', 'sine lead': 'filament', 'portamento lead': 'filament', prism: 'prism',
   synth: 'saw', 'synth lead': 'saw', lead: 'saw', supersaw: 'supersaw', 'square lead': 'square', chip: 'chip', arp: 'pulsepluck', arpeggio: 'pulsepluck', arpeggios: 'pulsepluck', pluck: 'pluck', plucks: 'pluck',
   pad: 'warm', pads: 'warm', 'string pad': 'stringpad', 'choir pad': 'choirpad', shimmer: 'shimmer', 'glass pad': 'glass', bell: 'bell', 'fm bell': 'bell',
   drums: 'kit', 'drum kit': 'kit', brushes: 'brushes', '909': 'k909', '808 drums': 'k808', 'drum machine': 'k80s', percussion: 'perc', congas: 'perc', bongos: 'perc', taiko: 'perc', bodhran: 'perc', fiddle: 'violin', 'tin whistle': 'whistle', pennywhistle: 'whistle',
@@ -214,17 +224,14 @@ export function interpret(prompt = '') {
 
   // Words and two-word phrases. A negation applies to the next few words; an intensifier to the next one.
   const tokens = text.split(/[\s,./+]+/).filter(Boolean);
-  let negate = 0, boost = 1, pendingOnly = false;
+  let negate = 0, boost = 1;
   for (let i = 0; i < tokens.length; i++) {
     const one = tokens[i], two = i + 1 < tokens.length ? one + ' ' + tokens[i + 1] : null, three = i + 2 < tokens.length ? two + ' ' + tokens[i + 2] : null;
     if (negations.has(one)) { negate = 3; continue; }
     if (own(intensity, one)) { boost = intensity[one]; continue; }
-    // "solo piano", "only strings", "piano only": restrictive only when it sits next to an instrument.
-    if (one === 'only' || one === 'solo') {
-      const after = tokens[i + 1], last = include.at(-1);
-      if (after && own(instrumentWords, after)) { pendingOnly = true; continue; }
-      if (one === 'only' && last && tokens[i - 1] && own(instrumentWords, tokens[i - 1])) { only = true; if (include.length === 1) exclude.add('others'); }
-      continue;
+    if (one === 'only' || one === 'solo') continue;
+    if (one === 'instrumental' && !negate) {
+      exclude.add('vox'); heard.push('instrumental'); boost = 1; continue;
     }
     let phrase = null, entry = null;
     for (const candidate of [three, two, one]) {
@@ -232,6 +239,7 @@ export function interpret(prompt = '') {
       if (own(lexicon, candidate) || own(instrumentWords, candidate) || (negate && own(roleWords, candidate))) { phrase = candidate; break; }
     }
     if (!phrase) { negate = Math.max(0, negate - 1); continue; }
+    const before = tokens[i - 1];
     i += phrase.split(' ').length - 1;
     if (negate) {
       const role = roleWords[phrase] ?? (instrumentWords[phrase] ? 'inst:' + instrumentWords[phrase] : null);
@@ -242,7 +250,11 @@ export function interpret(prompt = '') {
     if (instrumentWords[phrase] && !(lexicon[phrase] && !instrument(instrumentWords[phrase]))) {
       const id = instrumentWords[phrase];
       if (!include.includes(id)) { include.push(id); heard.push(phrase + ' → ' + (instrument(id)?.name ?? id)); }
-      if (pendingOnly) { only = true; pendingOnly = false; if (include.length === 1) exclude.add('others'); }
+      // Check the neighbours of the complete instrument name, as in "solo chopped vocals".
+      if (before === 'solo' || before === 'only' || tokens[i + 1] === 'only') {
+        only = true;
+        if (include.length === 1) exclude.add('others');
+      }
       if (!lexicon[phrase]) { boost = 1; continue; }
     }
     entry = lexicon[phrase];
@@ -285,6 +297,7 @@ const profiles = {
   club: [.6, .4, 0, .1, .4, 0, .1], ambient: [-.9, .2, -.3, .9, -.7, .1, .3], citypop: [.3, .6, -.2, 0, .3, .6, .6],
   lofi: [-.5, -.35, -.3, 0, -.2, .4, .8], synthwave: [.4, .1, .2, .4, .3, 0, .1], techno: [.8, -.3, .5, .2, .3, -.3, -.5],
   dnb: [.9, 0, .4, .3, .7, .2, -.2], trap: [.5, -.4, .6, .1, .2, -.2, -.3], jazz: [.1, .2, .1, -.2, .3, .9, .7],
+  hyperpop: [.85, .2, .2, .1, .7, .45, -.45], industrial: [.9, -.5, .65, -.2, .45, .15, -.6],
   bossa: [-.2, .4, -.3, -.2, .1, .7, .8], shoegaze: [.2, -.3, .2, .8, .6, 0, .2], folk: [-.3, .2, -.3, -.3, -.2, -.2, .8],
   chamber: [-.3, -.4, .2, .3, 0, .7, .5], baroque: [0, -.1, .2, .2, .3, .8, .3], classical: [.1, .5, -.3, .1, 0, .3, .4], romantic: [-.2, -.4, .3, .4, -.1, .5, .7],
   impressionist: [-.6, .2, 0, .7, -.4, .6, .4], renaissance: [-.5, 0, -.4, .7, -.2, .3, .5], process: [.2, .1, .1, .3, .3, .3, 0], minimal: [0, 0, 0, .2, -.1, .3, -.1], dub: [-.1, .1, -.1, .7, -.3, -.2, .3],

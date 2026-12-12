@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {emmaWords} from './audio/engines/emma.mjs';
 import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
 import {perform, performWords, transitionWords} from './track/perform.mjs';
 import {instrument, lane} from './track/catalog.mjs';
@@ -40,6 +41,11 @@ export function lint(track, options) {
     if (!warnings.includes(message)) { warnings.push(message); options?.onWarning?.(message, where); }
   };
   const transitions = Object.keys(transitionWords);
+  const checkWords = (seat, args, where) => {
+    if (seat?.id !== 'emma') return warn('Use words with the emma instrument', where);
+    const unknown = args.join('_').split(',').find(word => !emmaWords.includes(word) && !options?.voiceBank?.words.includes(word));
+    if (!args.length || unknown !== undefined) warn('Emma sings “oh” for an unknown syllable. Check “' + (unknown ?? '') + '” in the word list', where);
+  };
   for (const [bus, words] of Object.entries(busWords)) for (const {name, args} of track[bus] ?? []) {
     if (words.includes(name)) {
       const head = args.length ? String(args[0]).split('~')[0] : '';
@@ -57,7 +63,8 @@ export function lint(track, options) {
   for (const part of track.parts) {
     const entry = instrument(part.inst);
     if (entry?.kind === 'kit') kits.add(part.id);
-    for (const {name} of part.params) {
+    for (const {name, args} of part.params) {
+      if (name === 'words') checkWords(entry, args, {part: part.id, parameter: name});
       if (!partWords.includes(name)) warn(`${part.id}: “${name}” is not an effect or a setting` + meant(name, partWords), {part: part.id, parameter: name});
       else if (entry && shapers[name] && !shaperChanges(entry.id, name)) warn(`${part.id}: “${name}” does not change a ${entry.id}` + instead(name), {part: part.id, parameter: name});
     }
@@ -72,13 +79,18 @@ export function lint(track, options) {
       if (field.sub === null) {
         if (field.target === 'into') for (const word of field.value.split('.')) {
           const stem = /^([a-z]+)\d*$/.exec(word)?.[1];
-          if (word && word !== 'none' && (!stem || !transitions.includes(stem))) warn(`Scene ${scene.name}: into:${word} is not a transition` + meant(word, transitions), {field});
+          if (stem === 'chop' && word !== stem && !(Number(word.slice(4)) >= 2 && Number(word.slice(4)) <= 32))
+            warn(`Scene ${scene.name}: use chop or choose 2 to 32 slices`, {field});
+          else if ((stem === 'brake' || stem === 'cut') && word !== stem)
+            warn(`Scene ${scene.name}: write into:${stem} without a count`, {field});
+          else if (word && word !== 'none' && (!stem || !transitions.includes(stem))) warn(`Scene ${scene.name}: into:${word} is not a transition` + meant(word, transitions), {field});
         }
         continue;
       }
       if (!ids.has(field.target)) continue;                       // perform already reports a part with no seat
       if (kits.has(field.target) && lane(field.sub)) continue;
       const seat = instrument(track.parts.find(part => part.id === field.target).inst);
+      if (field.sub === 'words' && field.value !== '.') checkWords(seat, [field.value], {field});
       if (seat && shapers[field.sub] && field.value !== '.' && !shaperChanges(seat.id, field.sub)) warn(`Scene ${scene.name}: ${field.target}.${field.sub} does not change a ${seat.id}` + instead(field.sub), {field});
       if (!partWords.includes(field.sub))
         warn(`Scene ${scene.name}: ${field.target}.${field.sub} is not ${kits.has(field.target) ? 'a drum lane, ' : ''}an effect or a setting` + meant(field.sub, partWords), {field});

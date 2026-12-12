@@ -1,0 +1,7 @@
+# Optional offline bank builder, Python 3.12. Playback runs in JavaScript.
+setuptools==80.10.2
+numpy==2.5.4
+torch==2.14.1
+kokoro==0.9.4
+misaki[en]==0.9.4
+pyworld==0.3.5

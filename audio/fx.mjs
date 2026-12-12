@@ -359,7 +359,7 @@ export const busWords = table({
   space: ['size', 'decay', 'damp', 'pre', 'mod', 'shim', 'lo'],
   echo: ['fb', 'tone', 'ping', 'wow', 'lo', 'rev'],
   cloud: ['size', 'dens', 'scatter', 'pitch', 'mix', 'fb', 'spread', 'rev'],
-  master: ['glue', 'sat', 'air', 'low', 'wide', 'tape', 'ceil', 'gain']
+  master: ['glue', 'sat', 'air', 'low', 'wide', 'tape', 'ceil', 'gain', 'pump', 'recover']
 });
 
 // ------------------------------------------------------------------ space
@@ -760,10 +760,28 @@ export function createMaster(rate, settings = {}) {
   held.fill(1);
   let histL0 = 0, histL1 = 0, histL2 = 0, histR0 = 0, histR1 = 0, histR2 = 0;
   const width = s.wide / 100, invLook = 1 / look;
+  // Let the kick's leading edge through, then duck the whole stereo return,
+  // including the kick body and reverb. Ease out before the next downbeat.
+  let kick = -1;
+  const pump = clamp((s.pump ?? 0) / 100, 0, 1) * .94;
+  const recovery = s.recover == null ? null : clamp(s.recover, 45, 1600) / 1000;
   return {
     settings: s,
     get reduction() { return reduction; },
     process(L, R, n, ctx = null) {
+      if (pump && ctx?.kicks) {
+        const span = recovery ?? Math.max(.045, ctx.secondsPerBeat * .72);
+        for (let i = 0; i < n; i++) {
+          const now = ctx.time + i / rate;
+          while (ctx.kicks[kick + 1] <= now) kick++;
+          const t = now - (ctx.kicks[kick] ?? -10);
+          if (t < .008 || t >= span) continue;
+          const x = Math.min(1, (t - .008) / .022), y = (t - .008) / (span - .008);
+          const before = clamp(((ctx.kicks[kick + 1] ?? Infinity) - now) / .004, 0, 1);
+          const g = 1 - pump * x * x * (3 - 2 * x) * (.5 + .5 * Math.cos(Math.PI * y)) * before;
+          L[i] *= g; R[i] *= g;
+        }
+      }
       let lz0 = z0, lz1 = z1, lz2 = z2, lz3 = z3, lz4 = z4, lz5 = z5, lz6 = z6, lz7 = z7, lz8 = z8, lz9 = z9, lz10 = z10, lz11 = z11;
       let lhl1 = hl1, lhl2 = hl2, lhr1 = hr1, lhr2 = hr2, lhBand = hBand, lhAll = hAll, lhCount = hCount, lhTarget = hTarget, lhCut = hCut;
       let lsz1 = sz1, lsz2 = sz2;

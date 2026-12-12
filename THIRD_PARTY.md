@@ -1,8 +1,12 @@
 # Third-party sources
 
-Vapor Music’s composition and sound engine code is licensed under MIT. The synthesizers generate their sound procedurally.
+Vapor Music’s composition and sound engine code is licensed under MIT. The oscillators, resonators, and drum models generate their sound procedurally.
 
 The environmental voices are original implementations. The wind, freshwater, insect and shore events are synthesized from seeded noise and oscillators.
+
+## Emma
+
+The `emma` patch uses 42 syllables synthesized with [Kokoro-82M and the British English voice bf_emma](https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987). The publisher lists the model under Apache-2.0. The package includes the synthesized audio and pitch marks. The optional [bank builder](voice/build.py) verifies the model and voice by SHA-256 and runs PyTorch and WORLD locally. The weights and Python dependencies are separate downloads.
 
 ## Local conductor
 

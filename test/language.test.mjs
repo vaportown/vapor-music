@@ -60,7 +60,7 @@ test('incomplete scores tokenize, complete and inspect without requiring a valid
   }
   assert.deepEqual(at('/keys:ep'), ['epiano',['epiano']]);
   assert.deepEqual(at('dr:~hou'), ['~house',['~house']]);
-  assert.deepEqual(at('keys:~ho'), ['~ho',['~hold']]);
+  assert.deepEqual(at('keys:~ho'), ['~ho',['~hold','~hocket']]);
   assert.deepEqual(at('/A=Int'), ['Int',['Intro','into']]);
   assert.deepEqual(at('/form=Int'), ['Int',['Intro']]);
   assert.ok(at('/Intro=d')[1].includes('dr'));

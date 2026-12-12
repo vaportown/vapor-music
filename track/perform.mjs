@@ -53,6 +53,8 @@ function paramMap(params) {
 
 /** Words on a part (or in a scene, as `part.word:value`) that change how it is played rather than how it sounds. */
 export const performWords = table({
+  words: 'Emma syllables separated by commas, one per attack. Repeat from the start in each scene',
+  human: 'variation in timing and touch, 0–100 (0 follows the grid, default follows the track)',
   vel: 'how hard it plays, percent (100)',
   oct: 'shift by octaves: oct1, oct-1',
   reg: 'the MIDI pitch its register centres on (60 is middle C)',
@@ -150,6 +152,9 @@ function layout(track, parts, warn) {
 
 /** The words a scene's `into:` understands, joined with dots: `into:build.drop`. */
 export const transitionWords = table({
+  chop: 'repeat the start of the final beat across the mix. chop4 gives four cuts, chop6 gives six',
+  brake: 'slow the whole mix to a stop across the last beat',
+  cut: 'mute the last half beat, including tails',
   crash: 'a crash cymbal on the next downbeat',
   fill: 'a drum fill across the last two beats, landing on a crash',
   build: 'a snare roll that doubles in speed under a riser; build2 or build4 for more bars',
@@ -334,6 +339,8 @@ export function perform(track, options) {
         const hand = handFor(span), finger = note.degree - 1;
         return hand[mod(finger, hand.length)] + 12 * Math.floor(finger / hand.length) + shift;
       };
+      const words = part.inst === 'emma' ? (params.get('words')?.[0] || 'oh').split(',') : null;
+      let syllable = 0, currentWord;
       let open = [], last = null;
       const strike = (pitch, at, step, note, order, size, span) => {
         const t = seconds(at), strum = note.strum ?? (strumTime && size > 1 ? 1 : 0);
@@ -345,6 +352,7 @@ export function perform(track, options) {
         if (note.strum < 0) vel *= .88;
         const event = {t: t + delay, d: 0, beat: section.startBeat + at, pitch: clamp(Math.round(pitch), 0, 127), vel,
           end: at + step.span * bq, span, note, ring: gate === 0, short: note.short};
+        if (words) event.word = currentWord;
         if (note.glide && last) { event.glideFrom = last.pitch; last.legato = true; }
         return event;
       };
@@ -354,6 +362,7 @@ export function perform(track, options) {
           event.d = Math.max(.03, written * (event.short ? .45 : event.legato || event.ring ? 1 : gate));
           // What sounds, without the writing state (built by hand: a rest pattern is slow here, on every note).
           const sounding = {t: event.t, d: event.d, beat: event.beat, pitch: event.pitch, vel: event.vel, ring: event.ring};
+          if (event.word !== undefined) sounding.word = event.word;
           if (event.glideFrom !== undefined) sounding.glideFrom = event.glideFrom;
           push(sounding, r, part.entry.role === 'bass' ? .4 : 1);
         }
@@ -387,6 +396,7 @@ export function perform(track, options) {
         }
         close(open, at);
         open = [];
+        if (words) currentWord = words[syllable++ % words.length];
         for (const note of step.notes) {
           if (note.all && frame !== 'F') {
             // `n` before a chord plays the next chord early: an anticipation that ties into the bar line.

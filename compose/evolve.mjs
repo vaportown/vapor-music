@@ -22,10 +22,14 @@ import {writeEnding} from './transitions.mjs';
 export const moves = Object.freeze(['Lift', 'Turn', 'Break', 'Peak', 'Groove']);
 const evolved = /^(Lift|Turn|Break|Peak|Groove)(\d+)$/;
 
-const arpIdioms = ['~phase3', '~phase5', '~phase7', '~ostinato', '~updown', '~broken', '~alberti', '~up'];
-const bassIdioms = ['~pump', '~synth', '~octaves', '~eighths', '~roots', '~fifths', '~two'];
+const pitchedFeels = [
+  ['~phase3', '~phase5', '~phase7', '~ostinato', '~updown', '~broken', '~alberti', '~up'],
+  ['~pump', '~synth', '~octaves', '~eighths', '~roots', '~fifths', '~two'],
+  ['~sprint', '~piston'], ['~sigh', '~hocket', '~upcut', '~order']
+];
 const kitFeels = [['~house', '~deep', '~techno', '~disco', '~trance', '~synthpop', '~four', '~steppers'], ['~rock', '~pop', '~citypop', '~funk', '~boombap', '~lofi', '~motorik'],
-  ['~half', '~trap', '~drill'], ['~dnb', '~jungle', '~breaks', '~garage'], ['~swing', '~brush', '~shuffle'], ['~bossa', '~samba', '~son', '~afro', '~dembow']];
+  ['~half', '~trap', '~drill'], ['~dnb', '~jungle', '~breaks', '~garage'], ['~swing', '~brush', '~shuffle'], ['~bossa', '~samba', '~son', '~afro', '~dembow'],
+  ['~hyperpop', '~digicore'], ['~industrial', '~hardtechno']];
 
 // A part plays in a scene when it has a clip that is not a rest, or (for a kit) any lane that is not one.
 const playing = (fields, id) => {
@@ -155,7 +159,7 @@ export function evolve(input, {seed = null, choose = null} = {}) {
       for (const part of parts) {
         const clip = fields.get(part.id);
         if (!clip) continue;
-        const pool = part.entry.kind === 'kit' ? kitFeels.find(feel => feel.includes(clip)) : arpIdioms.includes(clip) ? arpIdioms : bassIdioms.includes(clip) ? bassIdioms : null;
+        const pool = (part.entry.kind === 'kit' ? kitFeels : pitchedFeels).find(feel => feel.includes(clip));
         if (pool) swaps.push(() => { const next = pick(pool.filter(name => name !== clip)); for (const key of [...fields.keys()]) if (part.entry.kind === 'kit' && key.startsWith(part.id + '.')) fields.delete(key); fields.set(part.id, next); return part.id + ' switches to ' + next.slice(1); });
       }
       const about = swaps.length ? pick(swaps)() : 'back to the groove';

@@ -5,8 +5,9 @@
 ## Verification & architecture
 
 - **`track/` (`parse.mjs`, `perform.mjs`, `catalog.mjs`, `idioms.mjs`, `theory.mjs`, `language.mjs`, `dj.mjs`)**: Pure text-to-notes and editor/DJ layer. Parses URL-safe `v19.*` score strings, voices chords, resolves drum and part idioms, provides UTF-16 source-range tokenization, diagnostics, and completions (`vapor-music/language`), and plans beat-aligned DJ handoffs (`vapor-music/dj`) without touching audio APIs.
-- **`audio/` (`mixer.mjs`, `patches.mjs`, `fx.mjs`, `play.mjs`, `dj-play.mjs`, `worker.mjs`, `engines/*`)**: Eight synthesis engines, ~120 instrument patches, fixed-order insert effects, shared room, echo, and granular cloud sends, automatic loudness balancing, and dual-deck Web Audio worker playback.
-- **`compose/` (`styles.mjs`, `generate.mjs`, `evolve.mjs`)**: Style recipes, crossover generator, context-aware track continuation, melody writer, and scene-by-scene `evolve()`.
+- **`audio/` (`mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs`, `play.mjs`, `dj-play.mjs`, `worker.mjs`, `engines/*`)** renders 125 instrument patches with 10 engines, including the bundled Emma voice. It handles fixed-order inserts, room, echo, and granular cloud sends, automatic level balancing, mix edits, master processing, and dual-deck Web Audio worker playback.
+- **`voice/` (`build.py`, `words.json`)** builds pitch-marked syllables with Kokoro `bf_emma`. Python and model weights are optional build inputs. The JavaScript player includes 42 syllables.
+- **`compose/` (`styles.mjs`, `dna.mjs`, `prompt.mjs`, `generate.mjs`, `evolve.mjs`)** writes scores in 34 styles and their blends, interprets requests, and extends tracks one scene at a time.
 - **`check.mjs`**: Deterministic score linter returning structured warnings and playback diagnostics for writers and language models.
 - **`score.mjs`, `sound.mjs`, `runtime/`**: Archived binary score and sound engines (editions v1 through v18), preserved so historical signed URLs replay identically.
 

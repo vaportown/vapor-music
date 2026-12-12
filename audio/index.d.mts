@@ -9,9 +9,28 @@ export interface RenderMix {
   rate: number;
 }
 
-export interface RenderedNote {
-  left: Float32Array;
-  right?: Float32Array | null;
+export interface StemMix extends RenderMix {
+  stems: Map<string, RenderMix>;
+  returns: RenderMix;
+}
+
+export type RenderedNote = Float32Array | [Float32Array, Float32Array];
+
+declare const bankToken: unique symbol;
+export interface VoiceBank {
+  readonly [bankToken]: true;
+  readonly words: readonly string[];
+}
+export const emmaWords: readonly string[];
+export function createVoiceBank(data: unknown): VoiceBank;
+
+export interface RenderOptions {
+  rate?: number;
+  tail?: number;
+  from?: number;
+  solo?: number | null;
+  cache?: unknown;
+  voiceBank?: VoiceBank;
 }
 
 export interface NoteInput {
@@ -21,6 +40,10 @@ export interface NoteInput {
   vel: number;
   seed?: number;
   glideFrom?: number;
+  word?: string;
+  voiceBank?: VoiceBank;
+  ring?: boolean;
+  lane?: string;
 }
 
 export interface LoudnessMetrics {
@@ -75,13 +98,14 @@ export const insertOrder: readonly string[];
 export const spaces: Record<string, unknown>;
 export const bands: readonly (readonly [string, number, number])[];
 
-export function shapePatch(patch: Record<string, unknown>, shape: Record<string, unknown>): Record<string, unknown>;
-export function shaperChanges(shape: Record<string, unknown>): Record<string, unknown>;
-export function renderNote(patch: Record<string, unknown>, note: NoteInput, rate?: number): RenderedNote;
-export function createRenderer(performance: unknown, options?: Record<string, unknown>): unknown;
-export function renderAll(performance: unknown, options?: Record<string, unknown>): RenderMix;
-export function noteCache(maxEntries?: number): unknown;
-export function encodeWav(left: Float32Array, right?: Float32Array, rate?: number): Uint8Array;
+export function shapePatch(id: string, params?: Iterable<readonly [string, readonly (string | number)[]]>): Record<string, unknown> | null;
+export function shaperChanges(instrument: string, word: string): boolean;
+export function renderNote(patch: Record<string, unknown>, note: NoteInput, rate: number): RenderedNote;
+export function createRenderer(performance: unknown, options?: RenderOptions): unknown;
+export function renderAll(performance: unknown, options?: RenderOptions): RenderMix;
+export function renderStems(performance: unknown, options?: Omit<RenderOptions, 'from' | 'solo'>): StemMix;
+export function noteCache(megabytes?: number): unknown;
+export function encodeWav(left: Float32Array, right: Float32Array, rate: number): Uint8Array;
 export function loudness(left: Float32Array, right: Float32Array, rate: number): LoudnessMetrics;
 export function balance(left: Float32Array, right: Float32Array, rate: number): Record<string, number>;
 export function stats(left: Float32Array, right: Float32Array, rate: number): MixStats;
