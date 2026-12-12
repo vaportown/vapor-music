@@ -1,7 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import * as emma from './engines/emma.mjs';
+import {render as guide} from './engines/guide.mjs';
 import * as va from './engines/va.mjs';
 import * as fm from './engines/fm.mjs';
 import * as modal from './engines/modal.mjs';
@@ -17,7 +17,7 @@ import {table} from '../track/table.mjs';
 // patch names an engine and gives it numbers; `fx` is a default effect chain
 // written in the score's own parameter language, so a score can override any
 // part of it. To add an instrument: add a catalog entry, add a patch here.
-export const engines = {va, fm, modal, string, wave, piano, house, drums, field, emma};
+export const engines = {va, fm, modal, string, wave, piano, house, drums, field, emma: {render: guide}};
 
 const env = (a, d, s, r) => ({a, d, s, r});
 
@@ -244,9 +244,11 @@ export const shapers = table({
   pw: {about: 'pulse-width movement 0–100', probe: [0, 90], apply: (p, v) => { p.pwm = bound(v, 0, 100) / 100; }},
   bright: {about: 'pick or hammer brightness 0–100', probe: [10, 90], apply: (p, v) => { v = bound(v, 0, 100); p.bright = p.engine === 'wave' ? 12 - v * .12 : v / 100; p.hammer = v / 50; p.hard = v / 100; }},
   fmx: {about: 'FM index 0–100', probe: [5, 90], apply: (p, v) => { if (p.pairs) p.pairs = p.pairs.map((pair, i) => i ? pair : {...pair, index: bound(v, 0, 100) / 20}); }},
-  formant: {about: 'Emma vocal tract shift in semitones, -12 to 12. Pitch stays on the note', probe: [-4, 4],
+  warp: {about: 'phase modulation on the attack of a synth note, 0–100', probe: [0, 85],
+    apply: (p, v) => { if (p.engine === 'va') p.warp = bound(v, 0, 100) / 100; }},
+  formant: {about: 'local vocal tract shift in semitones, -12 to 12. Sets overtone level on the sine guide', probe: [-4, 4],
     apply: (p, v) => { if (p.engine === 'emma') p.formant = bound(v, -12, 12); }},
-  flip: {about: 'reverse Emma chops, 0 dry to 100 reversed', probe: [0, 100],
+  flip: {about: 'reverse a local take or its guide, 0 dry to 100 reversed', probe: [0, 100],
     apply: (p, v) => { if (p.engine === 'emma') p.flip = bound(v, 0, 100) / 100; }},
   bend: {about: 'slide by this many semitones over the last half of each note, -24 to 24', probe: [-12, 7],
     apply: (p, v) => { if (p.engine === 'emma' || p.engine === 'va') p.bend = bound(v, -24, 24); }},
@@ -265,7 +267,7 @@ function setEnv(p, stage, value) {
 const heard = new Map();
 /**
  * Whether a sound-design word changes this instrument at all. Not every engine has every control
- * (a sampled-style voice has no filter to open), so the answer is found by listening: the same note
+ * (a piano has no filter to open), so the answer is found by listening: the same note
  * is rendered with the word at two far-apart values and the two are compared.
  */
 export function shaperChanges(inst, word) {

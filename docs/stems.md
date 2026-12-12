@@ -3,7 +3,7 @@
 Move a score into a digital audio workstation with one stereo WAV per part. Vapor Music renders the parts together so the bass ducks under the same kicks as in the mix.
 
 ```sh
-score='v19.Slip/tempo=165/key=Gm/d:kimpact/b:fuse.duck75/v:emma.words=go,low.port90.dly25/A=chords:i,bVI;d:~four;b:11111111;v:K1---p5---;into:chop4'
+score='v19.Slip/tempo=165/key=Gm/d:kimpact/b:fuse.duck75/v:filament.port90.warp55.dly25/A=chords:i,bVI;d:~four;b:11111111;v:K1---p5---;into:chop4'
 vapor-music render "$score" --rate 48000 --stems slip
 ```
 
@@ -30,7 +30,7 @@ Each declared part gets a file, including silent parts. A kit occupies one stere
 ```js
 import {parseTrack, perform, renderStems} from 'vapor-music';
 
-const performance = perform(parseTrack('v19.Fall/tempo=160/v:emma.words=light,night.rev30/A=chords:Am;v:K1---p5---'));
+const performance = perform(parseTrack('v19.Fall/tempo=160/v:shard.warp30.rev30/A=chords:Am;v:K1---p5---'));
 const mix = renderStems(performance, {rate: 48000, tail: 6});
 const voice = mix.stems.get('v');
 console.log(voice.left.length, mix.returns.left.length, mix.left.length);

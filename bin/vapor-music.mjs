@@ -95,9 +95,9 @@ try {
     else if (what === 'idioms') { const {kitIdioms, clipIdioms} = await import('../track/idioms.mjs'); console.log('drums:  ' + Object.keys(kitIdioms).join(' ')); console.log('parts:  ' + Object.keys(clipIdioms).join(' ')); }
     else if (what === 'styles') { const {styles} = await import('../compose/styles.mjs'); for (const [id, s] of Object.entries(styles)) console.log(id.padEnd(10), s.about); }
     else if (what === 'words') {
-      const {emmaWords, createVoiceBank} = await import('../audio/index.mjs');
+      const {emmaWords, createVoiceBank} = await import('../voice/bank.mjs');
       const bank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : null;
-      console.log([...new Set([...emmaWords, ...(bank?.words ?? [])])].join(' '));
+      console.log((bank?.words ?? emmaWords).join(' '));
     } else throw new RangeError('List instruments, effects, idioms, styles, spaces, or words');
   } else if (command === 'midi' && !score) {
     const {createScore, midiFile} = await import('../score.mjs');
@@ -112,7 +112,7 @@ try {
     if (!score) throw new RangeError('Give a score URL');
     const {trackMidi} = await import('../track/index.mjs');
     const {check} = await import('../check.mjs');
-    const {createVoiceBank} = await import('../audio/index.mjs');
+    const {createVoiceBank} = await import('../voice/bank.mjs');
     const voiceBank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : undefined;
     const {documentPath} = await import('../track/source.mjs');
     const input = score === '-' ? documentPath(await sourceArg(score)).score : score;

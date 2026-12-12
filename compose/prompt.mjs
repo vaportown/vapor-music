@@ -177,7 +177,6 @@ export const instrumentWords = Object.freeze({
   trumpet: 'trumpet', 'muted trumpet': 'mutetrumpet', trombone: 'trombone', horn: 'horn', 'french horn': 'horn', horns: 'brass', brass: 'brass', tuba: 'tuba',
   flute: 'flute', clarinet: 'clarinet', oboe: 'oboe', bassoon: 'bassoon', sax: 'sax', saxophone: 'sax', 'tenor sax': 'sax', 'alto sax': 'altosax', 'pan flute': 'panflute', shakuhachi: 'shakuhachi', ocarina: 'ocarina', whistle: 'whistle', harmonica: 'harmonica',
   choir: 'choir', voices: 'oohs', vocals: 'voice', voice: 'voice', singer: 'voice', 'vocal chops': 'chop', chops: 'chop', humming: 'hum', vocoder: 'vocoder',
-  emma: 'emma', kokoro: 'emma', 'bf emma': 'emma', 'kokoro bf emma': 'emma', 'chopped vocals': 'emma', 'chopped voice': 'emma', 'chopped vocal': 'emma',
   kimpact: 'kimpact', 'hard kick': 'kimpact', 'hard kicks': 'kimpact', 'impact kit': 'kimpact', 'compressed drums': 'kimpact',
   fuse: 'fuse', 'gliding bass': 'fuse', 'distorted bass': 'fuse', 'repeated bass': 'fuse', 'repeated-note bass': 'fuse', 'portamento bass': 'fuse',
   shard: 'shard', 'gliding supersaw': 'shard', filament: 'filament', 'sine lead': 'filament', 'portamento lead': 'filament', prism: 'prism',
@@ -250,7 +249,7 @@ export function interpret(prompt = '') {
     if (instrumentWords[phrase] && !(lexicon[phrase] && !instrument(instrumentWords[phrase]))) {
       const id = instrumentWords[phrase];
       if (!include.includes(id)) { include.push(id); heard.push(phrase + ' → ' + (instrument(id)?.name ?? id)); }
-      // Check the neighbours of the complete instrument name, as in "solo chopped vocals".
+      // Check the neighbours of the complete instrument name, as in "solo sine lead".
       if (before === 'solo' || before === 'only' || tokens[i + 1] === 'only') {
         only = true;
         if (include.length === 1) exclude.add('others');

@@ -109,7 +109,12 @@ export const clipIdioms = table({
   sprint: {R: 'a1-1a1-1a1-pu1-1a1-p5p1-,a1-1a1-1a1-1-11pu1-p1-'},
   piston: {R: '.1a11..1-.1a11..p5-,.1a11..1-.1a11.pu1p1-'},
   gallop: {R: '1-111-111-111-11', V: 'x-xxx-xxx-xxx-xx'},
-  // Four attacks per phrase keep a four-word vocal loop on its first word at the return.
+  // Each pair splits one phrase between players. The dots reserve the partner's attacks.
+  relay: {V: '1..2..3..42.....,1..2..3..41....3'},
+  reply: {V: '.3..4..1...31.3.,.3..4..2...32.1.'},
+  coil: {V: '1.24.1.24.1.25.1,3.4.53.2.32.4.21'},
+  spring: {V: '.3..3.3..2.3..3.,.2.1..1.4..1.3..'},
+  // Short slides and pickups.
   sigh: {R: '1--.p5--.,..3-p1---'},
   hocket: {R: '....1.p5-,......3.p1-......'},
   upcut: {R: '1-1._.pu1-_p1-_.,.'},

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {check, instruments, kitIdioms, clipIdioms, render, loudness, emmaWords} from '../index.mjs';
+import {check, instruments, kitIdioms, clipIdioms, render, loudness} from '../index.mjs';
 import {tracks} from '../examples/tracks.mjs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
@@ -29,18 +29,14 @@ test('every idiom the documentation names exists', () => {
   }
 });
 
-test('the vocal guide plays the same words an octave higher at each return', () => {
+test('the offline example places the same labels an octave higher at each return', () => {
   const score = scores(read('docs/vocals.md')).find(text => text.includes('/vox:emma.words=light,night.'));
   assert.ok(score);
   const notes = check(score).performance.events.filter(e => e.word);
   assert.deepEqual(notes.map(e => e.word), ['light', 'night', 'light', 'night', 'light', 'night']);
   assert.deepEqual(notes.map(e => e.pitch), [52, 55, 64, 67, 76, 79]);
-  const reference = read('docs/reference.md');
-  const skill = read('skill/SKILL.md').split('<!-- palette:start -->')[1].split('<!-- palette:end -->')[0].split(/\s+/);
-  for (const word of emmaWords) {
-    assert.ok(reference.includes('`' + word + '`'), word);
-    assert.ok(skill.includes(word), word);
-  }
+  assert.ok(!read('docs/reference.md').includes('Emma syllables'));
+  assert.ok(!read('skill/SKILL.md').includes('Emma syllables'));
 });
 
 test('the hand-written examples are clean, finished and balanced', () => {

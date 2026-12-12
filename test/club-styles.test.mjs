@@ -35,19 +35,19 @@ test('each feel writes its groove in range and reproduces the same score from it
   }
 });
 
-test('genre phrases, tempo, key, and explicit patches keep the synth and the vocal separate', () => {
+test('genre phrases, tempo, key, and explicit patches keep the sliding lead and the paired parts separate', () => {
   for (const spelling of ['hyperpop', 'hyper pop', 'hyper-pop']) assert.equal(interpret(spelling).blend[0].style, 'hyperpop');
   assert.equal(interpret('industrial techno').blend[0].style, 'industrial');
   assert.equal(interpret('hard techno').feel, 'hardtechno');
   assert.equal(interpret('digicore').feel, 'digicore');
-  const prompt = 'digicore at 172 bpm in F# minor, hard kicks, distorted bass, vocal chops from Kokoro bf_emma';
+  const prompt = 'digicore at 172 bpm in F# minor, hard kicks, distorted bass, sine lead, interlocking arpeggios';
   const {text, plan} = compose({prompt, seed: 1});
   assert.equal(plan.tempo, 172);
   assert.equal(plan.key, 'Fsm');
-  assert.deepEqual(plan.band.filter(s => s.inst === 'emma').map(s => s.role), ['vox']);
+  assert.ok(plan.band.some(s => s.role === 'reply'));
   assert.match(text, /drums:kimpact\.comp\d+/);
   assert.match(text, /bass:fuse\.port\d+/);
-  assert.match(text, /vox:emma\.words=go,go,high,low/);
+  assert.match(text, /reply:pluck\./);
   assert.match(text, /lead:filament/);
   assert.deepEqual(check(text).warnings, []);
 });
@@ -79,8 +79,8 @@ test('the two-bar break times an octave bend against accelerating rolls and leav
     assert.deepEqual(counts, [2, 4, 8]);
     assert.ok(hats.some((t, i) => i && t - hats[i - 1] < 1 / 16 - 1e-7));
     assert.ok(notes.every(e => beats(e) < 7));
-    const voice = notes.filter(e => e.word);
-    assert.deepEqual(voice.map(e => e.word), ['go', 'go', 'high', 'low']);
+    const voice = notes.filter(e => p.parts[e.part].id === 'reply');
+    assert.equal(voice.length, 4);
     assert.ok(Math.abs(beats(voice[2]) - 4 / 3) < 1e-7);
     assert.equal(voice[2].pitch - voice[2].glideFrom, 12);
     assert.ok(voice[3].glideFrom > voice[3].pitch);
@@ -91,7 +91,7 @@ test('a pickup quotes the next scene even when the drums are about to change fee
   const ways = new Set();
   for (let seed = 1; seed <= 32; seed++) {
     const track = parseTrack(compose({style: 'industrial', seed}).text);
-    const fields = sceneFields(track, 'Voice');
+    const fields = sceneFields(track, 'Space');
     const pickup = [...fields].find(([key, value]) => key.startsWith('drums.') && value !== '.');
     ways.add(pickup ? 'pickup' : fields.get('into') ?? 'none');
     if (!pickup) continue;
@@ -104,32 +104,29 @@ test('a pickup quotes the next scene even when the drums are about to change fee
   for (const way of ['pickup', 'cut', 'brake', 'chop6', 'none']) assert.ok(ways.has(way), way);
 });
 
-test('solo requests understand whole vocal phrases and instrumentals leave the voice out', () => {
-  for (const words of ['only chopped vocals', 'solo vocal chops', 'chopped vocal only', 'only Kokoro bf_emma']) {
+test('solo requests understand multiword instruments and a blend keeps the pair instrumental', () => {
+  for (const words of ['only sine lead', 'solo portamento lead', 'sine lead only']) {
     const take = performance({prompt: 'industrial ' + words, seed: 22});
-    assert.deepEqual(take.parts.map(p => p.inst), ['emma'], words);
+    assert.deepEqual(take.parts.filter(p => p.family !== 'pad').map(p => p.inst), ['filament'], words);
   }
-  for (const style of styles) {
-    const take = performance({prompt: style + ' instrumental', seed: 22});
-    assert.ok(take.events.length && !take.events.some(e => e.word));
+  assert.equal(interpret('only for the rhythm, hard kicks').only, false);
+  for (const style of styles) for (const withStyle of ['ambient', 'club', 'trap']) {
+    const instrumental = performance({style, with: withStyle, seed: 1});
+    assert.ok(!instrumental.parts.some(p => p.family === 'voice' || p.inst === 'choirpad'));
   }
-  assert.equal(interpret('only for the rhythm, vocal chops').only, false);
-  // A named voice can play the lead of a style that has no dedicated vocal part.
-  const instrumental = performance({prompt: 'synthwave with Emma then no vocals', seed: 1});
-  assert.ok(!instrumental.parts.some(p => p.inst === 'emma'));
 });
 
 test('loops, solos, exclusions, and blends keep the intended players audible', () => {
   for (const style of styles) {
-    const loop = performance({prompt: style + ' loop with chopped vocals'});
-    assert.ok(loop.sections.every(s => loop.events.some(e => e.section === s.index && e.word)));
-    const solo = performance({prompt: style + ' only Emma'});
-    assert.ok(solo.sections.every(s => solo.events.some(e => e.section === s.index && e.word)));
+    const loop = performance({prompt: style + ' loop with arpeggios'});
+    assert.ok(loop.sections.every(s => loop.events.some(e => e.section === s.index && loop.parts[e.part].id === 'reply')));
+    const solo = performance({prompt: style + ' only plucks'});
+    assert.ok(solo.sections.every(s => solo.events.some(e => e.section === s.index && solo.parts[e.part].family === 'pluck')));
     const instrumental = performance({prompt: style + ' no voices no drums', seed: 9});
     assert.ok(instrumental.sections.every(s => instrumental.events.some(e => e.section === s.index)));
     assert.ok(instrumental.events.every(e => !e.word && !e.lane));
     const blend = performance({style, with: 'trap', seed: 9});
-    assert.ok(blend.events.some(e => e.word));
+    assert.ok(blend.events.some(e => blend.parts[e.part].id === 'reply'));
     assert.ok(blend.track.master.some(w => w.name === 'pump'));
     const three = performance({style, meter: [3, 4]});
     assert.ok(three.sections.every(s => s.beatsPerBar === 3));
@@ -139,7 +136,7 @@ test('loops, solos, exclusions, and blends keep the intended players audible', (
 test('a Groove move changes one pattern within its family and leaves the source scene alone', () => {
   for (const [seat, clip, other] of [
     ['kit:kimpact', '~hyperpop', '~digicore'], ['kit:kimpact', '~industrial', '~hardtechno'],
-    ['bass:fuse', '~sprint', '~piston'], ['vox:emma.words=light,night', '~sigh', /^~(hocket|upcut|order)$/]
+    ['bass:fuse', '~sprint', '~piston'], ['reply:pluck.port65', '~sigh', /^~(hocket|upcut|order)$/]
   ]) {
     const id = seat.split(':')[0];
     const start = 'v19.Test/' + seat + '/A=chords:i,i;' + id + ':' + clip + '/Peak1=A/form=A.Peak1';

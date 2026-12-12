@@ -4,9 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {check, createVoiceBank, emmaWords, formatTrack, noteCache, render, renderNote, shapePatch, trackMidi} from '../index.mjs';
+import {check, createVoiceBank, emmaWords, formatTrack, noteCache, render, renderNote, shapePatch, trackMidi} from 'vapor-music';
 import {analyzeScore, completeScore} from '../track/language.mjs';
-import {bank} from '../audio/engines/emma-bank.mjs';
+import {bank} from './voice-fixture.mjs';
 
 const line = 'v19.Hang/tempo=162/key=Fm/human=0/v:emma.words=you,me,oh.port77/A=chords:Fm;v:1+3--.p5.1-/B=A;v.words:go,low/C=A';
 const rate = 24000;
@@ -34,15 +34,16 @@ test('overlapping strums write one MIDI lyric per attack, in onset order', () =>
   assert.deepEqual(lyrics, ['go', 'high', 'low', 'oh', 'go']);
 });
 
-test('the editor and the renderer agree on words in a part and a scene', () => {
+test('the editor accepts local labels, flags malformed labels, and offers no preset words', () => {
   for (const prefix of ['v19.T/v:emma.words=hey,', 'v19.T\nv:emma\nA=chords:C;v.words:go,']) {
     const text = prefix + 'sta,me';
     const result = completeScore(text, prefix.length + 2);
     assert.equal(text.slice(result.from, result.to), 'sta');
-    assert.deepEqual(result.options.map(o => o.label), ['stay']);
-    assert.deepEqual(completeScore(prefix, prefix.length).options.map(o => o.label), emmaWords);
+    assert.deepEqual(result.options, []);
+    assert.deepEqual(completeScore(prefix, prefix.length).options, []);
   }
-  const source = line.replace('go,low', 'go,moon');
+  assert.deepEqual(analyzeScore(line.replace('go,low', 'go,moon')).diagnostics, []);
+  const source = line.replace('go,low', 'go,moon2');
   const [d] = analyzeScore(source).diagnostics;
   assert.match(d.message, /moon/);
   assert.match(source.slice(d.from, d.to), /v.words:go,moon/);
@@ -50,7 +51,7 @@ test('the editor and the renderer agree on words in a part and a scene', () => {
   assert.deepEqual(voice('constructor', 62), voice('oh', 62));
 });
 
-test('all stock samples are voiced, finite, and tapered at both ends, including rapid retriggers', () => {
+test('all pronunciation labels give a finite, tapered guide, including rapid retriggers', () => {
   const dictionary = JSON.parse(readFileSync(new URL('../voice/words.json', import.meta.url)));
   assert.deepEqual(emmaWords, Object.keys(dictionary));
   for (const word of emmaWords) for (const dur of [.044, .327, .329]) {
@@ -79,6 +80,15 @@ test('pitch holds across registers when formants move and gestures affect the in
     assert.ok(periodicity(x, hz) > .75, pitch + ' / ' + formant);
     assert.ok(periodicity(x, hz) > periodicity(x, hz * 1.3));
   }
+  const voiceBank = createVoiceBank(bank);
+  const sung = (params, dur = .35) => voice('stay', 64, params, dur, {voiceBank});
+  assert.deepEqual(sung({flip: 100}), sung({}).slice().reverse());
+  assert.notDeepEqual(sung({formant: 3}), sung({}));
+  assert.ok(periodicity(sung({}), 440 * 2 ** (-5 / 12)) > .75);
+  for (const dur of [.044, .327, .329]) {
+    const note = sung({}, dur);
+    assert.ok(!note[0] && !note.at(-1) && note.every(Number.isFinite));
+  }
   const original = voice('stay', 64), reverse = voice('stay', 64, {flip: 100}), bend = voice('stay', 64, {bend: -7});
   assert.deepEqual(reverse, original.slice().reverse());
   assert.notDeepEqual(bend, original);
@@ -94,10 +104,13 @@ test('a private bank is isolated from the score, shared note cache, and other ba
   const cache = noteCache(), options = {rate: 16000, tail: .1, cache};
   const text = 'v19.Mine/v:emma.words=mine/A=chords:Am;v:5';
   assert.equal(check(text, {voiceBank}).warnings.length, 0);
-  assert.match(check(text).warnings[0], /mine/);
+  assert.deepEqual(check(text).warnings, []);
+  assert.match(check(text.replace('mine', 'theirs'), {voiceBank}).warnings[0], /theirs/);
   const a = render(text, {...options, voiceBank});
   const b = render(text, {...options, voiceBank: other});
-  const c = render(text.replace('mine', 'stay'), options);
+  const c = render(text.replace('mine', 'stay'), {...options, voiceBank: createVoiceBank(bank)});
+  assert.notDeepEqual(a.left, render(text, options).left);
+  assert.deepEqual(render(text.replace('mine', 'theirs'), {...options, voiceBank}).left, render(text, options).left);
   assert.deepEqual(a.left, c.left);
   assert.notDeepEqual(a.left, b.left);
   assert.deepEqual(render(text, options).left, render(text.replace('mine', 'oh'), options).left);

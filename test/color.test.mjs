@@ -1,0 +1,77 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {check, render, renderNote, shapePatch} from '../index.mjs';
+import {createInserts} from '../audio/fx.mjs';
+
+const rate = 24000;
+const sine = (hz, gain) => Float32Array.from({length: rate}, (_, i) => gain * Math.sin(2 * Math.PI * hz * i / rate));
+const energy = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+const bin = (x, hz) => {
+  let a = 0, b = 0;
+  for (let i = x.length / 2; i < x.length; i++) {
+    const t = 2 * Math.PI * i * hz / rate;
+    a += x[i] * Math.cos(t); b += x[i] * Math.sin(t);
+  }
+  return 4 * Math.hypot(a, b) / x.length;
+};
+function insert(x, settings, size = 256) {
+  const processor = createInserts(rate);
+  const out = x.slice(), right = x.slice();
+  for (let i = 0; i < x.length; i += size) {
+    const n = Math.min(size, x.length - i);
+    processor.process(out.subarray(i), right.subarray(i), n, name => settings[name], {time: i / rate});
+  }
+  assert.deepEqual(out, right);
+  return out;
+}
+
+test('fold adds odd harmonics, ring shifts both sidebands, and lift closes the level gap', () => {
+  const x = sine(440, .22), folded = insert(x, {fold: [76]});
+  assert.ok(bin(folded, 1320) > .02);
+  assert.ok(bin(folded, 880) < 1e-4);
+  const ring = insert(x, {ring: [100, 186]});
+  assert.ok(bin(ring, 254) > .1 && bin(ring, 626) > .1);
+  assert.ok(bin(ring, 440) < 1e-5);
+  for (const hz of [60, 880, 6100]) {
+    const soft = energy(insert(sine(hz, .005), {lift: [100]}).subarray(rate / 2));
+    const loud = energy(insert(sine(hz, .7), {lift: [100]}).subarray(rate / 2));
+    assert.ok(loud < .47 && soft > .006 && loud / soft < 64, String(hz));
+  }
+});
+
+test('the disperser delays frequencies unevenly and preserves the energy of a click', () => {
+  const x = new Float32Array(rate); x[0] = 1;
+  const dispersed = insert(x, {disp: [100, 380]});
+  assert.ok(Math.abs(energy(dispersed) / energy(x) - 1) < .0001);
+  assert.ok(energy(dispersed.subarray(200, 700)) > .008);
+});
+
+test('synthesis and processing respond to the score without changing dry notes or their timing', () => {
+  const plain = 'v19.Hot/tempo=168/human=0/a:filament.port100/A=chords:Em;a:K1--p5-3--/B=A';
+  const text = plain.replace('port100', 'port100.warp60.fold30.disp55_450.ring12_311.lift40') +
+    ';a.fold:18~89;a.warp:90;a.disp:60_210~1500';
+  const a = render(plain, {rate, tail: .2}), b = render(text, {rate, tail: .2});
+  assert.deepEqual(check(text).warnings, []);
+  assert.deepEqual(a.performance.events, b.performance.events);
+  assert.notDeepEqual(a.left, b.left);
+  const note = {pitch: 69, hz: 440, vel: .9, dur: .23, seed: 47};
+  const voice = amount => renderNote(shapePatch('filament', [['warp', [amount]]]), note, rate);
+  const x = voice(0), y = voice(78);
+  assert.deepEqual(x, renderNote(shapePatch('filament', []), note, rate));
+  assert.ok(y.every(Number.isFinite) && energy(y) > .01);
+  assert.notDeepEqual(x, y);
+});
+
+test('colour processors stay bounded, preserve silence, and keep state over odd buffer sizes', () => {
+  const x = sine(220, .3);
+  for (const [word, args] of Object.entries({disp: [120, 1], fold: [900], ring: [82, 50000], lift: [800]})) {
+    const settings = {[word]: args}, a = insert(x, settings);
+    assert.ok(a.every(v => Number.isFinite(v) && Math.abs(v) < 2));
+    assert.deepEqual(a, insert(x, settings, 57));
+    assert.deepEqual(x, insert(x, {[word]: [0]}));
+    assert.equal(energy(insert(new Float32Array(rate), settings)), 0);
+  }
+});

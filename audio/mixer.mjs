@@ -3,7 +3,7 @@
 
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
 import {mixEdits} from './edits.mjs';
-import {bankId} from './engines/emma.mjs';
+import {bankId} from './engines/guide.mjs';
 import {engines, patches, renderNote, shapePatch, shapers} from './patches.mjs';
 import {createCloud, createEcho, createInserts, createMaster, createSpace, insertNames, spaces} from './fx.mjs';
 import {effectTables, settings} from './describe.mjs';

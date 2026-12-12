@@ -275,7 +275,7 @@ function validContext(context) {
  * Default keeps exact key, tempo and meter; `follow: 'camelot'` steps across
  * compatible Camelot keys and tempo-compatible styles for continuous DJ sets.
  */
-export function generateForContext(context, {style, with: cross, seed = 1, title, follow, prompt = '', intent = null, drafts = 1} = {}) {
+export function generateForContext(context, {style, with: cross, seed = 1, title, follow, prompt = '', intent = null, drafts = 1, instrumental = false} = {}) {
   validContext(context);
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new RangeError('Seed must be a 32-bit unsigned integer');
   if (follow !== undefined && follow !== 'exact' && follow !== 'camelot')
@@ -309,7 +309,7 @@ export function generateForContext(context, {style, with: cross, seed = 1, title
   const tempoFits = !camelot || (context.tempo >= lo - 16 && context.tempo <= hi + 16);
   const tempo = tempoFits ? context.tempo : undefined;
   const ingredients = prompt || intent ? {style: style ?? null, prompt, intent, drafts} : recipe;
-  let score = generate({...ingredients, seed, title, key, ...(tempo !== undefined ? {tempo} : {})});
+  let score = generate({...ingredients, seed, title, key, instrumental, ...(tempo !== undefined ? {tempo} : {})});
   const [beats, unit] = context.meter;
   if (tempoFits) {
     const meterLine = 'meter=' + beats + '.' + unit;

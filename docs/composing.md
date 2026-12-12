@@ -1,6 +1,6 @@
 # Composing
 
-Build a piece around one phrase, then change who plays it, where it lands, and how it ends. [Play Lathe](https://vapor.town/music/v19.Lathe/tempo=152/key=E.phr/human=0/auto=off/master=glue42.pump60.recover115/drums:kimpact.comp68/bass:fuse.gate78.port62/vox:emma.words=light,night.formant-3.drive18/lead:shard.port90.vol-4/A=chords:i,i,i,bII;drums:~industrial;bass:~piston;vox:~order;into:brake/B=chords:i,i;drums:~overrun;vox.words:go,go,high,low;vox:~upcut;into:cut/C=A;drums:~hardtechno;lead:K1-1.1-pu1-,.p5-.p1---;lead.lp:650~7400;into:chop8.cut/form=A.B.C.A) to hear a four-beat kick disappear into a two-bar break. The voice takes over the downbeat before the bass returns. See the [score language](language.md) and [complete scores](../examples/tracks.mjs).
+Build a piece around one phrase, then change who plays it, where it lands, and how it ends. [Play Lathe](https://vapor.town/music/v19.Lathe/tempo=152/key=E.phr/human=0/auto=off/master=glue42.pump60.recover115/drums:kimpact.comp68/bass:fuse.gate78.port62.fold24/a:blip.pan-38.warp77/b:pluck.reg56.pan38.port62/lead:shard.port90.vol-4/A=chords:i,i,i,bII;drums:~industrial;bass:~piston;a:~relay;b:~reply;into:brake/B=chords:i,i;drums:~overrun;b:~upcut;b.disp:86_170~900;into:cut/C=A;drums:~hardtechno;a:~coil;b:~spring;lead:K1-1.1-pu1-,.p5-.p1---;lead.lp:650~7400;into:chop8.cut/form=A.B.C.A) to hear a four-beat kick drop into a two-bar break. A low pluck slides up an octave over the drum roll, then rejoins its partner. See the [score language](language.md) and [complete scores](../examples/tracks.mjs).
 
 ## The short version
 
@@ -96,19 +96,11 @@ Give every part one job and one register. A full arrangement has at most one of 
 - **Width**: chords and arps are placed left and right automatically; bass and lead stay centered. `cho` widens a mono sound; do not put it on bass.
 - **Do not chase loudness.** Balance and final level are automatic. Use `vol` only to move a part out of its usual place: `vol-3` for a part that should be felt and not heard.
 
-## Voices
+## Pass a line between two synths
 
-Use [Emma](vocals.md) for words and the other six vocal instruments for sustained or changing vowels.
+Write `a:glasspluck.pan-40.lift25` and `b:pluck.pan40.warp55`. Give `a` the clip `~relay` and `b` the clip `~reply`. Both follow the chord changes. Each attack falls in a rest left by the other player. In the chorus, switch to `~coil` and `~spring` to fill every sixteenth. Reverse the assignments on the return so the other instrument takes the downbeat.
 
-| Instrument | Use |
-|---|---|
-| `emma` | Sing `words=you,me,oh,ah` over `~sigh`. Switch to `~hocket` for a syncopated answer or `~order` for a lower repeated note. |
-| `choir`, `oohs`, `hum` | beds: write `x` and hold. `hum` is closed-mouthed and sits under anything |
-| `voice` | a solo line. `vowel=a` (or `e i o u`), or several to move between them through each note: `vowel=ai`, `vowel=ou` |
-| `chop` | Play short synthesized vowel stabs (`q5.q5..q3.`) with a little echo. |
-| `vocoder` | chords with a robotic vowel edge: write it like a pad, or rhythmically like keys |
-
-For a close, dry line, try `vox:emma.words=light,night.human0.formant-3.rev8`. Repeat the same notes an octave higher in the next scene with `vox.oct:1;vox.formant:2`. For a wider answer, add `vox.dly:30` and leave the next beat empty. Keep `human=18` on the track if you want the surrounding parts to move around the vocal.
+Keep the sub centred. Sweep `b.disp:85_230~1100` over the break to stretch a different frequency band of each attack. Give the returning pluck `b.fold:37` for extra harmonics. Keep the slide exposed for a bar before the pad comes back.
 
 ## Styles
 
@@ -119,13 +111,13 @@ Use these starting points for a handwritten score. For a generated track, `vapor
 | deep house | 118–124 | `k909` `~deep` | `contour` `~pump` | minor 9th stabs, `dark` or `hall`, everything ducked |
 | house | 122–128 | `k909` `~house` | `pluckbass` `~octaves` | piano or organ stabs, open hat on the off-beat |
 | techno | 128–138 | `k909` `~techno` | `acid` or `moog`, one note | one chord, a filter that never stops moving |
-| hyperpop | 154–170 | `kimpact` `~hyperpop` | `fuse` `~sprint` | `shard` slides between vocal phrases over a wide `prism` pad |
+| hyperpop | 154–170 | `kimpact` `~hyperpop` | `fuse` `~sprint` | `shard` slides over `~relay` and `~reply` |
 | digicore | 166–182 | `kimpact` `~digicore` | `fuse` octave slides | half-time snare, hat rolls, and `filament` in short answers |
-| industrial techno | 140–154 | `kimpact` `~industrial` | `fuse` `~piston` | displaced rim, a repeated low vocal, and a move from `i` to `bII` |
+| industrial techno | 140–154 | `kimpact` `~industrial` | `fuse` `~piston` | displaced rim, a low pluck on `~order`, and a move from `i` to `bII` |
 | hard techno | 154–168 | `kimpact` `~hardtechno` | `fuse` `~piston` | ride accents, a second kick before the beat, and a high `shard` riff |
 | trance | 132–140 | `k909` `~trance` | `sub` `~pump` | `supersaw` chords, `~up` arps, long `build4` |
 | drum and bass | 165–176 | `klofi` `~dnb` | `sub` or `reese`, long notes | slow harmony, pads, half-speed melody |
-| garage | 128–136 | `k909` `~garage` | `sub`, gaps | `shuffle=56`, chopped voices, organ |
+| garage | 128–136 | `k909` `~garage` | `sub`, gaps | `shuffle=56`, offbeat plucks, organ |
 | trap | 130–150 | `k808` `~trap` | `b808` gliding (`p`) | half-time, bells or `musicbox`, and minor |
 | boom bap | 84–96 | `klofi` `~boombap` | `ubass` or `fingerbass` | `shuffle=58`, jazz chords, `vinyl` |
 | lo-fi | 70–86 | `klofi` `~lofi` | `ubass` | `wurli` or `epiano`, `tape`, `nylon` |
@@ -175,7 +167,9 @@ console.log(verse.plan.tempo, drop.plan.tempo);
 console.log('https://vapor.town/music/' + drop.text);
 ```
 
-In a blend like `vapor-music new --style hyperpop --with trap --seed 7` the rhythm style keeps the vocal chops and master ducking. The second style supplies the harmony, room, and lead. The [reference](reference.md#styles-the-composer-knows) lists the available feels.
+Pass `instrumental: true` to `generate`, `composeFromPlan`, or `generateForContext` to use instrumental patches throughout the band. A melody written for a voice becomes a synth lead and a choir can become strings.
+
+In a blend like `vapor-music new --style hyperpop --with trap --seed 7` the rhythm style keeps the interlocking parts and master ducking. The second style supplies the harmony, room, and lead. The [reference](reference.md#styles-the-composer-knows) lists the available feels.
 
 ## Concert forms and devices
 

@@ -1,7 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {emmaWords} from './audio/engines/emma.mjs';
 import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
 import {perform, performWords, transitionWords} from './track/perform.mjs';
 import {instrument, lane} from './track/catalog.mjs';
@@ -43,8 +42,10 @@ export function lint(track, options) {
   const transitions = Object.keys(transitionWords);
   const checkWords = (seat, args, where) => {
     if (seat?.id !== 'emma') return warn('Use words with the emma instrument', where);
-    const unknown = args.join('_').split(',').find(word => !emmaWords.includes(word) && !options?.voiceBank?.words.includes(word));
-    if (!args.length || unknown !== undefined) warn('Emma sings “oh” for an unknown syllable. Check “' + (unknown ?? '') + '” in the word list', where);
+    const unknown = args.join('_').split(',').find(word =>
+      !/^[a-z]{1,24}$/.test(word) || (options?.voiceBank && !options.voiceBank.words.includes(word)));
+    if (!args.length || unknown !== undefined)
+      warn('The sine guide plays for “' + (unknown ?? '') + '”. Use a lowercase label from the local bank', where);
   };
   for (const [bus, words] of Object.entries(busWords)) for (const {name, args} of track[bus] ?? []) {
     if (words.includes(name)) {

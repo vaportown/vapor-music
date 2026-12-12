@@ -1,16 +1,17 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {clamp, tau} from '../dsp.mjs';
-import {bank} from './emma-bank.mjs';
+import {Buffer} from 'node:buffer';
+import {createRequire} from 'node:module';
+import {clamp, tau} from '../audio/dsp.mjs';
+import {registerBank} from '../audio/engines/guide.mjs';
 
-// Speech is analysed once, offline. The package carries mono syllables and
-// the sample index of each glottal pulse, with no runtime model or fetch.
+// These are pronunciation labels for the optional Python builder. A bank
+// contains only the takes the musician supplies to the Node renderer.
+export const emmaWords = Object.freeze(Object.keys(createRequire(import.meta.url)('./words.json')));
 const sourceRate = 24000;
-const store = new WeakMap();
-let serial = 0;
 
-/** An immutable set of local additions to the stock voice. Accept data only. */
+/** An immutable set of locally rendered takes. Accept data only. */
 export function createVoiceBank(data) {
   if (data?.version !== 1 || data?.voice !== 'bf_emma' || data?.rate !== sourceRate
       || typeof data.samples !== 'object' || !data.samples || Array.isArray(data.samples))
@@ -31,30 +32,18 @@ export function createVoiceBank(data) {
     }
     samples.set(name, {pcm, pulses: [...pulses]});
   }
-  const result = Object.freeze({words: Object.freeze(words)});
-  store.set(result, {samples, id: ++serial});
-  return result;
+  return registerBank(words, (patch, note, rate) => {
+    const source = samples.get(note.word ?? 'oh');
+    return source ? sing(patch, note, rate, decode(source)) : null;
+  });
 }
 
-const stock = createVoiceBank(bank);
-export const emmaWords = stock.words;
-
-// A cache key must distinguish two versions of the same word across renders.
-export function bankId(voiceBank) {
-  if (voiceBank == null) return 0;
-  const entry = store.get(voiceBank);
-  if (!entry) throw new TypeError('Load the vocal bank with createVoiceBank()');
-  return entry.id;
-}
-
-function sampleFor(word, voiceBank) {
-  const samples = store.get(stock).samples;
-  const source = store.get(voiceBank)?.samples.get(word) ?? samples.get(word) ?? samples.get('oh');
+function decode(source) {
   if (!source.x) {
-    const bytes = atob(source.pcm);
+    const bytes = Buffer.from(source.pcm, 'base64');
     const x = new Float32Array(bytes.length);
     for (let i = 0; i < x.length; i++) {
-      const q = bytes.charCodeAt(i) - 128;
+      const q = bytes[i] - 128;
       x[i] = Math.sign(q) * (2 ** (8 * Math.abs(q) / 127) - 1) / 255;
     }
     source.x = x;
@@ -70,8 +59,7 @@ function read(x, t) {
 // A pitched grain is centred on one closure. Its neighbours meet under a
 // raised cosine. The spacing of the grains sets F0. Reading each grain
 // faster or slower shifts the vocal tract resonances independently.
-export function render(patch, note, rate) {
-  const {x, pulses} = sampleFor(note.word, note.voiceBank);
+function sing(patch, note, rate, {x, pulses}) {
   const size = Math.max(1, Math.round(note.dur * rate)), out = new Float32Array(size);
   const first = pulses[0], last = pulses.at(-1), scale = sourceRate / rate;
   const onset = Math.min(first / scale, .085 * rate, size * .26);
@@ -79,7 +67,7 @@ export function render(patch, note, rate) {
   const end = size - coda, body = end - onset;
   const pitch = note.hz, glide = Math.min(body * .85, (patch.glide ?? 0) * rate);
   const shift = note.glideFrom == null ? 0 : note.glideFrom - note.pitch;
-  const flip = patch.flip ?? 0, bend = patch.bend ?? 0, vib = (patch.vib ?? 0) * .01;
+  const bend = patch.bend ?? 0, vib = (patch.vib ?? 0) * .01;
   const formant = 2 ** ((patch.formant ?? 0) / 12);
   const overlap = Math.min(body * .18, rate * .008);
   // Keep unvoiced edges out of the pitch shifter. Short chops take the
@@ -125,22 +113,6 @@ export function render(patch, note, rate) {
       out[i] += read(x, pulse + d * stride) * window * envelope * gain;
     }
     center += step;
-  }
-  // Match loudness across vowels, including soprano notes whose harmonics
-  // fall between formants. Smooth both ends before reversing or retriggering.
-  const fade = Math.min(size * .2, rate * .004);
-  let energy = 0, dc = 0;
-  const follow = 1 - Math.exp(-tau * 52 / rate);
-  for (let i = 0; i < size; i++) {
-    dc += follow * (out[i] - dc);
-    out[i] = (out[i] - dc) * Math.min(1, i / fade, (size - 1 - i) / (2 * fade));
-    energy += out[i] * out[i];
-  }
-  const gain = note.vel * Math.min(4, .18 / Math.sqrt(energy / size + 1e-9));
-  for (let i = 0, j = size - 1; i <= j; i++, j--) {
-    const a = out[i], b = out[j];
-    out[i] = (a + (b - a) * flip) * gain;
-    out[j] = (b + (a - b) * flip) * gain;
   }
   return out;
 }

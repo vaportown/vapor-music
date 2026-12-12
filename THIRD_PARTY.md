@@ -6,7 +6,7 @@ The environmental voices are original implementations. The wind, freshwater, ins
 
 ## Emma
 
-The `emma` patch uses 42 syllables synthesized with [Kokoro-82M and the British English voice bf_emma](https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987). The publisher lists the model under Apache-2.0. The package includes the synthesized audio and pitch marks. The optional [bank builder](voice/build.py) verifies the model and voice by SHA-256 and runs PyTorch and WORLD locally. The weights and Python dependencies are separate downloads.
+The optional offline tools can generate syllables with [Kokoro-82M and the British English voice bf_emma](https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987). The publisher lists the model under Apache-2.0. The package includes pronunciation labels only. The optional [bank builder](voice/build.py) verifies the model and voice by SHA-256 and runs PyTorch and WORLD locally. The weights and Python dependencies are separate downloads.
 
 ## Local conductor
 

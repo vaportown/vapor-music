@@ -53,7 +53,7 @@ function paramMap(params) {
 
 /** Words on a part (or in a scene, as `part.word:value`) that change how it is played rather than how it sounds. */
 export const performWords = table({
-  words: 'Emma syllables separated by commas, one per attack. Repeat from the start in each scene',
+  words: 'lyric labels for local takes, one per attack. The browser plays guide notes',
   human: 'variation in timing and touch, 0–100 (0 follows the grid, default follows the track)',
   vel: 'how hard it plays, percent (100)',
   oct: 'shift by octaves: oct1, oct-1',

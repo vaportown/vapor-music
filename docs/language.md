@@ -64,15 +64,24 @@ Words after the instrument are separated by dots. A word is a name with a number
 
 Balance is automatic. Each part is set to a level that suits its role (drums, bass, melody, chords, arpeggio, texture), however many notes it plays, and the whole mix is brought to one playback loudness. Move a part with `vol` (decibels) only when you want it out of its usual place.
 
-### Time a phrase
+### Interlock two parts
 
-[Play High Low](https://vapor.town/music/v19.High-Low/tempo=168/key=Fm/human=0/auto=off/drums:kimpact/vox:emma.words=go,go,high,low.port85/A=chords:i,i;drums:~overrun;vox:~upcut;into:cut) to hear four attacks in the first bar and a drum fill in the second.
+[Play Exchange](https://vapor.town/music/v19.Exchange/tempo=168/key=Fm/human=0/auto=off/d:kimpact/l:glasspluck.pan-40.lift25/r:pluck.pan40.warp60/A=chords:i,bVI;d:~digicore;l:~relay;r:~reply/B=A;l:~coil;r:~spring;r.disp:80_250~1100;into:cut) to hear alternating plucks. `l:~relay;r:~reply` divides a two-bar figure between the left and right parts. `l:~coil;r:~spring` fills every sixteenth. Both pairs follow the chord changes.
 
-`vox:emma.words=go,go,high,low.human0.port85` assigns one syllable to each attack. Simultaneous notes such as `1+5` share it. Rests and holds leave the list in place. The list loops and starts again at the beginning of each scene. A scene can substitute `vox.words:light,night`. Use `vox.words:.` to restore the part setting in an inherited scene.
+Set `human=0` for exact timing across the score. Set `drums:kimpact.human0` or `r.human:0` to tighten one part or scene. Swing, shuffle, and deliberate `lag` offsets continue to apply.
 
-`human=0` removes random timing and velocity changes across the score. Set `drums:kimpact.human0` or `vox.human:0` to tighten one part or one scene. Swing, shuffle, and deliberate `lag` offsets continue to apply.
+Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch. `port85` sets the glide time in milliseconds. On analog synth patches such as `fuse`, `shard`, `filament`, and `prism`, `bend-2` drops the pitch two semitones over the second half of each note. `warp55` adds phase modulation that fades as the note rings.
 
-Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch. `port85` sets the glide time in milliseconds. On Emma and virtual analog patches such as `fuse`, `shard`, `filament`, and `prism`, `bend-2` also bends each note down two semitones over its second half. The range is −24 to 24 semitones. On Emma, `formant-3` lowers vowel resonances without changing the note, and `flip100` reverses each syllable. See [vocal phrasing](vocals.md) for register, timing, and bank examples.
+### Shape the attack and tail
+
+| Setting | What to listen for |
+|---|---|
+| `snare.ring:55_317` | A sine oscillator at 317 Hz adds metallic sidebands. The first number sets the mix. |
+| `lead.fold:15~67` | The loudest peaks fold back on themselves as the scene progresses. |
+| `pluck.disp:90_240~1200` | An all-pass cascade delays a narrow band of the attack. The centre rises from 240 to 1,200 Hz. |
+| `pad.lift:35` | Three bands of compression raise quiet details and reduce the loudest peaks. |
+
+These effects accept a first value of 0 to 100. Set it to 0 to bypass the effect. The browser synthesizes every part locally. For compatibility, `emma` plays a sine guide. Its `words=` labels travel with the score and the MIDI export. Only the Node.js renderer accepts a local bank.
 
 ## Scenes
 
@@ -232,6 +241,6 @@ All locations are zero-based UTF-16 offsets into the **original** input, with an
 
 Symbols identify part and scene declarations in writing order. Diagnostics come from the same parser, performance, and lint checks as `check()`. Run analysis after a pause in typing or in a worker for a long piece. Both location fields are `null` for a whole-score finding or a warning without a reliable location.
 
-Completion offers instruments, declared parts and scenes, scene fields, idioms, and the bundled Emma syllables. In `vox:emma.words=go,hi` the prefix `hi` offers `high`. Replace the returned range with the selected label to keep the preceding syllables.
+Completion offers instruments, declared parts and scenes, scene fields, and idioms. Replace the returned range with the selected label to keep the surrounding score.
 
 Agents can pipe a buffer to `vapor-music inspect -`, or pass a quoted listening URL. Add `--offset N` to include a `completion` object for a cursor position. Stdout is one JSON object with `score`, `tokens`, `symbols`, and `diagnostics`. An unreadable score returns an error diagnostic in the object. The command exits successfully when it returns analysis, including when it finds errors. Invalid command arguments exit with status 1.

@@ -34,7 +34,7 @@ export function planTransition(
 export function djContext(score: string, performance: DjPerformance, at: number): DjContext;
 export function generateForContext(
   context: DjContext,
-  options?: {style?: string; with?: string; seed?: number; title?: string; follow?: 'exact' | 'camelot'},
+  options?: {style?: string; with?: string; instrumental?: boolean; seed?: number; title?: string; follow?: 'exact' | 'camelot'},
 ): string;
 export function submissionURL(score: string, options: {sessionId: string; requestId?: string; mix?: string}): string;
 export function readSubmission(input: string | URL): DjSubmission | null;
