@@ -4,6 +4,7 @@
 // Source-facing tools for the v19 score. All ranges address the original editor
 // buffer, including its indentation, URL prefix, escaping and line endings.
 import {documentPath} from './source.mjs';
+import {emmaWords} from '../audio/engines/emma.mjs';
 import {check} from '../check.mjs';
 import {decodeSegment, fieldAliases, lineKind, parseParams, parseTrack, resolveScene, reservedPartNames, sceneWords, settingAliases, wordAliases} from './parse.mjs';
 import {instrument, instruments, lane} from './catalog.mjs';
@@ -84,6 +85,10 @@ function scan(source) {
       item(mark, b);
     }
 
+    function lyric(a, b, target) {
+      split(a, b, ',', (l, r) => { emit(l, r, 'value'); slot(l, r, 'word', target); });
+    }
+
     const line = {range: range(0, text.length), fields: [], parameters: new Map(), references: new Map()};
     lines.push(line);
     if (lines.length === 1) {
@@ -116,7 +121,8 @@ function scan(source) {
             line.parameters.set(canonical, line.parameters.has(canonical) ? null : span);
             let args = k;
             if (text[k] === '=') { emit(k, k + 1, 'punctuation'); args++; }
-            split(args, j, '_~', (l, r) => emit(l, r, valueKind(text.slice(l, r))));
+            if (canonical === 'words' && args > k) lyric(args, j, name);
+            else split(args, j, '_~', (l, r) => emit(l, r, valueKind(text.slice(l, r))));
           }
         });
       } else if (kind === 'setting') {
@@ -148,6 +154,7 @@ function scan(source) {
           emit(colon, colon + 1, 'punctuation');
           const value = text.slice(colon + 1, j);
           if (target === 'chords' && sub === null) split(colon + 1, j, ',.', (l, r) => emit(l, r, 'chord'));
+          else if (sub === 'words') lyric(colon + 1, j, target);
           else if (!word && sub === null && (value.startsWith('~') || !value)) {
             emit(colon + 1, j, 'idiom');
             slot(colon + 1, j, 'idiom', target);
@@ -222,6 +229,8 @@ export function completeScore(source, offset) {
     for (const name of sceneWords) add(name, 'Scene field');
     for (const [name, part] of parts) add(name, 'Part · ' + part.instrument);
   }
+  if (slot.kind === 'word' && instrument(parts.get(slot.target)?.instrument)?.id === 'emma')
+    for (const word of emmaWords) add(word, 'Emma · bf_emma');
   if (slot.kind === 'idiom') {
     const entry = instrument(parts.get(slot.target)?.instrument);
     const catalog = entry?.kind === 'kit' ? kitIdioms : clipIdioms;

@@ -82,6 +82,7 @@ export const instruments = Object.freeze([
   bass('fretless', 'Fretless bass', 35, {gate: .97}),
   bass('slap', 'Slap bass', 36, {gate: .6}),
   bass('sub', 'Sine sub', 38, {center: 36, gate: .98}),
+  bass('fuse', 'Clipped pulse bass', 38, {center: 39, gate: .92}),
   bass('b808', '808 bass', 38, {center: 36, gate: 1}),
   bass('reese', 'Reese bass', 39, {gate: 1}),
   bass('acid', 'Acid bass', 38, {gate: .6, center: 40}),
@@ -123,11 +124,14 @@ export const instruments = Object.freeze([
   voice('choir', 'Choir aahs', 52),
   voice('oohs', 'Choir oohs', 53),
   voice('voice', 'Solo voice', 54, {center: 67, role: 'melody', frame: 'K', gate: .96}),
+  voice('emma', 'Emma · Kokoro vocal chops', 54, {center: 64, role: 'melody', frame: 'K', gate: .96}),
   voice('chop', 'Vocal chops', 54, {center: 72, role: 'melody', frame: 'K', gate: .8}),
   voice('hum', 'Humming', 53, {center: 60}),
   voice('vocoder', 'Vocoder', 54, {center: 60}),
 
   // Lead: one synthesizer voice in front.
+  lead('shard', 'Glass unison lead', 81, {gate: .94}),
+  lead('filament', 'Sliding sine lead', 80, {gate: 1}),
   lead('saw', 'Saw lead', 81),
   lead('square', 'Square lead', 80),
   lead('pulse', 'Pulse-width lead', 80),
@@ -140,6 +144,7 @@ export const instruments = Object.freeze([
   lead('glide', 'Glide lead', 81, {center: 64, gate: 1}),
 
   // Pad: slow, wide, sustained synthesizer beds.
+  pad('prism', 'Wide pulse pad', 89),
   pad('warm', 'Warm pad', 89),
   pad('stringpad', 'String-machine pad', 50),
   pad('glass', 'Glass pad', 92, {center: 67}),
@@ -163,6 +168,7 @@ export const instruments = Object.freeze([
   // Drums: kits and hand percussion. Their clips are written lane by lane.
   kit('kit', 'Studio kit', 0, 'acoustic'),
   kit('brushes', 'Brush kit', 40, 'brush'),
+  kit('kimpact', 'Impact kit', 25, 'impact'),
   kit('k808', '808 kit', 25, '808'),
   kit('k909', '909 kit', 26, '909'),
   kit('k80s', 'Eighties machine kit', 16, 'linn'),

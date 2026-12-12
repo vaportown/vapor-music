@@ -4,6 +4,7 @@
 import {readNumeral} from './harmony.mjs';
 import {barText, joinBars, euclid} from './write.mjs';
 import {meterBass, meterComp, meterPad} from './meter.mjs';
+import {clipIdioms} from '../track/idioms.mjs';
 
 // Writing the band under the tune: bass lines that lock to the kick and walk
 // into each new chord, comping rhythms that push across the bar line, and
@@ -17,7 +18,7 @@ const sameRoot = (a, b) => { const x = readNumeral(a), y = readNumeral(b); retur
 /**
  * A bass line, in degrees above the chord root (the bass frame).
  *   kind    pump | synth | octave | walk | slide | reese | dub | eighths | funk | bossa | pedal | roots | gallop | two | tumbao
- *           cumbia | afro | log | groove | lock | reggae
+ *           cumbia | afro | log | groove | lock | reggae | sprint | piston
  *   chords  one string per bar
  *   kicks   the groove's kick steps (0–15), to lock to
  */
@@ -26,6 +27,7 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
   const bars = chords.length;
   const out = [];
   const busy = energy > .75;
+  const pulse = kind === 'sprint' || kind === 'piston' ? clipIdioms[kind].R.split(',') : null;
   let riffIndex = null;   // riffs that hold for the whole section pick once
   for (let bar = 0; bar < bars; bar++) {
     const next = chords[(bar + 1) % bars], here = chords[bar];
@@ -34,7 +36,19 @@ export function writeBass({kind, chords, kicks = [0, 8], r, energy = .7, grid = 
     const end = bar === bars - 1 || bar % 4 === 3;
     const notes = [];
     const at = (step, tok, len = 1) => notes.push({at: step, len, tok});
+    if (pulse && !end) { out.push(pulse[(bar + variation) % pulse.length]); continue; }
     switch (kind) {
+      case 'sprint':
+      case 'piston': {
+        // The fourth bar breaks the repeated roots. Slide up, then catch the next root before the kick.
+        const hits = kind === 'sprint' ? [0, 3, 6, 8] : [2, 6, 9];
+        for (const step of hits) at(step, 'a1', 2);
+        if (busy) for (const step of kind === 'sprint' ? [2, 5] : [1, 5]) at(step, 'g1');
+        at(11, r.pick(['p5', 'pu1']), 2);
+        if (busy && r() < .5) at(13, 'p3');
+        at(14, changes ? 'pn1' : 'p1', 2);
+        break;
+      }
       case 'pump': {
         for (const step of [2, 6, 10, 14]) at(step, step === 14 && r() < .3 ? 'u1' : step === 10 && r() < .2 ? '5' : '1', 2);
         if (busy && r() < .5) at(r.pick([3, 7, 11]), 'g1', 1);

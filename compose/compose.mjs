@@ -51,6 +51,7 @@ const roleForInstrument = entry => {
   return 'lead';
 };
 const baseRole = role => role.replace(/\d$/, '');
+const vocalBeat = style => style === 'hyperpop' || style === 'industrial';
 
 /** Choose the styles of a piece from an intent, or by seed when it names none. */
 function chooseBlend(intent, r, style, cross) {
@@ -147,7 +148,8 @@ export function plan(options = {}) {
   }
 
   // The band: the rhythm section from the rhythm style, everything else from the colour style.
-  const isRhythm = role => role === 'drums' || role === 'perc' || role === 'bass';
+  // The chopped syllables belong to the beat in these forms. Keep their timing and master pump in a blend.
+  const isRhythm = role => role === 'drums' || role === 'perc' || role === 'bass' || (vocalBeat(rhythmName) && role === 'vox');
   const seats = [];
   const take = (style, d, filter) => {
     for (const seat of (style === rhythmName ? rhythm : style === colourName ? colour : styles[style]).seats) {
@@ -179,11 +181,17 @@ export function plan(options = {}) {
   }
   // Instruments the listener named take over the seat of their role, or join.
   for (const name of intent.include) {
+    // Keep the patch settings when the requested sound is in the band. In particular, naming Emma
+    // should keep her words and the separate synth that answers her.
+    const match = band.find(s => vocalBeat(s.from)
+      && (s.inst.startsWith(name + '.') || s.role === 'vox' && (name === 'chop' || name === 'voice')));
+    if (match) { match.named = true; continue; }
     const entry = instrument(name), role = roleForInstrument(entry);
     if (!role) continue;
-    const seat = band.find(s => baseRole(s.role) === role && !s.named) ?? (role === 'lead' ? band.find(s => s.role === 'counter' && !s.named) : null);
+    const vocal = name === 'emma' ? band.find(s => s.role === 'vox' && !s.named) : null;
+    const seat = vocal ?? band.find(s => baseRole(s.role) === role && !s.named) ?? (role === 'lead' ? band.find(s => s.role === 'counter' && !s.named) : null);
     const words = seat ? seat.inst.split('.').slice(1).filter(word => /^(vol|rev|dly|duck|cho|lp|wow|grain)/.test(word)) : [];
-    const text = [name, ...words].join('.');
+    const text = [name === 'emma' ? 'emma.words=you,me,oh,ah.port80' : name, ...words].join('.');
     if (seat) { seat.inst = text; seat.named = true; }
     else {
       const id = {drums: 'drums', bass: 'bass', pad: 'pad', arp: 'arp', comp: 'keys', lead: 'lead', texture: 'air'}[role];
@@ -193,6 +201,7 @@ export function plan(options = {}) {
   }
   // And what they asked to leave out goes.
   const excluded = new Set(intent.exclude);
+  if (excluded.has('inst:chop') || excluded.has('inst:oohs')) excluded.add('inst:emma');
   let kept = band.filter(s => {
     const role = baseRole(s.role);
     if (excluded.has(role) || (role === 'perc' && excluded.has('drums')) || excluded.has('inst:' + s.inst.split('.')[0])) return false;
@@ -231,7 +240,7 @@ export function plan(options = {}) {
   const title = options.title ?? (titleWord ? (r() < .5 ? r.pick(titleWords.first) + ' ' + titleWord : titleWord + ' ' + r.pick(titleWords.second)) : r.pick(titleWords.first) + ' ' + r.pick(titleWords.second));
   return {
     intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, feel: feel?.name ?? null, tempo, keyText, key: parseKey(keyText), band: kept,
-    space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: colour.master ?? (warm ? 'glue35.tape25' : null), title,
+    space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: vocalBeat(rhythmName) ? rhythm.master : colour.master ?? (warm ? 'glue35.tape25' : null), title,
     half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m,
     planned: options.planned ?? null, meter: asked ?? period?.meter ?? null, periodForm: period?.form ?? null
   };
@@ -252,6 +261,21 @@ function formFor(p) {
     });
   }
   const sections = baseForm(p);
+  // A solo or a blend can leave an entire scene without a player. Keep a voice in those gaps.
+  if (vocalBeat(p.rhythmName) || vocalBeat(p.colourName) || p.intent.include.includes('emma')) {
+    const roles = new Set(p.band.map(s => s.role));
+    const fallback = ['pad', 'arp', 'vox', 'lead', 'comp', 'bass', 'drums'].find(role => roles.has(role)) ?? p.band[0].role;
+    for (const section of sections) {
+      if (roles.has('vox') && p.formHint === 'loop') {
+        section.roles.add('vox');
+        section.vox = section.name === 'A' ? 'hocket' : 'upcut';
+      }
+      if ([...section.roles].some(role => roles.has(role))) continue;
+      section.roles.add(fallback);
+      if (fallback === 'lead') section.lead = 'fragment';
+      if (fallback === 'vox') section.vox = 'sigh';
+    }
+  }
   // Drums the listener asked for play in the louder sections even when the form has none written in.
   if (p.band.some(s => baseRole(s.role) === 'drums' && s.named) && !sections.some(s => s.roles.has('drums')))
     for (const s of sections) if (s.energy >= .45) s.roles.add('drums');
@@ -278,6 +302,30 @@ function baseForm(p) {
   const kind = p.formHint === 'loop' ? 'loop' : p.rd.form;
   if (p.periodForm && kind !== 'loop') { const form = periodForm(p, S); if (form) return form; }
   switch (kind) {
+    case 'hyperpop': return [
+      S('Call', 'intro', 4, .35, 'pad comp vox texture', {vox: 'sigh', into: 'cut', fx: {pad: ['lp', '900~7200']}}),
+      S('Verse', 'verse', x(12), .66, 'drums bass arp vox comp', {groove: 'digicore', vox: 'hocket', fx: {bass: ['lp', '1200~6200']}}),
+      S('Climb', 'build', 4, .74, 'drums pad lead arp', {lead: 'fragment', into: 'chop6', fx: {lead: ['lp', '650~12000']}}),
+      S('Hook', 'chorus', x(16), .96, 'drums bass pad comp lead vox', {lead: 'state', bass: 'sprint', vox: 'upcut', into: 'brake', fx: {vox: ['words', 'go,go,high,low']}}),
+      ...(short ? [] : [
+        S('Air', 'break', 8, .38, 'pad comp vox texture', {vox: 'sigh', fx: {vox: ['reg', '57'], pad: ['lp', '9000~1400']}}),
+        S('Answer', 'verse', x(8), .72, 'drums bass lead arp perc', {lead: 'verse', drums: 'half', into: 'none'})]),
+      S('Burst', 'break', 2, .96, 'drums vox', {groove: 'overrun', vox: 'upcut', into: 'cut', harmony: 'home', fx: {vox: ['words', 'go,go,high,low']}}),
+      S('Return', 'chorus', x(12), 1, 'drums bass lead arp pad vox counter comp perc', {groove: 'hyperpop', lead: 'climax', vox: 'hocket', into: 'chop8'}),
+      S('After', 'outro', 4, .35, 'pad comp vox', {vox: 'sigh', into: 'fade'})
+    ];
+    case 'industrial': return [
+      S('Pulse', 'intro', 8, .52, 'drums arp pad texture', {drums: 'sparse', fx: {arp: ['lp', '450~5600']}}),
+      S('Press', 'verse', x(16), .76, 'drums bass arp vox comp', {bass: 'piston', vox: 'order', into: 'cut'}),
+      S('Drive', 'chorus', x(16), .95, 'drums bass lead comp arp perc', {lead: 'state', into: 'brake'}),
+      S('Voice', 'break', short ? 4 : 8, .37, 'vox pad comp texture', {vox: 'sigh', fx: {vox: ['dly', '14~55'], pad: ['lp', '450~6400']}}),
+      ...(short ? [] : [
+        S('Offset', 'verse', x(8), .77, 'drums bass lead vox', {groove: 'digicore', lead: 'fragment', vox: 'order', into: 'chop4'}),
+        S('Wind', 'build', 4, .85, 'drums arp lead pad', {lead: 'invert', into: 'chop8', fx: {arp: ['hp', '90~1800']}})]),
+      S('Break', 'break', 2, .95, 'drums vox', {groove: 'overrun', vox: 'upcut', into: 'cut', harmony: 'home', fx: {vox: ['words', 'go,go,high,low']}}),
+      S('Impact', 'chorus', x(16), 1, 'drums bass lead arp pad vox comp counter perc', {groove: 'hardtechno', bass: 'piston', lead: 'climax', vox: 'order', into: 'cut'}),
+      S('Coast', 'outro', 4, .5, 'drums pad arp texture', {drums: 'sparse', fx: {arp: ['lp', '4500~400']}, into: 'fade'})
+    ];
     case 'edm': return [
       S('Intro', 'intro', x(8), .3, 'pad arp texture drums', {drums: 'sparse', fx: {arp: ['lp', '500~3200']}}),
       S('Groove', 'verse', x(8), .55, 'pad arp drums bass comp texture perc', {into: 'fill'}),
@@ -509,7 +557,7 @@ function draft(options) {
       if (role === 'drums' || role === 'perc') {
         if (entry?.kind !== 'kit') { fields.set(seat.id, 'x'); continue; }
         const d = p.rd.drums ?? dna.club.drums;
-        const idiomPool = seat.idioms ?? (role === 'perc' ? ['afro', 'son', 'samba', 'ticks'] : d.idioms);
+        const idiomPool = seat.idioms ?? (role === 'perc' ? ['afro', 'son', 'samba', 'ticks'] : section.groove ? [section.groove] : d.idioms);
         const idiom = idiomPool[(Math.floor(r.fork(5)() * idiomPool.length) + (section.type === 'chorus' && variation ? 1 : 0)) % idiomPool.length];
         if (section.drums === 'none') { fields.set(seat.id, '.'); continue; }
         if (!meter.common) {
@@ -528,7 +576,7 @@ function draft(options) {
       if (entry?.kind === 'field') { fields.set(seat.id, 'x'); continue; }
       if (role === 'bass') {
         const kicks = kitParts[0]?.idiom ? kickSteps(kitParts[0].idiom) : [0, 8];
-        const kind = (p.rd.bass ?? ['roots'])[(Math.floor(r.fork(19)() * (p.rd.bass?.length ?? 1)) + variation) % (p.rd.bass?.length ?? 1)];
+        const kind = section.bass ?? (p.rd.bass ?? ['roots'])[(Math.floor(r.fork(19)() * (p.rd.bass?.length ?? 1)) + variation) % (p.rd.bass?.length ?? 1)];
         const bassKind = section.pedal ? 'pedal' : section.devices?.includes('walking-bass') ? 'walk' : energy < .4 && kind !== 'walk' ? 'pedal' : kind;
         // Bass lines are written above chord roots; an instrument that reads another frame is told so.
         const line = writeBass({kind: bassKind, chords, kicks, r: rr, energy, variation, meter});
@@ -556,6 +604,7 @@ function draft(options) {
       }
       if (role === 'texture') { fields.set(seat.id, 'x'); continue; }
       if (role === 'vox') {
+        if (meter.common && section.vox && entry?.id === 'emma') { fields.set(seat.id, '~' + section.vox); continue; }
         const chop = makeMotif({kind: 'chop', r: r.fork(37), density: 1, meter});
         const [low, high] = ranges(seat);
         fields.set(seat.id, writeMelody({motif: chop, key, chords, r: rr, form: 'free', low: Math.max(low, 2), high: Math.min(high, 9), colourful: .5}).text);
@@ -626,7 +675,7 @@ function draft(options) {
     const next = sections[index + 1], kit = kitParts[0];
     if (!section.into && kit && meter.common && next && !section.roles.has('drums') && next.roles.has('drums') && next.drums !== 'none') {
       const d = p.rd.drums ?? dna.club.drums;
-      const idiom = d.idioms[Math.floor(r.fork(5)() * d.idioms.length) % d.idioms.length];
+      const idiom = next.groove ?? d.idioms[Math.floor(r.fork(5)() * d.idioms.length) % d.idioms.length];
       writeEnding(fields, rs.fork(71), {kit: kit.id, groove: '~' + idiom, entering: true, lift: energy > .5, canStop: true});
     }
     // Staggered entrances: in a long section, a part that was not playing before may wait and come in halfway,

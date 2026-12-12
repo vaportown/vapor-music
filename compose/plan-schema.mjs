@@ -14,6 +14,8 @@ export const planStyles = styleNames;
 /** Instruments by name, from the catalogue. */
 export const planInstruments = instruments.map(entry => entry.id);
 
+export const endings = ['none', 'fill', 'rise', 'fade', 'crash', 'build', 'ritardando', 'brake', 'cut', 'chop', 'chop6', 'chop8'];
+
 export const planRoles = ['lead', 'counter', 'comp', 'pad', 'arp', 'bass', 'drums', 'perc', 'texture', 'voice2', 'voice3', 'voice4'];
 
 /** What a section does in the piece. Pop roles, then the roles of classical forms. */
@@ -76,7 +78,7 @@ export const planSchema = {
         lead: {enum: leadMoves},
         devices: {type: 'array', maxItems: 4, uniqueItems: true, items: {enum: devices}},
         drums: {enum: ['full', 'half', 'sparse', 'none']},
-        into: {enum: ['none', 'fill', 'rise', 'fade', 'crash', 'build', 'ritardando']}
+        into: {enum: endings}
       }}}
   }
 };

@@ -290,16 +290,87 @@ function sweepNoise(rate, seed, seconds, up) {
   return finish(out, rate, {fade: .03});
 }
 
-// Pieces heard as a spread rather than a point: each side is struck with its own noise, and the two
-// are blended back towards the centre by the amount here (0 mono, 1 fully apart).
+// Impact. The closed hat dies within a sixteenth at 165 BPM. The open hat
+// rings through the offbeat unless another hat chokes it.
+function impactHat(v, rate, seed, decay) {
+  const out = buffer(5 * decay, rate), colour = Math.min(1, rate / 30000);
+  const d = decay * (.72 + .32 * v);
+  noise(out, rate, seed, {type: 'highpass', hz: 6200 * colour, decay: d, attack: .0004, level: .56});
+  // Closely spaced ridges in the noise beat against one another as the metal rings.
+  modes(out, rate, [[6360, .105], [6443, .09], [7821, .12], [9074, .084], [9132, .065], [11055, .06]]
+    .map(([hz, gain]) => [hz * colour, gain, d * .68]));
+  noise(out, rate, seed + 1, {hz: 5150 * colour, q: 1.75, decay: .005, level: .38 * v, attack: .0003});
+  return finish(out, rate, {hp: 4100 * colour, lp: 12400 * colour});
+}
+
+// A falling pitch over the ring of an inharmonic shell. The lengths
+// range from a rim click to a ride bell.
+function impactMetal(v, rate, seed, hz, decay) {
+  const out = buffer(5 * decay, rate);
+  sweep(out, rate, {from: hz * (1.55 + .8 * v), to: hz, fall: decay * .15, decay, drive: .21});
+  modes(out, rate, [[hz * 2.37, .44, decay * .86], [hz * 2.53, .29, decay * .6],
+    [hz * 5.23, .28, decay * .42], [hz * 8.6, .18, decay * .23]], .42 + .6 * v);
+  noise(out, rate, seed, {hz: 1860, q: .65, decay: .008, level: .42 + .44 * v, attack: .0004});
+  return finish(out, rate, {hp: hz * .45, drive: .135, lp: 8700});
+}
+
+const impact = {
+  ...pieces,
+  k(style, v, rate, seed) {
+    const out = buffer(.31, rate);
+    // One pitch trajectory keeps the sub and its clipped parallel copy
+    // phase-locked. Drive recedes before level, leaving a sine in the tail.
+    let phase = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate;
+      const hz = 49 + 130 * Math.exp(-t / .0105) + 530 * Math.exp(-t / .0025);
+      phase += tau * hz / rate;
+      const fundamental = Math.sin(phase), grit = Math.exp(-t / .058);
+      const clipped = Math.tanh((fundamental + .24 * Math.sin(phase * 2)) * (3 + v * 3));
+      const env = Math.min(1, t / .00045) * Math.exp(-Math.max(0, t - .055) / .051);
+      out[i] = (fundamental + (clipped - fundamental) * grit * .87) * env;
+    }
+    modes(out, rate, [[1190, .25, .0034], [2190, .14, .0021]], v);
+    noise(out, rate, seed, {hz: 3400, q: .8, decay: .003, attack: .00025, level: .76 * v});
+    return finish(out, rate, {hp: 23, lp: 10200, fade: .02});
+  },
+  s(style, v, rate, seed) {
+    const out = buffer(.23, rate);
+    sweep(out, rate, {from: 350 + 130 * v, to: 196, fall: .006, hold: .009, decay: .033, drive: .26, level: .72});
+    modes(out, rate, [[343, .34, .028], [731, .21, .015], [1588, .17, .009]]);
+    noise(out, rate, seed, {hz: 2650, q: .75, decay: .053, attack: .0005, level: .9 + .6 * v, gateAt: .097});
+    noise(out, rate, seed + 1, {type: 'highpass', hz: 5200, decay: .035, level: .72 * v, start: .003});
+    return finish(out, rate, {hp: 125, drive: .28, lp: 10900});
+  },
+  c(style, v, rate, seed) {
+    const out = buffer(.205, rate);
+    for (const [start, hz, decay] of [[0, 1740, .004], [.007, 1170, .0045], [.015, 2480, .004], [.021, 1420, .048]])
+      noise(out, rate, seed + hz, {hz, q: 1.1, start, attack: .0004, decay, gateAt: .09});
+    noise(out, rate, seed, {hz: 4600, q: .68, decay: .036, level: .68 * v, start: .019});
+    return finish(out, rate, {hp: 480, drive: .35, lp: 9200});
+  },
+  h(style, v, rate, seed) { return impactHat(v, rate, seed, .018); },
+  p(style, v, rate, seed) { return impactHat(v, rate, seed, .036); },
+  o(style, v, rate, seed) { return impactHat(v, rate, seed, .128); },
+  lt(style, v, rate, seed) { return impactMetal(v, rate, seed, 98, .072); },
+  mt(style, v, rate, seed) { return impactMetal(v, rate, seed, 147, .062); },
+  ht(style, v, rate, seed) { return impactMetal(v, rate, seed, 196, .052); },
+  r(style, v, rate, seed) { return impactMetal(v, rate, seed, 392, .015); },
+  rb(style, v, rate, seed) { return impactMetal(v, rate, seed, 784, .095); }
+};
+
+// Each side has its own noise. The amount blends them back towards the
+// centre (1 gives identical sides). Omitted pieces are mono.
 const spread = {cr: .55, rd: .35, o: .3, c: .35, sh: .45, tb: .4, gu: .3};
+const impactSpread = {...spread, c: .23};
 
 /** Render one hit. `lane` is a catalog lane id, `style` a kit style, `seconds` the written length for transition sounds. */
 export function render(patch, note, rate) {
-  const make = pieces[note.lane] ?? pieces.wb, style = patch.style ?? 'acoustic', vel = clamp(note.vel, 0, 1);
+  const style = patch.style ?? 'acoustic', vel = clamp(note.vel, 0, 1);
+  const make = (style === 'impact' ? impact : pieces)[note.lane] ?? pieces.wb;
   const out = make(style, vel, rate, note.seed, note.dur);
   let result = out;
-  const width = spread[note.lane];
+  const width = (style === 'impact' ? impactSpread : spread)[note.lane];
   if (width) {
     const other = make(style, vel, rate, note.seed + 7919, note.dur), angle = width * Math.PI / 4, near = Math.cos(angle), far = Math.sin(angle);
     const left = new Float32Array(out.length), right = new Float32Array(out.length);

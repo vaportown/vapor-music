@@ -1,6 +1,6 @@
 # Composing
 
-How to write music in the [score language](language.md) that is worth hearing. The language will play anything you write; this is about choosing what to write. Six complete scores that follow these notes are in [examples/tracks.mjs](../examples/tracks.mjs).
+Build a piece around one phrase, then change who plays it, where it lands, and how it ends. [Play Lathe](https://vapor.town/music/v19.Lathe/tempo=152/key=E.phr/human=0/auto=off/master=glue42.pump60.recover115/drums:kimpact.comp68/bass:fuse.gate78.port62/vox:emma.words=light,night.formant-3.drive18/lead:shard.port90.vol-4/A=chords:i,i,i,bII;drums:~industrial;bass:~piston;vox:~order;into:brake/B=chords:i,i;drums:~overrun;vox.words:go,go,high,low;vox:~upcut;into:cut/C=A;drums:~hardtechno;lead:K1-1.1-pu1-,.p5-.p1---;lead.lp:650~7400;into:chop8.cut/form=A.B.C.A) to hear a four-beat kick disappear into a two-bar break. The voice takes over the downbeat before the bass returns. See the [score language](language.md) and [complete scores](../examples/tracks.mjs).
 
 ## The short version
 
@@ -43,7 +43,16 @@ Sharps make brighter keys and flats darker ones only by habit; choose the key fo
 - **Ghost notes and accents make a pattern breathe**: `o` and digits in drum lanes, `g` and `a` on notes. A hi-hat written `53-453-4` grooves; `xxxxxxxx` is a machine.
 - **Swing by style**: house and techno 50–54 (`shuffle`), hip-hop 54–62, garage 56–60, jazz 62–67 (`swing`).
 - **Different lengths phase.** A three- or five-step figure against a four-beat bar (`~phase3`, `~phase5`, `~phase7`), or a three-bar clip against a four-bar clip over `bars:12`, keeps changing its accent and never tires. Two of them of different lengths, left and right, is the whole of a track.
-- **Density runs opposite to tempo.** At 170 the harmony and bass move slowly; at 70 the hats can run in sixteenths and triplets.
+- **Choose what moves fastest.** At 170 bpm you can hold one chord over a flurry of bass notes. Keep the hats sparse until the bass drops out.
+
+### Build a fast break
+
+1. Start with `drums:kimpact.comp58` and `bass:fuse.port72.gate85`. In the scene, `drums:~industrial;bass:~piston` puts the bass attacks between four kicks. Switch to `drums:~hyperpop;bass:~sprint` for accents in groups of three, three, and two sixteenths.
+2. Give the voice the first bar with `vox:emma.words=go,go,high,low.port85` and `vox:~upcut`. Answer in the second bar with `lead:filament.port95` and `lead:K.,..5-pu1-p7-`. The dot before the comma leaves the entire first bar to Emma.
+3. Take the bass and lead out for two bars. Write `Break=chords:i,i;drums:~overrun;vox:~upcut;into:cut`. The hats play two, four, then eight notes per beat. The rolls stop before the final beat, and `cut` mutes even the reverb for the last half beat.
+4. Bring back the kick at full speed. Try `master=pump55.recover130`. At 164 bpm the gap from kick to offbeat is about 183 ms, so the mix recovers before that bass note. Lengthen `recover` to push the offbeat down too.
+
+To write your own acceleration, set `drums.h:x-x-_xxxx_xxxxxxxx_r.t.`. Each underscore starts a new beat. The `r` and `t` turn one step into two or three hits. For an abrupt change in the whole mix, put a single snare on beat four and use `into:chop6`. That gives the six repeats a sharp attack.
 
 ## Melody
 
@@ -67,7 +76,7 @@ Give every part one job and one register. A full arrangement has at most one of 
 | bed | C3–C5 | pads, organ, strings, choir | `x` held |
 | motion | C4–C6 | plucks, arps, guitar, piano | idioms, voicing digits |
 | voice | C4–C6 | lead, wind, brass, voice, mallets | a melody in `K` |
-| air | above, or noise | bells, shaker, a field recording | sparse |
+| air | above, or noise | bells, shaker, or a synthesized field texture | sparse |
 
 - **Subtract to build.** The intro is the main scene with most parts silent (`Intro=A;drums:.;bass:.`). The break removes the bottom and the time. The peak is everything plus one new thing.
 - **Something changes every four or eight bars**: a part enters, a filter opens (`pad.lp:400~9000`), the arp goes up an octave (`arp.oct:1`), a fill.
@@ -89,26 +98,31 @@ Give every part one job and one register. A full arrangement has at most one of 
 
 ## Voices
 
-Six instruments sing. They are synthesized, so they sing vowels and not words.
+Use [Emma](vocals.md) for words and the other six vocal instruments for sustained or changing vowels.
 
 | Instrument | Use |
 |---|---|
+| `emma` | Sing `words=you,me,oh,ah` over `~sigh`. Switch to `~hocket` for a syncopated answer or `~order` for a lower repeated note. |
 | `choir`, `oohs`, `hum` | beds: write `x` and hold. `hum` is closed-mouthed and sits under anything |
 | `voice` | a solo line. `vowel=a` (or `e i o u`), or several to move between them through each note: `vowel=ai`, `vowel=ou` |
-| `chop` | short sampled-vocal stabs: write short notes (`q5.q5..q3.`), send to the echo, and keep it quiet and sparse |
+| `chop` | Play short synthesized vowel stabs (`q5.q5..q3.`) with a little echo. |
 | `vocoder` | chords with a robotic vowel edge: write it like a pad, or rhythmically like keys |
 
-A sung line wants a narrow range (an octave), long notes, rests to breathe, and plenty of `rev` and a little `dly`. One voice at a time carries; chops are seasoning, two or three in a phrase.
+For a close, dry line, try `vox:emma.words=light,night.human0.formant-3.rev8`. Repeat the same notes an octave higher in the next scene with `vox.oct:1;vox.formant:2`. For a wider answer, add `vox.dly:30` and leave the next beat empty. Keep `human=18` on the track if you want the surrounding parts to move around the vocal.
 
 ## Styles
 
-Starting points, not rules. Tempo, the kit and its idiom, the bass, and what makes the style itself.
+Use these starting points for a handwritten score. For a generated track, `vapor-music list styles` lists the style IDs.
 
 | Style | Tempo | Drums | Bass | Signature |
 |---|---|---|---|---|
 | deep house | 118–124 | `k909` `~deep` | `contour` `~pump` | minor 9th stabs, `dark` or `hall`, everything ducked |
 | house | 122–128 | `k909` `~house` | `pluckbass` `~octaves` | piano or organ stabs, open hat on the off-beat |
 | techno | 128–138 | `k909` `~techno` | `acid` or `moog`, one note | one chord, a filter that never stops moving |
+| hyperpop | 154–170 | `kimpact` `~hyperpop` | `fuse` `~sprint` | `shard` slides between vocal phrases over a wide `prism` pad |
+| digicore | 166–182 | `kimpact` `~digicore` | `fuse` octave slides | half-time snare, hat rolls, and `filament` in short answers |
+| industrial techno | 140–154 | `kimpact` `~industrial` | `fuse` `~piston` | displaced rim, a repeated low vocal, and a move from `i` to `bII` |
+| hard techno | 154–168 | `kimpact` `~hardtechno` | `fuse` `~piston` | ride accents, a second kick before the beat, and a high `shard` riff |
 | trance | 132–140 | `k909` `~trance` | `sub` `~pump` | `supersaw` chords, `~up` arps, long `build4` |
 | drum and bass | 165–176 | `klofi` `~dnb` | `sub` or `reese`, long notes | slow harmony, pads, half-speed melody |
 | garage | 128–136 | `k909` `~garage` | `sub`, gaps | `shuffle=56`, chopped voices, organ |
@@ -143,10 +157,25 @@ Starting points, not rules. Tempo, the kit and its idiom, the bass, and what mak
 | renaissance | 56–84 | none | `choir` or `cello` | four `choir` voices in a mode, imitation, suspensions at the cadence |
 | process | 96–144 | none | `cello`, held | `marimba` and `piano` ostinatos, slow chords, one long line |
 | minimalism | 100–140 | none | None | `marimba`, `vibes`, `piano` in `~phase` figures |
-| ambient | 50–80 | none | `drone` | pads, `bowls`, field recordings, `bloom` |
+| ambient | 50–80 | none | `drone` | pads, `bowls`, synthesized field textures, `bloom` |
 | cinematic | 60–100 | `perc` `~taiko` | `contrabass` | `strings` ostinato, `horn`, `build4` |
 | chiptune | 120–160 | `k80s` | `tri` | `square` `~up` arps, `chip` lead, no reverb |
 | gamelan | 60–100 | none | `bowls` | `gamelan`, `kalimba` interlocking, `key=…pelog` |
+
+### Choose a feel
+
+`hyperpop` and `industrial` each have two feels. Name `digicore` or `hard techno` in a prompt, or pass the exact `feel` to `compose`. A seed fixes the choice when you leave it open.
+
+```js
+import {compose} from 'vapor-music';
+
+const verse = compose({style: 'hyperpop', feel: 'digicore', seed: 7, key: 'Fm'});
+const drop = compose({style: 'industrial', feel: 'hardtechno', seed: 7, key: 'Fm'});
+console.log(verse.plan.tempo, drop.plan.tempo);
+console.log('https://vapor.town/music/' + drop.text);
+```
+
+In a blend like `vapor-music new --style hyperpop --with trap --seed 7` the rhythm style keeps the vocal chops and master ducking. The second style supplies the harmony, room, and lead. The [reference](reference.md#styles-the-composer-knows) lists the available feels.
 
 ## Concert forms and devices
 
@@ -183,7 +212,8 @@ Crosses that work: bossa nova comping over a deep-house kick; gamelan figures ov
 ## Before sending
 
 - Does every scene have `chords`? Does every part in a scene have a clip?
-- Do the step counts in each bar divide the bar (4, 6, 8, 12, 16)?
+- Does each bar put its accents where you intended? Check any changes of subdivision at `_`.
+- Does each word land on the right attack, including after a clip repeats?
 - Is there a scene with fewer parts, and one with more?
 - Does the bass stay out of the kick's way? Is anything in the same register as the melody?
 - Is there one idea a listener could hum or tap?

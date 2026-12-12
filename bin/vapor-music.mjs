@@ -4,6 +4,7 @@
 
 import {readFile, writeFile} from 'node:fs/promises';
 import {parseArgs} from 'node:util';
+import {stemDestination, writeStems} from './stems.mjs';
 
 const help = `vapor-music: music as a URL
 
@@ -14,12 +15,15 @@ const help = `vapor-music: music as a URL
   vapor-music submit <url|-> --session SESSION [--mix a.b]     target the session ID explicitly
   vapor-music check <url>                                     read a score: warnings, form, loudness and balance
   vapor-music inspect <url|-> [--offset N]                    JSON tokens, declarations, diagnostics and completions
-  vapor-music render <url> [--out music.wav]                  render to a WAV file
+  vapor-music render <url> [--out music.wav] [--rate 48000]  render a stereo WAV at 44100, 48000, or 96000 Hz
+  vapor-music render <url> --stems <new-directory>           write the mix, float stems, and shared returns
+    Add --voice-bank file.json to render with local syllables.
   vapor-music evolve <url> [--steps 1]                        append scenes, print the longer URL
   vapor-music midi <url> [--out music.mid]                    export a score as MIDI
-  vapor-music list instruments|effects|idioms|styles|spaces   what the language offers
+  vapor-music list instruments|effects|idioms|styles|spaces|words   what the language offers
 
-A <url> is https://vapor.town/music/v19.… or just the part from v19 on.
+Use https://vapor.town/music/v19.… or the part from v19 on.
+For a score on standard input, write - in place of its URL.
 (Earlier editions: vapor-music midi --seed 21 --bars 16 --out music.mid)`;
 
 const site = 'https://vapor.town/music/';
@@ -37,6 +41,7 @@ try {
   const {values, positionals} = parseArgs({args: rest, allowPositionals: true, options: {
     style: {type: 'string'}, with: {type: 'string'}, seed: {type: 'string'}, out: {type: 'string'}, steps: {type: 'string', default: '1'},
     at: {type:'string'}, context: {type:'string'}, session: {type:'string'}, id: {type:'string'}, mix: {type:'string'},
+    'voice-bank': {type: 'string'}, rate: {type: 'string'}, stems: {type: 'string'},
     offset: {type: 'string'}, bars: {type: 'string', default: '16'}, help: {type: 'boolean', short: 'h'}}});
   const score = positionals[0];
   // A number an option must be, or the run stops: a mistyped option is never quietly replaced by a default.
@@ -47,6 +52,8 @@ try {
     return value;
   };
   if (!command || command === 'help' || command === '--help' || command === '-h' || values.help) console.log(help);
+  else if (command !== 'render' && (values.rate !== undefined || values.stems !== undefined))
+    throw new RangeError('Use --rate and --stems with render');
   else if (command === 'new') {
     const {generate, surprise, styleNames} = await import('../compose/index.mjs');
     const seed = whole('seed', Math.floor(Math.random() * 1e9), 0, 4294967295);
@@ -87,7 +94,11 @@ try {
     else if (what === 'spaces') { const {spaces} = await import('../audio/fx.mjs'); for (const [name, s] of Object.entries(spaces)) console.log(name.padEnd(10), s.about); }
     else if (what === 'idioms') { const {kitIdioms, clipIdioms} = await import('../track/idioms.mjs'); console.log('drums:  ' + Object.keys(kitIdioms).join(' ')); console.log('parts:  ' + Object.keys(clipIdioms).join(' ')); }
     else if (what === 'styles') { const {styles} = await import('../compose/styles.mjs'); for (const [id, s] of Object.entries(styles)) console.log(id.padEnd(10), s.about); }
-    else throw new RangeError('List one of: instruments, effects, idioms, styles, spaces');
+    else if (what === 'words') {
+      const {emmaWords, createVoiceBank} = await import('../audio/index.mjs');
+      const bank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : null;
+      console.log([...new Set([...emmaWords, ...(bank?.words ?? [])])].join(' '));
+    } else throw new RangeError('List instruments, effects, idioms, styles, spaces, or words');
   } else if (command === 'midi' && !score) {
     const {createScore, midiFile} = await import('../score.mjs');
     const seed = whole('seed', 21, 0, 4294967295), count = whole('bars', 16, 1, 4096);
@@ -101,20 +112,36 @@ try {
     if (!score) throw new RangeError('Give a score URL');
     const {trackMidi} = await import('../track/index.mjs');
     const {check} = await import('../check.mjs');
-    const {track, performance, warnings} = check(score);
+    const {createVoiceBank} = await import('../audio/index.mjs');
+    const voiceBank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : undefined;
+    const {documentPath} = await import('../track/source.mjs');
+    const input = score === '-' ? documentPath(await sourceArg(score)).score : score;
+    const {track, performance, warnings} = check(input, {voiceBank});
     if (command === 'check' || command === 'render') {
-      const {renderAll, report, encodeWav} = await import('../audio/index.mjs');
-      const mix = renderAll(performance), r = report(mix.left, mix.right, mix.rate);
+      if (values.rate !== undefined && !['44100', '48000', '96000'].includes(values.rate))
+        throw new RangeError('Choose --rate 44100, 48000, or 96000');
+      const {renderAll, renderStems, report, encodeWav} = await import('../audio/index.mjs');
+      const destination = values.stems === undefined ? null : await stemDestination(values.stems, values.out);
+      const render = destination ? renderStems : renderAll;
+      const mix = render(performance, {rate: Number(values.rate ?? 44100), voiceBank}), r = report(mix.left, mix.right, mix.rate);
       for (const warning of warnings) console.log('warning: ' + warning);
       console.log(`${track.title || 'Untitled'}: ${performance.seconds.toFixed(1)} s, ${performance.events.length} notes, ${track.tempo} bpm`);
       console.log('form:  ' + performance.sections.map(s => `${s.name}(${s.bars})`).join(' '));
       console.log('parts: ' + performance.parts.filter(p => !p.hidden).map(p => `${p.id}=${p.inst}`).join(' '));
       console.log(`mix:   ${r.lufs} LUFS, peak ${r.peakDb} dB, width ${r.width} dB; ` + Object.entries(r.bands).map(([k, v]) => `${k} ${v}`).join(', '));
-      if (command === 'render') { const out = values.out ?? 'music.wav'; await writeFile(out, encodeWav(mix.left, mix.right, mix.rate)); console.log('Wrote ' + out); }
+      if (destination) {
+        await writeStems(mix, destination);
+        const count = mix.stems.size;
+        console.log(`Wrote ${destination.out} and ${count} ${count === 1 ? 'part' : 'parts'} plus shared returns in ${destination.directory}`);
+      } else if (command === 'render') {
+        const out = values.out ?? 'music.wav';
+        await writeFile(out, encodeWav(mix.left, mix.right, mix.rate));
+        console.log('Wrote ' + out);
+      }
       if (warnings.length) process.exitCode = 2;
     } else if (command === 'evolve') {
       const {evolve} = await import('../compose/index.mjs');
-      let text = score;
+      let text = input;
       for (let i = 0, steps = whole('steps', 1, 1, 200); i < steps; i++) { const step = evolve(text); text = step.text; console.error(step.scene + ': ' + step.about); }
       console.log(site + text);
     } else if (command === 'midi') {

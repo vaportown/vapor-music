@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import * as emma from './engines/emma.mjs';
 import * as va from './engines/va.mjs';
 import * as fm from './engines/fm.mjs';
 import * as modal from './engines/modal.mjs';
@@ -16,7 +17,7 @@ import {table} from '../track/table.mjs';
 // patch names an engine and gives it numbers; `fx` is a default effect chain
 // written in the score's own parameter language, so a score can override any
 // part of it. To add an instrument: add a catalog entry, add a patch here.
-export const engines = {va, fm, modal, string, wave, piano, house, drums, field};
+export const engines = {va, fm, modal, string, wave, piano, house, drums, field, emma};
 
 const env = (a, d, s, r) => ({a, d, s, r});
 
@@ -75,6 +76,9 @@ export const patches = table({
     aenv: env(.012, .3, .85, .1), glide: .09, vib: 12, vibDelay: .35, fx: 'cho10'},
   slap: {engine: 'string', decay: 2, bright: .7, pick: .07, hard: .9, pickup: .1, buzz: .3, thump: .8, tone: 2800, pitchDecay: .2},
   sub: {engine: 'va', osc: [{wave: 'sine'}], cutoff: 900, track: 0, env: 0, velCut: 0, aenv: env(.008, .3, .9, .08), drive: .12, glide: .05, velAmp: .35},
+  fuse: {engine: 'va', osc: [{wave: 'sine'}, {wave: 'saw', level: .38}, {wave: 'pulse', oct: 1, width: .5, level: .22}],
+    cutoff: 560, track: .5, res: .19, env: 2.9, velCut: .8, fenv: env(.001, .104, .14, .025),
+    aenv: env(.002, .14, .74, .022), penv: 5, pdecay: .012, drive: .83, glide: .075, velAmp: .5, fx: 'comp28'},
   b808: {engine: 'va', osc: [{wave: 'sine'}], cutoff: 1400, track: 0, env: 0, velCut: 0, aenv: env(.002, 2.2, .25, .12), drive: .45, glide: .08,
     penv: 9, pdecay: .028, velAmp: .35},
   reese: {engine: 'va', osc: [{wave: 'saw'}], unison: 3, detune: 22, spread: .5, cutoff: 380, track: .3, res: .2, env: .7, fenv: env(.02, .6, .5, .2),
@@ -141,6 +145,7 @@ export const patches = table({
     breath: .03, breathHz: 2400, drift: 6, fx: 'rev42'},
   voice: {engine: 'wave', vowels: ['a'], slope: 8, bright: 6, env: env(.06, .2, .9, .12), vib: 22, vibRate: 5.5, vibDelay: .3,
     breath: .03, breathHz: 3400, consonant: .05, fx: 'rev26.dly8'},
+  emma: {engine: 'emma', glide: .08, formant: 0, vib: 12, fx: 'hp105.comp35.rev17.dly9'},
   chop: {engine: 'wave', voices: 2, detune: 7, spread: .3, vowels: ['a', 'e'], vowelGlide: .5, slope: 7, bright: 5,
     env: env(.008, .12, .75, .05), vib: 0, drift: 1, consonant: .22, breathHz: 3600, fx: 'dly22.rev20'},
   hum: {engine: 'wave', voices: 3, detune: 10, spread: .6, vowels: ['m'], slope: 11, bright: 3, env: env(.15, .3, .9, .3), vib: 8, drift: 4, fx: 'rev30'},
@@ -148,6 +153,11 @@ export const patches = table({
     env: env(.012, .1, 1, .09), vib: 0, drift: 0, velAmp: .3, fx: 'cho20.rev16'},
 
   // ---------------------------------------------------------------- lead
+  shard: {engine: 'va', osc: [{wave: 'saw'}, {wave: 'pulse', width: .31, level: .42}, {wave: 'sine', oct: 1, level: .32}],
+    unison: 5, detune: 19, spread: .85, cutoff: 2700, track: .36, res: .17, env: 1.9, fenv: env(.001, .17, .13, .08),
+    aenv: env(.002, .16, .65, .059), drive: .18, glide: .087, fx: 'hp165.cho13.dly16.rev20'},
+  filament: {engine: 'va', osc: [{wave: 'sine'}, {wave: 'sine', oct: 1, level: .18}], cutoff: 4300, track: .3, env: .75,
+    aenv: env(.004, .18, .8, .036), glide: .105, vib: 13, vibDelay: .19, drive: .13, fx: 'dly20.rev22'},
   saw: {engine: 'va', osc: [{wave: 'saw'}], cutoff: 2600, track: .6, res: .2, env: .8, fenv: env(.005, .3, .5, .2), vib: 12, glide: .03, fx: 'dly16.rev16'},
   square: {engine: 'va', osc: [{wave: 'pulse', width: .5}], cutoff: 3000, track: .6, res: .1, env: .4, vib: 10, glide: .03, fx: 'dly16.rev16'},
   pulse: {engine: 'va', osc: [{wave: 'pulse'}], pwm: .7, pwmRate: .8, cutoff: 3200, track: .6, res: .1, env: .4, vib: 8, glide: .03, fx: 'dly16.rev16'},
@@ -162,6 +172,9 @@ export const patches = table({
   glide: {engine: 'house', voice: 'glide', fx: 'dly14.rev18'},
 
   // ---------------------------------------------------------------- pad
+  prism: {engine: 'va', osc: [{wave: 'saw'}, {wave: 'pulse', width: .42, level: .56, cents: -5}, {wave: 'saw', oct: 1, level: .19}],
+    unison: 5, detune: 25, spread: 1, drift: 2, pwm: .1, pwmRate: .55, cutoff: 2200, track: .32, env: 1.7,
+    fenv: env(.073, .46, .31, .27), aenv: env(.046, .45, .76, .28), fx: 'hp156.cho17.rev27'},
   warm: {engine: 'va', osc: [{wave: 'saw'}, {wave: 'saw', cents: 9}, {wave: 'tri', oct: -1, level: .6}], unison: 3, detune: 12, spread: .8,
     cutoff: 900, track: .3, res: .1, env: .5, velCut: .4, fenv: env(.9, 1.5, .6, 1.2), aenv: env(.5, .5, .9, 1.1), lfoCut: .25, lfoRate: .13, fx: 'cho25.rev35'},
   stringpad: {engine: 'va', osc: [{wave: 'pulse'}, {wave: 'saw', cents: -6}], pwm: .6, pwmRate: .5, unison: 3, detune: 14, spread: .85,
@@ -197,6 +210,7 @@ export const patches = table({
   // ---------------------------------------------------------------- drums
   kit: {engine: 'drums', style: 'acoustic', fx: 'rev10'},
   brushes: {engine: 'drums', style: 'brush', fx: 'rev14'},
+  kimpact: {engine: 'drums', style: 'impact', fx: 'rev3.drive8.comp35'},
   k808: {engine: 'drums', style: '808', fx: 'rev6'},
   k909: {engine: 'drums', style: '909', fx: 'rev6'},
   k80s: {engine: 'drums', style: 'linn', fx: 'rev12'},
@@ -230,6 +244,12 @@ export const shapers = table({
   pw: {about: 'pulse-width movement 0–100', probe: [0, 90], apply: (p, v) => { p.pwm = bound(v, 0, 100) / 100; }},
   bright: {about: 'pick or hammer brightness 0–100', probe: [10, 90], apply: (p, v) => { v = bound(v, 0, 100); p.bright = p.engine === 'wave' ? 12 - v * .12 : v / 100; p.hammer = v / 50; p.hard = v / 100; }},
   fmx: {about: 'FM index 0–100', probe: [5, 90], apply: (p, v) => { if (p.pairs) p.pairs = p.pairs.map((pair, i) => i ? pair : {...pair, index: bound(v, 0, 100) / 20}); }},
+  formant: {about: 'Emma vocal tract shift in semitones, -12 to 12. Pitch stays on the note', probe: [-4, 4],
+    apply: (p, v) => { if (p.engine === 'emma') p.formant = bound(v, -12, 12); }},
+  flip: {about: 'reverse Emma chops, 0 dry to 100 reversed', probe: [0, 100],
+    apply: (p, v) => { if (p.engine === 'emma') p.flip = bound(v, 0, 100) / 100; }},
+  bend: {about: 'slide by this many semitones over the last half of each note, -24 to 24', probe: [-12, 7],
+    apply: (p, v) => { if (p.engine === 'emma' || p.engine === 'va') p.bend = bound(v, -24, 24); }},
   vowel: {about: 'vowel or vowels to sing: a e i o u m, e.g. vowel=ai', word: true, probe: ['a', 'i'],
     apply: (p, v) => { const list = String(v).split('').filter(c => 'aeioum'.includes(c)); if (list.length && p.engine === 'wave') p.vowels = list; }}
 });

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
+import {mixEdits} from './edits.mjs';
+import {bankId} from './engines/emma.mjs';
 import {engines, patches, renderNote, shapePatch, shapers} from './patches.mjs';
 import {createCloud, createEcho, createInserts, createMaster, createSpace, insertNames, spaces} from './fx.mjs';
 import {effectTables, settings} from './describe.mjs';
@@ -117,10 +119,15 @@ function rememberCalibration(map, key, value, limit = 2048) {
  * A renderer for one performance.
  *   rate    sample rate (44100)
  *   from    where to begin, in seconds; notes already sounding at that moment are picked up mid-flight
- *   solo    render only this part index (for stems and metering)
+ *   solo    render only this part index through the master (for metering)
  *   cache   a Map shared between renderers so a note is only ever synthesized once
  */
-export function createRenderer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = new Map()} = {}) {
+export function createRenderer(performance, options) {
+  return mixer(performance, options);
+}
+
+function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = new Map(), voiceBank} = {}, capture) {
+  const voiceId = bankId(voiceBank);
   const {track, sections, events} = performance;
   const total = Math.ceil((performance.seconds + tail) * rate);
   const hop = .1;
@@ -139,6 +146,8 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
 
   // ---- notes
   function noteKey(patch, e, rr) {
+    // Syllables close at the written sample, even on adjacent short ratchets.
+    if (patch.engine === 'emma') return ['emma', voiceId, e.word, patch._key, e.pitch, e.glideFrom, Math.round(e.d * rate), Math.round(e.vel * 12), rate].join('|');
     // A note left to ring is the same sound whatever its written length, on the voices that ring; the others hold it as written.
     const vel = Math.max(1, Math.round(e.vel * 12)), dur = e.ring && patchRings(patch) ? 0 : Math.round(Math.log(Math.max(.02, e.d)) / Math.log(1.03));
     return [patch.engine, patch._key ?? (patch === patches[patch.id] ? patch.id : JSON.stringify(patch)), e.lane ?? e.pitch, vel, dur, e.glideFrom ?? '', rr, rate].join('|');
@@ -148,8 +157,8 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
     let pcm = cache.get(key);
     if (!pcm) {
       const vel = Math.max(1, Math.round(e.vel * 12)) / 12;
-      const dur = e.ring && patchRings(patch) ? e.d : 1.03 ** Math.round(Math.log(Math.max(.02, e.d)) / Math.log(1.03));
-      const out = renderNote(patch, {pitch: e.pitch, hz: 440 * 2 ** ((e.pitch - 69) / 12), vel, dur, ring: e.ring, glideFrom: e.glideFrom,
+      const dur = patch.engine === 'emma' ? e.d : e.ring && patchRings(patch) ? e.d : 1.03 ** Math.round(Math.log(Math.max(.02, e.d)) / Math.log(1.03));
+      const out = renderNote(patch, {pitch: e.pitch, hz: 440 * 2 ** ((e.pitch - 69) / 12), vel, dur, ring: e.ring, glideFrom: e.glideFrom, word: e.word, voiceBank,
         lane: e.lane, seed: 1009 + e.pitch * 31 + rr * 7919}, rate);
       pcm = Array.isArray(out) ? {L: out[0], R: out[1]} : {L: out, R: null};
       cache.set(key, pcm);
@@ -381,6 +390,9 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   const echo = hasEcho ? createEcho(rate, settings(track.echo)) : null;
   const cloud = hasCloud ? createCloud(rate, settings(track.cloud), track.seed + 3) : null;
   const master = createMaster(rate, settings(track.master));
+  const edits = mixEdits(sections, rate);
+  const prints = capture && [...capture.stems.values(), capture.returns].map(stem =>
+    ({...stem, edits: edits && mixEdits(sections, rate)}));
   const echoToSpace = echo ? clamp((echo.settings.rev ?? 25) / 100, 0, 1) : 0, cloudToSpace = cloud ? clamp((cloud.settings.rev ?? 45) / 100, 0, 1) : 0;
   const hasSpace = usesEffect('rev') || (hasEcho && echoToSpace > 0) || (hasCloud && cloudToSpace > 0);
   const rampScratch = [0, 0], singleScratch = [0];
@@ -391,7 +403,8 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
   for (const part of parts) [part.L, part.R] = buffers();
 
   const boundaries = sections.map(sec => Math.round(sec.start * rate));
-  let position = Math.max(0, Math.min(total, Math.round(from * rate))), sectionIndex = 0, kickIndex = -1;
+  const requested = Math.max(0, Math.min(total, Math.round(from * rate)));
+  let position = edits?.start(requested) ?? requested, sectionIndex = 0, kickIndex = -1;
   if (position) for (const part of parts) {
     // Skip what is over; keep what is still ringing.
     while (part.next < part.voices.length) {
@@ -400,8 +413,16 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       part.next++;
     }
   }
-  const ctx = {time: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, lastKick: -10, nextKick: Infinity,
+  const ctx = {kicks, time: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, lastKick: -10, nextKick: Infinity,
     sinceKick(i) { const t = ctx.time + i / rate; return t >= ctx.nextKick ? t - ctx.nextKick : t - ctx.lastKick; }};
+
+  function editBlock(L, R, n, edit, fadeFrom, fadeTo) {
+    if (edit) edit.process(L, R, n, sectionIndex, position);
+    if (fadeFrom !== null) for (let i = 0; i < n; i++) {
+      const g = (fadeFrom + (fadeTo - fadeFrom) * i / n) ** 2;
+      L[i] *= g; R[i] *= g;
+    }
+  }
 
   function block(outL, outR, offset, n) {
     if (!sections.length) { position += n; return; }      // a score with no scene that plays is silence
@@ -462,7 +483,11 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
           voice.at = at;
           if (at >= src.length) done = true;
         }
-        if (done) { part.active[v] = part.active.at(-1); part.active.pop(); }
+        if (done) {
+          // A long stem export can outlive the note cache. Let evicted samples go.
+          if (capture) voice.pcm = null;
+          part.active[v] = part.active.at(-1); part.active.pop();
+        }
       }
       if (part.cut) { const [cl, cr] = part.cut; for (let i = 0; i < n; i++) { L[i] = cl.run(L[i]); R[i] = cr.run(R[i]); } }
       const table = part.perSection[sectionIndex];
@@ -486,6 +511,10 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       };
       part.inserts.process(L, R, n, value, ctx);
       const gain = part.gain * dbToGain(clamp(value('vol')?.[0] ?? 0, -60, 18));
+      if (prints) {
+        const {left, right} = prints[part.index];
+        for (let i = 0; i < n; i++) { left[position + i] = L[i] * gain; right[position + i] = R[i] * gain; }
+      }
       const send = name => clamp((value(name)?.[0] ?? 0) / 100, 0, 1.5);
       const rev = send('rev'), dly = send('dly'), grain = send('grain');
       let peak = 0;
@@ -500,6 +529,11 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
       }
       part.meter = Math.max(peak, part.meter * .9 ** (n / 256));
     }
+    // Measure what the send effects add without changing the order of the additions in the mix.
+    if (capture) {
+      capture.returns.left.set(mixL.subarray(0, n), position);
+      capture.returns.right.set(mixR.subarray(0, n), position);
+    }
     // Echo and cloud return to the mix and also feed the room, so repeats sit inside the same space.
     if (echo) {
       busL.fill(0, 0, n); busR.fill(0, 0, n);
@@ -513,18 +547,40 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
     }
     if (hasSpace) space.process(revL, revR, mixL, mixR, n, ctx);
     // `into:fade` lets a scene die away over its second half.
+    let fadeFrom = null, fadeTo = 0;
     if (sec.into?.split('.').includes('fade') && inScene > .5) {
-      const a = 2 - 2 * inScene, b = Math.max(0, a - 2 * n / rate / Math.max(.01, sec.end - sec.start));
-      for (let i = 0; i < n; i++) { const g = (a + (b - a) * i / n) ** 2; mixL[i] *= g; mixR[i] *= g; }
-    } else if (sectionIndex > 0 && time >= performance.seconds && sections.at(-1).into?.split('.').includes('fade')) { mixL.fill(0, 0, n); mixR.fill(0, 0, n); }
+      fadeFrom = 2 - 2 * inScene;
+      fadeTo = Math.max(0, fadeFrom - 2 * n / rate / Math.max(.01, sec.end - sec.start));
+    } else if (sectionIndex > 0 && time >= performance.seconds && sections.at(-1).into?.split('.').includes('fade')) fadeFrom = 0;
+    if (capture) {
+      const {left, right} = capture.returns;
+      for (let i = 0; i < n; i++) {
+        left[position + i] = mixL[i] - left[position + i];
+        right[position + i] = mixR[i] - right[position + i];
+      }
+      // A repeat can replay a note even when the instrument has fallen silent.
+      for (const stem of prints) {
+        const L = stem.left.subarray(position, position + n), R = stem.right.subarray(position, position + n);
+        editBlock(L, R, n, stem.edits, fadeFrom, fadeTo);
+        if (programmeTrim !== 1) for (let i = 0; i < n; i++) { L[i] *= programmeTrim; R[i] *= programmeTrim; }
+      }
+    }
+    editBlock(mixL, mixR, n, edits, fadeFrom, fadeTo);
     // Whatever a score asks for, the output stays finite.
-    for (let i = 0; i < n; i++) if (!(Math.abs(mixL[i]) < 64) || !(Math.abs(mixR[i]) < 64)) { mixL[i] = 0; mixR[i] = 0; }
+    for (let i = 0; i < n; i++) if (!(Math.abs(mixL[i]) < 64) || !(Math.abs(mixR[i]) < 64)) {
+      mixL[i] = 0; mixR[i] = 0;
+      if (prints) for (const stem of prints) stem.left[position + i] = stem.right[position + i] = 0;
+    }
     if (programmeTrim !== 1) for (let i = 0; i < n; i++) { mixL[i] *= programmeTrim; mixR[i] *= programmeTrim; }
     master.process(mixL, mixR, n, ctx);
     outL.set(mixL.subarray(0, n), offset); outR.set(mixR.subarray(0, n), offset);
     position += n;
   }
 
+  if (position < requested) {
+    const [scratchL, scratchR] = buffers();
+    while (position < requested) block(scratchL, scratchR, 0, Math.min(256, requested - position));
+  }
   return {
     rate, length: total, seconds: total / rate, parts, performance, estimate, trim: gainToDb(programmeTrim),
     get position() { return position; },
@@ -550,7 +606,29 @@ export function createRenderer(performance, {rate = 44100, tail = 4, solo = null
 
 /** Render a whole performance at once. Returns {left, right, rate}. */
 export function renderAll(performance, options) {
-  const renderer = createRenderer(performance, options);
+  return whole(createRenderer(performance, options));
+}
+
+/** Capture post-fader parts and their shared effects together, before the master. */
+export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank} = {}) {
+  if (solo !== null || from !== 0) throw new RangeError('To render stems, omit solo and from');
+  if (!Number.isInteger(rate) || rate < 8000 || rate > 96000) throw new RangeError('Use an integer sample rate from 8000 to 96000 Hz');
+  if (!Number.isFinite(tail) || tail < 0) throw new RangeError('Set tail to a nonnegative number of seconds');
+  const frames = Math.ceil((performance.seconds + tail) * rate);
+  if (!Number.isSafeInteger(frames) || frames < 0 || frames * 8 * (performance.parts.length + 2) > 2 ** 30)
+    throw new RangeError('Stem audio exceeds 1 GiB. Shorten the score or tail, remove parts, or lower the sample rate');
+  const stereo = () => ({left: new Float32Array(frames), right: new Float32Array(frames), rate});
+  const stems = new Map(), returns = stereo();
+  for (const part of performance.parts) {
+    const id = part.hidden && stems.has(part.id) ? '@' + part.id : part.id;
+    if (stems.has(id)) throw new RangeError('Each stem needs a distinct part name');
+    stems.set(id, stereo());
+  }
+  const {left, right} = whole(mixer(performance, {rate, tail, cache, voiceBank}, {stems, returns}));
+  return {left, right, rate, stems, returns};
+}
+
+function whole(renderer) {
   const left = new Float32Array(renderer.length), right = new Float32Array(renderer.length);
   for (let at = 0; at < renderer.length;) {
     const chunk = renderer.render(renderer.rate);

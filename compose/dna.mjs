@@ -8,7 +8,7 @@ import {table} from '../track/table.mjs';
 // kind of tune it carries, and the shape of a piece in it. The composer reads
 // these alongside the style's seats; a blend reads them from several styles.
 //
-//   form      edm | beat | song | band | tune | jazz | ambient | classical | process | period (a concert form from `forms`)
+//   form      edm | beat | hyperpop | industrial | song | band | tune | jazz | ambient | classical | process | period (a concert form from `forms`)
 //   forms     for a period style: the forms of compose/classical.mjs it writes in
 //   period    for a period style: how much the bass moves (0–1)
 //   harmony   {kind: loop | functional | jazz | modal | mediant, ext: 0–3 colour}
@@ -173,5 +173,23 @@ export const dna = table({
       {name: 'hornpipe', tempo: [80, 96], energy: .1, shuffle: [62, 66]},
       {name: 'air', tempo: [80, 88], energy: -.7, form: 'classical', space: 'hall', human: 30, harmony: {kind: 'functional', ext: 0}, comp: ['ballad', 'sustain'], arp: ['broken', 'wide'],
         lead: {kind: 'hook', colourful: .2}, seats: {drums: null, gtr: {inst: ['nylon.vol-1', 'steel.vol-2']}, fiddle: {inst: ['violin', 'whistle', 'flute', 'voice']}, harp: {chance: 1}}}
+    ]},
+  hyperpop: {form: 'hyperpop', harmony: {kind: 'loop', ext: 1}, drums: {idioms: ['hyperpop'], ghost: .04, open: .1, push: .2, rolls: .25, fill: 'trap', layers: ['r'], loose: .35},
+    bass: ['sprint', 'sprint', 'slide'], comp: ['stabs', 'push'], arp: ['five', 'ripple', 'pinky'], pad: 'hold', lead: {kind: 'hook', colourful: .55, glide: .55, form: 'period'},
+    roles: {drums: 'drums', bass: 'bass', lead: 'lead', vox: 'vox', arp: 'arp', pad: 'pad'},
+    feels: [
+      {name: 'hyperpop', tempo: [154, 170], energy: .5},
+      {name: 'digicore', tempo: [166, 182], energy: .8, modes: ['min', 'maj'], drums: {idioms: ['digicore'], rolls: .48, fill: 'breaks'},
+        bass: ['slide', 'sprint'], lead: {kind: 'riff', form: 'sentence'}, pad: 'halves', echo: '16d.fb30',
+        seats: {lead: {inst: ['filament.port68.drive16.dly20']}, vox: {inst: ['emma.words=go,go,high,low.port65.formant2.dly18']}}}
+    ]},
+  industrial: {form: 'industrial', harmony: {kind: 'modal', ext: 0}, drums: {idioms: ['industrial'], ghost: 0, open: .1, push: .15, rolls: .06, fill: 'breaks', layers: ['cb'], loose: .15},
+    bass: ['piston'], comp: ['offbeat', 'stabs'], arp: ['three', 'seven', 'phase'], pad: 'hold', lead: {kind: 'riff', colourful: .15, glide: .35, form: 'sentence'},
+    roles: {drums: 'drums', bass: 'bass', lead: 'lead', vox: 'vox', arp: 'arp', pad: 'pad'},
+    feels: [
+      {name: 'industrial', tempo: [140, 154], energy: .4},
+      {name: 'hardtechno', tempo: [154, 168], energy: .9, drums: {idioms: ['hardtechno'], push: .3, rolls: .15, layers: ['r']},
+        bass: ['piston', 'sprint'], arp: ['pedal', 'three'], echo: '16.fb19',
+        seats: {lead: {inst: ['shard.port58.hp240.vol-4']}, vox: {inst: ['emma.words=go,go,high,low.port54.formant-3.drive24']}}}
     ]}
 });

@@ -4,7 +4,7 @@
 // A model's plan, made safe and turned into the composer's own decisions.
 // Anything missing, unknown or out of range falls back to a musical default, so any plan makes a piece.
 
-import {planStyles, planInstruments, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from './plan-schema.mjs';
+import {planStyles, planInstruments, endings, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from './plan-schema.mjs';
 import {styles} from './styles.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {instrument} from '../track/catalog.mjs';
@@ -64,7 +64,7 @@ export function normalizePlan(raw) {
       lead: pickFrom(leadMoves, section?.lead, null),
       devices: (Array.isArray(section?.devices) ? section.devices : []).filter(d => devices.includes(d)).slice(0, 4),
       drums: pickFrom(['full', 'half', 'sparse', 'none'], section?.drums, null),
-      into: pickFrom(['none', 'fill', 'rise', 'fade', 'crash', 'build', 'ritardando'], section?.into, null)
+      into: pickFrom(endings, section?.into, null)
     };
   });
   // A plan stays under about ten minutes: longer ones are shortened section by section.

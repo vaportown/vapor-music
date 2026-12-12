@@ -3,8 +3,8 @@
 Vapor Music editions 1 through 18 compose instrumental scores and synthesize their performances using signed binary URLs (`vapor-music/score` and `vapor-music/sound`). Both ESM entry points work independently in Node.js 20+ and modern browsers with zero runtime dependencies. For the URL-encoded ASCII score language (`v19`), see the [README](../README.md). [Listen to the player](https://vapor.town/music)
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.7.0/vapor-music-2.7.0.tgz
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.7.0/vapor-music-2.7.0.tgz midi --seed 14 --bars 16 --out ballad.mid
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.8.0/vapor-music-2.8.0.tgz
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.8.0/vapor-music-2.8.0.tgz midi --seed 14 --bars 16 --out ballad.mid
 ```
 
 The CLI writes a 16-bar Standard MIDI File by default. To hear the included browser example, serve the package from an HTTP server and open `/examples/`.
@@ -177,7 +177,7 @@ await transport.play();
 // transport.pause(); await transport.play(); transport.close();
 ```
 
-The same `Bar[]` plays through Web Audio or exports through `midiFile`. The `instruments` catalog has 56 stable named and numeric timbres covering percussion, keyboards, strings, winds, guitar, bass, synthesizers, and historical voices. `instrument('sine-pluck')` looks up its stock tone and General MIDI program. `voices` lists the 15 seats and zero-based MIDI channels. Fresh stock compositions are instrumental. The drum kit uses seat 6 and General MIDI percussion pitches. The analog drone uses seat 14 and one of the roles `pedal`, `fifth`, or `colour`.
+The same `Bar[]` plays through Web Audio or exports through `midiFile`. The legacy `instruments` catalog has 60 timbres covering percussion, keyboards, strings, winds, guitar, bass, synthesizers, and historical voices. `instrument('sine-pluck')` looks up its stock tone and General MIDI program. `voices` lists the 15 seats and zero-based MIDI channels. Stock compositions in these editions are instrumental. The drum kit uses seat 6 and General MIDI percussion pitches. The analog drone uses seat 14 and one of the roles `pedal`, `fifth`, or `colour`. Use the [v19 vocal guide](vocals.md) to write sung phrases with Emma.
 
 | Field | Unit or meaning |
 | --- | --- |

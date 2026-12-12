@@ -83,7 +83,7 @@ export function render(patch, note, rate) {
     const end = Math.min(count, start + block), len = end - start;
     let a0 = amp(t) * velGain;
     const aStep = (amp(end * invRate) * velGain - a0) / len;
-    if (hz === target && vibDepth === 0 && !hasPenv) {
+    if (hz === target && vibDepth === 0 && !hasPenv && !p.bend) {
       vibPhase += vibStep * len;
       blockL.fill(0, 0, len);
       if (stereo) blockR.fill(0, 0, len);
@@ -182,6 +182,10 @@ export function render(patch, note, rate) {
     for (let i = start; i < end; i++) {
       if (hz !== target) hz = glideRate ? target + (hz - target) * glideRate : target;
       let bend = vibDepth ? 2 ** (vibDepth * sine(vibPhase) / 1200) : 1;
+      if (p.bend) {
+        const x = clamp(2 * i * invRate / note.dur - 1, 0, 1);
+        bend *= 2 ** (p.bend * x * x * (3 - 2 * x) / 12);
+      }
       if (hasPenv) { if (Math.abs(penvSemi) > 1e-6) bend *= 2 ** penvSemi; penvSemi *= penvMul; }
       vibPhase += vibStep;
       const baseHz = hz * bend;

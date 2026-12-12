@@ -21,12 +21,16 @@ function pickup(random, clip, bars) {
 }
 
 const buildGrooves = new Set(['~house', '~deep', '~four', '~techno', '~trance', '~synthpop', '~dnb', '~breaks', '~jungle', '~garage', '~trap', '~drill']);
+const chopGrooves = new Set(['~hyperpop', '~digicore', '~industrial', '~hardtechno', '~overrun']);
 
 // Each choice is resolved into ordinary score fields. A shared URL already
 // contains the decision, so playback never needs to guess how it was made.
 export function writeEnding(fields, random, {kit, groove, entering = false, lift = false, repeat = false, canStop = true}) {
   let choices;
-  if (entering) {
+  if (chopGrooves.has(groove) && (entering || (kit && !repeat))) {
+    choices = entering ? ['none', 'pickup', 'chop4', lift ? 'chop8' : 'chop6'] : ['none', 'none', 'fill', 'chop4'];
+    if (canStop) choices.push('cut', 'brake');
+  } else if (entering) {
     choices = ['none', 'pickup', 'pickup', 'crash'];
     if (canStop) choices.push('stop');
     if (buildGrooves.has(groove)) choices.push('rise', lift ? 'build2' : 'build');

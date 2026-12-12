@@ -15,9 +15,9 @@ Everything after `/music/` is the score. It is a list of lines separated by `/`.
 | part | `keys:epiano.cho30` | lowercase name, `:`, an instrument, then optional words |
 | scene | `A=chords:Am,F;keys:x-x-` | capitalized name, `=`, fields separated by `;` |
 
-Only these characters are needed, and all of them survive in a URL without escaping: letters, digits, and `- . _ ~ , ; : = + /`. Sharps are written `s` (`Fs`, `Cs7`); a typed `#` is read as one.
+Use letters, digits, and `- . _ ~ , ; : = + / *` in a URL. Write sharps with `s` (`Fs`, `Cs7`) to keep the browser from treating `#` as a fragment.
 
-Nothing in a score can make it fail to play. A word the language does not know is skipped and reported; `vapor-music check <url>` lists every such report with its place.
+Run `vapor-music check "<url>"` to catch unknown words, parts, and syllables. A malformed score or a tempo outside the supported range can stop parsing. Use `vapor-music inspect "<url>"` for source locations.
 
 ## Settings
 
@@ -33,10 +33,16 @@ Nothing in a score can make it fail to play. A word the language does not know i
 | `space` | `space=plate`, `space=hall.decay40` | the room parts send to with `rev` | hall |
 | `echo` | `echo=8d.fb45` | the delay parts send to with `dly`: a note length (`4 8 8d 8t 16`), then `fb` feedback, `tone`, `ping` (ping-pong), `wow` | 8d.fb42 |
 | `cloud` | `cloud=size140.dens55` | the granular cloud parts send to with `grain`: `size` ms, `dens`, `scatter`, `pitch` semitones, `fb`, `spread` | None |
-| `master` | `master=glue40.tape20` | the finish on the whole mix: `glue`, `sat`, `air`, `low`, `wide`, `tape`, `ceil`, `gain` | glue35.sat12 |
+| `master` | `master=glue40.pump55.recover135` | whole-mix processing with `glue`, `sat`, `air`, `low`, `wide`, `tape`, `ceil`, `gain`, `pump`, and `recover` | glue35.sat12 |
 | `form` | `form=Intro.A.A.B.A` | the order scenes play in | each scene once, in the order written |
 | `auto` | `auto=off` | whether a player may keep composing past the end | on |
 | `by` | `by=Ada` | who wrote it | None |
+
+### Duck the mix on each kick
+
+`master=pump55.recover135` lets the first 8 ms of each kick through, then dips the whole stereo mix, including the kick body, echo, and room. `pump` sets the depth from 0 to 100. It defaults to 0. `recover` sets the time from the kick to full level in milliseconds (45–1600). Omit it for 0.72 beats at the scene tempo.
+
+The kick lane triggers the dip, so a missing kick leaves a gap in the pumping. Use `pad:prism.duck35` to duck one part, or `pad:prism.duck35_4` for a quarter-note pulse even when the drums rest. Master settings last for the track. See [master ranges and defaults](reference.md#master-bus).
 
 ## Parts
 
@@ -48,15 +54,25 @@ keys:epiano.cho30.rev25
 lead:saw.cut900.res40.oct1.vol-3
 ```
 
-The name begins with a lowercase letter; letters and digits follow. It is how scenes refer to the part, so short names (`drums`, `bass`, `keys`, `arp`, `pad`, `lead`) keep a score small. There are about 120 instruments in thirteen families; the [reference](reference.md) lists them all.
+Begin a part name with a lowercase letter and follow it with letters and digits. Short names (`drums`, `bass`, `keys`, `arp`, `pad`, `lead`) keep a score small. The [reference](reference.md) lists 125 instruments in 13 families.
 
 Words after the instrument are separated by dots. A word is a name with a number (`cho30`, `vol-3`), with two numbers joined by `_` (`lp800_40`: cutoff, then resonance), or with a value after `=` (`vowel=ai`). There are three kinds, and the reference lists each:
 
 - **Effects** (`lp hp drive crush cho pha trem duck pan rev dly grain` …) process the part's sound. They are applied in one fixed order, so the order they are written in does not matter. `rev`, `dly`, and `grain` are sends to the shared room, echo, and cloud.
-- **Sound design** (`cut res atk dec sus rel det uni sub vib port vowel` …) reshapes the instrument itself.
-- **Performance** (`vel oct reg gate vo n strum lag frame`) changes how the part is played.
+- **Sound design** (`cut res atk dec sus rel det uni sub vib port bend formant flip vowel`) reshapes the instrument. The [reference](reference.md#sound-design-on-a-part) lists which controls work on each instrument.
+- **Performance** (`vel oct reg gate vo n strum lag frame human words`) changes how the part plays.
 
 Balance is automatic. Each part is set to a level that suits its role (drums, bass, melody, chords, arpeggio, texture), however many notes it plays, and the whole mix is brought to one playback loudness. Move a part with `vol` (decibels) only when you want it out of its usual place.
+
+### Time a phrase
+
+[Play High Low](https://vapor.town/music/v19.High-Low/tempo=168/key=Fm/human=0/auto=off/drums:kimpact/vox:emma.words=go,go,high,low.port85/A=chords:i,i;drums:~overrun;vox:~upcut;into:cut) to hear four attacks in the first bar and a drum fill in the second.
+
+`vox:emma.words=go,go,high,low.human0.port85` assigns one syllable to each attack. Simultaneous notes such as `1+5` share it. Rests and holds leave the list in place. The list loops and starts again at the beginning of each scene. A scene can substitute `vox.words:light,night`. Use `vox.words:.` to restore the part setting in an inherited scene.
+
+`human=0` removes random timing and velocity changes across the score. Set `drums:kimpact.human0` or `vox.human:0` to tighten one part or one scene. Swing, shuffle, and deliberate `lag` offsets continue to apply.
+
+Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch. `port85` sets the glide time in milliseconds. On Emma and virtual analog patches such as `fuse`, `shard`, `filament`, and `prism`, `bend-2` also bends each note down two semitones over its second half. The range is −24 to 24 semitones. On Emma, `formant-3` lowers vowel resonances without changing the note, and `flip100` reverses each syllable. See [vocal phrasing](vocals.md) for register, timing, and bank examples.
 
 ## Scenes
 
@@ -73,12 +89,12 @@ The fields of a scene:
 | `chords` | `chords:Am9,Fmaj7,C,G` | one chord a bar; this also sets how many bars the scene has |
 | a part's name | `keys:.x-.x-.x` | what that part plays (a *clip*); a part not named is silent |
 | `part.lane` | `drums.k:x---x---x---x---` | one lane of a drum kit |
-| `part.word` | `pad.lp:400~9000` | an effect or setting for this scene only; `a~b` sweeps across the scene (`strings.vol:-12~0` swells, `lead.pan:-50~50` crosses the stage; written on the part's own line, a sweep runs across the whole piece) |
+| `part.word` | `pad.lp:400~9000` | Override a part setting in this scene. An effect sweep such as `strings.vol:-12~0` spans the scene. On the part declaration it spans the whole piece. |
 | `bars` | `bars:8` | play the scene's chords and clips round until it has lasted this many whole bars, 1–256 |
 | `key` | `key:Fm` | this scene's key; scenes built on it keep it, and `key:.` returns to the track's |
 | `tempo` | `tempo:140` | this scene's tempo, in the same way |
 | `energy` | `energy:60` | how hard everyone plays, percent |
-| `into` | `into:fill` | how the scene ends: `crash fill build rise drop stop fall fade`; join several with dots |
+| `into` | `into:fill` | End the scene with `crash fill build rise drop stop fall fade chop brake cut`. Join several with dots. |
 
 **Inheritance.** A scene can begin with the name of an earlier scene and then say only what differs:
 
@@ -89,6 +105,19 @@ Break=A;drums:.;bass:.;pad.lp:500~8000
 ```
 
 `B` is `A` with other chords and a lead on top. `Break` is `A` without drums and bass (a clip of `.` is silence). This is what keeps a long piece short to write.
+
+### Edit the final beat
+
+These endings process stereo audio after the shared effects. They keep the next downbeat in place and leave the note events in a MIDI export unchanged.
+
+| Field | What you hear |
+|---|---|
+| `into:chop6` | Repeat the first sixth of the final beat six times. `chop` defaults to four slices and accepts 2–32. |
+| `into:brake` | Slow the mix to a stop over the final beat. |
+| `into:cut` | Mute the final half beat, including the room and delay returns. |
+| `into:chop8.cut` | Play four short repeats in the first half of the beat and mute the second half. |
+
+Use `into:stop` to end the written notes a full beat early and let their effects ring. Use `into:.` to remove an inherited ending.
 
 ### Chords
 
@@ -162,7 +191,7 @@ Writing every step is rarely needed. An idiom is a named pattern: `drums:~house`
 https://vapor.town/music/v19.Night-Bus/tempo=122/key=Dm/space=hall/echo=8d.fb40/drums:k909/bass:contour.duck30/keys:epiano.duck30/arp:celestial/pad:warm.duck50/Intro=chords:i9,i9,ivm9,bVII13;arp:~phase7;pad:x;into:build/A=Intro;drums:~deep;bass:1-------,1-----5-;keys:~stabs;into:fill/B=A;chords:bVImaj9,bVII6,vm7,i9;arp.oct:1/Break=Intro;pad.lp:600~9000;energy:55;into:build2/Out=Intro;into:fade/form=Intro.A.A.B.A.Break.A.B.Out
 ```
 
-Six scenes, four of them a single line of differences, played in an order that takes two minutes.
+Five scenes play in nine passes. At 122 bpm the 36 bars last about 71 seconds.
 
 ## For programs
 
@@ -201,6 +230,8 @@ const completion = completeScore(source, offset);
 
 All locations are zero-based UTF-16 offsets into the **original** input, with an exclusive end. Use `source.slice(from, to)` to display a range or `textarea.setSelectionRange(from, to)` to navigate there. Locations account for URL prefixes, percent escapes, indentation, and CRLF. Tokens are sorted and non-overlapping. Gaps, including layout whitespace, can be rendered as ordinary text.
 
-Symbols identify part and scene declarations in writing order. Diagnostics come from the same parser, performance, and lint checks as `check()`. Run analysis after a pause in typing or in a worker for a long piece. Both location fields are `null` for a whole-score finding or a warning without a reliable location. Completion uses the current instrument catalog, declared parts and scenes, scene fields, and idioms. It filters by the prefix before the caret. Replace the entire range with the selected label.
+Symbols identify part and scene declarations in writing order. Diagnostics come from the same parser, performance, and lint checks as `check()`. Run analysis after a pause in typing or in a worker for a long piece. Both location fields are `null` for a whole-score finding or a warning without a reliable location.
+
+Completion offers instruments, declared parts and scenes, scene fields, idioms, and the bundled Emma syllables. In `vox:emma.words=go,hi` the prefix `hi` offers `high`. Replace the returned range with the selected label to keep the preceding syllables.
 
 Agents can pipe a buffer to `vapor-music inspect -`, or pass a quoted listening URL. Add `--offset N` to include a `completion` object for a cursor position. Stdout is one JSON object with `score`, `tokens`, `symbols`, and `diagnostics`. An unreadable score returns an error diagnostic in the object. The command exits successfully when it returns analysis, including when it finds errors. Invalid command arguments exit with status 1.

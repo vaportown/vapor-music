@@ -1,54 +1,54 @@
 ---
 name: vapor-music
-description: Compose original music as a URL that plays in the browser at vapor.town/music. Use when asked to write, make, compose, or sketch a song, track, beat, loop, jingle, or soundtrack, in any style or a mix of styles, or to change or continue a Vapor Music score. The whole piece is URL-encoded ASCII text in the link; nothing is uploaded or installed.
+description: Compose, edit, or continue a Vapor Music score. Use for a song, beat, loop, jingle, soundtrack, or DJ handoff. Return a URL that plays in a browser at vapor.town/music.
 ---
 
 # Vapor Music
 
-Write a piece of music as one line of text. Prefix `https://vapor.town/music/` and it plays in the listener's browser with a note-by-note piano roll, continuing automatically after your last scene unless `auto=off`.
+Write the score as one line of URL-safe ASCII. Return the link with one or two sentences on what to listen for.
 
-Reply with the link and one or two sentences about what you wrote. When shell access is available, lint first: `npx -y https://github.com/vaportown/vapor-music/releases/download/v2.7.0/vapor-music-2.7.0.tgz check "<link>"` (aim for zero warnings; `render "<link>" --out song.wav` writes WAV). For JSON diagnostics and UTF-16 source ranges, run `inspect "<link>"` or pipe multiline text to `inspect -` (add `--offset N` for cursor completions).
+```text
+https://vapor.town/music/v19.High-Low/tempo=168/key=Fm/human=0/auto=off/drums:kimpact/vox:emma.words=go,go,high,low.port85/A=chords:i,i;drums:~overrun;vox:~upcut;into:cut
+```
 
-### Write the next track for a listening session
+With shell access, run this command and fix warnings before sending.
 
-Save the copied DJ context as `brief.json` and read `score`, `scene`, `bar`, `chord`, `tempo`, `key`, `meter`, `energy`, and `parts`. Match the phrase with a compatible downbeat for a blend, or shift the feel for an echo-out.
+```sh
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.8.0/vapor-music-2.8.0.tgz check "<link>"
+```
 
-Using the pinned CLI above, write a score or run `vapor-music new --context brief.json --style lofi --seed 29`, inspect it, and run `vapor-music submit "<score or URL>" --context brief.json --id take-29`. Open the printed link in the listener's browser profile (reuse the ID on retry; use a new ID per take). Bare score links preview without queuing; only the listening tab supplies `sessionId`.
+Use the same package with `render "<link>" --out song.wav` for audio or `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.
+
+## Write the next track for a listening session
+
+Save the copied DJ context as `brief.json`. Read `score`, `scene`, `bar`, `chord`, `tempo`, `key`, `meter`, `energy`, and `parts`. Match the downbeat for a blend or shift the feel for an echo-out.
+
+Write a score or run `vapor-music new --context brief.json --style lofi --seed 29`. Check it, then run `vapor-music submit "<score or URL>" --context brief.json --id take-29`. Open the printed link in the listener's browser profile. Reuse the ID on retry and use a new one per take. Bare score links preview without queuing. Only the listening tab supplies `sessionId`.
 
 ## The format
 
-Lines separated by `/`. First the version and title, then settings, parts, and scenes.
+Separate lines with `/`. Start with `v19.Title-Words`, followed by settings, parts, scenes, and `form=Intro.A.A.B`. A scene can repeat. Add `auto=off` to end at the written form.
 
-```text
-v19.Title-Words / tempo=120 / key=Am / part:instrument.words / Scene=field;field / form=A.B.A
-```
+- **Settings** include `tempo=120` (20–300), `key=C`, `key=Cm`, `key=D.dor`, `meter=3.4` (default 4.4), `swing=62` for eighths or `shuffle=58` for sixteenths (50–80), and `human=0` for exact timing (0–100).
+- **Buses** include `space=hall.decay34`, `echo=8d.fb40` (time `4 8 8d 8t 16`), and `master=tape25.glue40`. `master=pump55.recover130` ducks the mix after each kick for 130 ms. Use `pump` 0–100 and `recover` 45–1600 ms.
+- **Parts** begin with a lowercase letter. Declare `keys:epiano.cho30.rev20` once before the scenes. `drums:kimpact.human0` keeps the kit tight even with loose keys.
+- **Scenes** begin with a capital letter. `A=chords:Am9,Fmaj7,C,G;keys:x-x-` plays one chord per bar. `C.G` splits a bar, `i9,bVII13` uses Roman numerals, and `C_E` puts E in the bass.
+- **Fields** include `part:clip`, `drums.k:x---x---`, `bars:8` (repeat to length), `key:Fm`, `tempo:140`, `energy:60`, and `into:fill`. Sweep a scene effect with `pad.lp:400~9000` or the whole track with `bass:acid.lp400~9000`.
+- **Inheritance** copies every field, including the ending. `B=A;chords:F,G,Am,Am;keys:.;into:.` changes chords, silences keys, and clears the ending.
 
-(Written here with spaces around `/` for legibility. An executable score has none.)
+### Clips
 
-- **Setting** `name=value`: `tempo=20..300`, `key=C` `key=Cm` `key=D.dor` (scales below), `meter=3.4` or `6.8` (4.4 if omitted), `swing=50..80` (eighths) or `shuffle=50..80` (sixteenths), `human=0..100`, `space=hall` or `space=hall.decay34` (rooms below), `echo=8d.fb40` (time `4 8 8d 8t 16`), `master=tape25.glue40` (finish: `tape` `glue` `sat` `air` `low` `wide`), `form=Intro.A.A.B` (order of scenes; a name may repeat), and `auto=off` (the piece ends where you end it; otherwise the listener's browser keeps composing after your last scene).
-- **Part** `name:instrument` with optional dot-words: `keys:epiano.cho30.rev20`. Use lowercase letters and digits for the name. Declare every part once before the scenes; scenes then specify what it plays.
-- **Scene** `Name=field;field;...`, capitalized name. Fields:
-  - `chords:Am9,Fmaj7,C,G` one chord per bar; the scene lasts as many bars as it has chords. `C.G` splits a bar. Roman numerals work: `i9,bVII13`. Bass note: `C_E`.
-  - `part:clip` what a part plays. A part not mentioned is silent.
-  - `drums.k:x---x---` one lane of the kit part named `drums`.
-  - `part.word:value` an effect for this scene; `pad.lp:400~9000` opens a filter and `strings.vol:-12~0` swells across the scene. On the part line the same sweep runs across the whole piece: `bass:acid.lp400~9000`.
-  - `bars:8` (repeat the chords and clips to this length), `key:Fm` and `tempo:140` (this scene only), `energy:60`, and `into:fill`.
-  - Start with another scene's name to inherit all of its fields, including its ending, and write only the differences: `B=A;chords:F,G,Am,Am`. `part:.` silences a part, and `into:.` removes the ending.
+Separate bars with `,`. Short clips repeat. Each bar divides evenly into steps. In 4/4, eight steps give eighths, 16 give sixteenths, and 12 give triplets. `-` holds and `.` rests. `x-x-_xxx_x-x-_x---` divides the beats separately with a triplet on beat two.
 
-**Clips.** Bars separated by `,`. Each bar contains steps that divide the bar evenly: in 4/4, 8 steps are eighth notes, 16 sixteenths, and 12 triplets; in 3/4 and 6/8, 6 are eighths. `-` holds, and `.` rests. A clip shorter than the scene repeats.
+- **Chords** read digits from the bottom of a voicing, then continue an octave higher. `x` plays the whole chord on any pitched part. On `rain` or `vinyl`, `x` plays the texture.
+- **Bass** reads degrees above the chord root (`1` root, `5` fifth, `8` octave).
+- **Melody** reads scale degrees. In minor, `3` is the minor third.
+- Prefix a clip with `K` for key degrees, `R` for root degrees, or `V` for chord notes.
+- Prefix a note with `u`/`d` for octave up/down, `s`/`b` sharp/flat, `a` accent, `g` ghost, `q` short, `p` glide, or `n` next chord. Write `Eb4` for a named note and `1+5` for simultaneous notes.
+- Drums use `x` for a hit, `X` accent, `o` ghost, `1`–`9` loudness, `r` double, `t` triple, and `f` flam.
+- Use `~name` for a pattern, as in `drums:~house`, `bass:~walk`, and `arp:~phase5`.
 
-What a digit means depends on the instrument; the palette below lists each reading:
-
-- **chords** instruments: `1 2 3 4` are single notes of the chord from the bottom; past its top note the digits continue an octave higher.
-- **bass** instruments: digits are degrees above the chord root: `1` root, `5` fifth, and `8` octave.
-- **melody** instruments: digits are degrees of the key's scale. In a minor key `3` is already the minor third, and in `D.phd` `2` is already E flat; `b` and `s` step outside the scale.
-- `x` plays the voiced chord on any pitched instrument, so `strings:x` or `choir:x` acts as a pad. On a field sound (`rain`, `vinyl`), `x` plays it across the scene.
-- Force a reading for an entire clip with its first letter: `K` key degrees, `R` root degrees, and `V` chord notes.
-- Before a note: `u`/`d` octave up or down, `s`/`b` sharp or flat, `a` accent, `g` ghost, `q` short, `p` glide, and `n` take it from the next chord. Named notes: `Eb4`. Simultaneous notes: `1+5`.
-- Drums: `x` hit, `X` accent, `o` ghost, `1`–`9` loudness, and `r` roll.
-- `~name` invokes a built-in pattern: `drums:~house`, `bass:~walk`, and `arp:~phase5`.
-
-Chords combine a root and a quality with nothing between: `C` (major), `Dm9`, `G13sus`, and `Bbmaj7s11`. Qualities: `m` `7` `maj7` `m7` `6` `69` `9` `maj9` `m9` `11` `13` `dim` `dim7` `m7b5` `aug` `sus` `sus2` `5` `add9` `alt`, followed by any of `b5` `s5` `b9` `s9` `s11` `b13`. Sharps use `s`: `Fs`, `Cs7`.
+Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities include `m 7 maj7 m7 6 69 9 maj9 m9 11 13 dim dim7 m7b5 aug sus sus2 5 add9 alt`. Append `b5 s5 b9 s9 s11 b13` for alterations. Sharps use `s` as in `Fs`.
 
 ## The palette
 
@@ -58,52 +58,53 @@ Chords combine a root and a quality with nothing between: `C` (major), `Dm9`, `G
 - keys: chords `piano` `upright` `epiano` `wurli` `dx` `clav` `harpsi` `organ` `church` `accordion`; melody `celesta` `toypiano`
 - mallets: melody `vibes` `marimba` `xylo` `glock` `kalimba` `musicbox` `bells` `steelpan` `bowls` `gamelan`
 - plucked: chords `nylon` `steel` `clean` `jazzgtr` `muted` `crunch` `shoegaze` `harp` `banjo` `pizz`; melody `koto` `sitar`
-- bass: bass `ubass` `fingerbass` `pickbass` `fretless` `slap` `sub` `b808` `reese` `acid` `moog` `fmbass` `pluckbass` `contour`
+- bass: bass `ubass` `fingerbass` `pickbass` `fretless` `slap` `sub` `fuse` `b808` `reese` `acid` `moog` `fmbass` `pluckbass` `contour`
 - bowed: melody `violin` `viola` `cello`; bass `contrabass`; chords `strings` `trem`
 - brass: melody `trumpet` `mutetrumpet` `trombone` `horn`; bass `tuba`; chords `brass`
 - winds: melody `flute` `clarinet` `oboe` `bassoon` `sax` `altosax` `panflute` `shakuhachi` `ocarina` `whistle` `harmonica`
-- voice: chords `choir` `oohs` `hum` `vocoder`; melody `voice` `chop`
-- lead: melody `saw` `square` `pulse` `sine` `tri` `sync` `fmlead` `chip` `glide`; chords `supersaw`
-- pad: chords `warm` `stringpad` `glass` `choirpad` `sweep` `airpad` `shimmer` `poly`; bass `drone`
+- voice: chords `choir` `oohs` `hum` `vocoder`; melody `voice` `emma` `chop`
+- lead: melody `shard` `filament` `saw` `square` `pulse` `sine` `tri` `sync` `fmlead` `chip` `glide`; chords `supersaw`
+- pad: chords `prism` `warm` `stringpad` `glass` `choirpad` `sweep` `airpad` `shimmer` `poly`; bass `drone`
 - pluck: chords `pluck` `sinepluck` `pulsepluck` `bell` `glasspluck` `stab` `celestial` `blip`
-- drums: lanes `kit` `brushes` `k808` `k909` `k80s` `klofi` `perc`
+- drums: lanes `kit` `brushes` `kimpact` `k808` `k909` `k80s` `klofi` `perc`
 - field: texture `surf` `rain` `wind` `brook` `birds` `insects` `fire` `vinyl` `hiss`
 
 **Effects on a part** (number after the word): `hp` `lp` `lo` `mid` `hi` `tone` `drive` `crush` `comp` `cho` `pha` `fla` `rotary` `wow` `trem` `stut` `apan` `duck` `wide` `pan` `vol` `rev` `dly` `grain`. The common ones: `lp`/`hp` filter Hz, `drive`, `crush`, `cho` chorus, `pha` phaser, `trem`, `duck` (pump with the kick), `pan` -100..100, `vol` dB, and the sends `rev` (room), `dly` (echo), `grain` (cloud).
 
-**Sound design** (synth leads, basses, pads, and plucks have all of these; other instruments fewer, and the check says which): `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `bright` `fmx` `vowel`. **Playing**: `vel` `oct` `reg` `gate` `vo` `n` `strum` `lag` `frame` (`oct1` up an octave, `vo=` close open shell rootless quartal power triad full cluster).
+**Sound design** (varies by instrument) `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `bright` `fmx` `formant` `flip` `bend` `vowel`
 
-**Rooms** (`space=`): `room` a small dry room; `studio` a tight live room; `plate` bright, dense, and smooth; `hall` a concert hall; `cathedral` very long stone tail; `dark` a long tail with no top; `shimmer` a hall whose tail climbs an octave; `bloom` a slow swelling wash that all but freezes.
+**Playing** `words` `human` `vel` `oct` `reg` `gate` `vo` `n` `strum` `lag` `frame` (`oct1` up an octave, `vo=` close open shell rootless quartal power triad full cluster).
 
-**Scene endings** (`into:`): `crash` a crash cymbal on the next downbeat; `fill` a drum fill across the last two beats, landing on a crash; `build` a snare roll that doubles in speed under a riser; `rise` a noise riser and reverse cymbal across the last bar; `drop` everything stops for the last beat, then an impact on the downbeat; `stop` everything stops for the last beat; `fall` a downward sweep out of the next downbeat; `fade` the scene fades to silence.
+**Emma syllables** (`words=`) ah ee oh oo mm hey i you me my so too go no stay let hold on tight light night high low fast slow down up out feel fall run turn back one two three four in wait through break see
+
+**Rooms** (`space=`) `room` `studio` `plate` `hall` `cathedral` `dark` `shimmer` `bloom`
+
+**Scene endings** (`into:`) `chop` `brake` `cut` `crash` `fill` `build` `rise` `drop` `stop` `fall` `fade`
 
 **Drum lanes**: `k` kick, `s` snare, `c` clap, `r` rim, `h` closed hat, `o` open hat, `p` pedal hat, `lt` low tom, `mt` mid tom, `ht` high tom, `rd` ride, `rb` ride bell, `cr` crash, `sh` shaker, `tb` tambourine, `cb` cowbell, `cl` clave, `wb` woodblock, `tr` triangle, `cgl` low conga, `cgh` high conga, `bgl` low bongo, `bgh` high bongo, `gu` guiro, `sn` finger snap, `tk` taiko.
 
-**Drum idioms**: `~four` `~house` `~deep` `~techno` `~disco` `~synthpop` `~motorik` `~trance` `~rock` `~pop` `~citypop` `~funk` `~boombap` `~lofi` `~breaks` `~ballad` `~strut` `~bap` `~indie` `~anthem` `~postrock` `~half` `~trap` `~drill` `~dnb` `~jungle` `~garage` `~footwork` `~bossa` `~samba` `~son` `~dembow` `~afro` `~onedrop` `~steppers` `~salsa` `~cascara` `~cumbia` `~merengue` `~afrobeat` `~amapiano` `~rockers` `~ska` `~bodhran` `~swing` `~brush` `~shuffle` `~sixeight` `~waltz` `~pulse` `~heartbeat` `~ticks` `~taiko`
+**Drum idioms**: `~four` `~house` `~deep` `~techno` `~disco` `~synthpop` `~motorik` `~trance` `~rock` `~pop` `~citypop` `~funk` `~boombap` `~lofi` `~breaks` `~ballad` `~strut` `~bap` `~indie` `~anthem` `~postrock` `~half` `~trap` `~drill` `~hyperpop` `~digicore` `~industrial` `~hardtechno` `~overrun` `~dnb` `~jungle` `~garage` `~footwork` `~bossa` `~samba` `~son` `~dembow` `~afro` `~onedrop` `~steppers` `~salsa` `~cascara` `~cumbia` `~merengue` `~afrobeat` `~amapiano` `~rockers` `~ska` `~bodhran` `~swing` `~brush` `~shuffle` `~sixeight` `~waltz` `~pulse` `~heartbeat` `~ticks` `~taiko`
 
-**Part idioms** (they follow the chords): `~hold` `~whole` `~halves` `~roots` `~eighths` `~pump` `~octaves` `~fifths` `~walk` `~two` `~bossa` `~tumbao` `~dub` `~synth` `~drive` `~slide` `~gallop` `~stabs` `~offbeat` `~skank` `~charleston` `~push` `~clave` `~tresillo` `~chop` `~strum` `~folk` `~ballad` `~up` `~down` `~updown` `~alberti` `~broken` `~roll` `~cascade` `~ostinato` `~phase3` `~phase5` `~phase7` `~pedal` `~drone`
+**Part idioms** (they follow the chords): `~hold` `~whole` `~halves` `~roots` `~eighths` `~pump` `~octaves` `~fifths` `~walk` `~two` `~bossa` `~tumbao` `~dub` `~synth` `~drive` `~slide` `~sprint` `~piston` `~gallop` `~sigh` `~hocket` `~upcut` `~order` `~stabs` `~offbeat` `~skank` `~charleston` `~push` `~clave` `~tresillo` `~chop` `~strum` `~folk` `~ballad` `~up` `~down` `~updown` `~alberti` `~broken` `~roll` `~cascade` `~ostinato` `~phase3` `~phase5` `~phase7` `~pedal` `~drone`
 
 **Scales**: `maj` `dor` `phr` `lyd` `mix` `min` `loc` `hm` `mm` `hmaj` `phd` `dh` `lydd` `alt` `pent` `mpent` `blues` `whole` `oct` `hira` `insen` `yo` `ryukyu` `pelog` `chrom` (`key=D.dor`; bare `D` is major, `Dm` minor).
 <!-- palette:end -->
 
 ## Composing structure
 
-1. Pick a feeling, then a tempo, a key, and **three to six parts**: time (kit), bottom (bass), bed (pad or keys), motion (pluck, arp, or guitar), and voice (one melody). Assign one part per job; not every piece needs all five.
-2. Write **one scene that grooves on a loop**: four chords with color (9ths, maj7s, 13s, and sus), a drum idiom, a bass locked to the kick, and one or two upper parts.
-3. Build the remaining scenes **by inheritance**: an intro and a break with parts removed (`drums:.`), a B section with chords that lead back, and a peak with one added line or `arp.oct:1`.
-4. Give the arrangement a **shape** with `form=` (such as `Intro.A.A.B.A.Break.Peak.B.Peak.Out`) and end each scene intentionally: `into:fill`, `into:build`, `into:rise`, or `into:fade`. Append a bar count for longer transitions (`into:build2` rolls across two bars).
-5. Aim for **two to three minutes**. At 120 bpm, four bars last eight seconds, which takes roughly 16 four-bar scenes in `form=` (mostly repeats such as `A.A.B.A`) in 700 to 1,200 characters.
+1. Pick a feeling, tempo, and key. Give three to six parts distinct jobs across time, bass, chords, motion, and melody.
+2. Write a four-bar loop with one hook. Repeat a two- to five-note motif, change its ending, and leave space for an answer. Try `~phase3` against `~phase5`.
+3. Inherit from that loop. Remove parts for the intro and break. Change chords for B. Add one line at the peak or lift the arp with `arp.oct:1`.
+4. Change something every four or eight bars. `into:build2` rolls across two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the mix to a stop, and `into:cut` mutes the last half beat including tails.
+5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm, 16 four-bar scenes last 128 seconds.
 
-Arrangement guidelines:
+Automatic balance handles levels. Try `vol-3` for a supporting layer, `rev20` on a lead, and `duck30` on a pad. To cross styles, take one rhythm section and borrow harmony and instruments from the other.
 
-- Leave rhythmic space. Pair a busy bass with a steady kick, and hold chords under moving melodies.
-- Repeat, then vary one detail. State a two- to five-note motif, repeat it, and alter the ending.
-- Place chord tones (3rd, 7th, and 9th) on strong beats, step between them, leap once per phrase, and include rests.
-- Phase two patterns of different lengths (`~phase3` against `~phase5`) instead of writing one dense pattern.
-- Change one element every four or eight bars: bring a part in or out, sweep a filter, or shift an octave.
-- Let automatic balance handle mix levels; use `vol-3` only to tuck a supporting layer back. Keep bass and kick dry, send pads and leads to `rev20`–`40`, and add `duck30` on bass and pads in dance styles.
-- Synthesized voices sing vowels rather than words: `voice.vowel=ai` for a lead, `choir`, `oohs`, or `hum` for beds, and `chop` for sparse echoed stabs.
-- To cross two styles, pair the rhythm section of one with the harmony and instruments of the other at a shared (or doubled or halved) tempo.
+### Write a vocal hook
+
+`vox:emma.words=go,go,high,low.port85` uses the bundled British Kokoro voice. Pick syllables from the palette above. Each attack takes one word. Chords share one word, holds and rests take none, and the list loops until it restarts with each scene. Override it with `vox.words:light,night`. `voice.vowel=ai` and `chop` sing vowels.
+
+Try `vox:~upcut` over two bars. `p` glides into a pitch, `port85` sets the glide in ms, and `bend-2` drops the end by two semitones. `formant-3` lowers vowel resonances and `flip100` reverses each note. For a lower answer, write `vox.oct:-1` and `vox:~sigh`. Local takes require `--voice-bank bank.json` with `check` and `render`. Send WAV for these takes.
 
 ## Starting points
 
@@ -111,6 +112,8 @@ Arrangement guidelines:
 |---|---|---|---|---|
 | deep house | 120 | `k909` `~deep` | `contour` `~pump` | `epiano` `~stabs`, `celestial` `~phase5`, and `warm` pad; minor 9ths |
 | techno | 132 | `k909` `~techno` | `acid` `~synth` | one chord; `sweep` pad with `lp` sweep |
+| hyperpop | 164 | `kimpact` `~digicore` | `fuse` `~sprint` | `filament` answers `emma` over a `prism` pad |
+| industrial | 152 | `kimpact` `~industrial` | `fuse` `~piston` | `shard` slides, `~order` vocals, and two bars of `~overrun` |
 | drum and bass | 172 | `klofi` `~dnb` | `sub` long notes | `dx` chords, `airpad`, and slow melody |
 | trap | 140 | `k808` `~trap` | `b808` | `musicbox` or `bells`, minor, and sparse |
 | lo-fi | 78 | `klofi` `~lofi` | `ubass` | `wurli`, `nylon`, and `vinyl`; `shuffle=58`, `master=tape25` |
@@ -147,7 +150,7 @@ To edit a link, modify only what was requested and keep the rest of the text unc
 ## Mistakes to avoid
 
 - A part name starting with an uppercase letter or a scene name starting with lowercase (parts use `keys`, scenes use `A`).
-- A bar whose step count does not divide the bar evenly (`1--5-1--` has eight steps).
+- An unintended accent from an extra step (`1--5-1--` has eight steps).
 - Spaces, `#`, `|`, quotes, or line breaks inside the score.
 - Writing every scene out in full instead of inheriting.
 - A melody that never rests, or six parts playing continuously without dynamics.
