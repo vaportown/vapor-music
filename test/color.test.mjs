@@ -3,7 +3,7 @@
 
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {check, render, renderNote, shapePatch} from '../index.mjs';
+import {check, createRenderer, render, renderAll, renderNote, shapePatch} from '../index.mjs';
 import {createInserts} from '../audio/fx.mjs';
 
 const rate = 24000;
@@ -73,5 +73,45 @@ test('colour processors stay bounded, preserve silence, and keep state over odd 
     assert.deepEqual(a, insert(x, settings, 57));
     assert.deepEqual(x, insert(x, {[word]: [0]}));
     assert.equal(energy(insert(new Float32Array(rate), settings)), 0);
+  }
+});
+
+test('the ring carrier follows the score clock through rests, sweeps, sliced renders, and seeks', () => {
+  for (const hz of ['317', '211~523']) {
+    const text = 'v19.Rest/tempo=120/human=0/a:filament.ring90_' + hz + '.dly0.rev0' +
+      '/A=chords:Em;a:....1..3;bars:3/B=A;a.ring:90_170~582;bars:2/C=A;bars:3';
+    const p = check(text).performance;
+    const rate = 16000, whole = renderAll(p, {rate, tail: .25});
+    for (const start of [0, 3.321]) {
+      const stream = createRenderer(p, {rate, from: start, tail: .25});
+      if (start) stream.render(rate * 5);
+      let worst = 0;
+      while (stream.position < whole.left.length) {
+        const at = stream.position, [left] = stream.render(7001);
+        for (let i = 0; i < left.length; i++) worst = Math.max(worst, Math.abs(left[i] - whole.left[at + i]));
+      }
+      assert.ok(worst < .002, 'maximum error at ' + start + ' = ' + worst);
+    }
+  }
+});
+
+test('a stereo synth with no dry oscillators puts its phase-modulated attack in the centre', () => {
+  const patch = {...shapePatch('filament', [['uni', [3]], ['warp', [85]]]), osc: []};
+  const [l, r] = renderNote(patch, {pitch: 69, hz: 440, vel: .8, dur: .15, seed: 6}, rate);
+  assert.ok(energy(l) > .01);
+  assert.deepEqual(l, r);
+});
+
+test('re-enabling an insert on silence cannot replay the previous scene', () => {
+  for (const name of ['fold', 'lift', 'disp']) {
+    const chain = createInserts(rate);
+    const block = (level, mix) => {
+      const out = new Float32Array(256).fill(level);
+      chain.process(out, out.slice(), out.length, key => key === name && [mix], {time: 0});
+      return out;
+    };
+    block(.35, 100);
+    block(0, 0);
+    assert.equal(energy(block(0, 100)), 0, name);
   }
 });

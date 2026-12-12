@@ -229,9 +229,9 @@ export function render(patch, note, rate) {
         const room = Math.max(0, (.45 / step - 1) / 2.37);
         const index = Math.min(.118 * (depth * 5.6 + warp), Math.max(0, room - 1) * .14);
         const mix = (.34 * warp + .53 * depth) * Math.min(1, room);
-        const partial = sine(carrier + index * sine(modulator));
+        const partial = sine(carrier + index * sine(modulator)) * (stereo ? .707 : 1);
         l += mix * (partial - l);
-        if (stereo) r += mix * (partial * .707 - r);
+        if (stereo) r += mix * (partial - r);
         depth *= decay;
       }
       if (hasDrive) { l = Math.tanh(l * driveGain) * driveNorm; if (stereo) r = Math.tanh(r * driveGain) * driveNorm; }

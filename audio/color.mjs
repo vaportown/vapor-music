@@ -3,16 +3,39 @@
 
 import {clamp, sine, tau} from './dsp.mjs';
 
-// Use one sine across both channels so a centred hit stays centred.
-export function makeRing(rate) {
+// Integrate the carrier frequency in score time. The mixer can skip silent
+// parts or start halfway through a sweep without changing the next attack.
+export function ringTimeline({sections, seconds}, tables, rate) {
+  if (!tables.some(table => table.has('ring'))) return null;
   let phase = 0;
-  return (L, R, n, amount, hz = 317) => {
-    const a = clamp(amount * .01, 0, 1), step = clamp(hz / rate, 0, .45);
+  return tables.map((table, i) => {
+    const ring = table.get('ring'), {start, end} = sections[i];
+    const span = Math.max(1e-6, end - start);
+    const ramp = (index, fallback, max) => {
+      const [a = fallback, b = a] = ring?.ramp[index] ?? [];
+      const from = clamp(a, 0, max), to = clamp(b, 0, max);
+      const slope = (to - from) / (ring?.scope === 'scene' ? span : Math.max(1e-6, seconds));
+      return [ring?.scope === 'scene' ? from : from + start * slope, slope];
+    };
+    const [hz, slope] = ramp(1, 317, .45 * rate);
+    const [mix, change] = ramp(0, 0, 100);
+    const clock = {start, span, phase, hz, slope, mix, change};
+    phase += span * (hz + .5 * slope * span);
+    return clock;
+  });
+}
+
+export function makeRing(rate) {
+  return (L, R, n, amount, frequency = 317, ctx) => {
+    const frame = Math.round(ctx.time * rate);
+    const {start = 0, span = Infinity, phase = 0, hz = clamp(frequency, 0, rate * .45), slope = 0,
+      mix = clamp(amount, 0, 100), change = 0} = ctx.ring ?? {};
     for (let i = 0; i < n; i++) {
-      const gain = 1 + a * (sine(phase) - 1);
+      const t = (frame + i) / rate - start, u = Math.min(t, span);
+      // Hold the last frequency during the release tail.
+      const cycles = phase + t * hz + u * slope * (t - .5 * u);
+      const gain = 1 + .01 * (mix + u * change) * (sine(cycles) - 1);
       L[i] *= gain; R[i] *= gain;
-      phase += step;
-      if (phase >= 1) phase -= 1;
     }
   };
 }

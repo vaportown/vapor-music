@@ -334,14 +334,16 @@ export function createInserts(rate, seed = 1) {
         get('toneLow', () => makeShelf(rate, 'lowshelf', 300))(L, R, n, -tilt);
         get('toneHigh', () => makeShelf(rate, 'highshelf', 2400))(L, R, n, tilt);
       }
-      if ((v = value('ring')) && v[0] > 0) get('ring', () => makeRing(rate))(L, R, n, v[0], v[1]);
+      if ((v = value('ring')) && (v[0] > 0 || ctx.ring?.change)) get('ring', () => makeRing(rate))(L, R, n, v[0], v[1], ctx);
       if ((v = value('drive')) && v[0] > 0) get('drive', makeDrive)(L, R, n, v[0]);
-      if ((v = value('fold')) && v[0] > 0) get('fold', () => makeFold())(L, R, n, v[0]);
+      if ((v = value('fold')) && v[0] > 0) get('fold', makeFold)(L, R, n, v[0]);
+      else made.fold = null;
       if ((v = value('crush')) && v[0] > 0) get('crush', makeCrush)(L, R, n, v[0]);
       if ((v = value('disp')) && v[0] > 0) get('disp', () => makeDisperser(rate))(L, R, n, v[0], v[1]);
       else made.disp = null;
       if ((v = value('comp')) && v[0] > 0) get('comp', () => makeComp(rate))(L, R, n, v[0]);
       if ((v = value('lift')) && v[0] > 0) get('lift', () => makeLift(rate))(L, R, n, v[0]);
+      else made.lift = null;
       if ((v = value('cho')) && v[0] > 0) get('cho', () => makeChorus(rate))(L, R, n, v[0], ctx);
       if ((v = value('pha')) && v[0] > 0) get('pha', () => makePhaser(rate))(L, R, n, v[0], ctx);
       if ((v = value('fla')) && v[0] > 0) get('fla', () => makeFlanger(rate))(L, R, n, v[0], ctx);

@@ -135,3 +135,10 @@ test('a vocal can stay on the grid while another part humanizes its timing and t
   assert.deepEqual(by(0), [0, .5, 1, 1.5]);
   assert.ok(by(1).some(t => Math.abs(t - .5 * Math.round(t * 2)) > 1e-4));
 });
+
+test('a bank must include the default label only if the performance uses it', () => {
+  const voiceBank = createVoiceBank({...bank, samples: {stay: bank.samples.stay}});
+  const text = 'v19.Guide/v:emma/A=chords:C;v:1';
+  assert.match(check(text, {voiceBank}).warnings[0], /oh/);
+  assert.deepEqual(check(text + ';v.words:stay', {voiceBank}).warnings, []);
+});

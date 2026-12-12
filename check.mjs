@@ -35,7 +35,7 @@ const instead = word => word === 'cut' || word === 'res' || word === 'env' ? '; 
   : word === 'det' || word === 'uni' ? '; cho thickens any instrument' : word === 'vib' ? '; wow bends any instrument' : '; that instrument has no such control';
 
 /** Warnings about words a score uses that the language does not have. */
-export function lint(track, options) {
+export function lint(track, options, performance) {
   const warnings = [], warn = (message, where) => {
     if (!warnings.includes(message)) { warnings.push(message); options?.onWarning?.(message, where); }
   };
@@ -97,6 +97,13 @@ export function lint(track, options) {
         warn(`Scene ${scene.name}: ${field.target}.${field.sub} is not ${kits.has(field.target) ? 'a drum lane, ' : ''}an effect or a setting` + meant(field.sub, partWords), {field});
     }
   }
+  // When no words are written, the performed notes use the default label.
+  // A scene may supply all labels itself, or leave the part silent.
+  if (options?.voiceBank && !options.voiceBank.words.includes('oh')) {
+    const take = performance ?? perform(track, options);
+    const note = take.events.find(event => event.word === 'oh');
+    if (note) checkWords({id: 'emma'}, ['oh'], {part: take.parts[note.part].id});
+  }
   return warnings;
 }
 
@@ -104,7 +111,7 @@ export function lint(track, options) {
 export function check(score, options) {
   const track = typeof score === 'string' ? parseTrack(score, options) : score, performance = perform(track, options);
   const warnings = [...performance.warnings];
-  for (const warning of lint(track, options)) if (!warnings.includes(warning)) warnings.push(warning);
+  for (const warning of lint(track, options, performance)) if (!warnings.includes(warning)) warnings.push(warning);
   if (!performance.events.length) warnings.push('Nothing plays: no scene gives any part notes');
   return {track, performance, warnings};
 }
