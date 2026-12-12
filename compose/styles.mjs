@@ -473,31 +473,31 @@ export const styles = table({
     bridge: ['bIII,bVII,i,i', 'IV,I,V,V', 'bVII,IV,I,I', 'bVII,bVII,i,i']
   },
   hyperpop: {
-    name: 'Hyperpop', about: 'A sliding synth hook answers a chopped voice. The drums jump from half time to a double backbeat.',
+    name: 'Hyperpop', about: 'Two plucks pass a rising figure under a sliding synth hook. The drums jump from half time to a double backbeat.',
     tempo: [154, 182], modes: ['min', 'maj', 'dor'], tonics: ['D', 'E', 'F', 'Fs', 'G', 'A'], space: 'plate', echo: '8d.fb27',
     master: 'glue32.pump54.recover138', human: 0,
     seats: [
       seat('drums', 'kimpact.comp58', {clip: ['~hyperpop', '~digicore', '~overrun']}),
-      seat('bass', 'fuse.port72.gate85.duck18', {clip: ['~sprint']}),
-      seat('lead', ['shard.port96.vol-3.dly19', 'filament.port115.dly26.rev18'], {write: 'hook'}),
-      seat('vox', ['emma.words=you,me,oh,ah.port90.formant2.dly22.rev25', 'emma.words=stay,stay,oh,ee.port76.dly18.rev24'], {clip: ['~sigh', '~hocket', '~upcut']}),
-      seat('pad', 'prism.hp190.vol-5', {clip: ['x']}),
-      seat('arp', ['glasspluck.vol-5.apan35_2', 'pulsepluck.vol-6.dly16'], {clip: ['~phase5', '~broken'], chance: .8})
+      seat('bass', 'fuse.port72.warp28.gate85.duck18', {clip: ['~sprint']}),
+      seat('lead', ['shard.port96.warp39.det23.lift18.vol-3.dly19', 'filament.port115.warp50.uni3.det11.cho21.dly26.rev18'], {write: 'hook'}),
+      seat('reply', ['pluck.reg65.warp48.pan36.human0.port68.gate78.dly16.rev16.vol-3', 'sinepluck.reg65.lift23.pan36.human0.port68.gate80.dly22.vol-3'], {clip: ['~reply', '~spring', '~upcut']}),
+      seat('pad', 'prism.hp190.vol-5.det24.wow13.duck49', {clip: ['x']}),
+      seat('arp', ['glasspluck.vol-5.lift27.pan-36.human0.gate58', 'pulsepluck.vol-5.fold24.pan-36.human0.gate55.dly13'], {clip: ['~relay', '~coil']})
     ],
     chords: ['i,bVImaj7,IVsus2,bVII', 'i,bIII,bVI,bVII', 'i,bVII,bVImaj7,bVIsus2', 'IV,I,vi,Vsus', 'I,IVsus2,vi,V', 'vi,IV,I,V'],
     bridge: ['iv,bVI,bIII,bVII', 'bVI,bVII,i,iv', 'ii,IV,vi,V', 'IV,iii,ii,V']
   },
   industrial: {
-    name: 'Industrial techno', about: 'Four kicks to the bar, clipped bass in the gaps, and a low voice against metallic percussion.',
+    name: 'Industrial techno', about: 'Four kicks to the bar, clipped bass in the gaps, and interlocking synths against metallic percussion.',
     tempo: [140, 168], modes: ['phr', 'min', 'phr'], tonics: ['D', 'E', 'F', 'Fs', 'G'], space: 'studio', echo: '16d.fb24',
     master: 'glue40.pump62.recover116', human: 0,
     seats: [
       seat('drums', 'kimpact.comp67', {clip: ['~industrial', '~hardtechno', '~overrun']}),
-      seat('bass', 'fuse.port56.gate78.duck22', {clip: ['~piston']}),
-      seat('lead', ['filament.port78.drive23.dly20', 'shard.port65.vol-4.lp4500'], {write: 'hook'}),
-      seat('vox', 'emma.words=light,night.port115.formant-3.drive15.dly16', {clip: ['~order', '~sigh']}),
-      seat('pad', 'prism.hp225.lp2400.vol-6', {clip: ['x']}),
-      seat('arp', ['blip.vol-5.dly22', 'pulsepluck.vol-6.fla20'], {clip: ['~phase3', '~phase7']})
+      seat('bass', 'fuse.port56.warp46.fold26.gate78.duck22', {clip: ['~piston']}),
+      seat('lead', ['filament.port78.warp61.fold34.drive23.dly20', 'shard.port65.warp47.vol-4.lp4500'], {write: 'hook'}),
+      seat('reply', 'pulsepluck.reg58.pan32.human0.port54.gate66.drive17.lift31.dly14.vol-3', {clip: ['~reply', '~spring', '~order']}),
+      seat('pad', 'prism.hp225.duck56.lp2400.vol-6', {clip: ['x']}),
+      seat('arp', ['blip.vol-4.warp71.pan-32.human0.dly15', 'glasspluck.vol-6.pan-32.human0.gate52.fla20'], {clip: ['~relay', '~coil']})
     ],
     chords: ['i,i,i,bII', 'i,i,bII,i', 'i,i,i,bVI', 'i,i,i,i', 'i,bVII,i,i'],
     bridge: ['bII,bII,i,i', 'bVI,bVII,bVI,bVII', 'iv,iv,i,i']

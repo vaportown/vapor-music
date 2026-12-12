@@ -8,13 +8,13 @@ description: Compose, edit, or continue a Vapor Music score. Use for a song, bea
 Write the score as one line of URL-safe ASCII. Return the link with one or two sentences on what to listen for.
 
 ```text
-https://vapor.town/music/v19.High-Low/tempo=168/key=Fm/human=0/auto=off/drums:kimpact/vox:emma.words=go,go,high,low.port85/A=chords:i,i;drums:~overrun;vox:~upcut;into:cut
+https://vapor.town/music/v19.Exchange/tempo=168/key=Fm/human=0/auto=off/d:kimpact/l:glasspluck.pan-40.lift25/r:pluck.pan40.warp60/A=chords:i,bVI;d:~digicore;l:~relay;r:~reply/B=A;l:~coil;r:~spring;r.disp:80_250~1100;into:cut
 ```
 
 With shell access, run this command and fix warnings before sending.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.8.0/vapor-music-2.8.0.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.9.0/vapor-music-2.9.0.tgz check "<link>"
 ```
 
 Use the same package with `render "<link>" --out song.wav` for audio or `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.
@@ -69,13 +69,11 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 - drums: lanes `kit` `brushes` `kimpact` `k808` `k909` `k80s` `klofi` `perc`
 - field: texture `surf` `rain` `wind` `brook` `birds` `insects` `fire` `vinyl` `hiss`
 
-**Effects on a part** (number after the word): `hp` `lp` `lo` `mid` `hi` `tone` `drive` `crush` `comp` `cho` `pha` `fla` `rotary` `wow` `trem` `stut` `apan` `duck` `wide` `pan` `vol` `rev` `dly` `grain`. The common ones: `lp`/`hp` filter Hz, `drive`, `crush`, `cho` chorus, `pha` phaser, `trem`, `duck` (pump with the kick), `pan` -100..100, `vol` dB, and the sends `rev` (room), `dly` (echo), `grain` (cloud).
+**Effects on a part** (number after the word): `hp` `lp` `lo` `mid` `hi` `tone` `ring` `drive` `fold` `crush` `disp` `comp` `lift` `cho` `pha` `fla` `rotary` `wow` `trem` `stut` `apan` `duck` `wide` `pan` `vol` `rev` `dly` `grain`. The common ones: `lp`/`hp` filter Hz, `drive`, `crush`, `cho` chorus, `pha` phaser, `trem`, `duck` (pump with the kick), `pan` -100..100, `vol` dB, and the sends `rev` (room), `dly` (echo), `grain` (cloud).
 
-**Sound design** (varies by instrument) `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `bright` `fmx` `formant` `flip` `bend` `vowel`
+**Sound design** (varies by instrument) `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `bright` `fmx` `warp` `formant` `flip` `bend` `vowel`
 
 **Playing** `words` `human` `vel` `oct` `reg` `gate` `vo` `n` `strum` `lag` `frame` (`oct1` up an octave, `vo=` close open shell rootless quartal power triad full cluster).
-
-**Emma syllables** (`words=`) ah ee oh oo mm hey i you me my so too go no stay let hold on tight light night high low fast slow down up out feel fall run turn back one two three four in wait through break see
 
 **Rooms** (`space=`) `room` `studio` `plate` `hall` `cathedral` `dark` `shimmer` `bloom`
 
@@ -85,7 +83,7 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 
 **Drum idioms**: `~four` `~house` `~deep` `~techno` `~disco` `~synthpop` `~motorik` `~trance` `~rock` `~pop` `~citypop` `~funk` `~boombap` `~lofi` `~breaks` `~ballad` `~strut` `~bap` `~indie` `~anthem` `~postrock` `~half` `~trap` `~drill` `~hyperpop` `~digicore` `~industrial` `~hardtechno` `~overrun` `~dnb` `~jungle` `~garage` `~footwork` `~bossa` `~samba` `~son` `~dembow` `~afro` `~onedrop` `~steppers` `~salsa` `~cascara` `~cumbia` `~merengue` `~afrobeat` `~amapiano` `~rockers` `~ska` `~bodhran` `~swing` `~brush` `~shuffle` `~sixeight` `~waltz` `~pulse` `~heartbeat` `~ticks` `~taiko`
 
-**Part idioms** (they follow the chords): `~hold` `~whole` `~halves` `~roots` `~eighths` `~pump` `~octaves` `~fifths` `~walk` `~two` `~bossa` `~tumbao` `~dub` `~synth` `~drive` `~slide` `~sprint` `~piston` `~gallop` `~sigh` `~hocket` `~upcut` `~order` `~stabs` `~offbeat` `~skank` `~charleston` `~push` `~clave` `~tresillo` `~chop` `~strum` `~folk` `~ballad` `~up` `~down` `~updown` `~alberti` `~broken` `~roll` `~cascade` `~ostinato` `~phase3` `~phase5` `~phase7` `~pedal` `~drone`
+**Part idioms** (they follow the chords): `~hold` `~whole` `~halves` `~roots` `~eighths` `~pump` `~octaves` `~fifths` `~walk` `~two` `~bossa` `~tumbao` `~dub` `~synth` `~drive` `~slide` `~sprint` `~piston` `~gallop` `~relay` `~reply` `~coil` `~spring` `~sigh` `~hocket` `~upcut` `~order` `~stabs` `~offbeat` `~skank` `~charleston` `~push` `~clave` `~tresillo` `~chop` `~strum` `~folk` `~ballad` `~up` `~down` `~updown` `~alberti` `~broken` `~roll` `~cascade` `~ostinato` `~phase3` `~phase5` `~phase7` `~pedal` `~drone`
 
 **Scales**: `maj` `dor` `phr` `lyd` `mix` `min` `loc` `hm` `mm` `hmaj` `phd` `dh` `lydd` `alt` `pent` `mpent` `blues` `whole` `oct` `hira` `insen` `yo` `ryukyu` `pelog` `chrom` (`key=D.dor`; bare `D` is major, `Dm` minor).
 <!-- palette:end -->
@@ -100,11 +98,9 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 
 Automatic balance handles levels. Try `vol-3` for a supporting layer, `rev20` on a lead, and `duck30` on a pad. To cross styles, take one rhythm section and borrow harmony and instruments from the other.
 
-### Write a vocal hook
+### Pass a hook between two plucks
 
-`vox:emma.words=go,go,high,low.port85` uses the bundled British Kokoro voice. Pick syllables from the palette above. Each attack takes one word. Chords share one word, holds and rests take none, and the list loops until it restarts with each scene. Override it with `vox.words:light,night`. `voice.vowel=ai` and `chop` sing vowels.
-
-Try `vox:~upcut` over two bars. `p` glides into a pitch, `port85` sets the glide in ms, and `bend-2` drops the end by two semitones. `formant-3` lowers vowel resonances and `flip100` reverses each note. For a lower answer, write `vox.oct:-1` and `vox:~sigh`. Local takes require `--voice-bank bank.json` with `check` and `render`. Send WAV for these takes.
+Write `l:glasspluck.pan-40.lift25` and `r:pluck.pan40.warp55`. In the verse use `l:~relay;r:~reply`. In the chorus use `l:~coil;r:~spring`. Each player fills the other’s rests. Try `r:~upcut` over a two-bar drum break with `r.disp:80_210~900` to sweep the attack. Push `r.fold:45` on the last return. Keep the sub centred. Write instrumental scores for the browser. It plays `emma` as a sine guide.
 
 ## Starting points
 
@@ -112,8 +108,8 @@ Try `vox:~upcut` over two bars. `p` glides into a pitch, `port85` sets the glide
 |---|---|---|---|---|
 | deep house | 120 | `k909` `~deep` | `contour` `~pump` | `epiano` `~stabs`, `celestial` `~phase5`, and `warm` pad; minor 9ths |
 | techno | 132 | `k909` `~techno` | `acid` `~synth` | one chord; `sweep` pad with `lp` sweep |
-| hyperpop | 164 | `kimpact` `~digicore` | `fuse` `~sprint` | `filament` answers `emma` over a `prism` pad |
-| industrial | 152 | `kimpact` `~industrial` | `fuse` `~piston` | `shard` slides, `~order` vocals, and two bars of `~overrun` |
+| hyperpop | 164 | `kimpact` `~digicore` | `fuse` `~sprint` | `filament` over `~relay` and `~reply` |
+| industrial | 152 | `kimpact` `~industrial` | `fuse` `~piston` | `shard` slides, `~order` plucks, and two bars of `~overrun` |
 | drum and bass | 172 | `klofi` `~dnb` | `sub` long notes | `dx` chords, `airpad`, and slow melody |
 | trap | 140 | `k808` `~trap` | `b808` | `musicbox` or `bells`, minor, and sparse |
 | lo-fi | 78 | `klofi` `~lofi` | `ubass` | `wurli`, `nylon`, and `vinyl`; `shuffle=58`, `master=tape25` |

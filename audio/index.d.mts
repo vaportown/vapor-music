@@ -21,8 +21,6 @@ export interface VoiceBank {
   readonly [bankToken]: true;
   readonly words: readonly string[];
 }
-export const emmaWords: readonly string[];
-export function createVoiceBank(data: unknown): VoiceBank;
 
 export interface RenderOptions {
   rate?: number;

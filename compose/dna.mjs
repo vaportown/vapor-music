@@ -176,20 +176,20 @@ export const dna = table({
     ]},
   hyperpop: {form: 'hyperpop', harmony: {kind: 'loop', ext: 1}, drums: {idioms: ['hyperpop'], ghost: .04, open: .1, push: .2, rolls: .25, fill: 'trap', layers: ['r'], loose: .35},
     bass: ['sprint', 'sprint', 'slide'], comp: ['stabs', 'push'], arp: ['five', 'ripple', 'pinky'], pad: 'hold', lead: {kind: 'hook', colourful: .55, glide: .55, form: 'period'},
-    roles: {drums: 'drums', bass: 'bass', lead: 'lead', vox: 'vox', arp: 'arp', pad: 'pad'},
+    roles: {drums: 'drums', bass: 'bass', lead: 'lead', reply: 'reply', arp: 'arp', pad: 'pad'},
     feels: [
       {name: 'hyperpop', tempo: [154, 170], energy: .5},
       {name: 'digicore', tempo: [166, 182], energy: .8, modes: ['min', 'maj'], drums: {idioms: ['digicore'], rolls: .48, fill: 'breaks'},
         bass: ['slide', 'sprint'], lead: {kind: 'riff', form: 'sentence'}, pad: 'halves', echo: '16d.fb30',
-        seats: {lead: {inst: ['filament.port68.drive16.dly20']}, vox: {inst: ['emma.words=go,go,high,low.port65.formant2.dly18']}}}
+        seats: {lead: {inst: ['filament.port68.warp55.uni3.det9.drive16.dly20']}, reply: {inst: ['pluck.reg65.warp62.lift24.pan36.human0.port52.gate71.dly18.vol-3']}}}
     ]},
   industrial: {form: 'industrial', harmony: {kind: 'modal', ext: 0}, drums: {idioms: ['industrial'], ghost: 0, open: .1, push: .15, rolls: .06, fill: 'breaks', layers: ['cb'], loose: .15},
     bass: ['piston'], comp: ['offbeat', 'stabs'], arp: ['three', 'seven', 'phase'], pad: 'hold', lead: {kind: 'riff', colourful: .15, glide: .35, form: 'sentence'},
-    roles: {drums: 'drums', bass: 'bass', lead: 'lead', vox: 'vox', arp: 'arp', pad: 'pad'},
+    roles: {drums: 'drums', bass: 'bass', lead: 'lead', reply: 'reply', arp: 'arp', pad: 'pad'},
     feels: [
       {name: 'industrial', tempo: [140, 154], energy: .4},
       {name: 'hardtechno', tempo: [154, 168], energy: .9, drums: {idioms: ['hardtechno'], push: .3, rolls: .15, layers: ['r']},
         bass: ['piston', 'sprint'], arp: ['pedal', 'three'], echo: '16.fb19',
-        seats: {lead: {inst: ['shard.port58.hp240.vol-4']}, vox: {inst: ['emma.words=go,go,high,low.port54.formant-3.drive24']}}}
+        seats: {lead: {inst: ['shard.port58.warp64.hp240.vol-4']}, reply: {inst: ['pulsepluck.reg58.pan32.human0.port44.gate68.drive24.fold43.lift23.vol-3']}}}
     ]}
 });

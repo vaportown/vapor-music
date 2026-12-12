@@ -60,6 +60,10 @@ export function render(patch, note, rate) {
   const hasDrive = p.drive > 0, driveGain = 1 + p.drive * 6, driveNorm = hasDrive ? .9 / Math.tanh(driveGain) : 0;
   const invRate = 1 / rate, vibStep = p.vibRate * invRate;
   const hasPenv = p.penv !== 0;
+  // A phase-modulated oscillator follows the glide and pitch envelopes.
+  // Its bright attack decays into the dry oscillator stack.
+  const warp = p.warp ?? 0, decay = warp ? Math.exp(-1 / (.068 * rate)) : 1;
+  let carrier = 0, modulator = 0, depth = warp * (.32 + .68 * note.vel);
   let penvSemi = p.penv / 12;
   const penvMul = hasPenv ? Math.exp(-1 / (rate * p.pdecay)) : 1;
   const baseCutExp = p.track * (note.pitch - 60) / 12 + p.velCut * (note.vel - .7);
@@ -83,7 +87,7 @@ export function render(patch, note, rate) {
     const end = Math.min(count, start + block), len = end - start;
     let a0 = amp(t) * velGain;
     const aStep = (amp(end * invRate) * velGain - a0) / len;
-    if (hz === target && vibDepth === 0 && !hasPenv && !p.bend) {
+    if (hz === target && vibDepth === 0 && !hasPenv && !p.bend && !warp) {
       vibPhase += vibStep * len;
       blockL.fill(0, 0, len);
       if (stereo) blockR.fill(0, 0, len);
@@ -217,6 +221,19 @@ export function render(patch, note, rate) {
       if (noiseGain) { const n = noise() * noiseGain * .707; l += n; r += n; }
       l *= scale; r *= scale;
       if (!stereo) l = (l + r) * .707;
+      if (warp) {
+        // Taper the upper sidebands first as the pitch approaches Nyquist.
+        const step = Math.min(.45, baseHz * invRate);
+        carrier += step;
+        modulator += step * (2 + .37 * warp * warp);
+        const room = Math.max(0, (.45 / step - 1) / 2.37);
+        const index = Math.min(.118 * (depth * 5.6 + warp), Math.max(0, room - 1) * .14);
+        const mix = (.34 * warp + .53 * depth) * Math.min(1, room);
+        const partial = sine(carrier + index * sine(modulator)) * (stereo ? .707 : 1);
+        l += mix * (partial - l);
+        if (stereo) r += mix * (partial - r);
+        depth *= decay;
+      }
       if (hasDrive) { l = Math.tanh(l * driveGain) * driveNorm; if (stereo) r = Math.tanh(r * driveGain) * driveNorm; }
       const a = a0; a0 += aStep;
       f0.run(l);

@@ -3,7 +3,8 @@
 
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
 import {mixEdits} from './edits.mjs';
-import {bankId} from './engines/emma.mjs';
+import {ringTimeline} from './color.mjs';
+import {bankId} from './engines/guide.mjs';
 import {engines, patches, renderNote, shapePatch, shapers} from './patches.mjs';
 import {createCloud, createEcho, createInserts, createMaster, createSpace, insertNames, spaces} from './fx.mjs';
 import {effectTables, settings} from './describe.mjs';
@@ -140,7 +141,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
       const scene = Object.entries(sec.params[part.id] ?? {}).filter(([name]) => shapers[name]);
       return shapePatch(part.inst, [...[...part.params].filter(([name]) => shapers[name]), ...scene]);
     });
-    return {...part, base, perSection, patchFor, voices: [], next: 0, active: [], inserts: createInserts(rate, 11 + part.index * 7),
+    return {...part, base, perSection, patchFor, ring: ringTimeline(performance, perSection, rate), voices: [], next: 0, active: [], inserts: createInserts(rate, 11 + part.index * 7),
       L: null, R: null, gain: 1, meter: 0};
   });
 
@@ -509,6 +510,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         }
         return ramp.map(r => r === null ? undefined : r.length > 1 ? r[0] + (r[1] - r[0]) * x : r[0]);
       };
+      ctx.ring = part.ring?.[sectionIndex];
       part.inserts.process(L, R, n, value, ctx);
       const gain = part.gain * dbToGain(clamp(value('vol')?.[0] ?? 0, -60, 18));
       if (prints) {

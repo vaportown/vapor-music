@@ -1,12 +1,12 @@
-# Sing a phrase with Emma
+# Render a vocal part offline
 
-[Play Wake](https://vapor.town/music/v19.Wake/tempo=112/key=Em/human=0/auto=off/vox:emma.words=light,night.reg56.formant-3.port95/A=chords:i;vox:K1--.p3---/B=A;vox.reg:68;vox.formant:0/C=B;vox.reg:80;vox.formant:2;vox.bend:-2;vox.flip:20/form=A.B.C) to hear “light, night” climb from tenor to alto to soprano. The three scenes share a rhythm. Only the register, vowel colour, and ending change.
+Keep older `emma` scores editable and export their melodies to MIDI. The browser generates a sine lead for these parts. To sing the labels on your machine, use the [local bank builder](#build-a-local-bank) or [phrase renderer](#record-a-connected-line).
 
 ```text
 v19.Wake/tempo=112/key=Em/human=0/auto=off/vox:emma.words=light,night.reg56.formant-3.port95/A=chords:i;vox:K1--.p3---/B=A;vox.reg:68;vox.formant:0/C=B;vox.reg:80;vox.formant:2;vox.bend:-2;vox.flip:20/form=A.B.C
 ```
 
-The player includes 42 [syllables](reference.md#emma-syllables-42) made with Kokoro’s British English `bf_emma` voice. Playing a score uses the bundled audio and pitch marks. The [bank builder](#build-a-local-bank) and [phrase renderer](#record-a-connected-line) use Python and the model files. Playback runs in JavaScript.
+This example puts the same pair of labels in three registers. The optional tools use Python and Kokoro’s British English `bf_emma` voice. The package includes pronunciation text. You supply any audio takes to the Node.js renderer.
 
 ## Put each syllable on a note
 
@@ -15,7 +15,7 @@ The player includes 42 [syllables](reference.md#emma-syllables-42) made with Kok
 3. Add `B=A;vox.words:you,me,oh,ah;vox:~hocket`. The new words enter in the spaces after the downbeats.
 4. Put `form=A.B` at the end of the score.
 
-Each attack takes the next word. A chord takes one word for all its pitches. Holds (`-`) and rests (`.`) take none. When a clip repeats inside a scene, the word list keeps moving. Each scene starts at the first word, including repeats in `form=`. Omit `words` to sing `oh`. An unknown label also plays `oh` and produces a warning.
+Each attack takes the next word. A chord takes one word for all its pitches. Holds (`-`) and rests (`.`) take none. When a clip repeats inside a scene, the word list keeps moving. Each scene starts at the first word, including repeats in `form=`. Without `words` the renderer looks for `oh` in the supplied bank. The browser accepts labels of 1–24 lowercase ASCII letters.
 
 Use short vowels (`ah`, `ee`, `oh`) for rapid repeats. Give `light` and `night` enough time for their consonants. At 164 bpm a sixteenth lasts about 91 ms and an eighth about 183 ms. If “night” loses its final consonant in a busy passage, add a hold and take the time from the next rest.
 
@@ -40,7 +40,7 @@ Use Node.js 20+ and Python 3.12 in a new project directory. The first two steps 
 1. Install the package and the optional builder dependencies in a virtual environment.
 
    ```sh
-   npm install https://github.com/vaportown/vapor-music/releases/download/v2.8.0/vapor-music-2.8.0.tgz
+   npm install https://github.com/vaportown/vapor-music/releases/download/v2.9.0/vapor-music-2.9.0.tgz
    python3.12 -m venv .venv
    . .venv/bin/activate
    voice=node_modules/vapor-music/voice
@@ -100,7 +100,7 @@ import {check, createVoiceBank, encodeWav, renderAll} from 'vapor-music';
 const voiceBank = createVoiceBank(JSON.parse(await readFile('sky.json', 'utf8')));
 const text = [
   'v19.Answer', 'tempo=132', 'key=Dm', 'auto=off',
-  'vox:emma.words=sky,night,oh,ah.port80', 'A=chords:i,i;vox:~sigh'
+  'vox:emma.words=sky,night.port80', 'A=chords:i,i;vox:~sigh'
 ].join('/');
 const {performance, warnings} = check(text, {voiceBank});
 if (warnings.length) throw new Error(warnings.join('\n'));
@@ -108,10 +108,10 @@ const {left, right, rate} = renderAll(performance, {voiceBank});
 await writeFile('answer.wav', encodeWav(left, right, rate));
 ```
 
-A local match takes precedence over the bundled take. Missing words fall back to the stock bank, so “oh” and “ah” play alongside “sky.” A link stores only the labels. Share the WAV for an exact listen or send the score and JSON bank together for editing. See [exporting stems](stems.md) for a session in a digital audio workstation.
+Only labels present in the supplied bank use its audio. A missing label gives a warning and plays the sine guide. Share the WAV for the performance or keep the score and JSON bank together for editing. See [exporting stems](stems.md) to move a session into a digital audio workstation.
 
 ### How the vowel holds its pitch
 
-The builder synthesizes 24 kHz mono speech on the CPU. WORLD estimates the pitch of the voiced section, and the builder marks one pulse per period. The player overlaps short windows around these marks. Moving the windows closer raises pitch. Changing the read speed within each window shifts the vowel resonances. The consonants at either end play separately so that stretching a sustained note gives most of the extra time to the vowel.
+The builder synthesizes 24 kHz mono speech on the CPU. WORLD estimates the pitch of the voiced section, and the builder marks one pulse per period. The Node.js renderer overlaps short windows around these marks. Moving the windows closer raises pitch. Changing the read speed within each window shifts the vowel resonances. The consonants at either end play separately so that stretching a sustained note gives most of the extra time to the vowel.
 
 See [third-party notices](../THIRD_PARTY.md) for model provenance and licenses.

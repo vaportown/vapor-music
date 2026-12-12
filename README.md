@@ -28,12 +28,12 @@ https://vapor.town/music/v19.First-Light/tempo=118/key=Am/drums:k909/bass:sub/ke
 
 Everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or swap `~house` for `~deep` and open the edited link in [Vapor Music](https://vapor.town/music).
 
-[Play Relay](https://vapor.town/music/v19.Relay/tempo=164/key=Em/human=0/auto=off/master=glue32.pump55.recover140/drums:kimpact.comp58/bass:fuse.port72/vox:emma.words=go,go,high,low.port80/lead:filament.port95.dly25/A=chords:i,bVI,bIII,bVII;drums:~digicore;bass:~sprint;vox:~upcut;lead:K.,..5-pu1-p7-;into:chop6/Break=chords:i,i;drums:~overrun;vox:~upcut;into:cut/B=A;drums:~hyperpop;vox.words:stay,stay,oh,ee;vox:~hocket;lead:K5-pu1-p7---,.;into:brake/form=A.Break.B) to hear the voice jump an octave and the drums cut out before the synth returns. The browser plays `vox:emma.words=go,go,high,low` from 42 British English syllables bundled with the player. [Write a vocal phrase](docs/vocals.md) or [build a local bank](docs/vocals.md#build-a-local-bank) with Kokoro.
+[Play Relay](https://vapor.town/music/v19.Relay/tempo=168/key=Em/human=0/auto=off/master=glue32.pump46.recover143/drums:kimpact.comp58/bass:fuse.port72/left:glasspluck.pan-40.lift26/right:pluck.pan40.warp58.port80/lead:filament.port95.warp39.dly25/A=chords:i,bVI,bIII,bVII;drums:~digicore;bass:~sprint;left:~relay;right:~reply;lead:K.,..5-pu1-p7-;into:chop6/Break=chords:i,i;drums:~overrun;right:~upcut;right.disp:88_240~1100;into:cut/B=A;drums:~hyperpop;left:~coil;right:~spring;lead:K5-pu1-p7---,.;into:brake/form=A.Break.B) to hear two plucks trade notes across the stereo field. The drums speed up under an octave slide, then the plucks return with a note on every sixteenth. The browser builds the sound from the score without samples.
 
 ## Install
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.8.0/vapor-music-2.8.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.9.0/vapor-music-2.9.0.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -63,7 +63,7 @@ In JavaScript you can also describe the track in words. The composer reads genre
 ```js
 import {check, render, encodeWav, generate, evolve} from 'vapor-music';
 
-const text = generate({prompt: 'digicore, chopped vocals, 172 bpm in F# minor', seed: 7});
+const text = generate({prompt: 'digicore, interlocking arpeggios, 172 bpm in F# minor', seed: 7});
 const {warnings} = check(text);                         // score warnings
 const {left, right, rate} = render(text);               // stereo Float32Array samples
 const wav = encodeWav(left, right, rate);
@@ -79,7 +79,7 @@ const longer = evolve(text).text;                       // append one scene to t
 | `vapor-music inspect "<link>" \| - [--offset <N>]` | Emit JSON tokens, symbols, source-range diagnostics, and optional UTF-16 cursor completions. |
 | `vapor-music dj-context "<link>" --at <sec>` | Print a JSON DJ brief snapshot at a given playback timestamp. |
 | `vapor-music submit "<link>" --context brief.json --id <id>` | Print a session-targeted DJ handoff link for an open listening tab. |
-| `vapor-music render "<link>" [--out song.wav] [--rate 48000] [--voice-bank bank.json]` | Render a stereo WAV at 44.1, 48, or 96 kHz with the bundled voice or local takes. |
+| `vapor-music render "<link>" [--out song.wav] [--rate 48000] [--voice-bank bank.json]` | Render a stereo WAV at 44.1, 48, or 96 kHz with optional local takes. |
 | `vapor-music render "<link>" --stems takes` | Write a mastered mix, pre-master stereo parts, and the shared effects return to a new directory. |
 | `vapor-music evolve "<link>" [--steps 3]` | Append one or more evolved scenes and print the extended URL. |
 | `vapor-music midi "<link>" [--out song.mid]` | Export a Standard MIDI File for a DAW. |
@@ -93,7 +93,7 @@ const longer = evolve(text).text;                       // append one scene to t
 | [`docs/dj.md`](docs/dj.md) | Player DJ briefs, session-targeted track submissions, and two-deck blend, echo, and cut transitions |
 | [`docs/reference.md`](docs/reference.md) | Every instrument, effect, idiom, scale, and room (generated from code by `node tools/reference.mjs`) |
 | [`docs/composing.md`](docs/composing.md) | Harmony, groove, melody, arrangement, and style recipes for writing scores |
-| [`docs/vocals.md`](docs/vocals.md) | Sing a phrase, change registers, reverse a note, and build a local Kokoro bank |
+| [`docs/vocals.md`](docs/vocals.md) | Render a vocal part offline with an optional local bank |
 | [`docs/stems.md`](docs/stems.md) | Export pre-master audio for a digital audio workstation |
 | [`skill/SKILL.md`](skill/SKILL.md) | Compact agent skill so any coding or chat model can answer "write me a song" or queue a DJ handoff |
 | [`examples/tracks.mjs`](examples/tracks.mjs) | Complete scores written by hand |
@@ -123,7 +123,7 @@ playback.extend(longerText);    // append evolved scenes without interrupting au
 ## Limits
 
 - **Score duration and note caps.** A score plays up to 30 minutes and 120,000 notes, and `form=` accepts up to 1,000 scenes. A sustained note caps at 96 seconds, and DJ submission URLs cap at 16,384 UTF-16 units.
-- **Shared vocals.** A URL carries the word names. The player uses its [bundled syllables](docs/reference.md#emma-syllables-42) and substitutes `oh` for an unknown label. Send the rendered WAV to share a custom voice bank performance.
+- **Older scores.** The browser plays `emma` notes on a sine lead and keeps the labels in MIDI. Node.js users can pass a [local bank](docs/vocals.md#build-a-local-bank) to the renderer.
 
 <a id="verification--architecture"></a>
 ## Verification & architecture
@@ -190,7 +190,7 @@ node tools/audit.mjs pad                                 # spectrum, decay, and 
 
 ### How does Vapor Music work as a Web Audio synth with zero dependencies?
 
-The JavaScript engines use oscillators, physical models, filtered noise, and a bundled bank of pitch-marked vocal samples. A module Worker renders stereo audio ahead of the playhead. The main thread schedules playback and two-deck DJ transitions with Web Audio. Building additional syllables uses Python. Playing the bundled voice requires no model download.
+The JavaScript engines synthesize every browser instrument with oscillators, physical models, and filtered noise. A module worker renders stereo audio ahead of the playhead. The main thread schedules playback and two-deck DJ transitions with Web Audio. The package contains no recorded takes.
 
 ### Can I use Vapor Music for generative music in JavaScript and Node.js?
 

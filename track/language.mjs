@@ -4,7 +4,6 @@
 // Source-facing tools for the v19 score. All ranges address the original editor
 // buffer, including its indentation, URL prefix, escaping and line endings.
 import {documentPath} from './source.mjs';
-import {emmaWords} from '../audio/engines/emma.mjs';
 import {check} from '../check.mjs';
 import {decodeSegment, fieldAliases, lineKind, parseParams, parseTrack, resolveScene, reservedPartNames, sceneWords, settingAliases, wordAliases} from './parse.mjs';
 import {instrument, instruments, lane} from './catalog.mjs';
@@ -220,7 +219,7 @@ export function completeScore(source, offset) {
   const options = [];
   const add = (label, detail) => options.push({label, detail});
   if (slot.kind === 'instrument') {
-    for (const entry of instruments) add(entry.id, entry.name + ' · ' + entry.family);
+    for (const entry of instruments) if (entry.id !== 'emma') add(entry.id, entry.name + ' · ' + entry.family);
   }
   if (slot.kind === 'scene' || slot.kind === 'base-or-field') {
     for (const name of scenes.keys()) if (name !== slot.target) add(name, 'Scene');
@@ -229,8 +228,6 @@ export function completeScore(source, offset) {
     for (const name of sceneWords) add(name, 'Scene field');
     for (const [name, part] of parts) add(name, 'Part · ' + part.instrument);
   }
-  if (slot.kind === 'word' && instrument(parts.get(slot.target)?.instrument)?.id === 'emma')
-    for (const word of emmaWords) add(word, 'Emma · bf_emma');
   if (slot.kind === 'idiom') {
     const entry = instrument(parts.get(slot.target)?.instrument);
     const catalog = entry?.kind === 'kit' ? kitIdioms : clipIdioms;

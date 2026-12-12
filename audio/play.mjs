@@ -11,9 +11,9 @@
 // The object keeps no state on `this`: its methods can be passed around on their own.
 
 import {createDJPlayback} from './dj-play.mjs';
+import {encodeWav} from './wav.mjs';
 
 const rate = 44100;
-const silentWav = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
 let mediaPrimed = false;
 
 function primeMobileAudioSession(ctx) {
@@ -25,7 +25,10 @@ function primeMobileAudioSession(ctx) {
     mediaPrimed = true;
     try {
       if (!globalThis.navigator?.audioSession && typeof globalThis.Audio === 'function') {
-        const clip = new globalThis.Audio(silentWav);
+        // Prime the media session with one frame of silence made here.
+        const frame = new Float32Array(1);
+        const wav = encodeWav(frame, frame, rate).fill(0, 44);
+        const clip = new globalThis.Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...wav)));
         clip.volume = 0.01;
         clip.setAttribute?.('playsinline', '');
         const p = clip.play?.();

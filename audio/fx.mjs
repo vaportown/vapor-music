@@ -3,6 +3,7 @@
 
 import {biquad, clamp, dbToGain, delayLine, noiseSource, section, sine, svf, tau} from './dsp.mjs';
 import {table} from '../track/table.mjs';
+import {makeDisperser, makeFold, makeLift, makeRing} from './color.mjs';
 
 // Effects. Every processor works on a pair of buffers in place, a block at a
 // time, and takes its amounts fresh on each block so a score can sweep them.
@@ -24,9 +25,13 @@ export const insertOrder = Object.freeze([
   {name: 'mid', args: 'dB', about: 'bell at 1 kHz'},
   {name: 'hi', args: 'dB', about: 'high shelf at 5 kHz'},
   {name: 'tone', args: '-100..100', about: 'tilt: negative is darker and warmer, positive brighter and thinner'},
+  {name: 'ring', args: 'mix_Hz', about: 'ring modulation, 0 to 100 percent. The default carrier is 317 Hz'},
   {name: 'drive', args: '0..100', about: 'saturation, from tape warmth to fuzz'},
+  {name: 'fold', args: '0..100', about: 'fold peaks back into the wave for a hollow buzz'},
   {name: 'crush', args: '0..100', about: 'bit and sample-rate reduction'},
+  {name: 'disp', args: 'mix_Hz', about: 'delay a band of each attack, 0 to 100 percent. Sweep the centre with disp90_200~1200'},
   {name: 'comp', args: '0..100', about: 'compression; evens out a dynamic part'},
+  {name: 'lift', args: '0..100', about: 'three-band compression. Bring up quiet detail and restrain peaks'},
   {name: 'cho', args: '0..100', about: 'chorus; thickens and widens'},
   {name: 'pha', args: '0..100', about: 'phaser; slow swirling notches'},
   {name: 'fla', args: '0..100', about: 'flanger; metallic jet sweep'},
@@ -329,9 +334,16 @@ export function createInserts(rate, seed = 1) {
         get('toneLow', () => makeShelf(rate, 'lowshelf', 300))(L, R, n, -tilt);
         get('toneHigh', () => makeShelf(rate, 'highshelf', 2400))(L, R, n, tilt);
       }
+      if ((v = value('ring')) && (v[0] > 0 || ctx.ring?.change)) get('ring', () => makeRing(rate))(L, R, n, v[0], v[1], ctx);
       if ((v = value('drive')) && v[0] > 0) get('drive', makeDrive)(L, R, n, v[0]);
+      if ((v = value('fold')) && v[0] > 0) get('fold', makeFold)(L, R, n, v[0]);
+      else made.fold = null;
       if ((v = value('crush')) && v[0] > 0) get('crush', makeCrush)(L, R, n, v[0]);
+      if ((v = value('disp')) && v[0] > 0) get('disp', () => makeDisperser(rate))(L, R, n, v[0], v[1]);
+      else made.disp = null;
       if ((v = value('comp')) && v[0] > 0) get('comp', () => makeComp(rate))(L, R, n, v[0]);
+      if ((v = value('lift')) && v[0] > 0) get('lift', () => makeLift(rate))(L, R, n, v[0]);
+      else made.lift = null;
       if ((v = value('cho')) && v[0] > 0) get('cho', () => makeChorus(rate))(L, R, n, v[0], ctx);
       if ((v = value('pha')) && v[0] > 0) get('pha', () => makePhaser(rate))(L, R, n, v[0], ctx);
       if ((v = value('fla')) && v[0] > 0) get('fla', () => makeFlanger(rate))(L, R, n, v[0], ctx);

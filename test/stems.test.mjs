@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {check, createVoiceBank, renderAll, renderStems} from 'vapor-music';
-import {bank} from '../audio/engines/emma-bank.mjs';
+import {bank} from './voice-fixture.mjs';
 import {createMaster} from '../audio/fx.mjs';
 import {settings} from '../audio/describe.mjs';
 import {stemDestination, writeStems} from '../bin/stems.mjs';
@@ -19,7 +19,7 @@ test('unity stems and shared returns reconstruct the input to the master through
     '/d:kimpact/fx:filament.pan-50.duck85.dly45.grain20/vox:emma.words=mine,you.rev50.pan30' +
     '/A=chords:Gm;d:~four;fx:1-3-p51--7;vox:5---3---;into:chop6' +
     '/B=A;fx.vol:-8~0;into:rise.brake/C=A;into:cut/D=A;into:fade';
-  const voiceBank = createVoiceBank({...bank, samples: {mine: bank.samples.stay}});
+  const voiceBank = createVoiceBank({...bank, samples: {mine: bank.samples.stay, you: bank.samples.light}});
   const {performance, warnings} = check(score, {voiceBank});
   assert.deepEqual(warnings, []);
   const options = {rate: 16000, tail: .3, voiceBank};

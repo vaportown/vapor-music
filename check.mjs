@@ -1,7 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {emmaWords} from './audio/engines/emma.mjs';
 import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
 import {perform, performWords, transitionWords} from './track/perform.mjs';
 import {instrument, lane} from './track/catalog.mjs';
@@ -36,15 +35,17 @@ const instead = word => word === 'cut' || word === 'res' || word === 'env' ? '; 
   : word === 'det' || word === 'uni' ? '; cho thickens any instrument' : word === 'vib' ? '; wow bends any instrument' : '; that instrument has no such control';
 
 /** Warnings about words a score uses that the language does not have. */
-export function lint(track, options) {
+export function lint(track, options, performance) {
   const warnings = [], warn = (message, where) => {
     if (!warnings.includes(message)) { warnings.push(message); options?.onWarning?.(message, where); }
   };
   const transitions = Object.keys(transitionWords);
   const checkWords = (seat, args, where) => {
     if (seat?.id !== 'emma') return warn('Use words with the emma instrument', where);
-    const unknown = args.join('_').split(',').find(word => !emmaWords.includes(word) && !options?.voiceBank?.words.includes(word));
-    if (!args.length || unknown !== undefined) warn('Emma sings “oh” for an unknown syllable. Check “' + (unknown ?? '') + '” in the word list', where);
+    const unknown = args.join('_').split(',').find(word =>
+      !/^[a-z]{1,24}$/.test(word) || (options?.voiceBank && !options.voiceBank.words.includes(word)));
+    if (!args.length || unknown !== undefined)
+      warn('The sine guide plays for “' + (unknown ?? '') + '”. Use a lowercase label from the local bank', where);
   };
   for (const [bus, words] of Object.entries(busWords)) for (const {name, args} of track[bus] ?? []) {
     if (words.includes(name)) {
@@ -96,6 +97,13 @@ export function lint(track, options) {
         warn(`Scene ${scene.name}: ${field.target}.${field.sub} is not ${kits.has(field.target) ? 'a drum lane, ' : ''}an effect or a setting` + meant(field.sub, partWords), {field});
     }
   }
+  // When no words are written, the performed notes use the default label.
+  // A scene may supply all labels itself, or leave the part silent.
+  if (options?.voiceBank && !options.voiceBank.words.includes('oh')) {
+    const take = performance ?? perform(track, options);
+    const note = take.events.find(event => event.word === 'oh');
+    if (note) checkWords({id: 'emma'}, ['oh'], {part: take.parts[note.part].id});
+  }
   return warnings;
 }
 
@@ -103,7 +111,7 @@ export function lint(track, options) {
 export function check(score, options) {
   const track = typeof score === 'string' ? parseTrack(score, options) : score, performance = perform(track, options);
   const warnings = [...performance.warnings];
-  for (const warning of lint(track, options)) if (!warnings.includes(warning)) warnings.push(warning);
+  for (const warning of lint(track, options, performance)) if (!warnings.includes(warning)) warnings.push(warning);
   if (!performance.events.length) warnings.push('Nothing plays: no scene gives any part notes');
   return {track, performance, warnings};
 }

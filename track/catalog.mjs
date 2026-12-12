@@ -124,7 +124,7 @@ export const instruments = Object.freeze([
   voice('choir', 'Choir aahs', 52),
   voice('oohs', 'Choir oohs', 53),
   voice('voice', 'Solo voice', 54, {center: 67, role: 'melody', frame: 'K', gate: .96}),
-  voice('emma', 'Emma · Kokoro vocal chops', 54, {center: 64, role: 'melody', frame: 'K', gate: .96}),
+  voice('emma', 'Sine guide for local vocals', 80, {center: 64, role: 'melody', frame: 'K', gate: .96}),
   voice('chop', 'Vocal chops', 54, {center: 72, role: 'melody', frame: 'K', gate: .8}),
   voice('hum', 'Humming', 53, {center: 60}),
   voice('vocoder', 'Vocoder', 54, {center: 60}),
