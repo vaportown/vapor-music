@@ -87,7 +87,7 @@ python "$voice/sing.py" take.txt --part vox --model-dir .cache/kokoro --out lead
 
 The 24-bit mono WAV starts at the beginning of the score, including any rests. Line it up with the [stems](stems.md) at time zero and mute the bank version of the same part. Leave a rest before the first syllable for its consonants. Use `--words words.json` to extend or replace the pronunciations, `--seed 7` for another take, and `--speed 0.85` to slow the source speech without changing the tempo.
 
-Each note can last up to 16 seconds. Write each harmony as a separate part. The take follows the score’s tempo changes, swing, timing, pitch, velocity, glides, bends, vibrato, and formants. Mix the dry take in your audio editor. For reversed chops, chords, inserts, and edits across the whole mix, use the bank renderer.
+Each note can last up to 16 seconds. The take starts at time zero and includes any final note that runs past the last bar. Write each harmony as a separate part. The take follows the score’s tempo changes, swing, timing, pitch, velocity, glides, bends, vibrato, and formants. Mix the dry take in your audio editor. For reversed chops, chords, inserts, and edits across the whole mix, use the bank renderer.
 
 ## Load a bank from JavaScript
 

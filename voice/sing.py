@@ -194,11 +194,14 @@ def level_vowels(audio, notes):
 
 def render(line, words, root, speed, seed):
     groups = list(phrases(line["notes"], words))
-    samples = np.zeros(math.ceil(line["seconds"] * RATE))
+    # A positive lag or long gate can carry the final vowel beyond the bar.
+    last = groups[-1][-1]
+    seconds = max(line["seconds"], last["t"] + last["d"])
+    samples = np.zeros(math.ceil(seconds * RATE))
     model, voice = load_model(root)
     for i, notes in enumerate(groups):
         source, intervals = take(model, voice, notes, speed, seed)
-        edge = (groups[i + 1][0]["t"] if i + 1 < len(groups) else line["seconds"])
+        edge = groups[i + 1][0]["t"] if i + 1 < len(groups) else seconds
         start = groups[i - 1][-1] if i else None
         left = start["t"] + start["d"] if start else 0
         at, audio = synthesize(notes, source, intervals, (left, edge))

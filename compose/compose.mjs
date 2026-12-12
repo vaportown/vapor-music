@@ -202,11 +202,13 @@ export function plan(options = {}) {
   // And what they asked to leave out goes.
   const excluded = new Set(intent.exclude);
   if (excluded.has('inst:chop') || excluded.has('inst:oohs')) excluded.add('inst:emma');
+  const omitPatch = patch => {
+    const id = patch.split('.')[0];
+    return excluded.has('inst:' + id) || (excluded.has('vox') && instrument(id)?.family === 'voice');
+  };
   let kept = band.filter(s => {
     const role = baseRole(s.role);
-    if (excluded.has(role) || (role === 'perc' && excluded.has('drums')) || excluded.has('inst:' + s.inst.split('.')[0])) return false;
-    if (role === 'lead' && excluded.has('lead')) return false;
-    if (role === 'vox' && excluded.has('vox')) return false;
+    if (excluded.has(role) || (role === 'perc' && excluded.has('drums')) || omitPatch(s.inst)) return false;
     if (role === 'comp' && excluded.has('keys')) return false;
     return true;
   });
@@ -216,14 +218,17 @@ export function plan(options = {}) {
   }
   // A plan names its own band.
   if (options.planned?.band?.length) kept = options.planned.band.map(seat => ({...seat}));
-  if (!kept.length) kept = band.filter(s => baseRole(s.role) === 'pad' || baseRole(s.role) === 'comp').slice(0, 1);
+  if (!kept.length) kept = band.filter(s => !omitPatch(s.inst) && (baseRole(s.role) === 'pad' || baseRole(s.role) === 'comp')).slice(0, 1);
   if (!kept.length) kept = [{id: 'keys', role: 'comp', inst: 'piano'}];
   // A melody instrument with no lead seat to fill becomes the lead.
   // A plan's band is taken as written: no seat is promoted or added.
   if (!options.planned?.band?.length && !kept.some(s => baseRole(s.role) === 'lead') && !excluded.has('lead')) {
     const counter = kept.find(s => s.role === 'counter');
     if (counter && cd.lead.kind !== 'riff') counter.role = 'lead';
-    else if ((cd.leadInst || rd.leadInst) && !intent.only) kept.push({id: 'lead', role: 'lead', inst: r.pick(cd.leadInst ?? rd.leadInst)});
+    else if (!intent.only) {
+      const choices = (cd.leadInst ?? rd.leadInst ?? []).filter(inst => !omitPatch(inst));
+      if (choices.length) kept.push({id: 'lead', role: 'lead', inst: r.pick(choices)});
+    }
   }
 
   // Sound: the colour style's room and echo, bigger for a spacious mood.

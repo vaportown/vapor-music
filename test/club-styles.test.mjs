@@ -104,6 +104,21 @@ test('a pickup quotes the next scene even when the drums are about to change fee
   for (const way of ['pickup', 'cut', 'brake', 'chop6', 'none']) assert.ok(ways.has(way), way);
 });
 
+test('solo requests understand whole vocal phrases and instrumentals leave the voice out', () => {
+  for (const words of ['only chopped vocals', 'solo vocal chops', 'chopped vocal only', 'only Kokoro bf_emma']) {
+    const take = performance({prompt: 'industrial ' + words, seed: 22});
+    assert.deepEqual(take.parts.map(p => p.inst), ['emma'], words);
+  }
+  for (const style of styles) {
+    const take = performance({prompt: style + ' instrumental', seed: 22});
+    assert.ok(take.events.length && !take.events.some(e => e.word));
+  }
+  assert.equal(interpret('only for the rhythm, vocal chops').only, false);
+  // A named voice can play the lead of a style that has no dedicated vocal part.
+  const instrumental = performance({prompt: 'synthwave with Emma then no vocals', seed: 1});
+  assert.ok(!instrumental.parts.some(p => p.inst === 'emma'));
+});
+
 test('loops, solos, exclusions, and blends keep the intended players audible', () => {
   for (const style of styles) {
     const loop = performance({prompt: style + ' loop with chopped vocals'});

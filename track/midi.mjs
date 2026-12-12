@@ -28,14 +28,15 @@ export function trackMidi(performance) {
     const ch = kit ? 9 : channel === 9 ? ++channel : channel;
     if (!kit) channel = (channel + 1) % 16;
     const messages = [];
-    let lyricBeat;
+    // A long strum can place another chord between two notes of this one.
+    const lyricBeats = new Set();
     for (const e of performance.events) {
       if (e.part !== part.index) continue;
       const on = Math.round(e.t * perSecond), off = Math.max(on + 1, Math.round((e.t + e.d) * perSecond));
-      if (e.word && e.beat !== lyricBeat && /^[a-z]{1,24}$/.test(e.word)) {
+      if (e.word && !lyricBeats.has(e.beat) && /^[a-z]{1,24}$/.test(e.word)) {
         const lyric = new TextEncoder().encode(e.word);
         messages.push([on, 1, 0xff, 0x05, ...varLen(lyric.length), ...lyric]);
-        lyricBeat = e.beat;
+        lyricBeats.add(e.beat);
       }
       messages.push([on, 2, 0x90 | ch, e.pitch, Math.max(1, Math.min(127, Math.round(e.vel * 127)))], [off, 0, 0x80 | ch, e.pitch, 0]);
     }

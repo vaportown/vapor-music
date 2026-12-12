@@ -26,6 +26,14 @@ test('syllables advance on attacks, skip holds and rests, and restart on scene c
   assert.equal(midi.split('\xff\x05\x02go').length - 1, 2);
 });
 
+test('overlapping strums write one MIDI lyric per attack, in onset order', () => {
+  const {performance, warnings} = check('v19.Lyric/human=0/tempo=180/v:emma.words=go,high,low,oh.strum90/A=chords:Am;v:xx--xx-x');
+  assert.deepEqual(warnings, []);
+  const midi = Buffer.from(trackMidi(performance)).toString('latin1');
+  const lyrics = [...midi.matchAll(/\xff\x05.([a-z]+)/g)].map(m => m[1]);
+  assert.deepEqual(lyrics, ['go', 'high', 'low', 'oh', 'go']);
+});
+
 test('the editor and the renderer agree on words in a part and a scene', () => {
   for (const prefix of ['v19.T/v:emma.words=hey,', 'v19.T\nv:emma\nA=chords:C;v.words:go,']) {
     const text = prefix + 'sta,me';

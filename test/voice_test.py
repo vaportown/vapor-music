@@ -5,13 +5,14 @@
 import sys
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "voice"))
 from build import analyse, RATE
 from pronounce import pronunciations
-from sing import curve, level_vowels, phrases, remap, windows
+from sing import curve, level_vowels, phrases, remap, render, windows
 
 
 def event(t, d=.4):
@@ -49,6 +50,16 @@ class SingerTests(unittest.TestCase):
             times = remap(np.linspace(target[0], target[3], 1000), source, target)
             self.assertTrue(np.all(np.diff(times) >= 0))
             end = target[-1]
+
+    def test_final_lag_carries_the_sung_vowel_past_the_bar(self):
+        # At 180 bpm a sixteenth on the last step with lag120 starts at 1.37 s.
+        line = {"seconds": 4 / 3, "notes": [dict(event(1.37, .08), formant=0)]}
+        tone = np.sin(2 * np.pi * 220 * np.arange(RATE) / RATE)
+        with patch("sing.load_model", return_value=(None, None)), \
+                patch("sing.take", return_value=(tone, [[.1, .11, .6, .62]])):
+            audio = render(line, {"oh": "ˈQ"}, None, .9, 1)
+        self.assertGreaterEqual(len(audio), round(1.45 * RATE))
+        self.assertGreater(np.max(np.abs(audio[round(1.37 * RATE):])), .1)
 
     def test_gaps_split_phrases_and_glides_land_on_pitch(self):
         notes = [event(0), event(.4), event(2)]

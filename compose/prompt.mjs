@@ -224,17 +224,14 @@ export function interpret(prompt = '') {
 
   // Words and two-word phrases. A negation applies to the next few words; an intensifier to the next one.
   const tokens = text.split(/[\s,./+]+/).filter(Boolean);
-  let negate = 0, boost = 1, pendingOnly = false;
+  let negate = 0, boost = 1;
   for (let i = 0; i < tokens.length; i++) {
     const one = tokens[i], two = i + 1 < tokens.length ? one + ' ' + tokens[i + 1] : null, three = i + 2 < tokens.length ? two + ' ' + tokens[i + 2] : null;
     if (negations.has(one)) { negate = 3; continue; }
     if (own(intensity, one)) { boost = intensity[one]; continue; }
-    // "solo piano", "only strings", "piano only": restrictive only when it sits next to an instrument.
-    if (one === 'only' || one === 'solo') {
-      const after = tokens[i + 1], last = include.at(-1);
-      if (after && own(instrumentWords, after)) { pendingOnly = true; continue; }
-      if (one === 'only' && last && tokens[i - 1] && own(instrumentWords, tokens[i - 1])) { only = true; if (include.length === 1) exclude.add('others'); }
-      continue;
+    if (one === 'only' || one === 'solo') continue;
+    if (one === 'instrumental' && !negate) {
+      exclude.add('vox'); heard.push('instrumental'); boost = 1; continue;
     }
     let phrase = null, entry = null;
     for (const candidate of [three, two, one]) {
@@ -242,6 +239,7 @@ export function interpret(prompt = '') {
       if (own(lexicon, candidate) || own(instrumentWords, candidate) || (negate && own(roleWords, candidate))) { phrase = candidate; break; }
     }
     if (!phrase) { negate = Math.max(0, negate - 1); continue; }
+    const before = tokens[i - 1];
     i += phrase.split(' ').length - 1;
     if (negate) {
       const role = roleWords[phrase] ?? (instrumentWords[phrase] ? 'inst:' + instrumentWords[phrase] : null);
@@ -252,7 +250,11 @@ export function interpret(prompt = '') {
     if (instrumentWords[phrase] && !(lexicon[phrase] && !instrument(instrumentWords[phrase]))) {
       const id = instrumentWords[phrase];
       if (!include.includes(id)) { include.push(id); heard.push(phrase + ' → ' + (instrument(id)?.name ?? id)); }
-      if (pendingOnly) { only = true; pendingOnly = false; if (include.length === 1) exclude.add('others'); }
+      // Check the neighbours of the complete instrument name, as in "solo chopped vocals".
+      if (before === 'solo' || before === 'only' || tokens[i + 1] === 'only') {
+        only = true;
+        if (include.length === 1) exclude.add('others');
+      }
       if (!lexicon[phrase]) { boost = 1; continue; }
     }
     entry = lexicon[phrase];
