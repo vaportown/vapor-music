@@ -10,6 +10,7 @@ import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {isTransitionPlan} from '../track/dj-contract.mjs';
 import {check} from '../check.mjs';
+import {styles} from 'vapor-music/compose';
 import {djContext, generateForContext, planTransition, submissionURL, readSubmission} from 'vapor-music/dj';
 
 const set = 'v19.Late/tempo=120/key=C/keys:piano/drums:k808/Intro=bars:8;chords:C;keys:x-x-;drums:~house';
@@ -37,6 +38,16 @@ test('performed note density changes overlap length', () => {
   const busy = mellow.replace('keys:x','keys:' + 'x'.repeat(32));
   assert.equal(planTransition(play(mellow), play(mellow), {at:0,leadSeconds:0}).duration, 4);
   assert.equal(planTransition(play(busy), play(busy), {at:0,leadSeconds:0}).duration, 2);
+});
+
+test('a four-bar outro blend must fit the twelve-second overlap', () => {
+  for (const [tempo, bars] of [[120, 4], [80, 4], [60, 2]]) {
+    const score = play('v19/keys:piano/tempo=' + tempo + '/A=bars:8;chords:C;keys:x');
+    const plan = planTransition(score, score, {at: 0, leadSeconds: 0, mode: 'outro'});
+    assert.equal(plan.strategy, 'blend');
+    assert.equal(plan.duration, bars * plan.barSeconds);
+    assert.ok(plan.duration <= 12);
+  }
 });
 
 test('tempo, harmony and meter clashes get a rhythmic tail; a written drop and runout get a short cut', () => {
@@ -101,6 +112,41 @@ test('a player brief follows performed changes of key, tempo, section and bar', 
   assert.equal(track.key.scale, 'dor');
   assert.deepEqual(track.meter, ctx.meter);
   assert.throws(() => generateForContext({...ctx,version:2}, opts), /version 1/);
+});
+
+test('Camelot mode can leave the current tempo and meter outside the style range', () => {
+  const context = {version: 1, key: 'C', meter: [3, 4]};
+  const [low, high] = styles.lofi.tempo;
+  const write = (tempo, follow) => check(generateForContext({...context, tempo}, {style: 'lofi', seed: 29, follow})).track;
+  for (const tempo of [low - 17, low - 16, high + 16, high + 17]) {
+    const exact = write(tempo);
+    assert.equal(exact.tempo, tempo);
+    assert.deepEqual(exact.meter, context.meter);
+    const next = write(tempo, 'camelot');
+    if (tempo === low - 16 || tempo === high + 16) {
+      assert.equal(next.tempo, tempo);
+      assert.deepEqual(next.meter, context.meter);
+    } else {
+      assert.ok(next.tempo >= low && next.tempo <= high);
+      assert.deepEqual(next.meter, [4, 4]);
+    }
+  }
+});
+
+test('a handoff limits the compact score and the full input separately', () => {
+  const options = {sessionId: 'listener', requestId: 'take-29'};
+  const score = set.replace('Late', 'Late' + 'A'.repeat(16384 - set.length));
+  const url = submissionURL(score, options);
+  assert.equal(score.length, 16384);
+  assert.ok(url.length > score.length);
+  assert.equal(readSubmission(url).score, score);
+  assert.throws(() => submissionURL(score + 'x', options), RangeError);
+  const input = score.padEnd(65536);
+  assert.equal(submissionURL(input, options), url);
+  assert.throws(() => submissionURL(input + ' ', options), RangeError);
+  const padded = (url + '&extra=').padEnd(65536, 'x');
+  assert.equal(readSubmission(padded).score, score);
+  assert.equal(readSubmission(padded + 'x'), null);
 });
 
 test('handoff links must explicitly address one session and request, and carry only a bounded valid score', () => {
