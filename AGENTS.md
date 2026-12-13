@@ -20,6 +20,7 @@ VAPOR_MUSIC_TRACE_DIR=/tmp/vm-traces npm test
 python3 specs/dj-deck/check.py --traces /tmp/vm-traces
 npm run budgets
 cumulus check --require-reviews --summary
+cumulus test
 ```
 
 When TypeScript `tsc` is installed in the environment, also run `npm run typecheck`. When changing synthesis patches, effects, or mix balance, inspect acoustic metrics with:
@@ -31,13 +32,14 @@ node tools/audit.mjs pad
 
 ## Generated reference and documentation gates
 
-Use [Cumulus](https://github.com/vaportown/cumulus) 0.3.0 or later to find instructions that depend on a product change. Install it with `brew install vaportown/tap/cumulus`.
+Use [Cumulus](https://github.com/vaportown/cumulus) 0.7.0 or later to find instructions that depend on a product change. Install it with `brew install vaportown/tap/cumulus`.
 
-1. Run `cumulus affected --since origin/main --summary` and `cumulus candidates`. Open the full passages with `cumulus explain ID --json`.
+1. Run `cumulus affected --since origin/main --selectors` and `cumulus candidates --uncovered`. Open the full passages with `cumulus explain ID --json`.
 2. Follow the review procedure in `cumulus.json`. Compare the implementation and tests with the README, guides, and skill. Correct every affected passage.
 3. For a new limit or default, add a claim with a narrow source selector and a unique quote. Use `"context":"line"` only for self-contained rows and bullets. Keep the generated palette and reference under `tools/reference.mjs`.
-4. After verifying the claim, run `cumulus record ID supported --evidence 'Revision, command, and observed result' > review.next.json` with your observations. Inspect the proposed map before replacing `cumulus.reviews.json`. Keep unresolved claims pending.
-5. Run `cumulus check --require-reviews --summary`. A passing check means the selected inputs match their reviews. Test the behavior separately.
+4. Test both the source and the passage in `cumulus.tests.json`. Use `"kind":"document"` to change a qualifier beside the quote while leaving the quote intact. List every affected claim in `expect` and use `[]` for an unrelated edit nearby. Use `expectBroken` for a required export or runtime limit that an edit would invalidate. Run `cumulus test` and investigate any missed or unexpected claim.
+5. After verifying the claim, run `cumulus record ID supported --evidence 'Revision, command, and observed result' > review.next.json` with your observations. Inspect the proposed map before replacing `cumulus.reviews.json`. Keep unresolved claims pending.
+6. Run `cumulus check --require-reviews --summary`. A passing check means the selected inputs match their reviews. Test the behavior separately.
 
 - **Never hand-edit `docs/reference.md`**: `docs/reference.md` and the palette section of `skill/SKILL.md` (`<!-- palette:start -->` through `<!-- palette:end -->`) are generated from `track/`, `audio/`, and `compose/` tables by `node tools/reference.mjs`. After modifying any instrument, effect, idiom, scale, room, or style table, run:
   ```bash

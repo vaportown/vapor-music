@@ -8,6 +8,7 @@ import {parseTrack, formatTrack, isOpenScore, perform, instruments, instrument, 
 import {patches, insertOrder, spaces, shapers} from '../audio/index.mjs';
 import {generate, surprise, evolve, styles, styleNames, moves, writeScenes} from '../compose/index.mjs';
 import {limits} from '../track/perform.mjs';
+import {mixEdits} from '../audio/edits.mjs';
 import {check} from '../check.mjs';
 
 const hello = 'v19.Hello-World/tempo=120/key=Am/drums:k909/bass:sub/keys:epiano.cho30/A=chords:i9,ivm9,bVII13,i9;drums:~house;bass:~pump;keys:~stabs;into:fill/B=A;chords:bVImaj7,bVII6,vm7,i9;keys.lp:600~8000/form=A.B';
@@ -251,7 +252,7 @@ test('a text score exports as a MIDI file', () => {
   assert.equal(new DataView(bytes.buffer).getUint16(10), 4, 'tempo track and three parts');
 });
 
-test('no link, however it is written, can ask for more than the limits', () => {
+test('the performer limits the form, score length, note count, and written holds', () => {
   const started = Date.now();
   const cases = [
     'v19.T/keys:piano.reg1e17/A=chords:C,F;keys:x-x-,1234',
@@ -312,6 +313,26 @@ test('titles, forms and odd words survive being rewritten', () => {
     assert.ok(warnings.some(w => w.includes('Unknown instrument')) && warnings.some(w => w.includes('space= does not know')), warnings.join(' | '));
     assert.equal(instrument(word), undefined);
     assert.ok(performance.events.length > 0 && performance.events.every(e => Number.isFinite(e.t) && Number.isFinite(e.pitch)));
+  }
+});
+
+test('a stop or drop can damp a ringing note after the written hold limit', () => {
+  const held = check('v19.T/tempo=20/meter=24.2/pad:warm/A=chords:C;bars:12;pad:x,-,-,-,-,-,-,-,-,-,-,-');
+  assert.equal(held.performance.events[0].d, limits.held);
+  assert.ok(held.warnings.some(w => w.includes(limits.held + ' seconds')));
+
+  const score = 'v19.T/tempo=20/meter=24.2/keys:piano.gate0/A=chords:C;bars:2;keys:x...,....';
+  const note = check(score).performance.events[0];
+  assert.deepEqual([note.d, note.ring], [36, true]);
+  for (const ending of ['stop', 'drop']) {
+    const {performance, warnings} = check(score + ';into:' + ending);
+    const first = performance.events[0];
+    assert.equal(first.t + first.d, performance.seconds - 60 / 20);
+    assert.ok(first.d > limits.held);
+    assert.equal(first.ring, false);
+    assert.equal(performance.events.some(e => e.lane === 'imp' && e.t === performance.seconds), ending === 'drop');
+    assert.equal(mixEdits(performance.sections, 44100), null);
+    assert.deepEqual(warnings, []);
   }
 });
 
