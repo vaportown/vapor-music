@@ -2,6 +2,21 @@
   "version": 1,
   "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
   "claims": {
+    "review.commands": {
+      "statement": "The guide uses Cumulus 0.7.0 or later to find passages and write proposed reviews to a separate file. Its review and test commands match CI.",
+      "review": "Check the install command against the Homebrew formula. Run the guide commands with the minimum release and compare both checks with CI. Direct record output to a temporary file. Verify that only the intended review changes and the input stays intact. In a disposable checkout, change each command and the minimum version separately. Expect only review.commands to reopen. Keep the adjacent budget edit as a control.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": ".github/workflows/ci.yml", "range": {"start": "- uses: vaportown/cumulus@b884d19e71ff6d456b3a3a2b00d5d14f363adf6c # v0.7.0", "end": "run: cumulus test"}}
+      ],
+      "targets": [
+        {"path": "AGENTS.md", "quote": "Use [Cumulus]", "context": "line"},
+        {"path": "AGENTS.md", "quote": "Run `cumulus affected", "context": "line"},
+        {"path": "AGENTS.md", "quote": "Run `cumulus test", "context": "line"},
+        {"path": "AGENTS.md", "quote": "run `cumulus record", "context": "line"},
+        {"path": "AGENTS.md", "quote": "Run `cumulus check", "context": "line"}
+      ]
+    },
     "runtime.node": {
       "statement": "Vapor Music declares Node.js 20 or later for the package and CLI, including the score and sound entry points for older editions.",
       "review": "Compare the engine range with the README, legacy guide, and local vocal workflow. Install the package, import vapor-music/score and vapor-music/sound, and run the First Light check.",

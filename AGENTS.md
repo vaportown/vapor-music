@@ -29,6 +29,12 @@ npm run typecheck
 VAPOR_MUSIC_TRACE_DIR=/tmp/vm-traces npm test
 python3 specs/dj-deck/check.py --traces /tmp/vm-traces
 npm run budgets
+```
+
+Run the Cumulus checks from CI before committing.
+
+<!-- watch[review.commands] -->
+```bash
 cumulus check --require-reviews --summary
 cumulus test
 ```

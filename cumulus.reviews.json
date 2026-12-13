@@ -41,6 +41,12 @@
     "evidence": "At aa65127, `inspect -` selected `bad` at UTF-16 offsets [12, 15) after a supplementary title character. Its warning matched check(). The percent-encoded title occupied one token. A silent score gave null offsets. The guide’s --offset completion replaced [21, 27).",
     "fingerprint": "c844f7a09df5be8ee150a740df4a71179e18a0d0d5a2b647903f5940497570fa"
   },
+  "review.commands": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "The install command names the Cumulus formula in vaportown/homebrew-tap at ac13fe3. Cumulus 0.7.0, pinned in CI at 355ba6d, accepted the review commands. The record command wrote only the proposed review.commands change to a separate map and preserved the input. Changes to the minimum version, install command, flags, and redirect reopened only review.commands. The budget edit left reviews current.",
+    "fingerprint": "c3999b278127b3a92a8a550eb3053165bcb9c90059f2cb95e81a35ed649da918"
+  },
   "runtime.node": {
     "assessment": "supported",
     "date": "2026-12-13",
