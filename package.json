@@ -1,6 +1,6 @@
 {
   "name": "vapor-music",
-  "version": "2.9.1",
+  "version": "2.10.0",
   "description": "Music as a URL: a plain-text score language, a pure-JavaScript synthesizer and mixer, and a composer that writes in it.",
   "type": "module",
   "license": "MIT",
@@ -23,6 +23,12 @@
       },
       "types": "./index.d.mts",
       "import": "./index.mjs"
+    },
+    "./samples": {
+      "node": {
+        "types": "./samples/index.d.mts",
+        "import": "./samples/index.mjs"
+      }
     },
     "./track": "./track/index.mjs",
     "./language": {
@@ -80,6 +86,7 @@
     "check.mjs",
     "track/",
     "audio/",
+    "samples/",
     "compose/",
     "docs/",
     "skill/",

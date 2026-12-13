@@ -4,6 +4,7 @@
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
 import {mixEdits} from './edits.mjs';
 import {ringTimeline} from './color.mjs';
+import {sampleBindings, sampleVoices} from './sources.mjs';
 import {bankId} from './engines/guide.mjs';
 import {engines, patches, renderNote, shapePatch, shapers} from './patches.mjs';
 import {createCloud, createEcho, createInserts, createMaster, createSpace, insertNames, spaces} from './fx.mjs';
@@ -124,10 +125,10 @@ function rememberCalibration(map, key, value, limit = 2048) {
  *   cache   a Map shared between renderers so a note is only ever synthesized once
  */
 export function createRenderer(performance, options) {
-  return mixer(performance, options);
+  return mixer(performance, options, sampleBindings(performance, options?.samples));
 }
 
-function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = new Map(), voiceBank} = {}, capture) {
+function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = new Map(), voiceBank} = {}, bindings, capture) {
   const voiceId = bankId(voiceBank);
   const {track, sections, events} = performance;
   const total = Math.ceil((performance.seconds + tail) * rate);
@@ -184,10 +185,10 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
   // high in the range the part uses; short and long), keeps each as K-weighted energy in 100 ms hops,
   // lays those along the part's timeline note by note, and reads the result the way a loudness meter
   // would (400 ms windows, gated), so sparse ringing lines and dense sustained ones are judged alike.
-  const [hopSb0, hopSb1, hopSb2, hopSa1, hopSa2] = biquad('highshelf', 1681, rate, .707, 4);
-  const [hopHb0, hopHb1, hopHb2, hopHa1, hopHa2] = biquad('highpass', 38, rate, .5);
-  const hopSize = Math.round(hop * rate), invRate = 1 / rate;
-  function hopEnergy(out) {
+  function hopEnergy(out, hz = rate, hopSize = Math.round(hop * hz)) {
+    const [hopSb0, hopSb1, hopSb2, hopSa1, hopSa2] = biquad('highshelf', 1681, hz, .707, 4);
+    const [hopHb0, hopHb1, hopHb2, hopHa1, hopHa2] = biquad('highpass', 38, hz, .5);
+    const invRate = 1 / hz;
     const stereo = Array.isArray(out);
     const L = stereo ? out[0] : out, R = stereo ? out[1] : out;
     const len = L.length, nHops = Math.ceil(len / hopSize), hops = new Float64Array(nHops);
@@ -293,13 +294,22 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
   const isBass = part => part.role === 'bass' || part.family === 'bass';
   const hasBass = parts.some((part, index) => part.kind === 'pitched' && isBass(part) && byPart[index].length);
   parts.forEach((part, index) => {
-    const list = byPart[index];
-    if (!list.length) return;
+    const list = byPart[index], binding = !part.hidden && bindings?.get(part.id);
+    if (!list.length && !binding?.take) return;
     // Level. A kit is anchored on its kick and a texture on one reference; a pitched part is set
     // so that its loudness while it plays lands on the target for its role, however many notes that takes.
     const percussive = part.base.engine === 'string' || part.base.engine === 'modal' || part.base.engine === 'piano';
     const role = part.family === 'pad' && part.role !== 'bass' ? 'chords' : part.role;
     part.target = (roleLevels[role] ?? -23) + (familyTrims[part.family] ?? 0);
+    if (binding) {
+      part.sampled = true;
+      part.timeline = new Float64Array(hopCount);
+      sampleVoices(binding, part, list, rate, total, hop, hopEnergy);
+      part.loudness = gated(part.timeline);
+      part.gain = dbToGain(clamp(part.target - part.loudness, -40, 30));
+      for (const e of list) if (e.lane === 'k') kicks.push(e.t);
+      return;
+    }
     if (part.kind === 'kit' || part.kind === 'field') part.gain = dbToGain(part.target - reference);
     else {
       let low = 127, high = 0;
@@ -406,11 +416,12 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
   const boundaries = sections.map(sec => Math.round(sec.start * rate));
   const requested = Math.max(0, Math.min(total, Math.round(from * rate)));
   let position = edits?.start(requested) ?? requested, sectionIndex = 0, kickIndex = -1;
+  const endOf = voice => voice.start + (voice.frames ?? ((voice.loop ?? 0) + (voice.e.d + 9) * rate));
   if (position) for (const part of parts) {
     // Skip what is over; keep what is still ringing.
     while (part.next < part.voices.length) {
       const voice = part.voices[part.next];
-      if (voice.start >= position || voice.start + ((voice.loop ?? 0) + (voice.e.d + 9) * rate) > position) break;
+      if (voice.start >= position || endOf(voice) > position) break;
       part.next++;
     }
   }
@@ -447,12 +458,18 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
       // Start the voices that begin inside this block.
       while (part.next < part.voices.length && part.voices[part.next].start < position + n) {
         const voice = part.voices[part.next++];
-        if (voice.start + (voice.loop ?? 0) + (voice.e.d + 9) * rate < position) continue;
-        voice.pcm = note(voice.patch, voice.e, voice.rr);
+        const ended = endOf(voice) < position;
+        // A short closed-hat sample can finish before a seek point and
+        // silence an open hat that would otherwise ring across it.
+        if ((!ended || voice.read) && voice.lane && lanes[voice.lane].choke && voice.lane !== 'o')
+          for (const other of part.active) if (other.lane === 'o' && !other.choke) {
+            other.choke = Math.exp(-1 / (.02 * rate)); other.chokeAt = voice.start;
+            if (voice.read && voice.start < position) other.fade = other.choke ** (position - voice.start);
+          }
+        if (ended) continue;
+        if (!voice.read) voice.pcm = note(voice.patch, voice.e, voice.rr);
         voice.at = Math.max(0, position - voice.start);
         voice.fade = 1; voice.choke = 0;
-        if (voice.lane && lanes[voice.lane].choke && voice.lane !== 'o')
-          for (const other of part.active) if (other.lane === 'o' && !other.choke) { other.choke = Math.exp(-1 / (.02 * rate)); other.chokeAt = voice.start; }
         part.active.push(voice);
       }
       if (!part.active.length && part.meter < 1e-5) { part.meter = 0; continue; }
@@ -463,7 +480,8 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         const from = Math.max(0, voice.start - position), gl = voice.gain * Math.cos((voice.pan + 1) * Math.PI / 4) * 1.414,
           gr = voice.gain * Math.sin((voice.pan + 1) * Math.PI / 4) * 1.414;
         let done = false;
-        if (voice.loop) {
+        if (voice.read) done = voice.read(voice, L, R, from, n, position, gl, gr);
+        else if (voice.loop) {
           const length = pcm.L.length, fadeIn = rate * .6, fadeOut = rate * .9;
           for (let i = from; i < n; i++) {
             const age = voice.at++;
@@ -528,6 +546,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         if (grain) { grnL[i] += l * grain; grnR[i] += r * grain; }
         const a = l < 0 ? -l : l;
         if (a > peak) peak = a;
+        if (part.sampled && Math.abs(r) > peak) peak = Math.abs(r);
       }
       part.meter = Math.max(peak, part.meter * .9 ** (n / 256));
     }
@@ -612,13 +631,14 @@ export function renderAll(performance, options) {
 }
 
 /** Capture post-fader parts and their shared effects together, before the master. */
-export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank} = {}) {
+export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank, samples} = {}) {
   if (solo !== null || from !== 0) throw new RangeError('To render stems, omit solo and from');
   if (!Number.isInteger(rate) || rate < 8000 || rate > 96000) throw new RangeError('Use an integer sample rate from 8000 to 96000 Hz');
   if (!Number.isFinite(tail) || tail < 0) throw new RangeError('Set tail to a nonnegative number of seconds');
   const frames = Math.ceil((performance.seconds + tail) * rate);
   if (!Number.isSafeInteger(frames) || frames < 0 || frames * 8 * (performance.parts.length + 2) > 2 ** 30)
     throw new RangeError('Stem audio exceeds 1 GiB. Shorten the score or tail, remove parts, or lower the sample rate');
+  const bindings = sampleBindings(performance, samples);
   const stereo = () => ({left: new Float32Array(frames), right: new Float32Array(frames), rate});
   const stems = new Map(), returns = stereo();
   for (const part of performance.parts) {
@@ -626,7 +646,7 @@ export function renderStems(performance, {rate = 44100, tail = 4, solo = null, f
     if (stems.has(id)) throw new RangeError('Each stem needs a distinct part name');
     stems.set(id, stereo());
   }
-  const {left, right} = whole(mixer(performance, {rate, tail, cache, voiceBank}, {stems, returns}));
+  const {left, right} = whole(mixer(performance, {rate, tail, cache, voiceBank}, bindings, {stems, returns}));
   return {left, right, rate, stems, returns};
 }
 

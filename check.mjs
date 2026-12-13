@@ -5,6 +5,7 @@ import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
 import {perform, performWords, transitionWords} from './track/perform.mjs';
 import {instrument, lane} from './track/catalog.mjs';
 import {insertOrder, spaces, busWords, divisionBeats} from './audio/fx.mjs';
+import {hasTake, sampleBindings} from './audio/sources.mjs';
 import {shapers, shaperChanges} from './audio/patches.mjs';
 
 // Checking a score: everything a writer who cannot hear it would want to be
@@ -36,16 +37,22 @@ const instead = word => word === 'cut' || word === 'res' || word === 'env' ? '; 
 
 /** Warnings about words a score uses that the language does not have. */
 export function lint(track, options, performance) {
+  if (typeof track === 'string') track = parseTrack(track, options);
+  if (options?.samples !== undefined) performance ??= perform(track, options);
+  const bindings = sampleBindings(performance, options?.samples);
   const warnings = [], warn = (message, where) => {
     if (!warnings.includes(message)) { warnings.push(message); options?.onWarning?.(message, where); }
   };
   const transitions = Object.keys(transitionWords);
   const checkWords = (seat, args, where) => {
     if (seat?.id !== 'emma') return warn('Use words with the emma instrument', where);
+    const bound = bindings?.has(where.part ?? where.field?.target);
     const unknown = args.join('_').split(',').find(word =>
-      !/^[a-z]{1,24}$/.test(word) || (options?.voiceBank && !options.voiceBank.words.includes(word)));
-    if (!args.length || unknown !== undefined)
+      !/^[a-z]{1,24}$/.test(word) || (!bound && options?.voiceBank && !options.voiceBank.words.includes(word)));
+    if (!args.length || unknown !== undefined) {
+      if (bound) return warn('Use 1 to 24 lowercase letters per word', where);
       warn('The sine guide plays for “' + (unknown ?? '') + '”. Use a lowercase label from the local bank', where);
+    }
   };
   for (const [bus, words] of Object.entries(busWords)) for (const {name, args} of track[bus] ?? []) {
     if (words.includes(name)) {
@@ -101,18 +108,18 @@ export function lint(track, options, performance) {
   // A scene may supply all labels itself, or leave the part silent.
   if (options?.voiceBank && !options.voiceBank.words.includes('oh')) {
     const take = performance ?? perform(track, options);
-    const note = take.events.find(event => event.word === 'oh');
+    const note = take.events.find(event => event.word === 'oh' && !bindings?.has(take.parts[event.part].id));
     if (note) checkWords({id: 'emma'}, ['oh'], {part: take.parts[note.part].id});
   }
   return warnings;
 }
 
-/** Read, perform and check a score. Returns {track, performance, warnings}; throws only when the text is not a score at all. */
+/** Read, perform and check a score. Returns {track, performance, warnings}. */
 export function check(score, options) {
   const track = typeof score === 'string' ? parseTrack(score, options) : score, performance = perform(track, options);
   const warnings = [...performance.warnings];
   for (const warning of lint(track, options, performance)) if (!warnings.includes(warning)) warnings.push(warning);
-  if (!performance.events.length) warnings.push('Nothing plays: no scene gives any part notes');
+  if (!performance.events.length && !hasTake(options?.samples)) warnings.push('Nothing plays: no scene gives any part notes');
   return {track, performance, warnings};
 }
 export {sceneWords};

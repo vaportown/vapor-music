@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
+  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/samples.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
   "claims": {
     "runtime.node": {
       "statement": "Vapor Music declares Node.js 20 or later for the package and CLI, including the score and sound entry points for older editions.",
@@ -175,7 +175,7 @@
       "review": "Run node --test test/stems.test.mjs and the stem guide command. Inspect WAV headers for the mix, parts, and returns. Try the default rate, an unsupported rate, and an occupied path.",
       "maxAgeDays": 365,
       "sources": [
-        {"path": "bin/vapor-music.mjs", "range": {"start": "if (values.rate !== undefined && !['44100', '48000', '96000'].includes(values.rate))", "end": "const mix = render(performance, {rate: Number(values.rate ?? 44100), voiceBank}), r = report(mix.left, mix.right, mix.rate);"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "if (values.rate !== undefined && !['44100', '48000', '96000'].includes(values.rate))", "end": "const mix = render(performance, {rate: Number(values.rate ?? 44100), voiceBank, samples}), r = report(mix.left, mix.right, mix.rate);"}},
         {"path": "bin/stems.mjs", "range": {"start": "wav.writeUInt32LE(18, 16); wav.writeUInt16LE(3, 20); wav.writeUInt16LE(2, 22);", "end": "wav.writeUInt16LE(8, 32); wav.writeUInt16LE(32, 34);"}},
         {"path": "bin/stems.mjs", "range": {"start": "export async function stemDestination(directory, out = join(directory, 'mix.wav')) {", "end": "if (previous) throw new Error('Choose an unused path. ' + path + ' already exists');"}},
         {"path": "bin/stems.mjs", "range": {"start": "const files = [[join(directory, '0'.repeat(width) + '-returns.wav'), mix.returns]];", "end": "for (const [file, stem] of files) await writeFile(file, floatWav(stem), exclusive);"}},
@@ -198,7 +198,7 @@
       "maxAgeDays": 365,
       "sources": [
         {"path": "audio/index.mjs", "line": "export {createRenderer, renderAll, renderStems, noteCache, roleLevels, familyTrims, kitMix} from './mixer.mjs';"},
-        {"path": "audio/mixer.mjs", "range": {"start": "export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank} = {}) {", "end": "return {left, right, rate, stems, returns};"}}
+        {"path": "audio/mixer.mjs", "range": {"start": "export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank, samples} = {}) {", "end": "return {left, right, rate, stems, returns};"}}
       ],
       "targets": [
         {"path": "docs/stems.md", "quote": "Use a whole sample rate"},
@@ -207,6 +207,63 @@
         {"path": "docs/stems.md", "quote": "const mix = renderStems("}
       ],
       "terms": ["1 GiB", "four seconds", "renderStems("]
+    },
+    "samples.files": {
+      "statement": "A local pack lists up to 64 parts and 64 sibling WAVs. It admits 1,024 slices and at most 256 MiB each of encoded and decoded audio. Its labels, format, bounds, defaults, and pins apply before playback.",
+      "review": "Run node --test test/sample-files.test.mjs. Check file and decoded limits independently, including malformed WAVs, unreadable paths, file replacement, altered hashes, and invalid slice bounds. Compare the guide with the accepted schema.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "samples/index.mjs", "range": {"start": "function plan(input, disk) {", "end": "return {names, bindings, hashes};"}},
+        {"path": "samples/index.mjs", "range": {"start": "const duration = left.length / rate, end = cut.end ?? duration;", "end": "source.slices.set(word, {audio, start, end, root, reverse, gain});"}},
+        {"path": "samples/wav.mjs", "range": {"start": "export const maxBytes = 256 * 1024 * 1024;", "end": "return {channels, rate, stride, bits, float: tag === 3};"}},
+        {"path": "samples/files.mjs", "range": {"start": "async function read(path, folder, limit, message) {", "end": "throw new RangeError('File changed while reading');"}},
+        {"path": "samples/files.mjs", "range": {"start": "async function readJson(name) {", "end": "return {readJson, load};"}}
+      ],
+      "targets": [
+        {"path": "docs/samples.md", "quote": "A pack holds 1 to 64 parts"},
+        {"path": "docs/samples.md", "quote": "Keep WAVs beside"},
+        {"path": "docs/samples.md", "quote": "Use mono or stereo WAVs"},
+        {"path": "docs/samples.md", "quote": "- Set `start`", "context": "line"},
+        {"path": "docs/samples.md", "quote": "- A pitched note", "context": "line"},
+        {"path": "docs/samples.md", "quote": "- On disk,", "context": "line"}
+      ],
+      "terms": ["1,024 slices", "256 MiB", "per slice label"]
+    },
+    "samples.playback": {
+      "statement": "Node.js binds local takes and pitched slices to score parts. The CLI chooses the longest syllable with up to 50 ms of pickup, pins WAVs and performed takes, and uses the pack for checking, mixes, and stems.",
+      "review": "Run node --test test/sample-cli.test.mjs test/sample-mixer.test.mjs. Load the packed module from Node.js, inspect the browser entry, render a take with a second chopped part, and test a stale pin and replaced source. Compare the commands and the adapter example.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "pointer": "/exports/.~1samples/node/import", "equals": "./samples/index.mjs"},
+        {"path": "bin/pack.mjs", "range": {"start": "function words(performance, source, target, file) {", "end": "return pinSamplePack({version: 1, parts}, process.cwd());"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "const samples = values.samples === undefined ? undefined :", "end": "const {track, performance, warnings} = check(input, {voiceBank, samples});"}},
+        {"path": "samples/index.mjs", "range": {"start": "export function takeHash(performance, partId) {", "end": "return hash.digest('hex');"}},
+        {"path": "samples/index.mjs", "range": {"start": "export function createSamplePack(manifest, files) {", "end": "return registerSamples(attach(layout, recordings));"}},
+        {"path": "samples/index.mjs", "range": {"start": "export async function readSamplePack(manifestPath) {", "end": "return {version: 1, parts, sha256};"}},
+        {"path": "audio/sources.mjs", "range": {"start": "function sliceFor(binding, part, event) {", "end": "return bindings;"}},
+        {"path": "audio/sources.mjs", "range": {"start": "const speed = !event || kit ? 1 : 2 ** ((event.pitch - slice.root) / 12);", "end": "const frames = !event || kit || event.ring ? natural : Math.min(natural, Math.round(event.d * rate));"}},
+        {"path": "audio/sources.mjs", "range": {"start": "if (binding.take) {", "end": "} else for (const event of events) add(sliceFor(binding, part, event), event);"}},
+        {"path": "audio/mixer.mjs", "line": "sampleVoices(binding, part, list, rate, total, hop, hopEnergy);"}
+      ],
+      "targets": [
+        {"path": "docs/samples.md", "quote": "The score carries the melody"},
+        {"path": "docs/samples.md", "quote": "Run the commands in the folder"},
+        {"path": "docs/samples.md", "quote": "Supply a dry take"},
+        {"path": "docs/samples.md", "quote": "The CLI pins"},
+        {"path": "docs/samples.md", "quote": "- A `take`", "context": "line"},
+        {"path": "docs/samples.md", "quote": "- For `slices`", "context": "line"},
+        {"path": "docs/samples.md", "quote": "The `vapor-music/samples` entry point"},
+        {"path": "docs/samples.md", "quote": "Use `await pinSamplePack"},
+        {"path": "docs/samples.md", "quote": "import {createSamplePack}"},
+        {"path": "README.md", "quote": "Print a JSON pack", "context": "line"},
+        {"path": "README.md", "quote": "Use local takes or slices", "context": "line"},
+        {"path": "docs/stems.md", "quote": "Add `--samples pack.json`"},
+        {"path": "docs/vocals.md", "quote": "A [sample pack](samples.md) places"},
+        {"path": "docs/vocals.md", "quote": "Add a second `emma` part"},
+        {"path": "skill/SKILL.md", "quote": "For a sung request"},
+        {"path": "skill/SKILL.md", "quote": "Keep the [sample pack]"}
+      ],
+      "terms": ["--samples", "--take lead", "createSamplePack", "--chop", "50 ms of consonant"]
     },
     "voice.guide": {
       "statement": "The browser synthesizes a sine guide for emma. The formant control changes its overtone level. Labels advance on attacks and carry over to MIDI. Node.js exports createVoiceBank for local takes. Missing labels fall back to the guide.",
@@ -220,7 +277,7 @@
         {"path": "voice/index.mjs", "line": "export {createVoiceBank, emmaWords} from './bank.mjs';"},
         {"path": "voice/audio.mjs", "line": "export {createVoiceBank, emmaWords} from './bank.mjs';"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (what === 'words') {", "end": "console.log((bank?.words ?? emmaWords).join(' '));"}},
-        {"path": "bin/vapor-music.mjs", "range": {"start": "const {createVoiceBank} = await import('../voice/bank.mjs');", "end": "const {track, performance, warnings} = check(input, {voiceBank});"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "const {createVoiceBank} = await import('../voice/bank.mjs');", "end": "const {track, performance, warnings} = check(input, {voiceBank, samples});"}},
         {"path": "audio/patches.mjs", "line": "export const engines = {va, fm, modal, string, wave, piano, house, drums, field, emma: {render: guide}};"},
         {"path": "audio/patches.mjs", "contains": "emma: {engine: 'emma'"},
         {"path": "audio/patches.mjs", "line": "apply: (p, v) => { if (p.engine === 'emma') p.formant = bound(v, -12, 12); }},"},

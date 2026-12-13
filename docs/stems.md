@@ -9,6 +9,8 @@ vapor-music render "$score" --rate 48000 --stems slip
 
 Use a new directory for each take. From a source checkout, replace `vapor-music` with `node bin/vapor-music.mjs`. The CLI accepts 44100, 48000, or 96000 Hz and defaults to 44100. Add `--voice-bank file.json` to use [local syllables](vocals.md#build-a-local-bank).
 
+Add `--samples pack.json` to [play local recordings](samples.md). Each whole take or set of slices uses the original part’s stem. The JavaScript equivalent is the `samples` option.
+
 ## Line up the tracks
 
 1. Import the numbered files together at the start of the session. Turn off automatic warping and normalization. Keep each file in stereo at 0 dB.

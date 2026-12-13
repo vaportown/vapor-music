@@ -1,6 +1,6 @@
 # Render a vocal part offline
 
-Keep older `emma` scores editable and export their melodies to MIDI. The browser generates a sine lead for these parts. To sing the labels on your machine, use the [local bank builder](#build-a-local-bank) or [phrase renderer](#record-a-connected-line).
+Sing `emma` parts offline, make [word chops](samples.md#sing-a-take-and-cut-it), and export the melody to MIDI. The browser generates a sine lead for these parts. To sing the labels on your machine, use the [local bank builder](#build-a-local-bank) or [phrase renderer](#record-a-connected-line).
 
 ```text
 v19.Wake/tempo=112/key=Em/human=0/auto=off/vox:emma.words=light,night.reg56.formant-3.port95/A=chords:i;vox:K1--.p3---/B=A;vox.reg:68;vox.formant:0/C=B;vox.reg:80;vox.formant:2;vox.bend:-2;vox.flip:20/form=A.B.C
@@ -40,7 +40,7 @@ Use Node.js 20+ and Python 3.12 in a new project directory. The first two steps 
 1. Install the package and the optional builder dependencies in a virtual environment.
 
    ```sh
-   npm install https://github.com/vaportown/vapor-music/releases/download/v2.9.1/vapor-music-2.9.1.tgz
+   npm install https://github.com/vaportown/vapor-music/releases/download/v2.10.0/vapor-music-2.10.0.tgz
    python3.12 -m venv .venv
    . .venv/bin/activate
    voice=node_modules/vapor-music/voice
@@ -85,9 +85,14 @@ printf '%s\n' 'v19.Take/tempo=124/key=Em/auto=off/vox:emma.words=high,night.port
 python "$voice/sing.py" take.txt --part vox --model-dir .cache/kokoro --out lead.wav
 ```
 
-The 24-bit mono WAV starts at the beginning of the score, including any rests. Line it up with the [stems](stems.md) at time zero and mute the bank version of the same part. Leave a rest before the first syllable for its consonants. Use `--words words.json` to extend or replace the pronunciations, `--seed 7` for another take, and `--speed 0.85` to slow the source speech without changing the tempo.
+The 24-bit mono WAV starts at the beginning of the score, including any rests. A [sample pack](samples.md) places it at time zero on the original part in the mix and [stems](stems.md). Leave a rest before the first syllable for its consonants. Use `--words words.json` to extend or replace the pronunciations, `--seed 7` for another take, and `--speed 0.85` to slow the source speech without changing the tempo.
 
-Each note can last up to 16 seconds. The take starts at time zero and includes any final note that runs past the last bar. Write each harmony as a separate part. The take follows the score’s tempo changes, swing, timing, pitch, velocity, glides, bends, vibrato, and formants. Mix the dry take in your audio editor. For reversed chops, chords, inserts, and edits across the whole mix, use the bank renderer.
+Each note can last up to 16 seconds. The take starts at time zero and includes any final note that runs past the last bar. Write each harmony as a separate part. The take follows the score’s tempo changes, swing, timing, pitch, velocity, glides, bends, vibrato, and formants. Play it with the part’s inserts and sends. Add a second `emma` part and `--chop bits=vox` to the pack command to reuse its words in another rhythm.
+
+```sh
+./node_modules/.bin/vapor-music pack - --take vox=lead.wav < take.txt > pack.json
+./node_modules/.bin/vapor-music render - --samples pack.json --stems vocals < take.txt
+```
 
 ## Load a bank from JavaScript
 
