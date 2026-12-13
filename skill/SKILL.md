@@ -14,10 +14,22 @@ https://vapor.town/music/v19.Exchange/tempo=168/key=Fm/human=0/auto=off/d:kimpac
 With shell access, run this command and fix warnings before sending.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.9.1/vapor-music-2.9.1.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.10.0/vapor-music-2.10.0.tgz check "<link>"
 ```
 
 Use the same package with `render "<link>" --out song.wav` for audio or `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.
+
+## Use local vocals and samples
+
+For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](../docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
+
+```sh
+vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
+vapor-music check - --samples pack.json < song.txt
+vapor-music render - --samples pack.json --stems mix < song.txt
+```
+
+Keep the [sample pack](../docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
 
 ## Write the next track for a listening session
 

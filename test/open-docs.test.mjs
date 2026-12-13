@@ -9,7 +9,7 @@ import {check, instruments, kitIdioms, clipIdioms, render, loudness} from '../in
 import {tracks} from '../examples/tracks.mjs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
-const documents = ['README.md', 'docs/language.md', 'docs/composing.md', 'docs/legacy.md', 'docs/vocals.md', 'docs/stems.md', 'skill/SKILL.md'];
+const documents = ['README.md', 'docs/language.md', 'docs/composing.md', 'docs/legacy.md', 'docs/vocals.md', 'docs/stems.md', 'docs/samples.md', 'skill/SKILL.md'];
 const scores = text => (text.match(/v19\.[A-Za-z0-9\-._~,;:=+/]+/g) ?? []).filter(s => s.includes('/'));
 
 test('every score in the documentation reads without a warning', () => {

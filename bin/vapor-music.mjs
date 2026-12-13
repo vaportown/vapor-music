@@ -17,6 +17,8 @@ const help = `vapor-music: music as a URL
   vapor-music inspect <url|-> [--offset N]                    JSON tokens, declarations, diagnostics and completions
   vapor-music render <url> [--out music.wav] [--rate 48000]  render a stereo WAV at 44100, 48000, or 96000 Hz
   vapor-music render <url> --stems <new-directory>           write the mix, float stems, and shared returns
+  vapor-music pack <url|-> --take lead=line.wav [--chop bits=lead]   print a pinned local sample pack
+    Add --samples pack.json to check or render with local WAVs.
     Add --voice-bank file.json to render with local syllables.
   vapor-music evolve <url> [--steps 1]                        append scenes, print the longer URL
   vapor-music midi <url> [--out music.mid]                    export a score as MIDI
@@ -38,9 +40,10 @@ async function sourceArg(input) {
 const contextFile = async path => JSON.parse(await readFile(path, 'utf8'));
 try {
   const [command, ...rest] = process.argv.slice(2);
-  const {values, positionals} = parseArgs({args: rest, allowPositionals: true, options: {
+  const {values, positionals, tokens} = parseArgs({args: rest, tokens: true, allowPositionals: true, options: {
     style: {type: 'string'}, with: {type: 'string'}, seed: {type: 'string'}, out: {type: 'string'}, steps: {type: 'string', default: '1'},
     at: {type:'string'}, context: {type:'string'}, session: {type:'string'}, id: {type:'string'}, mix: {type:'string'},
+    samples: {type: 'string'}, take: {type: 'string', multiple: true}, chop: {type: 'string', multiple: true},
     'voice-bank': {type: 'string'}, rate: {type: 'string'}, stems: {type: 'string'},
     offset: {type: 'string'}, bars: {type: 'string', default: '16'}, help: {type: 'boolean', short: 'h'}}});
   const score = positionals[0];
@@ -52,7 +55,18 @@ try {
     return value;
   };
   if (!command || command === 'help' || command === '--help' || command === '-h' || values.help) console.log(help);
-  else if (command !== 'render' && (values.rate !== undefined || values.stems !== undefined))
+  else if (values.samples !== undefined && command !== 'check' && command !== 'render')
+    throw new RangeError('Use --samples with check or render');
+  else if (command !== 'pack' && (values.take || values.chop))
+    throw new RangeError('Use --take and --chop with pack');
+  else if (command === 'pack') {
+    if (positionals.length !== 1 || tokens.some(t => t.kind === 'option' && !['take', 'chop'].includes(t.name)))
+      throw new RangeError('Give pack one score, --take for each recording, and --chop for each slice part');
+    const {makePack} = await import('./pack.mjs');
+    const {documentPath} = await import('../track/source.mjs');
+    const pack = await makePack(documentPath(await sourceArg(score)).score, values);
+    console.log(JSON.stringify(pack, null, 2));
+  } else if (command !== 'render' && (values.rate !== undefined || values.stems !== undefined))
     throw new RangeError('Use --rate and --stems with render');
   else if (command === 'new') {
     const {generate, surprise, styleNames} = await import('../compose/index.mjs');
@@ -116,14 +130,16 @@ try {
     const voiceBank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : undefined;
     const {documentPath} = await import('../track/source.mjs');
     const input = score === '-' ? documentPath(await sourceArg(score)).score : score;
-    const {track, performance, warnings} = check(input, {voiceBank});
+    const samples = values.samples === undefined ? undefined :
+      await (await import('../samples/index.mjs')).readSamplePack(values.samples);
+    const {track, performance, warnings} = check(input, {voiceBank, samples});
     if (command === 'check' || command === 'render') {
       if (values.rate !== undefined && !['44100', '48000', '96000'].includes(values.rate))
         throw new RangeError('Choose --rate 44100, 48000, or 96000');
       const {renderAll, renderStems, report, encodeWav} = await import('../audio/index.mjs');
       const destination = values.stems === undefined ? null : await stemDestination(values.stems, values.out);
       const render = destination ? renderStems : renderAll;
-      const mix = render(performance, {rate: Number(values.rate ?? 44100), voiceBank}), r = report(mix.left, mix.right, mix.rate);
+      const mix = render(performance, {rate: Number(values.rate ?? 44100), voiceBank, samples}), r = report(mix.left, mix.right, mix.rate);
       for (const warning of warnings) console.log('warning: ' + warning);
       console.log(`${track.title || 'Untitled'}: ${performance.seconds.toFixed(1)} s, ${performance.events.length} notes, ${track.tempo} bpm`);
       console.log('form:  ' + performance.sections.map(s => `${s.name}(${s.bars})`).join(' '));
@@ -135,7 +151,7 @@ try {
         console.log(`Wrote ${destination.out} and ${count} ${count === 1 ? 'part' : 'parts'} plus shared returns in ${destination.directory}`);
       } else if (command === 'render') {
         const out = values.out ?? 'music.wav';
-        await writeFile(out, encodeWav(mix.left, mix.right, mix.rate));
+        await writeFile(out, encodeWav(mix.left, mix.right, mix.rate), samples ? {flag: 'wx', mode: 0o600} : undefined);
         console.log('Wrote ' + out);
       }
       if (warnings.length) process.exitCode = 2;

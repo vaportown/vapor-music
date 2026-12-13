@@ -43,7 +43,7 @@ jobs:
           node --input-type=module -e "await Promise.all([import('vapor-music/score'), import('vapor-music/sound')])"
           ./node_modules/.bin/vapor-music midi --seed 14 --bars 16 --out ballad.mid
           test "$(head -c 4 ballad.mid)" = MThd
-          node --input-type=module -e "const m = await import('vapor-music'); await Promise.all(['track', 'language', 'dj', 'audio', 'compose', 'play', 'check', 'examples'].map(name => import('vapor-music/' + name))); if (m.check(m.generate({style: 'club', seed: 1})).warnings.length) process.exit(1)"
+          node --input-type=module -e "const m = await import('vapor-music'); await Promise.all(['track', 'language', 'dj', 'audio', 'samples', 'compose', 'play', 'check', 'examples'].map(name => import('vapor-music/' + name))); if (m.check(m.generate({style: 'club', seed: 1})).warnings.length) process.exit(1)"
           link="$(./node_modules/.bin/vapor-music new --style lofi --seed 3)"
           ./node_modules/.bin/vapor-music render "$link" --out song.wav
           test "$(head -c 4 song.wav)" = RIFF
