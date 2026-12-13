@@ -50,8 +50,8 @@
   "score.limits": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "With the scoring logic at aa65127, check() cut separate scores at 1,000 scenes, 1,800 seconds, and 120,000 notes. The open-score tests capped a written hold at 96 seconds. The gate0 event lasted 36 seconds alone and 285 seconds with stop or drop. Neither applied a mix edit. Only drop added an impact. The generated reference passed node tools/reference.mjs --check and matched the README.",
-    "fingerprint": "c76fc4aea30dc9e0030772dc7cbb42e2dcc5ec12d4d954a57a990009d9a88d6a"
+    "evidence": "With the scoring logic at aa65127, check() cut separate scores at 1,000 scenes, 1,800 seconds, and 120,000 notes. The open-score tests capped a written hold at 96 seconds. The gate0 event lasted 36 seconds alone and 285 seconds with stop or drop. Neither applied a mix edit. Only drop added an impact. The generated reference passed node tools/reference.mjs --check and matched the README. The 2.9.1 timing fixtures also exercise the transition clock, gate0 conversion, and the duration and ring flag passed to the event list. Changing any of those inputs reopened the limits. Strum and velocity controls stayed quiet.",
+    "fingerprint": "3734513f78d8102d981bc1449fd70d866f7d4753d69ff374a3cf7badc420c00f"
   },
   "voice.guide": {
     "assessment": "supported",
