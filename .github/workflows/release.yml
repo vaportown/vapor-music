@@ -111,24 +111,27 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/npm-mirror.mjs
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
 
-      - name: Publish exact GitHub Release bytes with Trusted Publishing
+      - name: Download the verified GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
           PKG_VERSION: ${{ needs.release.outputs.version }}
+        run: gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "vapor-music-$PKG_VERSION.tgz"
+
+      - name: Publish once and verify the public npm archive
+        env:
+          PKG_VERSION: ${{ needs.release.outputs.version }}
           EXPECTED_INTEGRITY: ${{ needs.release.outputs.integrity }}
-        run: |
-          asset="vapor-music-${PKG_VERSION}.tgz"
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$asset"
-          test "sha512-$(openssl dgst -sha512 -binary "$asset" | openssl base64 -A)" = "$EXPECTED_INTEGRITY"
-          npm_ref="vapor-music@$PKG_VERSION"
-          if ! npm view "$npm_ref" version >/dev/null 2>&1; then
-            npm publish "./$asset" --access public --provenance --ignore-scripts
-          fi
-          test "$(npm view "$npm_ref" dist.integrity)" = "$EXPECTED_INTEGRITY"
+        run: node tools/npm-mirror.mjs
