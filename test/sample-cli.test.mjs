@@ -92,3 +92,26 @@ test('pack pins multiple aligned takes and accepts the documented connected line
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.stderr, /emma/);
 });
+test('a delayed last syllable keeps its tail even when the attack follows the last bar', t => {
+  const {run, cwd} = folder(t);
+  const channel = new Float32Array(3 * 8000).fill(.1);
+  writeFileSync(join(cwd, 'late.wav'), encodeWav(channel, channel, 8000));
+  const score = 'v19.End/tempo=120/human=0/auto=off/lead:emma.words=go.gate100.lag150/bits:emma.words=go/A=chords:Am;lead:';
+  for (const clip of ['.......1', '...............1']) {
+    const result = run('pack', score + clip + ';bits:1...', '--take', 'lead=late.wav', '--chop', 'bits=lead');
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(Math.abs(JSON.parse(result.stdout).parts.bits.slices.go.end - 2.15) < 1e-6);
+  }
+});
+
+test('a whole take can supply the only sound without hiding other score warnings', t => {
+  const {run, cwd} = folder(t);
+  const score = 'v19.Space/tempo=120/auto=off/lead:emma/A=chords:Am;lead:....';
+  const result = run('pack', score, '--take', 'lead=line.wav');
+  assert.equal(result.status, 0, result.stderr);
+  writeFileSync(join(cwd, 'pack.json'), result.stdout);
+  assert.equal(run('check', score, '--samples', 'pack.json').status, 0);
+  const typo = run('pack', score.replace('lead:emma', 'lead:emma.revb50'), '--take', 'lead=line.wav');
+  assert.notEqual(typo.status, 0);
+  assert.match(typo.stderr, /revb/);
+});

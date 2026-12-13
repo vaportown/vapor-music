@@ -23,7 +23,7 @@ python node_modules/vapor-music/voice/sing.py song.txt --part lead --model-dir .
 "$vm" render - --samples pack.json --out flash.wav < song.txt
 ```
 
-Supply a dry take aligned to time zero, with the opening rest intact. You can use your own recording or any offline singer. Repeat `--take` for harmonies. Each `--chop` binds a second `emma` part to one of those takes. It looks up the labels the second part plays, picks the longest matching note up to the next attack, and keeps up to 50 ms of consonant pickup when there is room. A missing word stops the command. For finer cuts, edit `start` and `end` in the JSON.
+Supply a dry take aligned to time zero, with the opening rest and any final note beyond the bar intact. A whole take can play on a part with no notes. You can use your own recording or any offline singer. Repeat `--take` for harmonies. Each `--chop` binds a second `emma` part to one of those takes. It looks up the labels the second part plays, picks the longest matching note up to the next attack, and keeps up to 50 ms of consonant pickup when there is room. A missing word stops the command. For finer cuts, edit `start` and `end` in the JSON.
 
 The CLI pins each WAV’s bytes in `sha256` and each take’s performed part in `hash`. A new file, tempo, lyric, or melody can put a take out of sync. Check and render reject a changed pin. After changing a line, record it again and make a fresh pack. Volume and pan edits leave the take valid. Chopped parts can play a new melody with the same cuts.
 

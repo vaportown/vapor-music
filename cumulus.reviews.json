@@ -56,8 +56,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "2.10.0 on 355ba6d. Three sample-cli and fourteen sample-mixer tests passed. From the installed package, the Flash example sang line.wav, printed two labeled cuts and matching pins, checked the score, and rendered both parts and drums to stereo stems. The PCM and disk examples ran. Browser exports omit the adapter and the CLI rejected stale takes and changed bytes.",
-    "fingerprint": "c2a1f37f7dd3274793201526c689172288b6c6b463df041a80aef304683a0d7e"
+    "evidence": "2.10.0 on 7063dc2 with the pack review fixes. Five sample-cli tests and fourteen sample-mixer tests passed. The last vowel ran to 2.15 seconds on a two-second score, and a take-only part passed without masking a typo. The installed Flash demo and PCM example returned stereo audio, stale pins failed, and browser exports omitted the adapter.",
+    "fingerprint": "75970b1d2d9012afe1ae88b114225474ff4c8498791891e17085e34070b7e61f"
   },
   "score.limits": {
     "assessment": "supported",

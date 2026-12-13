@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import {pinSamplePack, takeHash} from '../samples/index.mjs';
-import {check} from '../check.mjs';
+import {parseTrack, perform} from '../track/index.mjs';
+import {lint} from '../check.mjs';
 
 function assignment(text, example) {
   const match = /^([^=]+)=([^=]+)$/.exec(text);
@@ -22,7 +23,8 @@ function words(performance, source, target, file) {
     if (!note.word) continue;
     const floor = previous ? previous.t + previous.d : 0;
     const start = Math.max(0, Math.min(note.t, Math.max(floor, note.t - .05)));
-    const end = Math.min(note.t + note.d, next?.t ?? performance.seconds, start + 30);
+    // A late attack or a long gate can outlast the final bar of the score.
+    const end = Math.min(note.t + note.d, next?.t ?? Infinity, start + 30);
     const duration = end - note.t;
     if (duration > (best.get(note.word)?.duration ?? 0))
       best.set(note.word, {duration, cut: {file, start, end, root: note.pitch}});
@@ -40,8 +42,11 @@ function words(performance, source, target, file) {
 
 export async function makePack(score, {take, chop = []}) {
   if (!take?.length) throw new RangeError('Give at least one take with --take lead=lead.wav');
-  const {performance, warnings} = check(score);
-  if (warnings.length) throw new RangeError(warnings.join('\n'));
+  // A whole take can supply all the audio. Check the score declarations
+  // here and leave the silence diagnostic to check() with the pack loaded.
+  const track = parseTrack(score), performance = perform(track);
+  const warnings = new Set([...performance.warnings, ...lint(track, undefined, performance)]);
+  if (warnings.size) throw new RangeError([...warnings].join('\n'));
   const parts = Object.create(null);
   const visible = new Map(performance.parts.filter(part => !part.hidden).map(part => [part.id, part]));
   function fresh(id) {
