@@ -41,6 +41,12 @@
     "evidence": "Node 24 with the 2.10.0 package on 355ba6d. language.test.mjs and the installed inspect command agreed with check after a supplementary-plane title. The misspelling occupied UTF-16 [18, 22), the silent score had null offsets, and --offset 14 on a piano prefix suggested piano.",
     "fingerprint": "204f097efadfe7ddc9e6ea4fbc15a17eb23b30ab7602b5dbf357d605cda32d7f"
   },
+  "review.commands": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "The install command names the Cumulus formula in vaportown/homebrew-tap at ac13fe3. Cumulus 0.7.0, pinned in CI at 355ba6d, accepted the review commands. The record command wrote only the proposed review.commands change to a separate map and preserved the input. Changes to the minimum version, install command, flags, and redirect reopened only review.commands. The budget edit left reviews current.",
+    "fingerprint": "c3999b278127b3a92a8a550eb3053165bcb9c90059f2cb95e81a35ed649da918"
+  },
   "runtime.node": {
     "assessment": "supported",
     "date": "2026-12-13",
