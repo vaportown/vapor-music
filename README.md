@@ -33,7 +33,7 @@ Everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or sw
 ## Install
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.9.1/vapor-music-2.9.1.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.10.0/vapor-music-2.10.0.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -70,6 +70,15 @@ const wav = encodeWav(left, right, rate);
 const longer = evolve(text).text;                       // append one scene to the piece
 ```
 
+## Use local recordings
+
+Play a whole vocal take and cut its words into a second melody. Keep the recording and [sample pack](docs/samples.md) beside your score. Share the rendered WAV to include the recording.
+
+```sh
+vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
+vapor-music render - --samples pack.json --out mix.wav < song.txt
+```
+
 ## CLI commands
 
 | Command | Action |
@@ -80,6 +89,8 @@ const longer = evolve(text).text;                       // append one scene to t
 | `vapor-music dj-context "<link>" --at <sec>` | Print a JSON DJ brief snapshot at a given playback timestamp. |
 | `vapor-music submit "<link>" --context brief.json --id <id>` | Print a session-targeted DJ handoff link for an open listening tab. |
 | `vapor-music render "<link>" [--out song.wav] [--rate 48000] [--voice-bank bank.json]` | Render a stereo WAV at 44.1, 48, or 96 kHz with optional local takes. |
+| `vapor-music pack "<link>" --take lead=line.wav [--chop bits=lead]` | Print a JSON pack with recording hashes and optional word slices. |
+| `vapor-music render "<link>" --samples pack.json` | Use local takes or slices. The `check` command accepts the same option. |
 | `vapor-music render "<link>" --stems takes` | Write a mastered mix, pre-master stereo parts, and the shared effects return to a new directory. |
 | `vapor-music evolve "<link>" [--steps 3]` | Append one or more evolved scenes and print the extended URL. |
 | `vapor-music midi "<link>" [--out song.mid]` | Export a Standard MIDI File for a DAW. |
@@ -94,6 +105,7 @@ const longer = evolve(text).text;                       // append one scene to t
 | [`docs/reference.md`](docs/reference.md) | Every instrument, effect, idiom, scale, and room (generated from code by `node tools/reference.mjs`) |
 | [`docs/composing.md`](docs/composing.md) | Harmony, groove, melody, arrangement, and style recipes for writing scores |
 | [`docs/vocals.md`](docs/vocals.md) | Render a vocal part offline with an optional local bank |
+| [`docs/samples.md`](docs/samples.md) | Play, pitch, and reverse samples or supply audio from a Node.js adapter |
 | [`docs/stems.md`](docs/stems.md) | Export pre-master audio for a digital audio workstation |
 | [`skill/SKILL.md`](skill/SKILL.md) | Compact agent skill so any coding or chat model can answer "write me a song" or queue a DJ handoff |
 | [`examples/tracks.mjs`](examples/tracks.mjs) | Complete scores written by hand |
@@ -141,6 +153,7 @@ Three independent layers transform score text into audio samples:
 | --- | --- | --- |
 | `track/` | Reads and formats score text, resolves instruments and idioms, voices chords, applies swing and humanization, provides editor tokenization and completions (`language.mjs`), and plans DJ transitions (`dj.mjs`). | `parse.mjs`, `perform.mjs`, `language.mjs`, `dj.mjs` |
 | `audio/` | 125 patches across 10 engines, including a sine guide for `emma`. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
+| `samples/` | Load and validate local recordings for the Node.js mixer. | `index.mjs`, `files.mjs`, `wav.mjs` |
 | `voice/` | Optional Python tools build a bank with Kokoro or [sing a connected line](docs/vocals.md#record-a-connected-line) as a dry 24-bit WAV. | `build.py`, `pronounce.py`, `line.mjs`, `sing.py`, `words.json` |
 | `compose/` | Style recipes, crossover generator, context-aware continuation, melody writer, and `evolve()`, which appends one scene at a time for continuous playback. | `generate.mjs`, `evolve.mjs` |
 | `check.mjs` | Reads the score and reports warnings about notation, syllables, settings, and the performance. | `check.mjs` |

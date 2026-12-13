@@ -22,6 +22,11 @@ export interface VoiceBank {
   readonly words: readonly string[];
 }
 
+declare const sampleToken: unique symbol;
+export interface SamplePack {
+  readonly [sampleToken]: true;
+}
+
 export interface RenderOptions {
   rate?: number;
   tail?: number;
@@ -29,6 +34,7 @@ export interface RenderOptions {
   solo?: number | null;
   cache?: unknown;
   voiceBank?: VoiceBank;
+  samples?: SamplePack;
 }
 
 export interface NoteInput {

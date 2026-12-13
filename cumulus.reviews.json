@@ -2,8 +2,8 @@
   "audio.buffers": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At aa65127, renderStems at 8000, 45000, and 96000 Hz gave each stereo part, return, and mix ceil((seconds + tail) * rate) frames. The default tail was four seconds. A six-second tail extended all outputs. A fractional rate and a two-part score with an 1800-second tail at 96000 Hz raised RangeError.",
-    "fingerprint": "cf940b6046ff66c310b00152dc6c57acd28665334a88a66381257fa33498030d"
+    "evidence": "The installed 2.10.0 package on 355ba6d returned 64,000 and 768,000 frames for every part, return, and mix of the four-second vocal example at 8,000 and 96,000 Hz. renderStems rejected 48000.5 Hz and a tail of 1,800 seconds at 96,000 Hz. The buffer checks in stems.test.mjs passed.",
+    "fingerprint": "ed091b9fe32ec5627af0158e3d97abc1d994b5484a8ad2f3204a22b77dee48fa"
   },
   "audio.playback": {
     "assessment": "supported",
@@ -14,8 +14,8 @@
   "audio.stems": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At aa65127, the stem guide command wrote three parts and a return as 32-bit stereo float WAVs plus a 16-bit stereo mix. All five headers matched the 44100 Hz default and explicit rates of 48000 and 96000 Hz. The CLI rejected 45000 Hz and an occupied directory.",
-    "fingerprint": "f2a13ed96a446af7cbac51aacd430520c045445b7d93c19bc6ac1635d708329e"
+    "evidence": "The installed 2.10.0 CLI on 355ba6d rendered the Slip guide and the local vocal example. Header reads found stereo float32 parts and returns, plus a stereo PCM16 mix at 48 kHz. The default file used 44.1 kHz. The CLI refused 22050 and an occupied directory. stems.test.mjs passed.",
+    "fingerprint": "57a69633b0fc9d130118b2a73340ff63d5b87cd9046b458eb4d32f3480e927d2"
   },
   "dj.blend": {
     "assessment": "supported",
@@ -38,14 +38,26 @@
   "editor.ranges": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At aa65127, `inspect -` selected `bad` at UTF-16 offsets [12, 15) after a supplementary title character. Its warning matched check(). The percent-encoded title occupied one token. A silent score gave null offsets. The guide’s --offset completion replaced [21, 27).",
-    "fingerprint": "c844f7a09df5be8ee150a740df4a71179e18a0d0d5a2b647903f5940497570fa"
+    "evidence": "Node 24 with the 2.10.0 package on 355ba6d. language.test.mjs and the installed inspect command agreed with check after a supplementary-plane title. The misspelling occupied UTF-16 [18, 22), the silent score had null offsets, and --offset 14 on a piano prefix suggested piano.",
+    "fingerprint": "204f097efadfe7ddc9e6ea4fbc15a17eb23b30ab7602b5dbf357d605cda32d7f"
   },
   "runtime.node": {
     "assessment": "supported",
     "date": "2026-12-13",
     "evidence": "At aa65127, package.json declares Node.js >=20. After an offline installation from npm pack, both legacy modules loaded on Node.js 24.22.3. The CLI wrote 16 bars of MIDI and reported 146 notes at 118 bpm and -14.1 LUFS for First Light.",
     "fingerprint": "66b4a1a914b79e1ac40992023cebd7b81e191abfc9eecd6d88812b56fd9b715a"
+  },
+  "samples.files": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "2.10.0 on 355ba6d. All ten sample-files.test.mjs cases passed, including truncated and non-finite audio, decoded size checks, stale hashes, symlinks, directory replacement, and slice bounds. The installed loader read a 24-bit mono take from the connected singer. Reviewed the JSON, WAV, and PCM limits in samples/ against the guide.",
+    "fingerprint": "9dd189f84fdc3e9136638f0fe5813f45c225a6fe4b5db567d3d4dbb01a5d5ff5"
+  },
+  "samples.playback": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "2.10.0 on 355ba6d. Three sample-cli and fourteen sample-mixer tests passed. From the installed package, the Flash example sang line.wav, printed two labeled cuts and matching pins, checked the score, and rendered both parts and drums to stereo stems. The PCM and disk examples ran. Browser exports omit the adapter and the CLI rejected stale takes and changed bytes.",
+    "fingerprint": "c2a1f37f7dd3274793201526c689172288b6c6b463df041a80aef304683a0d7e"
   },
   "score.limits": {
     "assessment": "supported",
@@ -56,7 +68,7 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At aa65127 only the Node.js root and audio entry points exported createVoiceBank. The emma and instrumental tests preserved pitch across formant changes and wrote one MIDI lyric per attack. A missing sample warned and matched the sine guide. A 24-letter label reached MIDI. A 25-letter label warned and produced no lyric. The generated table matches the formant control and overtone calculation in audio/engines/guide.mjs.",
-    "fingerprint": "502b330dda20069677068617c0c898b7d67a2e8adaa97825e00f7a895e4080c6"
+    "evidence": "On 355ba6d with local packs, instrumental.test.mjs, emma.test.mjs and sample-mixer.test.mjs confirmed browser guide synthesis without a bank, formant response, MIDI lyrics, and bank fallback on unbound parts. The installed 2.10.0 checker accepted a 24-letter label and warned on 25 letters.",
+    "fingerprint": "1d11c54b1b4af95516a71daaff3787789bde3cdc6e47ab8aeaffde0db889768f"
   }
 }
