@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
+  "claims": {
+    "runtime.node": {
+      "statement": "Vapor Music declares Node.js 20 or later for the package and CLI.",
+      "review": "Compare the Node.js engine range in package.json with the install instructions and the local vocal workflow. Run the First Light check with the installed package.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "pointer": "/engines/node", "equals": ">=20"},
+        {"path": "package.json", "pointer": "/bin/vapor-music", "equals": "./bin/vapor-music.mjs"}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "Node.js 20+", "context": "line"},
+        {"path": "docs/vocals.md", "quote": "Use Node.js 20+"}
+      ],
+      "terms": ["Node.js 20", "Node 20"]
+    },
+    "score.limits": {
+      "statement": "The performer limits a score to 1,800 seconds, 120,000 notes, 1,000 scenes, and 96 seconds per held note.",
+      "review": "Run node --test test/open-score.test.mjs. Compare the form parser and the performance limits with the README. Try an extra scene and a note held past the limit.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/perform.mjs", "line": "export const limits = Object.freeze({seconds: 1800, notes: 120000, held: 96, scenes: 1000});"},
+        {"path": "track/parse.mjs", "range": {"start": "if (list.length > 1000) warn('The form is cut at 1000 scenes');", "end": "track.form = list.slice(0, 1000); track.formWritten = value;"}},
+        {"path": "track/perform.mjs", "line": "track.form.slice(0, limits.scenes).forEach((name, index) => {"},
+        {"path": "track/perform.mjs", "range": {"start": "if (seconds + bars * barSeconds > limits.seconds) {", "end": "warn('The piece is cut at ' + limits.seconds / 60 + ' minutes');"}},
+        {"path": "track/perform.mjs", "range": {"start": "event.part = part.index; event.section = s;", "end": "if (events.length >= limits.notes) full = true; else events.push(event);"}}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "**Score limits.**", "context": "line"}
+      ],
+      "terms": ["30 minutes", "120,000 notes", "1,000 scenes", "96 seconds"]
+    },
+    "editor.ranges": {
+      "statement": "check() returns warning text. The editor and inspect use zero-based UTF-16 offsets with exclusive ends. Diagnostics can omit a location by returning null offsets.",
+      "review": "Run node --test test/language.test.mjs. Compare check() with inspect after a non-BMP character. Check the selected substring, a whole-score warning, and --offset completion.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "check.mjs", "range": {"start": "export function check(score, options) {", "end": "return {track, performance, warnings};"}},
+        {"path": "track/source.mjs", "range": {"start": "const leading = match[0].length - match[0].trimStart().length;", "end": "return {score: path.slice(head, end) + path.slice(next), offsets: offsets.slice(head, end).concat(offsets.slice(next))};"}},
+        {"path": "track/language.mjs", "range": {"start": "const from = offsets[i], last = offsets[j - 1];", "end": "return from == null || last == null ? null : {from, to: last + 1};"}},
+        {"path": "track/language.mjs", "range": {"start": "diagnostics.push({severity: 'warning', message, from: span?.from ?? null, to: span?.to ?? null});", "end": "return {score, tokens, diagnostics, symbols};"}},
+        {"path": "track/language.mjs", "range": {"start": "const prefix = decodeSegment(source.slice(slot.from, offset)).toLowerCase();", "end": "return {from: slot.from, to: slot.to, options: options.filter(option => option.label.toLowerCase().startsWith(prefix))};"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "} else if (command === 'inspect') {", "end": "console.log(JSON.stringify(analysis));"}}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "vapor-music inspect \"<link>\"", "context": "line"},
+        {"path": "README.md", "quote": "**Writing a score from scratch.**", "context": "line"},
+        {"path": "docs/language.md", "quote": "Use `vapor-music inspect \"<url>\"`"},
+        {"path": "docs/language.md", "quote": "All locations are zero-based"},
+        {"path": "docs/language.md", "quote": "Symbols identify part and scene"},
+        {"path": "docs/language.md", "quote": "Agents can pipe a buffer"},
+        {"path": "skill/SKILL.md", "quote": "`inspect \"<link>\" --offset N`"},
+        {"path": "AGENTS.md", "quote": "provides UTF-16 source-range", "context": "line"}
+      ],
+      "terms": ["UTF-16 offsets", "UTF-16 completions", "--offset N", "source locations"]
+    },
+    "dj.submission": {
+      "statement": "DJ submissions require a session ID and use a request ID for retries. Each ID takes 1 to 128 ASCII letters, digits, dots, underscores, or dashes. The compact score limit is 16,384 UTF-16 code units. The raw score input and full URL each allow 65,536.",
+      "review": "Run node --test test/dj.test.mjs. Check the session requirement, allowed ID characters, score cap, and full input cap on each side of their limits. Compare the CLI, schema, and guide.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/dj.mjs", "range": {"start": "const scoreLimit = 16384;", "end": "const idPattern = /^[A-Za-z0-9._-]{1,128}$/;"}},
+        {"path": "track/dj.mjs", "range": {"start": "export function djContext(score, performance, at) {", "end": "chord: chord?.name ?? null, parts: [...section.playing]};"}},
+        {"path": "track/dj.mjs", "line": "if (typeof id !== 'string' || !idPattern.test(id)) throw new RangeError(name + ' must be 1–128 letters, digits, dots, underscores or dashes');"},
+        {"path": "track/dj.mjs", "range": {"start": "function checkedScore(input) {", "end": "parseTrack(score);"}},
+        {"path": "track/dj.mjs", "range": {"start": "export function submissionURL(source, {sessionId, requestId = globalThis.crypto.randomUUID(), mix} = {}) {", "end": "return url.href;"}},
+        {"path": "track/dj.mjs", "range": {"start": "if (String(input).length > 4 * scoreLimit) return null;", "end": "return {version: 1, sessionId, requestId, score, ...(mix ? {mix} : {})};"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "const {submissionURL} = await import('../track/dj.mjs');", "end": "console.log(submissionURL(await sourceArg(score), {sessionId, requestId: values.id, mix: values.mix}));"}},
+        {"path": "track/dj-v1.schema.json", "pointer": "/$defs/id/pattern", "equals": "^[A-Za-z0-9._-]{1,128}$"},
+        {"path": "track/dj-v1.schema.json", "pointer": "/$defs/submission/properties/score/maxLength", "equals": 16384}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "**DJ handoffs.**", "context": "line"},
+        {"path": "README.md", "quote": "vapor-music submit \"<link>\"", "context": "line"},
+        {"path": "README.md", "quote": "`vapor-music dj-context` / `vapor-music submit`"},
+        {"path": "docs/dj.md", "quote": "vapor-music submit - --context"},
+        {"path": "docs/dj.md", "quote": "const submitted = submissionURL("},
+        {"path": "docs/dj.md", "quote": "A player can attach `sessionId`"},
+        {"path": "docs/dj.md", "quote": "Reuse the printed link"},
+        {"path": "docs/dj.md", "quote": "`submissionURL(score, {sessionId, requestId?, mix?})`"},
+        {"path": "docs/dj.md", "quote": "Keep the compact score within"},
+        {"path": "docs/dj.md", "quote": "To work on a score without a browser"},
+        {"path": "skill/SKILL.md", "quote": "vapor-music submit \"<score or URL>\""}
+      ],
+      "terms": ["16,384", "65,536", "submissionURL(", "vapor-music submit", "sessionId"]
+    },
+    "dj.follow": {
+      "statement": "Default DJ generation follows the given key, tempo, and meter. Camelot mode can choose a related key and drops the tempo and meter overrides beyond 16 bpm outside the style range.",
+      "review": "Run node --test test/dj.test.mjs test/dj-pbt.test.mjs. Use the same style, seed, and 3/4 brief. Compare default and Camelot generation at 16 and 17 bpm outside both ends of the style range.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/dj.mjs", "range": {"start": "function camelotNeighborKey(keyText, r) {", "end": "function validContext(context) {"}},
+        {"path": "track/dj.mjs", "line": "const camelot = follow === 'camelot';"},
+        {"path": "track/dj.mjs", "range": {"start": "const key = camelot ? camelotNeighborKey(context.key, r) : context.key;", "end": "else if (beats !== 4 || unit !== 4) score = score.replace('/', '/' + meterLine + '/');"}}
+      ],
+      "targets": [
+        {"path": "docs/dj.md", "quote": "`generateForContext(context, options)`"},
+        {"path": "docs/dj.md", "quote": "const next = generateForContext("}
+      ],
+      "terms": ["camelot", "generateForContext(", "16 bpm outside"]
+    },
+    "dj.blend": {
+      "statement": "The planner allows one or two bars per blend and up to four in outro mode. It limits outro blends to 12 seconds and total beat drift to one eighth of a beat. The transport accepts overlaps up to 30 seconds.",
+      "review": "Run node --test test/dj.test.mjs test/dj-pbt.test.mjs. Compare sparse and dense scores in soon and outro modes. Check four bars at 80 and 60 bpm, the drift test, and transport validation.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/dj.mjs", "range": {"start": "const earliest = Math.min(at + leadSeconds, outgoing.seconds);", "end": "const outgoingCues = cues(outgoing, windowStart, windowEnd);"}},
+        {"path": "track/dj.mjs", "range": {"start": "const maxBars = outro", "end": "duration > b.section.end - b.at + eps || !harmonyMatches(a, b, duration)) continue;"}},
+        {"path": "track/dj-contract.mjs", "range": {"start": "export const maxTransitionSeconds = 30;", "end": "Number.isFinite(plan.duration) && plan.duration > 0 && plan.duration <= maxTransitionSeconds &&"}},
+        {"path": "audio/dj-play.mjs", "line": "if (disposed || !computePlaying() || job || !isTransitionPlan(plan)) {"},
+        {"path": "track/dj-v1.schema.json", "pointer": "/$defs/transition/properties/duration/maximum", "equals": 30}
+      ],
+      "targets": [
+        {"path": "docs/dj.md", "quote": "The transport accepts overlaps"},
+        {"path": "docs/dj.md", "quote": "**Blend**", "context": "line"}
+      ],
+      "terms": ["outro mode", "outro blend", "30 seconds", "an eighth of a beat"]
+    },
+    "audio.playback": {
+      "statement": "Loading prepares a score. Calling play starts playback. An early extension can follow the current score without a gap. A late extension can force a rewind.",
+      "review": "Run node --test test/open-play.test.mjs test/open-audio.test.mjs. Check that loading alone starts no audio. Follow an early extension and a late extension through the worker and compare the README example.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "pointer": "/exports/.~1play", "equals": "./audio/play.mjs"},
+        {"path": "package.json", "pointer": "/exports/.~1worker", "equals": "./audio/worker.mjs"},
+        {"path": "audio/play.mjs", "range": {"start": "if (playing) place(data); else pending.push(data);", "end": "} else if (data.type === 'rewind') rewind(data);"}},
+        {"path": "audio/play.mjs", "range": {"start": "function load(score, at = 0, prebuffer) {", "end": "request(at, prebuffer);"}},
+        {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch});"}},
+        {"path": "audio/play.mjs", "range": {"start": "async function play(when) {", "end": "for (const chunk of pending.splice(0)) place(chunk);"}},
+        {"path": "audio/stream.mjs", "range": {"start": "const wasEnded = ended;", "end": "post({type: 'rewind', id, at, jump, epoch});"}}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "const longer = evolve(text).text;", "context": "line"},
+        {"path": "README.md", "quote": "playback.extend("},
+        {"path": "README.md", "quote": "and press Play."}
+      ],
+      "terms": ["playback.extend(", "starts playback", "press Play", "gapless playback"]
+    },
+    "audio.stems": {
+      "statement": "The render CLI accepts 44100, 48000, or 96000 Hz and defaults to 44100. Stem mode writes 32-bit stereo float parts and returns plus a 16-bit mix to unused paths.",
+      "review": "Run node --test test/stems.test.mjs and the stem guide command. Inspect WAV headers for the mix, parts, and returns. Try the default rate, an unsupported rate, and an occupied path.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "bin/vapor-music.mjs", "range": {"start": "if (values.rate !== undefined && !['44100', '48000', '96000'].includes(values.rate))", "end": "const mix = render(performance, {rate: Number(values.rate ?? 44100), voiceBank}), r = report(mix.left, mix.right, mix.rate);"}},
+        {"path": "bin/stems.mjs", "range": {"start": "wav.writeUInt32LE(18, 16); wav.writeUInt16LE(3, 20); wav.writeUInt16LE(2, 22);", "end": "wav.writeUInt16LE(8, 32); wav.writeUInt16LE(32, 34);"}},
+        {"path": "bin/stems.mjs", "range": {"start": "export async function stemDestination(directory, out = join(directory, 'mix.wav')) {", "end": "if (previous) throw new Error('Choose an unused path. ' + path + ' already exists');"}},
+        {"path": "bin/stems.mjs", "range": {"start": "const files = [[join(directory, '0'.repeat(width) + '-returns.wav'), mix.returns]];", "end": "for (const [file, stem] of files) await writeFile(file, floatWav(stem), exclusive);"}},
+        {"path": "audio/wav.mjs", "line": "view.setUint32(24, rate, true); view.setUint32(28, rate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 16, true);"}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "vapor-music render \"<link>\" [--out", "context": "line"},
+        {"path": "README.md", "quote": "vapor-music render \"<link>\" --stems", "context": "line"},
+        {"path": "docs/stems.md", "quote": "one stereo WAV per part"},
+        {"path": "docs/stems.md", "quote": "--rate 48000 --stems slip"},
+        {"path": "docs/stems.md", "quote": "Use a new directory for each take."},
+        {"path": "docs/stems.md", "quote": "The mastered 16-bit reference", "context": "line"},
+        {"path": "docs/stems.md", "quote": "The numbered files use 32-bit float WAV"}
+      ],
+      "terms": ["32-bit float WAV", "16-bit reference", "stereo WAV", "48000, or 96000"]
+    },
+    "audio.buffers": {
+      "statement": "renderStems accepts integer rates from 8000 to 96000 Hz and defaults to a four-second tail. It caps stereo output arrays at 1 GiB across parts, returns, and mix.",
+      "review": "Run node --test test/stems.test.mjs. Check frame counts at both rate endpoints, a fractional rate, and a tail that crosses the allocation limit. Distinguish JavaScript rates from CLI flags.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "audio/index.mjs", "line": "export {createRenderer, renderAll, renderStems, noteCache, roleLevels, familyTrims, kitMix} from './mixer.mjs';"},
+        {"path": "audio/mixer.mjs", "range": {"start": "export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank} = {}) {", "end": "const stems = new Map(), returns = stereo();"}}
+      ],
+      "targets": [
+        {"path": "docs/stems.md", "quote": "Use a whole sample rate"},
+        {"path": "docs/stems.md", "quote": "The renderer limits output arrays"},
+        {"path": "docs/stems.md", "quote": "`renderStems` is also available"},
+        {"path": "docs/stems.md", "quote": "const mix = renderStems("}
+      ],
+      "terms": ["1 GiB", "four seconds", "renderStems("]
+    },
+    "voice.guide": {
+      "statement": "The browser synthesizes a sine guide for emma and keeps lyric labels for MIDI. Node.js exports createVoiceBank for local takes. Missing labels fall back to the guide.",
+      "review": "Run node --test test/instrumental.test.mjs test/emma.test.mjs. Compare browser and Node.js exports, MIDI lyric events, and the rendered guide with and without a matching bank label.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "pointer": "/exports/./node/import", "equals": "./voice/index.mjs"},
+        {"path": "package.json", "pointer": "/exports/./import", "equals": "./index.mjs"},
+        {"path": "package.json", "pointer": "/exports/.~1audio/node/import", "equals": "./voice/audio.mjs"},
+        {"path": "voice/index.mjs", "line": "export {createVoiceBank, emmaWords} from './bank.mjs';"},
+        {"path": "voice/audio.mjs", "line": "export {createVoiceBank, emmaWords} from './bank.mjs';"},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "else if (what === 'words') {", "end": "console.log((bank?.words ?? emmaWords).join(' '));"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "const {createVoiceBank} = await import('../voice/bank.mjs');", "end": "const {track, performance, warnings} = check(input, {voiceBank});"}},
+        {"path": "audio/patches.mjs", "line": "export const engines = {va, fm, modal, string, wave, piano, house, drums, field, emma: {render: guide}};"},
+        {"path": "audio/engines/guide.mjs", "line": "out[i] = sine(phase) + (hz * 2 < rate * .45 ? overtone * sine(phase * 2) : 0);"},
+        {"path": "audio/engines/guide.mjs", "line": "const out = bank?.render(patch, note, rate) ?? guide(patch, note, rate);"},
+        {"path": "voice/bank.mjs", "range": {"start": "return registerBank(words, (patch, note, rate) => {", "end": "return source ? sing(patch, note, rate, decode(source)) : null;"}},
+        {"path": "check.mjs", "range": {"start": "const unknown = args.join('_').split(',').find(word =>", "end": "warn('The sine guide plays for “' + (unknown ?? '') + '”. Use a lowercase label from the local bank', where);"}},
+        {"path": "track/midi.mjs", "range": {"start": "if (e.word && !lyricBeats.has(e.beat) && /^[a-z]{1,24}$/.test(e.word)) {", "end": "lyricBeats.add(e.beat);"}}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "**Older scores.**", "context": "line"},
+        {"path": "README.md", "quote": "including a sine guide", "context": "line"},
+        {"path": "README.md", "quote": "vapor-music render \"<link>\" [--out", "context": "line"},
+        {"path": "README.md", "quote": "vapor-music check \"<link>\" [--voice-bank", "context": "line"},
+        {"path": "docs/language.md", "quote": "`emma` plays a sine guide"},
+        {"path": "docs/stems.md", "quote": "Add `--voice-bank file.json`"},
+        {"path": "docs/vocals.md", "quote": "The browser generates a sine lead"},
+        {"path": "docs/vocals.md", "quote": "vapor-music list words --voice-bank sky.json"},
+        {"path": "docs/vocals.md", "quote": "import {check, createVoiceBank,"},
+        {"path": "docs/vocals.md", "quote": "const voiceBank = createVoiceBank("},
+        {"path": "docs/vocals.md", "quote": "check \"$local_score\" --voice-bank sky.json"},
+        {"path": "docs/vocals.md", "quote": "Only labels present in the supplied bank"},
+        {"path": "skill/SKILL.md", "quote": "It plays `emma` as a sine guide."},
+        {"path": "AGENTS.md", "quote": "Only the Node.js entry points", "context": "line"}
+      ],
+      "terms": ["sine guide", "sine lead", "local takes", "createVoiceBank"]
+    }
+  }
+}

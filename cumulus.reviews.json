@@ -1,0 +1,62 @@
+{
+  "audio.buffers": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "In v2.9.0, renderStems returned stereo Float32Array tracks at 8000, 45000, and 96000 Hz. Each had ceil((seconds + 4) * rate) frames. Fractional rates and an 1800-second tail at 96000 Hz on two parts raised RangeError.",
+    "fingerprint": "ad467721583f3db4972cd4d77b4a25cd877bbad83b730424ad4aef526464a5ad"
+  },
+  "audio.playback": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "At a945c2c, the audio clock fixture started zero sources on load and two on play. Worker tests kept the stream ID across an early extension and emitted rewind after a late one. The example passes the text from evolve().",
+    "fingerprint": "cdba02dc7812064a2bee98bbe29f81d282b1812b1286f4bd555a8fa632ce134d"
+  },
+  "audio.stems": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "The v2.9.0 guide command wrote three stereo parts and a return as 32-bit float WAVs, plus a 16-bit mix at 48000 Hz. The CLI defaulted to 44100 Hz, accepted 96000, and rejected 45000 and an occupied directory.",
+    "fingerprint": "c3a5dcd1ad73f82b0f682e5e7c7a8f549efce71f9aa3f1064ee48d5388040b24"
+  },
+  "dj.blend": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "At v2.9.0 a sparse 120 bpm piano loop blended over two bars in soon mode and four bars in outro mode. At 80 bpm four bars fit in 12 seconds. At 60 bpm the outro used two bars. The planner rejects drift above 0.125 beats. The transport accepted 30 seconds and rejected 30.01.",
+    "fingerprint": "6793e1b839c49a96f6ec7375d722b767acb302882da7cd5ad5bfa96dde6035a6"
+  },
+  "dj.follow": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "At v2.9.0 the lofi style spans 70 to 86 bpm. With seed 29 and a 3/4 brief, Camelot kept 54 and 102 bpm. At 53 and 103 bpm it chose 78 bpm in 4/4. Default generation kept all four tempos in 3/4.",
+    "fingerprint": "9d8ebcbd888515661345e084a8bdcb47410fced21be6a18ee962325a30255d5f"
+  },
+  "dj.submission": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "In v2.9.0, submissionURL accepted a 16,384-unit score in a 16,447-unit link and rejected one more score unit. The CLI rejected a brief missing its session ID. The DJ tests cover 65,536 versus 65,537 units. Both IDs accepted 128 ASCII letters and rejected 129.",
+    "fingerprint": "5e75f6f8c6d2029fb1c22cfd531d1b32b3f791cc11f44a396a179117e77ecb85"
+  },
+  "editor.ranges": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "In v2.9.0, check() returned warning strings. After a supplementary character in the title, inspect returned the bad instrument at UTF-16 offsets [9, 12). A silent score returned null offsets. The guide completion replaced [21, 27).",
+    "fingerprint": "381972dc473c8da2e3b7fac246482b56cbc76d7fa7ab9c181869d7b48b51a181"
+  },
+  "runtime.node": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Release v2.9.0 (a945c2c) declares Node.js >=20. The verified tarball installed on Node.js 24.22.3. Its vapor-music check printed 146 notes at 118 bpm and -14.1 LUFS for First Light.",
+    "fingerprint": "46dec2c59fe928d49106c19d05a748b46d7266042440eaa313e654d843ba731d"
+  },
+  "score.limits": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "Vapor Music v2.9.0 cut a 1,001-entry form to 1,000 and a 20 bpm score to 1,800 seconds. Repeated piano chords stopped at 120,000 events. A twelve-bar hold at 20 bpm gave a warning and stopped at 96 seconds.",
+    "fingerprint": "be26a26481689b2fbaa093d74657847fd97218e7a4091122a900230a2b48e0fe"
+  },
+  "voice.guide": {
+    "assessment": "supported",
+    "date": "2026-12-13",
+    "evidence": "In v2.9.0 only the Node.js entry exposed createVoiceBank. A matching synthetic take changed the audio. A missing word warned and reproduced the browser guide sample for sample. The MIDI file contained the lyric, and list words printed the fixture labels.",
+    "fingerprint": "ca18fd72d1f4bf685f69c27057f0ad8ba0109f8afe69fa244c7545ba92c0c729"
+  }
+}

@@ -102,7 +102,7 @@ const longer = evolve(text).text;                       // append one scene to t
 
 The score format is structured around three language-model workflows:
 
-1. **Writing a score from scratch.** Symbolic names replace magic numbers, idioms (`~house`, `~walk`, and `~phase5`) express standard patterns, and scene inheritance keeps multi-minute forms compact. Automatic mixing balances parts by role, while `check()` and `inspect` flag mistakes with UTF-16 offsets, and [`skill/SKILL.md`](skill/SKILL.md) packages the grammar into one prompt.
+1. **Writing a score from scratch.** Use idioms such as `~house`, `~walk`, and `~phase5` for common patterns. Reuse scenes to keep long forms compact. `check()` returns warning messages. Run `vapor-music inspect` for diagnostics with UTF-16 offsets where the editor can locate a problem. [`skill/SKILL.md`](skill/SKILL.md) covers the grammar.
 2. **Steering live continuation and DJ transitions.** `evolve(text, {choose})` proposes structural moves (lift, turn, break, peak, and return) within one score. `vapor-music/dj` lets an agent read a playing tab's `brief.json` and submit a beat-aligned next track.
 3. **Editing a piece.** Every score is a single line of slash-separated clauses (or an indented multiline buffer in `vapor-music/language`). Edits are ordinary string transformations, and `sceneChanges(track, from, to)` summarizes what changed between scenes.
 
@@ -117,12 +117,13 @@ const playback = createPlayback({worker});
 playback.load(text);
 await playback.play();          // call inside a user gesture
 playback.time;                  // current playhead in seconds
-playback.extend(longerText);    // append evolved scenes without interrupting audio
+playback.extend(longer);        // send the extension a few seconds before the join
 ```
 
 ## Limits
 
-- **Score duration and note caps.** A score plays up to 30 minutes and 120,000 notes, and `form=` accepts up to 1,000 scenes. A sustained note caps at 96 seconds, and DJ submission URLs cap at 16,384 UTF-16 units.
+- **Score limits.** A performance can span up to 30 minutes and 120,000 notes. `form=` accepts up to 1,000 scenes. The performer shortens notes that exceed 96 seconds.
+- **DJ handoffs.** The [compact score in a submission link](docs/dj.md) can contain up to 16,384 UTF-16 code units. The complete URL can be longer.
 - **Older scores.** The browser plays `emma` notes on a sine lead and keeps the labels in MIDI. Node.js users can pass a [local bank](docs/vocals.md#build-a-local-bank) to the renderer.
 
 <a id="verification--architecture"></a>
@@ -139,7 +140,7 @@ Three independent layers transform score text into audio samples:
 | Module | Role | Entry files |
 | --- | --- | --- |
 | `track/` | Reads and formats score text, resolves instruments and idioms, voices chords, applies swing and humanization, provides editor tokenization and completions (`language.mjs`), and plans DJ transitions (`dj.mjs`). | `parse.mjs`, `perform.mjs`, `language.mjs`, `dj.mjs` |
-| `audio/` | 125 patches across 10 engines, including a pitch-synchronous voice. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
+| `audio/` | 125 patches across 10 engines, including a sine guide for `emma`. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
 | `voice/` | Optional Python tools build a bank with Kokoro or [sing a connected line](docs/vocals.md#record-a-connected-line) as a dry 24-bit WAV. | `build.py`, `pronounce.py`, `line.mjs`, `sing.py`, `words.json` |
 | `compose/` | Style recipes, crossover generator, context-aware continuation, melody writer, and `evolve()`, which appends one scene at a time for continuous playback. | `generate.mjs`, `evolve.mjs` |
 | `check.mjs` | Reads the score and reports warnings about notation, syllables, settings, and the performance. | `check.mjs` |
@@ -202,7 +203,7 @@ Point Claude Code, Codex, or Antigravity to [`skill/SKILL.md`](skill/SKILL.md). 
 
 ### Why encode a full music score in a URL?
 
-A slash-separated ASCII score fits inside a link with no backend database, sign-in, or audio hosting. Both humans and language models can read, diff, and edit the exact tempo, key, chords, instruments, and groove idioms as UTF-8 text, and opening the link at [vapor.town/music](https://vapor.town/music) plays the piece immediately.
+A slash-separated score fits inside a link with no backend database, sign-in, or audio hosting. You can read, diff, and edit the tempo, key, chords, instruments, and groove idioms as text. Open the link at [vapor.town/music](https://vapor.town/music) and press Play.
 
 ## Vapor suite
 
