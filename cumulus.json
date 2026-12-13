@@ -1,34 +1,51 @@
 {
   "version": 1,
-  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
+  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
   "claims": {
     "runtime.node": {
-      "statement": "Vapor Music declares Node.js 20 or later for the package and CLI.",
-      "review": "Compare the Node.js engine range in package.json with the install instructions and the local vocal workflow. Run the First Light check with the installed package.",
+      "statement": "Vapor Music declares Node.js 20 or later for the package and CLI, including the score and sound entry points for older editions.",
+      "review": "Compare the engine range with the README, legacy guide, and local vocal workflow. Install the package, import vapor-music/score and vapor-music/sound, and run the First Light check.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "package.json", "pointer": "/engines/node", "equals": ">=20"},
-        {"path": "package.json", "pointer": "/bin/vapor-music", "equals": "./bin/vapor-music.mjs"}
+        {"path": "package.json", "pointer": "/bin/vapor-music", "equals": "./bin/vapor-music.mjs"},
+        {"path": "package.json", "pointer": "/exports/.~1score/import", "equals": "./score.mjs"},
+        {"path": "package.json", "pointer": "/exports/.~1sound/import", "equals": "./sound.mjs"}
       ],
       "targets": [
-        {"path": "README.md", "quote": "Node.js 20+", "context": "line"},
-        {"path": "docs/vocals.md", "quote": "Use Node.js 20+"}
+        {"path": "README.md", "quote": "The score plays in a browser", "context": "line"},
+        {"path": "docs/legacy.md", "quote": "Both ESM entry points"},
+        {"path": "docs/vocals.md", "quote": "Use Node.js"}
       ],
       "terms": ["Node.js 20", "Node 20"]
     },
     "score.limits": {
-      "statement": "The performer limits a score to 1,800 seconds, 120,000 notes, 1,000 scenes, and 96 seconds per held note.",
-      "review": "Run node --test test/open-score.test.mjs. Compare the form parser and the performance limits with the README. Try an extra scene and a note held past the limit.",
+      "statement": "The performer limits a score to 1,800 seconds, 120,000 notes, and 1,000 scenes. It caps written holds at 96 seconds. A stop or drop ends written notes one beat early and can extend a ringing event beyond that cap. Effects can ring out. A drop adds an impact on the downbeat.",
+      "review": "Run node --test test/open-score.test.mjs and node tools/reference.mjs --check. Try an extra scene and a long hold. Compare performance.events[0].d with and without the final stop in `v19.T/tempo=20/meter=24.2/keys:piano.gate0/A=chords:C;bars:2;keys:x...,....;into:stop`. Repeat with into:drop. Compare the limits in the README and generated reference.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "track/perform.mjs", "line": "export const limits = Object.freeze({seconds: 1800, notes: 120000, held: 96, scenes: 1000});"},
         {"path": "track/parse.mjs", "range": {"start": "if (list.length > 1000) warn('The form is cut at 1000 scenes');", "end": "track.form = list.slice(0, 1000); track.formWritten = value;"}},
         {"path": "track/perform.mjs", "line": "track.form.slice(0, limits.scenes).forEach((name, index) => {"},
         {"path": "track/perform.mjs", "range": {"start": "if (seconds + bars * barSeconds > limits.seconds) {", "end": "warn('The piece is cut at ' + limits.seconds / 60 + ' minutes');"}},
-        {"path": "track/perform.mjs", "range": {"start": "event.part = part.index; event.section = s;", "end": "if (events.length >= limits.notes) full = true; else events.push(event);"}}
+        {"path": "track/perform.mjs", "range": {"start": "const hit = (part, lane, t, vel, d = .2) => {", "end": "events.push({t: Math.max(0, t), d: Math.min(limits.held, d), beat: sec.startBeat + (t - sec.start) / beat, lane, pitch: lanes[lane].gm, vel, part, section: s});"}},
+        {"path": "track/perform.mjs", "range": {"start": "const clear = (from, keep = () => false) => {", "end": "for (const word of sec.into.split('.')) {"}},
+        {"path": "track/perform.mjs", "range": {"start": "drop: 'end the written notes one beat early and add an impact on the downbeat',", "end": "stop: 'end the written notes one beat early and let the effects ring',"}},
+        {"path": "track/perform.mjs", "range": {"start": "} else if (name === 'drop' || name === 'stop') {", "end": "if (name === 'drop') { hit(effects(), 'imp', sec.end, .9, 2); hit(kit?.index ?? effects(), 'cr', sec.end, .8, 2); }"}},
+        {"path": "audio/edits.mjs", "range": {"start": "const words = sec.into.split('.');", "end": "if (!chop && !brake && !cut) return null;"}},
+        {"path": "track/perform.mjs", "line": "end: at + step.span * bq, span, note, ring: gate === 0, short: note.short};"},
+        {"path": "track/perform.mjs", "line": "transitions(track, sections, parts, events, warn);"},
+        {"path": "track/perform.mjs", "range": {"start": "event.part = part.index; event.section = s;", "end": "if (events.length >= limits.notes) full = true; else events.push(event);"}},
+        {"path": "tools/reference.mjs", "range": {"start": "out.push('## Limits', '', [", "end": "].join(' '), '');"}}
       ],
       "targets": [
-        {"path": "README.md", "quote": "**Score limits.**", "context": "line"}
+        {"path": "README.md", "quote": "**Score limits.**", "context": "line"},
+        {"path": "docs/language.md", "quote": "Use `into:stop` to end"},
+        {"path": "docs/composing.md", "quote": "A last-beat rest (`into:stop`)", "context": "line"},
+        {"path": "docs/reference.md", "quote": "A form accepts up to"},
+        {"path": "docs/reference.md", "quote": "| `gate` | how much", "context": "line"},
+        {"path": "docs/reference.md", "quote": "| `drop` | end the written notes", "context": "line"},
+        {"path": "docs/reference.md", "quote": "| `stop` | end the written notes", "context": "line"}
       ],
       "terms": ["30 minutes", "120,000 notes", "1,000 scenes", "96 seconds"]
     },
@@ -39,9 +56,11 @@
       "sources": [
         {"path": "check.mjs", "range": {"start": "export function check(score, options) {", "end": "return {track, performance, warnings};"}},
         {"path": "track/source.mjs", "range": {"start": "const leading = match[0].length - match[0].trimStart().length;", "end": "return {score: path.slice(head, end) + path.slice(next), offsets: offsets.slice(head, end).concat(offsets.slice(next))};"}},
-        {"path": "track/language.mjs", "range": {"start": "const from = offsets[i], last = offsets[j - 1];", "end": "return from == null || last == null ? null : {from, to: last + 1};"}},
+        {"path": "track/language.mjs", "range": {"start": "function segmentBounds(raw) {", "end": "return bounds;"}},
+        {"path": "track/language.mjs", "range": {"start": "const start = pathAt;", "end": "return from == null || last == null ? null : {from, to: last + 1};"}},
         {"path": "track/language.mjs", "range": {"start": "diagnostics.push({severity: 'warning', message, from: span?.from ?? null, to: span?.to ?? null});", "end": "return {score, tokens, diagnostics, symbols};"}},
         {"path": "track/language.mjs", "range": {"start": "const prefix = decodeSegment(source.slice(slot.from, offset)).toLowerCase();", "end": "return {from: slot.from, to: slot.to, options: options.filter(option => option.label.toLowerCase().startsWith(prefix))};"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "async function sourceArg(input) {", "end": "return source;"}},
         {"path": "bin/vapor-music.mjs", "range": {"start": "} else if (command === 'inspect') {", "end": "console.log(JSON.stringify(analysis));"}}
       ],
       "targets": [
@@ -67,8 +86,10 @@
         {"path": "track/dj.mjs", "range": {"start": "function checkedScore(input) {", "end": "parseTrack(score);"}},
         {"path": "track/dj.mjs", "range": {"start": "export function submissionURL(source, {sessionId, requestId = globalThis.crypto.randomUUID(), mix} = {}) {", "end": "return url.href;"}},
         {"path": "track/dj.mjs", "range": {"start": "if (String(input).length > 4 * scoreLimit) return null;", "end": "return {version: 1, sessionId, requestId, score, ...(mix ? {mix} : {})};"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "async function sourceArg(input) {", "end": "return source;"}},
         {"path": "bin/vapor-music.mjs", "range": {"start": "const {submissionURL} = await import('../track/dj.mjs');", "end": "console.log(submissionURL(await sourceArg(score), {sessionId, requestId: values.id, mix: values.mix}));"}},
         {"path": "track/dj-v1.schema.json", "pointer": "/$defs/id/pattern", "equals": "^[A-Za-z0-9._-]{1,128}$"},
+        {"path": "track/dj-v1.schema.json", "pointer": "/$defs/submission/required"},
         {"path": "track/dj-v1.schema.json", "pointer": "/$defs/submission/properties/score/maxLength", "equals": 16384}
       ],
       "targets": [
@@ -92,6 +113,7 @@
       "maxAgeDays": 365,
       "sources": [
         {"path": "track/dj.mjs", "range": {"start": "function camelotNeighborKey(keyText, r) {", "end": "function validContext(context) {"}},
+        {"path": "track/dj.mjs", "contains": "title, follow, prompt"},
         {"path": "track/dj.mjs", "line": "const camelot = follow === 'camelot';"},
         {"path": "track/dj.mjs", "range": {"start": "const key = camelot ? camelotNeighborKey(context.key, r) : context.key;", "end": "else if (beats !== 4 || unit !== 4) score = score.replace('/', '/' + meterLine + '/');"}}
       ],
@@ -106,6 +128,7 @@
       "review": "Run node --test test/dj.test.mjs test/dj-pbt.test.mjs. Compare sparse and dense scores in soon and outro modes. Check four bars at 80 and 60 bpm, the drift test, and transport validation.",
       "maxAgeDays": 365,
       "sources": [
+        {"path": "track/dj.mjs", "contains": "mode = 'soon'"},
         {"path": "track/dj.mjs", "range": {"start": "const earliest = Math.min(at + leadSeconds, outgoing.seconds);", "end": "const outgoingCues = cues(outgoing, windowStart, windowEnd);"}},
         {"path": "track/dj.mjs", "range": {"start": "const maxBars = outro", "end": "duration > b.section.end - b.at + eps || !harmonyMatches(a, b, duration)) continue;"}},
         {"path": "track/dj-contract.mjs", "range": {"start": "export const maxTransitionSeconds = 30;", "end": "Number.isFinite(plan.duration) && plan.duration > 0 && plan.duration <= maxTransitionSeconds &&"}},
@@ -125,10 +148,12 @@
       "sources": [
         {"path": "package.json", "pointer": "/exports/.~1play", "equals": "./audio/play.mjs"},
         {"path": "package.json", "pointer": "/exports/.~1worker", "equals": "./audio/worker.mjs"},
+        {"path": "audio/play.mjs", "range": {"start": "const request = (at, prebuffer) => {", "end": "worker.postMessage({type: 'load', id, text, from, ...(prebuffer ? {prebuffer} : {})});"}},
         {"path": "audio/play.mjs", "range": {"start": "if (playing) place(data); else pending.push(data);", "end": "} else if (data.type === 'rewind') rewind(data);"}},
         {"path": "audio/play.mjs", "range": {"start": "function load(score, at = 0, prebuffer) {", "end": "request(at, prebuffer);"}},
         {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch});"}},
         {"path": "audio/play.mjs", "range": {"start": "async function play(when) {", "end": "for (const chunk of pending.splice(0)) place(chunk);"}},
+        {"path": "audio/stream.mjs", "range": {"start": "if (pending && at >= pending.seam - 1e-6) swap(pending.performance, 64);", "end": "const chunk = renderer.render(want);"}},
         {"path": "audio/stream.mjs", "range": {"start": "const wasEnded = ended;", "end": "post({type: 'rewind', id, at, jump, epoch});"}}
       ],
       "targets": [
@@ -147,7 +172,7 @@
         {"path": "bin/stems.mjs", "range": {"start": "wav.writeUInt32LE(18, 16); wav.writeUInt16LE(3, 20); wav.writeUInt16LE(2, 22);", "end": "wav.writeUInt16LE(8, 32); wav.writeUInt16LE(32, 34);"}},
         {"path": "bin/stems.mjs", "range": {"start": "export async function stemDestination(directory, out = join(directory, 'mix.wav')) {", "end": "if (previous) throw new Error('Choose an unused path. ' + path + ' already exists');"}},
         {"path": "bin/stems.mjs", "range": {"start": "const files = [[join(directory, '0'.repeat(width) + '-returns.wav'), mix.returns]];", "end": "for (const [file, stem] of files) await writeFile(file, floatWav(stem), exclusive);"}},
-        {"path": "audio/wav.mjs", "line": "view.setUint32(24, rate, true); view.setUint32(28, rate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 16, true);"}
+        {"path": "audio/wav.mjs", "range": {"start": "view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 2, true);", "end": "view.setUint32(24, rate, true); view.setUint32(28, rate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 16, true);"}}
       ],
       "targets": [
         {"path": "README.md", "quote": "vapor-music render \"<link>\" [--out", "context": "line"},
@@ -166,7 +191,7 @@
       "maxAgeDays": 365,
       "sources": [
         {"path": "audio/index.mjs", "line": "export {createRenderer, renderAll, renderStems, noteCache, roleLevels, familyTrims, kitMix} from './mixer.mjs';"},
-        {"path": "audio/mixer.mjs", "range": {"start": "export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank} = {}) {", "end": "const stems = new Map(), returns = stereo();"}}
+        {"path": "audio/mixer.mjs", "range": {"start": "export function renderStems(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank} = {}) {", "end": "return {left, right, rate, stems, returns};"}}
       ],
       "targets": [
         {"path": "docs/stems.md", "quote": "Use a whole sample rate"},
@@ -177,22 +202,32 @@
       "terms": ["1 GiB", "four seconds", "renderStems("]
     },
     "voice.guide": {
-      "statement": "The browser synthesizes a sine guide for emma and keeps lyric labels for MIDI. Node.js exports createVoiceBank for local takes. Missing labels fall back to the guide.",
-      "review": "Run node --test test/instrumental.test.mjs test/emma.test.mjs. Compare browser and Node.js exports, MIDI lyric events, and the rendered guide with and without a matching bank label.",
+      "statement": "The browser synthesizes a sine guide for emma. The formant control changes its overtone level. Labels advance on attacks and carry over to MIDI. Node.js exports createVoiceBank for local takes. Missing labels fall back to the guide.",
+      "review": "Run node --test test/instrumental.test.mjs test/emma.test.mjs. Compare browser and Node.js exports, formant settings, MIDI lyric events, and the guide with and without a matching bank label. Try 24 and 25 lowercase letters. Compare the generated instrument and control tables with the vocal guide.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "package.json", "pointer": "/exports/./node/import", "equals": "./voice/index.mjs"},
         {"path": "package.json", "pointer": "/exports/./import", "equals": "./index.mjs"},
         {"path": "package.json", "pointer": "/exports/.~1audio/node/import", "equals": "./voice/audio.mjs"},
+        {"path": "package.json", "pointer": "/exports/.~1audio/import", "equals": "./audio/index.mjs"},
         {"path": "voice/index.mjs", "line": "export {createVoiceBank, emmaWords} from './bank.mjs';"},
         {"path": "voice/audio.mjs", "line": "export {createVoiceBank, emmaWords} from './bank.mjs';"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (what === 'words') {", "end": "console.log((bank?.words ?? emmaWords).join(' '));"}},
         {"path": "bin/vapor-music.mjs", "range": {"start": "const {createVoiceBank} = await import('../voice/bank.mjs');", "end": "const {track, performance, warnings} = check(input, {voiceBank});"}},
         {"path": "audio/patches.mjs", "line": "export const engines = {va, fm, modal, string, wave, piano, house, drums, field, emma: {render: guide}};"},
+        {"path": "audio/patches.mjs", "contains": "emma: {engine: 'emma'"},
+        {"path": "audio/patches.mjs", "line": "apply: (p, v) => { if (p.engine === 'emma') p.formant = bound(v, -12, 12); }},"},
+        {"path": "audio/engines/guide.mjs", "line": "const overtone = .18 * 2 ** ((patch.formant ?? 0) / 12);"},
+        {"path": "voice/bank.mjs", "line": "const formant = 2 ** ((patch.formant ?? 0) / 12);"},
+        {"path": "voice/bank.mjs", "line": "const stride = scale * formant * clamp((hz / 420) ** .38, 1, 1.48);"},
         {"path": "audio/engines/guide.mjs", "line": "out[i] = sine(phase) + (hz * 2 < rate * .45 ? overtone * sine(phase * 2) : 0);"},
-        {"path": "audio/engines/guide.mjs", "line": "const out = bank?.render(patch, note, rate) ?? guide(patch, note, rate);"},
+        {"path": "audio/engines/guide.mjs", "range": {"start": "const bank = note.voiceBank == null ? null : local(note.voiceBank);", "end": "const out = bank?.render(patch, note, rate) ?? guide(patch, note, rate);"}},
         {"path": "voice/bank.mjs", "range": {"start": "return registerBank(words, (patch, note, rate) => {", "end": "return source ? sing(patch, note, rate, decode(source)) : null;"}},
         {"path": "check.mjs", "range": {"start": "const unknown = args.join('_').split(',').find(word =>", "end": "warn('The sine guide plays for “' + (unknown ?? '') + '”. Use a lowercase label from the local bank', where);"}},
+        {"path": "track/perform.mjs", "range": {"start": "const words = part.inst === 'emma' ? (params.get('words')?.[0] || 'oh').split(',') : null;", "end": "let syllable = 0, currentWord;"}},
+        {"path": "track/perform.mjs", "line": "if (words) currentWord = words[syllable++ % words.length];"},
+        {"path": "track/perform.mjs", "line": "if (words) event.word = currentWord;"},
+        {"path": "track/perform.mjs", "line": "if (event.word !== undefined) sounding.word = event.word;"},
         {"path": "track/midi.mjs", "range": {"start": "if (e.word && !lyricBeats.has(e.beat) && /^[a-z]{1,24}$/.test(e.word)) {", "end": "lyricBeats.add(e.beat);"}}
       ],
       "targets": [
@@ -201,8 +236,13 @@
         {"path": "README.md", "quote": "vapor-music render \"<link>\" [--out", "context": "line"},
         {"path": "README.md", "quote": "vapor-music check \"<link>\" [--voice-bank", "context": "line"},
         {"path": "docs/language.md", "quote": "`emma` plays a sine guide"},
+        {"path": "docs/reference.md", "quote": "The browser plays `emma`"},
+        {"path": "docs/reference.md", "quote": "| `emma` | Sine guide", "context": "line"},
+        {"path": "docs/reference.md", "quote": "| `formant` | local vocal tract", "context": "line"},
+        {"path": "docs/reference.md", "quote": "| `words` | lyric labels", "context": "line"},
         {"path": "docs/stems.md", "quote": "Add `--voice-bank file.json`"},
         {"path": "docs/vocals.md", "quote": "The browser generates a sine lead"},
+        {"path": "docs/vocals.md", "quote": "Each attack takes the next word."},
         {"path": "docs/vocals.md", "quote": "vapor-music list words --voice-bank sky.json"},
         {"path": "docs/vocals.md", "quote": "import {check, createVoiceBank,"},
         {"path": "docs/vocals.md", "quote": "const voiceBank = createVoiceBank("},
@@ -211,7 +251,7 @@
         {"path": "skill/SKILL.md", "quote": "It plays `emma` as a sine guide."},
         {"path": "AGENTS.md", "quote": "Only the Node.js entry points", "context": "line"}
       ],
-      "terms": ["sine guide", "sine lead", "local takes", "createVoiceBank"]
+      "terms": ["sine guide", "a sine lead", "local takes", "createVoiceBank"]
     }
   }
 }

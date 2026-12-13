@@ -33,7 +33,7 @@ Everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or sw
 ## Install
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.9.0/vapor-music-2.9.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.9.1/vapor-music-2.9.1.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -122,7 +122,7 @@ playback.extend(longer);        // send the extension a few seconds before the j
 
 ## Limits
 
-- **Score limits.** A performance can span up to 30 minutes and 120,000 notes. `form=` accepts up to 1,000 scenes. The performer shortens notes that exceed 96 seconds.
+- **Score limits.** A performance can span up to 30 minutes and 120,000 notes. `form=` accepts up to 1,000 scenes. The performer caps written holds at 96 seconds. When `into:stop` or `into:drop` damps a ringing note (`gate0`), its duration in `performance.events` can exceed that limit.
 - **DJ handoffs.** The [compact score in a submission link](docs/dj.md) can contain up to 16,384 UTF-16 code units. The complete URL can be longer.
 - **Older scores.** The browser plays `emma` notes on a sine lead and keeps the labels in MIDI. Node.js users can pass a [local bank](docs/vocals.md#build-a-local-bank) to the renderer.
 

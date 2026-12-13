@@ -2,61 +2,61 @@
   "audio.buffers": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "In v2.9.0, renderStems returned stereo Float32Array tracks at 8000, 45000, and 96000 Hz. Each had ceil((seconds + 4) * rate) frames. Fractional rates and an 1800-second tail at 96000 Hz on two parts raised RangeError.",
-    "fingerprint": "ad467721583f3db4972cd4d77b4a25cd877bbad83b730424ad4aef526464a5ad"
+    "evidence": "At aa65127, renderStems at 8000, 45000, and 96000 Hz gave each stereo part, return, and mix ceil((seconds + tail) * rate) frames. The default tail was four seconds. A six-second tail extended all outputs. A fractional rate and a two-part score with an 1800-second tail at 96000 Hz raised RangeError.",
+    "fingerprint": "cf940b6046ff66c310b00152dc6c57acd28665334a88a66381257fa33498030d"
   },
   "audio.playback": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At a945c2c, the audio clock fixture started zero sources on load and two on play. Worker tests kept the stream ID across an early extension and emitted rewind after a late one. The example passes the text from evolve().",
-    "fingerprint": "cdba02dc7812064a2bee98bbe29f81d282b1812b1286f4bd555a8fa632ce134d"
+    "evidence": "At aa65127, the open-play test clock recorded zero source starts after load and two after play. The open-audio stream kept its ID and contiguous chunks across an early extension. A late extension produced a rewind.",
+    "fingerprint": "a5ffee2abe15ab8b321a1047d595edba09a6e70aa7b9cb71d5f7e22b9666bd94"
   },
   "audio.stems": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "The v2.9.0 guide command wrote three stereo parts and a return as 32-bit float WAVs, plus a 16-bit mix at 48000 Hz. The CLI defaulted to 44100 Hz, accepted 96000, and rejected 45000 and an occupied directory.",
-    "fingerprint": "c3a5dcd1ad73f82b0f682e5e7c7a8f549efce71f9aa3f1064ee48d5388040b24"
+    "evidence": "At aa65127, the stem guide command wrote three parts and a return as 32-bit stereo float WAVs plus a 16-bit stereo mix. All five headers matched the 44100 Hz default and explicit rates of 48000 and 96000 Hz. The CLI rejected 45000 Hz and an occupied directory.",
+    "fingerprint": "f2a13ed96a446af7cbac51aacd430520c045445b7d93c19bc6ac1635d708329e"
   },
   "dj.blend": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At v2.9.0 a sparse 120 bpm piano loop blended over two bars in soon mode and four bars in outro mode. At 80 bpm four bars fit in 12 seconds. At 60 bpm the outro used two bars. The planner rejects drift above 0.125 beats. The transport accepted 30 seconds and rejected 30.01.",
-    "fingerprint": "6793e1b839c49a96f6ec7375d722b767acb302882da7cd5ad5bfa96dde6035a6"
+    "evidence": "At aa65127, planTransition used two bars by default at 120 bpm. Outro used four bars at 80 bpm (12 seconds) and two at 60 bpm. From 128 bpm it blended two bars at 130 bpm (0.125 beats of drift) and one at 131. isTransitionPlan accepted 30 seconds and rejected 30.01.",
+    "fingerprint": "b333b73529f46ffbcb3e662fc56e3f44d1201d587f36f511231fc43140139710"
   },
   "dj.follow": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "At v2.9.0 the lofi style spans 70 to 86 bpm. With seed 29 and a 3/4 brief, Camelot kept 54 and 102 bpm. At 53 and 103 bpm it chose 78 bpm in 4/4. Default generation kept all four tempos in 3/4.",
-    "fingerprint": "9d8ebcbd888515661345e084a8bdcb47410fced21be6a18ee962325a30255d5f"
+    "evidence": "At aa65127, generateForContext with lofi, seed 29, and a 3/4 brief kept 53, 54, 102, and 103 bpm by default. Camelot kept 54 and 102 in 3/4. At 53 and 103 it chose 78 bpm in 4/4.",
+    "fingerprint": "912b9bb96bf32e1687a7c4f53d4dc0047aad0ed3e18de6c985c27576736bdfbc"
   },
   "dj.submission": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "In v2.9.0, submissionURL accepted a 16,384-unit score in a 16,447-unit link and rejected one more score unit. The CLI rejected a brief missing its session ID. The DJ tests cover 65,536 versus 65,537 units. Both IDs accepted 128 ASCII letters and rejected 129.",
-    "fingerprint": "5e75f6f8c6d2029fb1c22cfd531d1b32b3f791cc11f44a396a179117e77ecb85"
+    "evidence": "At aa65127, the guide commands passed the score through stdin and preserved the session and request IDs. The CLI rejected a brief without a session ID. Both IDs accepted 128 ASCII characters and rejected 129. A 16,384-unit score fit. One extra unit failed for the score and for both 65,536-unit input limits.",
+    "fingerprint": "43a7d3248867f06f82c118a1a2f0bebc6177136393d674f4052abb6ba2b885ce"
   },
   "editor.ranges": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "In v2.9.0, check() returned warning strings. After a supplementary character in the title, inspect returned the bad instrument at UTF-16 offsets [9, 12). A silent score returned null offsets. The guide completion replaced [21, 27).",
-    "fingerprint": "381972dc473c8da2e3b7fac246482b56cbc76d7fa7ab9c181869d7b48b51a181"
+    "evidence": "At aa65127, `inspect -` selected `bad` at UTF-16 offsets [12, 15) after a supplementary title character. Its warning matched check(). The percent-encoded title occupied one token. A silent score gave null offsets. The guide’s --offset completion replaced [21, 27).",
+    "fingerprint": "c844f7a09df5be8ee150a740df4a71179e18a0d0d5a2b647903f5940497570fa"
   },
   "runtime.node": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Release v2.9.0 (a945c2c) declares Node.js >=20. The verified tarball installed on Node.js 24.22.3. Its vapor-music check printed 146 notes at 118 bpm and -14.1 LUFS for First Light.",
-    "fingerprint": "46dec2c59fe928d49106c19d05a748b46d7266042440eaa313e654d843ba731d"
+    "evidence": "At aa65127, package.json declares Node.js >=20. After an offline installation from npm pack, both legacy modules loaded on Node.js 24.22.3. The CLI wrote 16 bars of MIDI and reported 146 notes at 118 bpm and -14.1 LUFS for First Light.",
+    "fingerprint": "66b4a1a914b79e1ac40992023cebd7b81e191abfc9eecd6d88812b56fd9b715a"
   },
   "score.limits": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "Vapor Music v2.9.0 cut a 1,001-entry form to 1,000 and a 20 bpm score to 1,800 seconds. Repeated piano chords stopped at 120,000 events. A twelve-bar hold at 20 bpm gave a warning and stopped at 96 seconds.",
-    "fingerprint": "be26a26481689b2fbaa093d74657847fd97218e7a4091122a900230a2b48e0fe"
+    "evidence": "With the scoring logic at aa65127, check() cut separate scores at 1,000 scenes, 1,800 seconds, and 120,000 notes. The open-score tests capped a written hold at 96 seconds. The gate0 event lasted 36 seconds alone and 285 seconds with stop or drop. Neither applied a mix edit. Only drop added an impact. The generated reference passed node tools/reference.mjs --check and matched the README.",
+    "fingerprint": "c76fc4aea30dc9e0030772dc7cbb42e2dcc5ec12d4d954a57a990009d9a88d6a"
   },
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-13",
-    "evidence": "In v2.9.0 only the Node.js entry exposed createVoiceBank. A matching synthetic take changed the audio. A missing word warned and reproduced the browser guide sample for sample. The MIDI file contained the lyric, and list words printed the fixture labels.",
-    "fingerprint": "ca18fd72d1f4bf685f69c27057f0ad8ba0109f8afe69fa244c7545ba92c0c729"
+    "evidence": "At aa65127 only the Node.js root and audio entry points exported createVoiceBank. The emma and instrumental tests preserved pitch across formant changes and wrote one MIDI lyric per attack. A missing sample warned and matched the sine guide. A 24-letter label reached MIDI. A 25-letter label warned and produced no lyric. The generated table matches the formant control and overtone calculation in audio/engines/guide.mjs.",
+    "fingerprint": "502b330dda20069677068617c0c898b7d67a2e8adaa97825e00f7a895e4080c6"
   }
 }

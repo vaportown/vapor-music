@@ -159,8 +159,8 @@ export const transitionWords = table({
   fill: 'a drum fill across the last two beats, landing on a crash',
   build: 'a snare roll that doubles in speed under a riser; build2 or build4 for more bars',
   rise: 'a noise riser and reverse cymbal across the last bar',
-  drop: 'everything stops for the last beat, then an impact on the downbeat',
-  stop: 'everything stops for the last beat',
+  drop: 'end the written notes one beat early and add an impact on the downbeat',
+  stop: 'end the written notes one beat early and let the effects ring',
   fall: 'a downward sweep out of the next downbeat',
   fade: 'the scene fades to silence; an ending'
 });

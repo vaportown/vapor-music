@@ -14,7 +14,7 @@ https://vapor.town/music/v19.Exchange/tempo=168/key=Fm/human=0/auto=off/d:kimpac
 With shell access, run this command and fix warnings before sending.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.9.0/vapor-music-2.9.0.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.9.1/vapor-music-2.9.1.tgz check "<link>"
 ```
 
 Use the same package with `render "<link>" --out song.wav` for audio or `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.

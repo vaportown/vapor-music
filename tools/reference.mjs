@@ -72,7 +72,13 @@ out.push('## Drum idioms', '', '`drums:~house` writes a whole kit pattern. Add o
 table(['idiom', 'lanes'], Object.entries(kitIdioms).map(([name, l]) => ['`~' + name + '`', Object.entries(l).map(([id, steps]) => '`' + id + ':' + steps + '`').join(' ')]));
 out.push('## Part idioms', '', 'A named figure that follows the chords. Each adapts to what the part reads (chord notes, root degrees, or key degrees).', '');
 table(['idiom', 'written out'], Object.entries(clipIdioms).map(([name, frames]) => ['`~' + name + '`', Object.entries(frames).map(([frame, clip]) => '`' + frame + clip + '`').join(' ')]));
-out.push('## Limits', '', `A score plays for at most ${limits.seconds / 60} minutes and ${limits.notes.toLocaleString('en')} notes, a form names at most ${limits.scenes.toLocaleString('en')} scenes, and one note is held for at most ${limits.held} seconds. Past a limit the piece is cut there and the check says so.`, '');
+out.push('## Limits', '', [
+  `A performance can span up to ${limits.seconds / 60} minutes and ${limits.notes.toLocaleString('en')} notes.`,
+  `A form accepts up to ${limits.scenes.toLocaleString('en')} scenes.`,
+  `The performer caps written holds at ${limits.held} seconds.`,
+  'When `into:stop` or `into:drop` damps a ringing note (`gate0`), its duration in `performance.events` can exceed that limit.',
+  '`check()` reports cuts at these limits.'
+].join(' '), '');
 out.push('## Scales', '', '`key=D.dor`. A bare letter is major, `m` is minor: `key=F`, `key=Cm`.', '', Object.keys(theory.scales).map(s => '`' + s + '`').join(' '), '');
 out.push('## Styles the composer knows', '', '`vapor-music new --style club --with jazz` crosses two.', '');
 table(['style', 'bpm', 'feels', 'what it is'], Object.entries(styles).map(([id, s]) => [

@@ -399,8 +399,8 @@ A scene ends the way its `into:` says. Combine with dots: `into:build.drop`.
 | `fill` | a drum fill across the last two beats, landing on a crash |
 | `build` | a snare roll that doubles in speed under a riser; build2 or build4 for more bars |
 | `rise` | a noise riser and reverse cymbal across the last bar |
-| `drop` | everything stops for the last beat, then an impact on the downbeat |
-| `stop` | everything stops for the last beat |
+| `drop` | end the written notes one beat early and add an impact on the downbeat |
+| `stop` | end the written notes one beat early and let the effects ring |
 | `fall` | a downward sweep out of the next downbeat |
 | `fade` | the scene fades to silence; an ending |
 
@@ -529,7 +529,7 @@ A named figure that follows the chords. Each adapts to what the part reads (chor
 
 ## Limits
 
-A score plays for at most 30 minutes and 120,000 notes, a form names at most 1,000 scenes, and one note is held for at most 96 seconds. Past a limit the piece is cut there and the check says so.
+A performance can span up to 30 minutes and 120,000 notes. A form accepts up to 1,000 scenes. The performer caps written holds at 96 seconds. When `into:stop` or `into:drop` damps a ringing note (`gate0`), its duration in `performance.events` can exceed that limit. `check()` reports cuts at these limits.
 
 ## Scales
 
