@@ -48,14 +48,23 @@ node tools/audit.mjs pad
 
 ## Generated reference and documentation gates
 
-Use [Cumulus](https://github.com/vaportown/cumulus) 0.7.0 or later to find instructions that depend on a product change. Install it with `brew install vaportown/tap/cumulus`.
+Use [Cumulus](https://github.com/vaportown/cumulus) 0.13.0 or later to find instructions that depend on a product change. Install it with `brew install vaportown/tap/cumulus`.
 
-1. Run `cumulus affected --since origin/main --selectors` and `cumulus candidates --uncovered`. Open the full passages with `cumulus explain ID --json`.
+1. Run `cumulus affected --since origin/main --selectors` and `cumulus candidates --uncovered`. Read the sources with `cumulus explain ID --json` and the full passages with `cumulus chunks ID --jsonl`.
 2. Follow the review procedure in `cumulus.json`. Compare the implementation and tests with the README, guides, and skill. Correct every affected passage.
 3. For a new limit or default, add a claim with a narrow source selector and a unique quote. Use `"context":"line"` only for self-contained rows and bullets. Keep the generated palette and reference under `tools/reference.mjs`.
 4. Test both the source and the passage in `cumulus.tests.json`. Use `"kind":"document"` to change a qualifier beside the quote while leaving the quote intact. List every affected claim in `expect` and use `[]` for an unrelated edit nearby. Use `expectBroken` for a required export or runtime limit that an edit would invalidate. Run `cumulus test` and investigate any missed or unexpected claim.
 5. After verifying the claim, run `cumulus record ID supported --evidence 'Revision, command, and observed result' > review.next.json` with your observations. Inspect the proposed map before replacing `cumulus.reviews.json`. Keep unresolved claims pending.
 6. Run `cumulus check --require-reviews --summary`. A passing check means the selected inputs match their reviews. Test the behavior separately.
+
+<!-- watch[score.quickstart] -->
+Try changing the note count in the First Light report. Expect only `score.quickstart` in `document`. The score can parse without warnings even when the printed measurements have drifted.
+
+<!-- watch[score.quickstart] -->
+```sh
+cumulus probe README.md --before '146 notes' --after '164 notes' --json
+node --test --test-name-pattern 'First Light' test/open-docs.test.mjs
+```
 
 - **Never hand-edit `docs/reference.md`**: `docs/reference.md` and the palette section of `skill/SKILL.md` (`<!-- palette:start -->` through `<!-- palette:end -->`) are generated from `track/`, `audio/`, and `compose/` tables by `node tools/reference.mjs`. After modifying any instrument, effect, idiom, scale, room, or style table, run:
   ```bash

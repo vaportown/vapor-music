@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {check, instruments, kitIdioms, clipIdioms, render, loudness} from '../index.mjs';
 import {tracks} from '../examples/tracks.mjs';
 
@@ -19,6 +20,19 @@ test('every score in the documentation reads without a warning', () => {
     count++;
   }
   assert.ok(count >= 5, 'the documents show complete scores');
+});
+
+test('the First Light quickstart prints the report shown for the opening score', () => {
+  const readme = read('README.md').replaceAll('\r\n', '\n');
+  const link = readme.match(/^https:\/\/vapor\.town\/music\/v19\.First-Light\/[A-Za-z0-9\-._~,;:=+/]+$/m)?.[0];
+  assert.ok(link, 'expected the full First Light score URL');
+  assert.ok(readme.split('\n').includes(`./node_modules/.bin/vapor-music check "${link}"`));
+  const expected = readme.match(/^```text\n(First Light: [^\n]+\nform: [^\n]+\nparts: [^\n]+\nmix: [^\n]+)\n```$/m)?.[1];
+  assert.ok(expected, 'expected the four-line report');
+  // Pass the score as data. Never execute a shell command from the guide.
+  const bin = fileURLToPath(new URL('../bin/vapor-music.mjs', import.meta.url));
+  const actual = execFileSync(process.execPath, [bin, 'check', link], {encoding: 'utf8'});
+  assert.equal(actual.trimEnd(), expected);
 });
 
 test('every idiom the documentation names exists', () => {

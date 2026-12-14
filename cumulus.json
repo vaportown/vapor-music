@@ -3,11 +3,11 @@
   "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/samples.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
   "claims": {
     "review.commands": {
-      "statement": "The guide uses Cumulus 0.7.0 or later to find passages and write proposed reviews to a separate file. Its review and test commands match CI.",
+      "statement": "The guide uses Cumulus 0.13.0 or later to find passages and write proposed reviews to a separate file. Its review and test commands match CI.",
       "review": "Check the install command against the Homebrew formula. Run the guide commands with the minimum release and compare both checks with CI. Direct record output to a temporary file. Verify that only the intended review changes and the input stays intact. In a disposable checkout, change each command and the minimum version separately. Expect only review.commands to reopen. Keep the adjacent budget edit as a control.",
       "maxAgeDays": 365,
       "sources": [
-        {"path": ".github/workflows/ci.yml", "range": {"start": "- uses: vaportown/cumulus@b884d19e71ff6d456b3a3a2b00d5d14f363adf6c # v0.7.0", "end": "run: cumulus test"}}
+        {"path": ".github/workflows/ci.yml", "range": {"start": "- uses: vaportown/cumulus@54335460ec7aa3dd6eb0f13f19bc8f874fbb2f8b # v0.13.0", "end": "run: cumulus test"}}
       ],
       "targets": [
         {"path": "AGENTS.md", "quote": "Use [Cumulus]", "context": "line"},
@@ -15,6 +15,29 @@
         {"path": "AGENTS.md", "quote": "Run `cumulus test", "context": "line"},
         {"path": "AGENTS.md", "quote": "run `cumulus record", "context": "line"},
         {"path": "AGENTS.md", "quote": "Run `cumulus check", "context": "line"}
+      ]
+    },
+    "score.quickstart": {
+      "statement": "The opening First Light URL and the quickstart command use the same score. The printed duration, note count, form, parts, and mix measurements match the CLI.",
+      "review": "Run node --test --test-name-pattern 'First Light' test/open-docs.test.mjs. Compare the full output with the same command in a fresh installation of the package. Change a measurement in a copy of the README and verify the comparison fails even when the score parses. Keep an unrelated pattern as a control.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "pointer": "/bin/vapor-music", "equals": "./bin/vapor-music.mjs"},
+        {"path": "bin/vapor-music.mjs", "contains": "Number(values.rate ?? 44100)"},
+        {"path": "bin/vapor-music.mjs", "contains": "r = report(mix.left, mix.right, mix.rate)"},
+        {"path": "bin/vapor-music.mjs", "contains": "performance.seconds.toFixed(1)} s, ${performance.events.length} notes, ${track.tempo} bpm"},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "console.log('form:  ' + performance.sections.map(s => `${s.name}(${s.bars})`).join(' '));", "end": "console.log(`mix:   ${r.lufs} LUFS, peak ${r.peakDb} dB, width ${r.width} dB; ` + Object.entries(r.bands).map(([k, v]) => `${k} ${v}`).join(', '));"}},
+        {"path": "audio/meter.mjs", "range": {"start": "export function report(left, right, rate) {", "end": "bands: Object.fromEntries(Object.entries(b).map(([k, v]) => [k, round(v)]))};"}},
+        {"path": "track/idioms.mjs", "line": "house: {k: 'x---x---x---x---', c: '----x-------x---', o: '--x---x---x---x-', h: '53-453-453-453-4'},"},
+        {"path": "track/idioms.mjs", "line": "pump: {R: '.1.1.1.1', V: '.x.x.x.x'},"},
+        {"path": "track/idioms.mjs", "line": "stabs: {V: 'x--x--x-', R: '1--1--1-'},"},
+        {"path": "test/open-docs.test.mjs", "range": {"start": "test('the First Light quickstart prints the report shown for the opening score', () => {", "end": "assert.equal(actual.trimEnd(), expected);"}}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "```text\nhttps://vapor.town/music/v19.First-Light/"},
+        {"path": "README.md", "quote": "./node_modules/.bin/vapor-music check", "context": "line"},
+        {"path": "README.md", "quote": "For First Light,"},
+        {"path": "README.md", "quote": "First Light:"}
       ]
     },
     "release.links": {

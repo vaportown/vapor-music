@@ -55,9 +55,9 @@
   },
   "review.commands": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "The install command names the Cumulus formula in vaportown/homebrew-tap at ac13fe3. Cumulus 0.7.0, pinned in CI at 355ba6d, accepted the review commands. The record command wrote only the proposed review.commands change to a separate map and preserved the input. Changes to the minimum version, install command, flags, and redirect reopened only review.commands. The budget edit left reviews current.",
-    "fingerprint": "c3999b278127b3a92a8a550eb3053165bcb9c90059f2cb95e81a35ed649da918"
+    "date": "2026-12-14",
+    "evidence": "Cumulus 0.13.0 from action 5433546 matched the Homebrew binary digest. Ran the guide commands, compared explain sources with complete chunks, and wrote the proposed map separately. Guide edits reopened review.commands, and changing the budget command stayed quiet.",
+    "fingerprint": "d6866649c36d8c4095f1139b3367eb4ecdbd7ab4e6a3b34e5721b4fa57e7ef7c"
   },
   "runtime.node": {
     "assessment": "supported",
@@ -88,6 +88,12 @@
     "date": "2026-12-13",
     "evidence": "With the scoring logic at aa65127, check() cut separate scores at 1,000 scenes, 1,800 seconds, and 120,000 notes. The open-score tests capped a written hold at 96 seconds. The gate0 event lasted 36 seconds alone and 285 seconds with stop or drop. Neither applied a mix edit. Only drop added an impact. The generated reference passed node tools/reference.mjs --check and matched the README. The 2.9.1 timing fixtures also exercise the transition clock, gate0 conversion, and the duration and ring flag passed to the event list. Changing any of those inputs reopened the limits. Strum and velocity controls stayed quiet.",
     "fingerprint": "3734513f78d8102d981bc1449fd70d866f7d4753d69ff374a3cf7badc420c00f"
+  },
+  "score.quickstart": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "At ddb92c7 the opening URL and check argument matched. The source and a fresh offline install of the 2.10.1 package printed all four lines, including 8.1 seconds, 146 notes, 118 bpm, and -14.1 LUFS. The score parser accepted a README with 164 notes. The report test rejected it, a different tempo, changed rounding, and a different default rate. Editing the octaves pattern had no effect.",
+    "fingerprint": "03f34277a3c36debee441cabad7db465bb9364a12340ccbf2f6fb404fd60504d"
   },
   "voice.guide": {
     "assessment": "supported",
