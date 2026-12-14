@@ -1,6 +1,15 @@
 {
   "version": 1,
   "cases": {
+    "sample-module": {"kind": "document", "path": "docs/samples.md", "before": "import {readSamplePack} from 'vapor-music/samples';", "after": "import {readSamplePack} from 'vapor-music';", "expect": ["samples.playback"]},
+    "sample-module-render": {"kind": "document", "path": "docs/samples.md", "before": "import {check, renderStems} from 'vapor-music';", "after": "import {check, renderStems} from 'vapor-music/samples';", "expect": ["samples.playback"]},
+    "sample-write-stems": {"path": "bin/vapor-music.mjs", "before": "await writeStems(mix, destination);", "after": "if (!samples) await writeStems(mix, destination);", "expect": ["audio.stems", "samples.playback"], "expectBroken": ["audio.stems", "samples.playback"]},
+    "sample-write-mix": {"path": "bin/vapor-music.mjs", "before": "samples ? {flag: 'wx', mode: 0o600} : undefined", "after": "undefined", "expect": ["samples.playback"], "expectBroken": ["samples.playback"]},
+    "sample-stems-condition": {"path": "bin/vapor-music.mjs", "before": "if (destination) {", "after": "if (destination && !samples) {", "expect": ["audio.stems", "samples.playback"], "expectBroken": ["audio.stems", "samples.playback"]},
+    "sample-check-condition": {"path": "bin/vapor-music.mjs", "before": "if (command === 'check' || command === 'render') {", "after": "if (command === 'render') {", "expect": ["audio.stems", "samples.playback"], "expectBroken": ["audio.stems", "samples.playback"]},
+    "sample-summary": {"path": "bin/vapor-music.mjs", "before": "'Untitled'", "after": "'Untitled song'", "expect": [], "expectBroken": []},
+    "sample-library": {"path": "package.json", "before": "\"samples/\",", "after": "\"sampler/\",", "expect": ["samples.playback"], "expectBroken": ["samples.playback"]},
+    "sample-helpers": {"path": "package.json", "before": "\"bin/\",", "after": "\"cli/\",", "expect": ["audio.stems", "samples.playback"], "expectBroken": ["audio.stems", "samples.playback"]},
     "release-version": {"path": "package.json", "before": "\"version\": \"", "after": "\"version\": \"1", "expect": ["release.links"], "expectBroken": []},
     "release-name": {"path": "package.json", "before": "\"name\": \"vapor-music\"", "after": "\"name\": \"other\"", "expect": ["release.links"], "expectBroken": ["release.links"]},
     "release-include-docs": {"path": "package.json", "before": "\"docs/\",", "after": "\"notes/\",", "expect": ["release.links"], "expectBroken": ["release.links"]},

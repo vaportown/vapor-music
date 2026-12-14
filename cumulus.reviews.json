@@ -20,8 +20,8 @@
   "audio.stems": {
     "assessment": "supported",
     "date": "2026-12-14",
-    "evidence": "Installed 2.10.1. The Slip command in docs/stems.md exported 48 kHz stereo float32 parts and returns plus a stereo PCM16 mix. The skill sample used the 44.1 kHz default. The CLI rejected 22050 and a second render into an occupied directory. The stem tests reconstructed the master input and rejected oversized buffers.",
-    "fingerprint": "62357d5f655100791d61f4f66baee585ca0e7c3b3cc7889a08221cc91bc2fdfa"
+    "evidence": "Installed 2.10.1. The Slip command in docs/stems.md exported 48 kHz stereo float32 parts and returns plus a stereo PCM16 mix. The skill sample used the 44.1 kHz default. The CLI rejected 22050 and a second render into an occupied directory. The stem tests reconstructed the master input and rejected oversized buffers. Matched the packaged stem writer and CLI output branch with the installed files.",
+    "fingerprint": "7b99ed0cb509ba635b4135a3926e131c92074ca260e0b36e83e72ad2819e43e8"
   },
   "dj.blend": {
     "assessment": "supported",
@@ -74,8 +74,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-14",
-    "evidence": "With 2.10.1 installed offline, packed a generated WAV and chopped the second part of Flash. The printed check and render commands produced three 44.1 kHz stems and a mix. The JavaScript adapter gave three stems at 48 kHz. A tempo change failed the hash check. The CLI tests also rejected a replaced WAV and kept the mix on retry. The browser module omitted the sample adapter.",
-    "fingerprint": "80b717f8f85b0e0f7b626f3639869f8f431fbe09b47c2513c73ce161609e8d57"
+    "evidence": "With 2.10.1 installed offline, packed a generated WAV and chopped the second part of Flash. The printed check and render commands produced three 44.1 kHz stems and a mix. The JavaScript adapter gave three stems at 48 kHz. A tempo change failed the hash check. The CLI tests also rejected a replaced WAV and kept the mix on retry. The browser module omitted the sample adapter. Checked both adapter imports and the shipped pack and stem helpers.",
+    "fingerprint": "08990f4f4ed90d222da864eb4d3b1cda1b58de37ebc5c98897a289ff1b1251d5"
   },
   "score.duration": {
     "assessment": "supported",
