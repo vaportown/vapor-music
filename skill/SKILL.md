@@ -42,7 +42,7 @@ Write a score or run `vapor-music new --context brief.json --style lofi --seed 2
 Separate lines with `/`. Start with `v19.Title-Words`, followed by settings, parts, scenes, and `form=Intro.A.A.B`. A scene can repeat. Add `auto=off` to end at the written form.
 
 - **Settings** include `tempo=120` (20–300), `key=C`, `key=Cm`, `key=D.dor`, `meter=3.4` (default 4.4), `swing=62` for eighths or `shuffle=58` for sixteenths (50–80), and `human=0` for exact timing (0–100).
-- **Buses** include `space=hall.decay34`, `echo=8d.fb40` (time `4 8 8d 8t 16`), and `master=tape25.glue40`. `master=pump55.recover130` ducks the mix after each kick for 130 ms. Use `pump` 0–100 and `recover` 45–1600 ms.
+- **Buses** include `space=hall.decay34`, `echo=8d.fb40` (time `4 8 8d 8t 16`), and `master=tape25.glue40`. `master=pump55.recover130` lets the first 8 ms of each kick through, then ducks the mix. The mix returns to full level 130 ms after the kick starts. Use `pump` 0–100 and `recover` 45–1600 ms.
 - **Parts** begin with a lowercase letter. Declare `keys:epiano.cho30.rev20` once before the scenes. `drums:kimpact.human0` keeps the kit tight even with loose keys.
 - **Scenes** begin with a capital letter. `A=chords:Am9,Fmaj7,C,G;keys:x-x-` plays one chord per bar. `C.G` splits a bar, `i9,bVII13` uses Roman numerals, and `C_E` puts E in the bass.
 - **Fields** include `part:clip`, `drums.k:x---x---`, `bars:8` (repeat to length), `key:Fm`, `tempo:140`, `energy:60`, and `into:fill`. Sweep a scene effect with `pad.lp:400~9000` or the whole track with `bass:acid.lp400~9000`.
@@ -106,7 +106,7 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 2. Write a four-bar loop with one hook. Repeat a two- to five-note motif, change its ending, and leave space for an answer. Try `~phase3` against `~phase5`.
 3. Inherit from that loop. Remove parts for the intro and break. Change chords for B. Add one line at the peak or lift the arp with `arp.oct:1`.
 4. Change something every four or eight bars. `into:build2` rolls across two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the mix to a stop, and `into:cut` mutes the last half beat including tails.
-5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm, 16 four-bar scenes last 128 seconds.
+5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm in 4/4, these 10 four-bar scenes last 80 seconds. A longer form with 16 four-bar scenes lasts 128 seconds.
 
 Automatic balance handles levels. Try `vol-3` for a supporting layer, `rev20` on a lead, and `duck30` on a pad. To cross styles, take one rhythm section and borrow harmony and instruments from the other.
 

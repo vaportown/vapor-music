@@ -1,0 +1,103 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {check, render} from 'vapor-music';
+import {describeBuses, divisionBeats} from 'vapor-music/audio';
+
+const skill = readFileSync(new URL('../skill/SKILL.md', import.meta.url), 'utf8').split('\n');
+const buses = skill.find(line => line.includes('**Buses**'));
+const form = skill.find(line => line.includes('`form=') && line.includes('`into:fade`'));
+
+function score(text) {
+  const result = check(text);
+  assert.deepEqual(result.warnings, [], text);
+  return result;
+}
+
+test('the skill gives separate durations for the printed form and a longer arrangement', () => {
+  const names = form.match(/`form=([A-Za-z.]+)`/)[1].split('.');
+  const example = skill.find(line => line.startsWith('https://vapor.town/music/v19.') && line.endsWith('/form=' + names.join('.')));
+  assert.ok(example, 'the skill includes a playable score with the printed form');
+  const durations = [...form.matchAll(/(\d+) four-bar scenes\b[^.]*?(\d+) seconds/g)];
+  assert.equal(durations.length, 2);
+  const [, bpm, meter] = form.match(/(\d+) bpm in (\d+\/\d+)/);
+  const extended = [...names.slice(0, -1), 'A', 'A', 'B', 'A', 'Break', 'Peak', names.at(-1)];
+  for (const [i, sequence] of [names, extended].entries()) {
+    const [, count, seconds] = durations[i];
+    assert.equal(sequence.length, Number(count));
+    for (const [tempo, setting, beats] of [[Number(bpm), '', 4], [120, '/meter=3.4', 3], [96, '/meter=4.4', 4], [96, '/meter=6.8', 3]]) {
+      const text = example.replace(/tempo=\d+/, 'tempo=' + tempo + setting).replace(/form=[^/]+$/, 'form=' + sequence.join('.'));
+      const {track, performance} = score(text);
+      const {sections} = performance;
+      assert.deepEqual(sections.map(s => s.name), sequence);
+      assert.ok(sections.every(s => s.bars === 4));
+      assert.equal(sections.at(-1).into, 'fade');
+      const length = 4 * beats * 60 / tempo;
+      assert.deepEqual(sections.map(s => s.start), sequence.map((_, index) => index * length));
+      assert.equal(performance.beats, sequence.length * 4 * beats);
+      assert.equal(performance.seconds, sequence.length * length);
+      if (!setting) {
+        assert.equal(track.meter.join('/'), meter);
+        assert.equal(performance.seconds, Number(seconds));
+      }
+    }
+  }
+});
+
+const busScore = (settings, lane = 'k') => score('v19.Bus/tempo=120/human=0/' + settings +
+  '/d:k909/a:sub/A=chords:C;d.' + lane + ':.x......;a:1---');
+
+test('the skill bus examples set the room, echo divisions, and master controls', () => {
+  const [space, echo, tape, pump] = [...buses.matchAll(/`((?:space|echo|master)=[^`]+)`/g)].map(m => m[1]);
+  const mix = describeBuses(busScore([space, echo, tape].join('/')).track);
+  assert.equal(mix.space.type, 'hall');
+  assert.equal(mix.space.decay, 34);
+  assert.deepEqual(mix.echo, {time: '8d', fb: 40, beats: .75});
+  assert.deepEqual(mix.master, {tape: 25, glue: 40});
+  assert.deepEqual(describeBuses(busScore(pump).track).master, {pump: 55, recover: 130});
+  const divisions = buses.match(/time `([\d dt]+)`/)[1].split(' ');
+  assert.deepEqual(divisions.map(divisionBeats), [1, .5, .75, 1 / 3, .25]);
+});
+
+test('the printed master setting passes the kick attack, dips, and recovers on both channels', () => {
+  const word = buses.match(/`(master=pump\d+\.recover\d+)`/)[1];
+  const [attack, recovery] = [...buses.matchAll(/(\d+) ms/g)].map(m => Number(m[1]));
+  assert.equal(attack, 8);
+  assert.equal(recovery, describeBuses(busScore(word).track).master.recover);
+  // Disable compression and saturation so their gain changes cannot mask the recovery.
+  const rate = 16000;
+  const play = (setting, lane) => render(busScore(setting + '.glue0.sat0', lane).track, {rate, tail: 0});
+  const wet = play(word), dry = play('master=pump0');
+  const byTempo = play('master=pump55'), byTime = play('master=pump55.recover360');
+  const kicks = wet.performance.events.filter(e => e.lane === 'k').map(e => e.t);
+  assert.deepEqual(kicks, [.25]);
+  const at = ms => Math.round((kicks[0] + ms / 1000) * rate);
+  const hat = play(word, 'h'), unpumped = play('master=pump0', 'h');
+  for (const channel of ['left', 'right']) {
+    assert.ok(byTempo[channel].every((v, i) => v === byTime[channel][i]), '0.72 beats at 120 bpm');
+    const level = (mix, ms) => Math.hypot(...mix[channel].subarray(at(ms), at(ms + 4)));
+    const ratio = ms => level(wet, ms) / level(dry, ms);
+    assert.ok(wet[channel].subarray(0, at(attack)).every((v, i) => v === dry[channel][i]));
+    assert.ok(ratio(40) < .75 && ratio(40) > .4);
+    assert.ok(ratio(recovery - 30) < .97);
+    assert.ok(Math.abs(ratio(recovery + 10) - 1) < .02);
+    assert.ok(level(hat, 40) > 0 && hat[channel].every((v, i) => v === unpumped[channel][i]));
+  }
+});
+
+test('the printed pump and recovery limits clamp only outside each endpoint', () => {
+  const limits = [...buses.matchAll(/`(pump|recover)` (\d+)–(\d+)/g)];
+  assert.deepEqual(limits.map(m => m[1]), ['pump', 'recover']);
+  for (const [, name, lo, hi] of limits) {
+    const values = n => name === 'pump' ? 'master=pump' + n + '.recover130' : 'master=pump55.recover' + n;
+    const wave = n => render(busScore(values(n)).track, {rate: 16000, tail: 0}).left;
+    for (const [limit, step] of [[Number(lo), 1], [Number(hi), -1]]) {
+      const edge = wave(limit), inside = wave(limit + step), outside = wave(limit - step);
+      assert.ok(edge.every((v, i) => v === outside[i]), values(limit) + ' must clamp');
+      assert.ok(edge.some((v, i) => v !== inside[i]), values(limit) + ' must allow its neighbor');
+    }
+  }
+});
