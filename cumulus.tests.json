@@ -67,6 +67,7 @@
     "pump-clamp": {"path": "audio/fx.mjs", "before": "clamp(s.recover, 45, 1600)", "after": "clamp(s.recover, 45, 800)", "expect": ["audio.buses"], "expectBroken": []},
     "pump-attack": {"path": "audio/fx.mjs", "before": "t < .008 || t >= span", "after": "t < .038 || t >= span", "expect": ["audio.buses"], "expectBroken": []},
     "pump-default": {"path": "audio/fx.mjs", "before": "ctx.secondsPerBeat * .72", "after": "ctx.secondsPerBeat * .42", "expect": ["audio.buses"], "expectBroken": []},
+    "pump-fixed-recovery": {"path": "audio/fx.mjs", "before": "ctx.secondsPerBeat * .72", "after": ".36", "expect": ["audio.buses"], "expectBroken": []},
     "pump-kick-lane": {"path": "audio/mixer.mjs", "before": "\n        if (e.lane === 'k') kicks.push(e.t);", "after": "\n        if (e.lane === 'h') kicks.push(e.t);", "expect": ["audio.buses"], "expectBroken": ["audio.buses"]},
     "pump-sample-kick": {"path": "audio/mixer.mjs", "before": "for (const e of list) if (e.lane === 'k') kicks.push(e.t);", "after": "for (const e of list) if (e.lane === 's') kicks.push(e.t);", "expect": ["audio.buses"], "expectBroken": ["audio.buses"]},
     "drop-master-context": {"path": "audio/mixer.mjs", "before": "master.process(mixL, mixR, n, ctx);", "after": "master.process(mixL, mixR, n);", "expect": ["audio.buses"], "expectBroken": ["audio.buses"]},

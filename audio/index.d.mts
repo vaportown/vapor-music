@@ -116,12 +116,15 @@ export function stats(left: Float32Array, right: Float32Array, rate: number): Mi
 export function spectrogram(left: Float32Array, right: Float32Array, rate: number, options?: SpectrogramOptions): SpectrogramResult;
 export function report(left: Float32Array, right: Float32Array, rate: number): MixReport;
 export function describeSound(name: string): string;
+// The parser preserves extra words even when the score reports a warning.
+type BusSettings = Record<string, string | number | boolean | undefined>;
 export function describeBuses(track: Record<string, unknown>): {
-  space: {type: string; size: number; decay: number; damp: number; pre: number; mod: number;
-    early: number; about: string; shim?: number; lo?: number};
-  echo: {time: string; beats: number; fb: number; ping?: boolean | number; tone?: number; wow?: number; lo?: number; rev?: number};
-  cloud: Partial<Record<'size' | 'dens' | 'scatter' | 'pitch' | 'mix' | 'fb' | 'spread' | 'rev', number>> | null;
-  master: Partial<Record<'glue' | 'sat' | 'air' | 'low' | 'wide' | 'tape' | 'ceil' | 'gain' | 'pump' | 'recover', number>>;
+  space: BusSettings & {type: string | number; size?: number; decay?: number; damp?: number; pre?: number;
+    mod?: number; early?: number; about?: string | number; shim?: number; lo?: number};
+  echo: BusSettings & {time: string | number; beats: number; fb: number; ping?: boolean | number;
+    tone?: number; wow?: number; lo?: number; rev?: number};
+  cloud: (BusSettings & Partial<Record<'size' | 'dens' | 'scatter' | 'pitch' | 'mix' | 'fb' | 'spread' | 'rev', number>>) | null;
+  master: BusSettings & Partial<Record<'glue' | 'sat' | 'air' | 'low' | 'wide' | 'tape' | 'ceil' | 'gain' | 'pump' | 'recover', number>>;
 };
 export function effectTables(): unknown;
 export function divisionBeats(division: string): number;

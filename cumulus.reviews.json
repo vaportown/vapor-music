@@ -8,7 +8,7 @@
   "audio.buses": {
     "assessment": "supported",
     "date": "2026-12-14",
-    "evidence": "On 2398a38 with the edited skill, node --test test/skill.test.mjs passed on the installed package. The hall, echo, tape, and five delay divisions matched. With glue and saturation off, pump55.recover130 gave 100%, 56%, and 100% of dry level at 4, 40, and 140 ms on both channels. At 164 bpm it recovered by the offbeat at 183 ms. A hi-hat caused no dip. Both neighbors of each pump and recovery limit behaved as documented.",
+    "evidence": "On 84044fc with the updated tests, node --test test/skill.test.mjs passed on the installed package. The hall, echo, tape, and five delay divisions matched. At 16 kHz, pump55.recover130 dipped 128 frames after the kick on both channels, accounting for output delay. With compression and saturation off, level was 56% of dry at 40 ms and 100% at 140 ms. The default matched 360 ms at 120 bpm and 450 ms at 96 bpm. A hi-hat caused no dip. Each control clamped only outside its stated range.",
     "fingerprint": "112b900cfba53b778b887c951c5950f5e18c638683480c1bfb673e511827f79c"
   },
   "audio.playback": {

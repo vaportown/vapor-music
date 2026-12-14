@@ -47,7 +47,7 @@ test('the skill gives separate durations for the printed form and a longer arran
   }
 });
 
-const busScore = (settings, lane = 'k') => score('v19.Bus/tempo=120/human=0/' + settings +
+const busScore = (settings, lane = 'k', tempo = 120) => score('v19.Bus/tempo=' + tempo + '/human=0/' + settings +
   '/d:k909/a:sub/A=chords:C;d.' + lane + ':.x......;a:1---');
 
 test('the skill bus examples set the room, echo divisions, and master controls', () => {
@@ -62,6 +62,19 @@ test('the skill bus examples set the room, echo divisions, and master controls',
   assert.deepEqual(divisions.map(divisionBeats), [1, .5, .75, 1 / 3, .25]);
 });
 
+test('describeBuses retains numeric and unknown settings on scores with warnings', () => {
+  function warned(settings) {
+    const {track, warnings} = check('v19.Bus/' + settings + '/d:k909/A=d:~four');
+    assert.ok(warnings.length > 0, settings);
+    return describeBuses(track);
+  }
+  assert.deepEqual(warned('echo=time8').echo, {time: 8, fb: 42, beats: .5});
+  assert.deepEqual(warned('space=type2').space, {type: 2});
+  assert.equal(warned('space=room.about2').space.about, 2);
+  assert.deepEqual(warned('master=custom1.ping.8t').master, {custom: 1, ping: true, time: '8t'});
+  assert.deepEqual(warned('cloud=warp21').cloud, {warp: 21});
+});
+
 test('the printed master setting passes the kick attack, dips, and recovers on both channels', () => {
   const word = buses.match(/`(master=pump\d+\.recover\d+)`/)[1];
   const [attack, recovery] = [...buses.matchAll(/(\d+) ms/g)].map(m => Number(m[1]));
@@ -69,18 +82,24 @@ test('the printed master setting passes the kick attack, dips, and recovers on b
   assert.equal(recovery, describeBuses(busScore(word).track).master.recover);
   // Disable compression and saturation so their gain changes cannot mask the recovery.
   const rate = 16000;
-  const play = (setting, lane) => render(busScore(setting + '.glue0.sat0', lane).track, {rate, tail: 0});
+  const play = (setting, lane, tempo) => render(busScore(setting + '.glue0.sat0', lane, tempo).track, {rate, tail: 0});
   const wet = play(word), dry = play('master=pump0');
-  const byTempo = play('master=pump55'), byTime = play('master=pump55.recover360');
+  for (const [tempo, ms] of [[120, 360], [96, 450]]) {
+    const byTempo = play('master=pump55', 'k', tempo), byTime = play('master=pump55.recover' + ms, 'k', tempo);
+    for (const channel of ['left', 'right'])
+      assert.ok(byTempo[channel].every((v, i) => v === byTime[channel][i]), '0.72 beats at ' + tempo + ' bpm');
+  }
   const kicks = wet.performance.events.filter(e => e.lane === 'k').map(e => e.t);
   assert.deepEqual(kicks, [.25]);
   const at = ms => Math.round((kicks[0] + ms / 1000) * rate);
   const hat = play(word, 'h'), unpumped = play('master=pump0', 'h');
   for (const channel of ['left', 'right']) {
-    assert.ok(byTempo[channel].every((v, i) => v === byTime[channel][i]), '0.72 beats at 120 bpm');
     const level = (mix, ms) => Math.hypot(...mix[channel].subarray(at(ms), at(ms + 4)));
     const ratio = ms => level(wet, ms) / level(dry, ms);
-    assert.ok(wet[channel].subarray(0, at(attack)).every((v, i) => v === dry[channel][i]));
+    // The bass starts at zero. Its first nonzero sample measures the limiter's lookahead delay.
+    const onset = dry[channel].findIndex(v => v !== 0);
+    const changed = wet[channel].findIndex((v, i) => v !== dry[channel][i]);
+    assert.ok(onset >= 0 && Math.abs(changed - onset - at(attack)) <= 2, 'pump onset on ' + channel);
     assert.ok(ratio(40) < .75 && ratio(40) > .4);
     assert.ok(ratio(recovery - 30) < .97);
     assert.ok(Math.abs(ratio(recovery + 10) - 1) < .02);
