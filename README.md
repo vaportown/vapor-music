@@ -33,7 +33,7 @@ Everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or sw
 ## Install
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.10.0/vapor-music-2.10.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.10.1/vapor-music-2.10.1.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.

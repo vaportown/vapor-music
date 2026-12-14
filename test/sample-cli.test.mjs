@@ -57,6 +57,35 @@ test('pack cuts the longest sung occurrence per word, pins bytes and notes and r
   assert.throws(() => readFileSync(join(cwd, 'bad.wav')), {code: 'ENOENT'});
 });
 
+test('the downloaded skill packs, checks, and exports the mix with the same inputs', t => {
+  const skill = readFileSync(new URL('../skill/SKILL.md', import.meta.url), 'utf8');
+  const commands = [
+    ['pack', '-', '--take', 'lead=line.wav', '--chop', 'bits=lead'],
+    ['check', '-', '--samples', 'pack.json'],
+    ['render', '-', '--samples', 'pack.json', '--stems', 'mix'],
+  ];
+  // Compare the documented pipeline with fixed arguments. Never execute prose.
+  const lines = commands.map(args => 'vapor-music ' + args.join(' ') + ' < song.txt');
+  lines[0] += ' > pack.json';
+  assert.ok(skill.includes(lines.join('\n')));
+  const {run, cwd, wav} = folder(t);
+  const packed = run(...commands[0]);
+  assert.equal(packed.status, 0, packed.stderr);
+  writeFileSync(join(cwd, 'pack.json'), packed.stdout);
+  for (const args of commands.slice(1)) {
+    const output = run(...args);
+    assert.equal(output.status, 0, output.stderr);
+    assert.doesNotMatch(output.stdout, /warning:/);
+  }
+  const mix = readFileSync(join(cwd, 'mix/mix.wav'));
+  assert.equal(mix.readUInt32LE(24), 44100);
+  assert.equal(mix.readUInt16LE(22), 2);
+  assert.ok(mix.length > 44);
+  assert.notEqual(run(...commands[2]).status, 0);
+  assert.deepEqual(readFileSync(join(cwd, 'mix/mix.wav')), mix);
+  assert.deepEqual(readFileSync(join(cwd, 'line.wav')), Buffer.from(wav));
+});
+
 test('pack rejects invalid assignments, ambiguous sources, and absent words without emitting a draft', t => {
   const {run} = folder(t);
   for (const args of [[], ['--take', 'lead'], ['--take', 'other=line.wav'], ['--take', 'lead=../line.wav'],
