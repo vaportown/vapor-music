@@ -7,9 +7,11 @@ score='v19.Slip/tempo=165/key=Gm/d:kimpact/b:fuse.duck75/v:filament.port90.warp5
 vapor-music render "$score" --rate 48000 --stems slip
 ```
 
-Use a new directory for each take. From a source checkout, replace `vapor-music` with `node bin/vapor-music.mjs`. The CLI accepts 44100, 48000, or 96000 Hz and defaults to 44100. Add `--voice-bank file.json` to use [local syllables](vocals.md#build-a-local-bank).
+Use a new directory for each take. From a source checkout, replace `vapor-music` with `node bin/vapor-music.mjs`. The CLI accepts 44100, 48000, or 96000 Hz and defaults to 44100.
 
-Add `--samples pack.json` to [play local recordings](samples.md). Each whole take or set of slices uses the original part’s stem. The JavaScript equivalent is the `samples` option.
+Add `--voice-bank file.json` to use [local syllables](https://github.com/vaportown/vapor-music/blob/v2.10.1/docs/vocals.md#build-a-local-bank).
+
+Add `--samples pack.json` to [play local recordings](https://github.com/vaportown/vapor-music/blob/v2.10.1/docs/samples.md). Each whole take or set of slices uses the original part’s stem. The JavaScript equivalent is the `samples` option.
 
 ## Line up the tracks
 

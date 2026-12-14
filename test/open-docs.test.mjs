@@ -70,6 +70,28 @@ test('the command line writes, checks and extends a score', () => {
   assert.match(run('list', 'instruments'), /celestial/);
 });
 
+test('the downloaded guides point to the matching release outside the package', () => {
+  const {version} = JSON.parse(read('package.json'));
+  const root = `https://github.com/vaportown/vapor-music/blob/v${version}/`;
+  const guides = {
+    'skill/SKILL.md': ['docs/vocals.md#record-a-connected-line', 'docs/samples.md'],
+    'docs/stems.md': ['docs/vocals.md#build-a-local-bank', 'docs/samples.md'],
+    'docs/language.md': ['README.md'],
+  };
+  for (const [guide, targets] of Object.entries(guides)) {
+    const links = [...read(guide).matchAll(/\]\(([^)\s]+)\)/g)].map(match => match[1]);
+    for (const target of targets) {
+      assert.ok(links.includes(root + target), guide + ' needs ' + root + target);
+      const [path, anchor] = target.split('#');
+      assert.ok(read(path).length > 0, target);
+      if (anchor) {
+        const headings = [...read(path).matchAll(/^## (.+)$/gm)].map(m => m[1].toLowerCase().replaceAll(' ', '-'));
+        assert.ok(headings.includes(anchor), target);
+      }
+    }
+  }
+});
+
 test('the documents install the version they describe', () => {
   // npm may lag a release, so every command names the release it was written for.
   const {version} = JSON.parse(read('package.json'));
@@ -78,5 +100,9 @@ test('the documents install the version they describe', () => {
     for (const url of pinned) assert.equal(url, `releases/download/v${version}/vapor-music-${version}.tgz`, name);
     assert.doesNotMatch(read(name), /npx vapor-music /, name + ' runs whatever npm has');
   }
-  assert.match(read('skill/SKILL.md'), /releases\/download/);
+  const asset = `https://github.com/vaportown/vapor-music/releases/download/v${version}/vapor-music-${version}.tgz`;
+  for (const name of ['README.md', 'docs/legacy.md', 'docs/vocals.md'])
+    assert.ok(read(name).split('\n').some(line => line.trim() === 'npm install ' + asset), name);
+  assert.ok(read('skill/SKILL.md').split('\n').includes(`npx -y ${asset} check "<link>"`));
+  assert.ok(read('docs/legacy.md').includes('./node_modules/.bin/vapor-music midi --seed 14 --bars 16'));
 });

@@ -17,6 +17,29 @@
         {"path": "AGENTS.md", "quote": "Run `cumulus check", "context": "line"}
       ]
     },
+    "release.links": {
+      "statement": "The install commands use the package version in both the release tag and tarball name. The downloadable skill and guides link to files in that same tag.",
+      "review": "Run node --test test/open-docs.test.mjs. Pack the release, install it in a new directory, and run the skill's example. Compare the command URLs, file paths, and section headings with the package. Check links from both skill downloads on the site.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "pointer": "/version"},
+        {"path": "package.json", "pointer": "/name", "equals": "vapor-music"},
+        {"path": "package.json", "pointer": "/bin/vapor-music", "equals": "./bin/vapor-music.mjs"},
+        {"path": "package.json", "line": "\"docs/\","},
+        {"path": "package.json", "line": "\"skill/\","},
+        {"path": "docs/vocals.md", "line": "## Build a local bank"},
+        {"path": "docs/vocals.md", "line": "## Record a connected line"},
+        {"path": "docs/samples.md", "line": "# Play recordings in a score"}
+      ],
+      "targets": [
+        {"path": "README.md", "quote": "npm install https://github.com/vaportown/vapor-music/releases/download/", "context": "line"},
+        {"path": "docs/legacy.md", "quote": "npm install https://github.com/vaportown/vapor-music/releases/download/", "context": "line"},
+        {"path": "docs/vocals.md", "quote": "npm install https://github.com/vaportown/vapor-music/releases/download/", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "npx -y https://github.com/vaportown/vapor-music/releases/download/", "context": "line"}
+      ],
+      "mentions": ["replace `vapor-music` with the part", "github.com/vaportown/vapor-music/blob/v", "For offline instructions"],
+      "terms": ["https://github.com/vaportown/vapor-music/releases/download/", "vapor-music/blob/", "npx -y"]
+    },
     "runtime.node": {
       "statement": "Vapor Music declares Node.js 20 or later for the package and CLI, including the score and sound entry points for older editions.",
       "review": "Compare the engine range with the README, legacy guide, and local vocal workflow. Install the package, import vapor-music/score and vapor-music/sound, and run the First Light check.",
@@ -322,6 +345,14 @@
       "sources": [
         {"path": "package.json", "pointer": "/exports/.~1samples/node/import", "equals": "./samples/index.mjs"},
         {"path": "bin/pack.mjs", "range": {"start": "function words(performance, source, target, file) {", "end": "return pinSamplePack({version: 1, parts}, process.cwd());"}},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "async function sourceArg(input) {", "end": "return source;"}},
+        {"path": "bin/vapor-music.mjs", "line": "samples: {type: 'string'}, take: {type: 'string', multiple: true}, chop: {type: 'string', multiple: true},"},
+        {"path": "bin/vapor-music.mjs", "line": "'voice-bank': {type: 'string'}, rate: {type: 'string'}, stems: {type: 'string'},"},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "else if (values.samples !== undefined && command !== 'check' && command !== 'render')", "end": "console.log(JSON.stringify(pack, null, 2));"}},
+        {"path": "bin/vapor-music.mjs", "line": "const input = score === '-' ? documentPath(await sourceArg(score)).score : score;"},
+        {"path": "bin/vapor-music.mjs", "line": "const destination = values.stems === undefined ? null : await stemDestination(values.stems, values.out);"},
+        {"path": "bin/vapor-music.mjs", "line": "const render = destination ? renderStems : renderAll;"},
+        {"path": "bin/vapor-music.mjs", "contains": ", voiceBank, samples}), r = report(mix.left, mix.right, mix.rate);"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "const samples = values.samples === undefined ? undefined :", "end": "const {track, performance, warnings} = check(input, {voiceBank, samples});"}},
         {"path": "samples/index.mjs", "range": {"start": "export function takeHash(performance, partId) {", "end": "return hash.digest('hex');"}},
         {"path": "samples/index.mjs", "range": {"start": "export function createSamplePack(manifest, files) {", "end": "return registerSamples(attach(layout, recordings));"}},
@@ -341,6 +372,8 @@
         {"path": "docs/samples.md", "quote": "The `vapor-music/samples` entry point"},
         {"path": "docs/samples.md", "quote": "Use `await pinSamplePack"},
         {"path": "docs/samples.md", "quote": "import {createSamplePack}"},
+        {"path": "docs/samples.md", "quote": "const samples = createSamplePack("},
+        {"path": "docs/samples.md", "quote": "const samples = await readSamplePack("},
         {"path": "README.md", "quote": "Print a JSON pack", "context": "line"},
         {"path": "README.md", "quote": "Use local takes or slices", "context": "line"},
         {"path": "docs/stems.md", "quote": "Add `--samples pack.json`"},
@@ -349,6 +382,7 @@
         {"path": "skill/SKILL.md", "quote": "For a sung request"},
         {"path": "skill/SKILL.md", "quote": "Keep the [sample pack]"}
       ],
+      "mentions": [" pack - --take ", " check - --samples ", " render - --samples "],
       "terms": ["--samples", "--take lead", "createSamplePack", "--chop", "50 ms of consonant"]
     },
     "voice.guide": {
