@@ -5,6 +5,12 @@
     "evidence": "The installed 2.10.0 package on 355ba6d returned 64,000 and 768,000 frames for every part, return, and mix of the four-second vocal example at 8,000 and 96,000 Hz. renderStems rejected 48000.5 Hz and a tail of 1,800 seconds at 96,000 Hz. The buffer checks in stems.test.mjs passed.",
     "fingerprint": "ed091b9fe32ec5627af0158e3d97abc1d994b5484a8ad2f3204a22b77dee48fa"
   },
+  "audio.buses": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "On 84044fc with the updated tests, node --test test/skill.test.mjs passed on the installed package. The hall, echo, tape, and five delay divisions matched. At 16 kHz, pump55.recover130 dipped 128 frames after the kick on both channels, accounting for output delay. With compression and saturation off, level was 56% of dry at 40 ms and 100% at 140 ms. The default matched 360 ms at 120 bpm and 450 ms at 96 bpm. A hi-hat caused no dip. Each control clamped only outside its stated range.",
+    "fingerprint": "112b900cfba53b778b887c951c5950f5e18c638683480c1bfb673e511827f79c"
+  },
   "audio.playback": {
     "assessment": "supported",
     "date": "2026-12-13",
@@ -64,6 +70,12 @@
     "date": "2026-12-13",
     "evidence": "2.10.0 on 7063dc2 with the pack review fixes. Five sample-cli tests and fourteen sample-mixer tests passed. The last vowel ran to 2.15 seconds on a two-second score, and a take-only part passed without masking a typo. The installed Flash demo and PCM example returned stereo audio, stale pins failed, and browser exports omitted the adapter.",
     "fingerprint": "75970b1d2d9012afe1ae88b114225474ff4c8498791891e17085e34070b7e61f"
+  },
+  "score.duration": {
+    "assessment": "supported",
+    "date": "2026-12-14",
+    "evidence": "On 2398a38 with the edited skill, node --test test/skill.test.mjs measured Glass Hours from a local install. At 120 bpm in 4/4 the performer gave 80 seconds for 10 scenes and 128 for 16, with starts four bars apart. In 3/4 the totals were 60 and 96 seconds. At 96 bpm they were 100 and 160 seconds in 4/4 and 75 and 120 in 6/8.",
+    "fingerprint": "7721d7d60d0094fb79770b986f93a4082e61a557a484a8223eb9c04f64272e80"
   },
   "score.limits": {
     "assessment": "supported",

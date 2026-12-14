@@ -51,8 +51,21 @@ void [request,planTransition(performedScore,performedScore,{at:0})];
 
 import {adsr, midiHz, pulseWave, sawWave, sine, svf, triWave} from 'vapor-music/dsp';
 import {envelopeCurve, harmonics, oscilloscope, spectrum, svfResponse} from 'vapor-music/analyze';
-import {createVoiceBank, emmaWords, encodeWav, patches, renderNote, shapePatch, type RenderMix, type StemMix} from 'vapor-music/audio';
-import {render, renderStems} from 'vapor-music';
+import {createVoiceBank, describeBuses, emmaWords, encodeWav, patches, renderNote, shapePatch, type RenderMix, type StemMix} from 'vapor-music/audio';
+import {parseTrack, render, renderStems} from 'vapor-music';
+
+const buses = describeBuses(parseTrack('v19.Bus/master=pump55.recover130/d:k909/A=d:~four'));
+const recover: number | undefined = buses.master.recover;
+const echoBeats: number = buses.echo.beats;
+void [recover, echoBeats];
+
+// A score with warnings can retain numeric values and omit the room defaults.
+const warned = describeBuses(parseTrack('v19.Bus/echo=time8/space=type2/master=custom1/d:k909/A=d:~four'));
+const numericTime: typeof warned.echo = {time: 8, beats: .5, fb: 42};
+const sparseRoom: typeof warned.space = {type: 2};
+const numericAbout: typeof warned.space = {...buses.space, about: 2};
+const extra: string | number | boolean | undefined = warned.master.custom;
+void [numericTime, sparseRoom, numericAbout, extra];
 
 const hz = midiHz(69);
 const filt = svf(44100);

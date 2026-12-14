@@ -71,6 +71,32 @@
       ],
       "terms": ["30 minutes", "120,000 notes", "1,000 scenes", "96 seconds"]
     },
+    "score.duration": {
+      "statement": "At 120 bpm in the default 4/4 meter, the 10 four-bar scenes in the skill last 80 seconds. A 16-scene form at the same tempo, meter, and scene length lasts 128 seconds.",
+      "review": "Run node --test test/skill.test.mjs. Set the skill score with the printed form to 120 bpm. Check repeated names, four bars per scene, and the final fade. Compare scene starts, beats, and written duration with six extra scenes. Repeat in 3/4, at 96 bpm, and in 6/8. Exclude the audio tail.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/parse.mjs", "line": "tempo: 100, key: parseKey('C'), meter: [4, 4], swing: {grid: 8, amount: 50}, human: 12, seed: 1,"},
+        {"path": "track/parse.mjs", "line": "if (!track.form.length) track.form = track.scenes.map(scene => scene.name);"},
+        {"path": "track/parse.mjs", "range": {"start": "case 'tempo': {", "end": "track.tempo = tempo;"}},
+        {"path": "track/parse.mjs", "range": {"start": "case 'meter': {", "end": "track.meter = [Number(match[1]), Number(match[2])];"}},
+        {"path": "track/parse.mjs", "range": {"start": "const list = value.split('.').filter(Boolean);", "end": "track.form = list.slice(0, 1000); track.formWritten = value;"}},
+        {"path": "track/perform.mjs", "line": "const bq = track.meter[0] * 4 / track.meter[1];"},
+        {"path": "track/perform.mjs", "line": "track.form.slice(0, limits.scenes).forEach((name, index) => {"},
+        {"path": "track/perform.mjs", "line": "let key = track.key, tempo = track.tempo;"},
+        {"path": "track/perform.mjs", "range": {"start": "let bars = Number(word('bars'));", "end": "bars ||= 4;"}},
+        {"path": "track/perform.mjs", "range": {"start": "const length = bars * bq * 60 / tempo;", "end": "seconds += length; beats += bars * bq; barNumber += bars;"}},
+        {"path": "track/perform.mjs", "range": {"start": "const end = sections.at(-1)?.end ?? 0;", "end": "track, warnings, seconds: end, beats: sections.reduce((n, sec) => n + sec.bars * sec.bq, 0),"}}
+      ],
+      "targets": [
+        {"path": "skill/SKILL.md", "quote": "and end with `into:fade`", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "`meter=3.4` (default", "context": "line"},
+        {"path": "docs/language.md", "quote": "| `tempo` | `tempo=96`", "context": "line"},
+        {"path": "docs/language.md", "quote": "| `meter` | `meter=3.4`", "context": "line"},
+        {"path": "docs/language.md", "quote": "| `form` | `form=Intro.A.A.B.A`", "context": "line"}
+      ],
+      "terms": ["four-bar scenes", "120 bpm in 4/4"]
+    },
     "editor.ranges": {
       "statement": "check() returns warning text. The editor and inspect use zero-based UTF-16 offsets with exclusive ends. Diagnostics can omit a location by returning null offsets.",
       "review": "Run node --test test/language.test.mjs. Compare check() with inspect after a non-BMP character. Check the selected substring, a whole-score warning, and --offset completion.",
@@ -162,6 +188,51 @@
         {"path": "docs/dj.md", "quote": "**Blend**", "context": "line"}
       ],
       "terms": ["outro mode", "outro blend", "30 seconds", "an eighth of a beat"]
+    },
+    "audio.buses": {
+      "statement": "The skill shows a hall, a dotted eighth echo, and tape with compression. Master pump ranges from 0 to 100. It passes the first 8 ms of a kick, then ducks both channels. Recovery takes 45 to 1600 ms from the kick, or 0.72 beats by default. Without a kick, pump leaves the mix unchanged.",
+      "review": "Run node --test test/skill.test.mjs test/mix-edits.test.mjs and node tools/reference.mjs --check. Read the printed settings with check and describeBuses. Compare the rendered attack, dip, and recovery with pump off and with a hi-hat in place of the kick. Try each limit and both neighbors. Compare the language guide, the generated ranges, and the offbeat at 164 bpm.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/parse.mjs", "range": {"start": "export function parseParams(text) {", "end": "else params.push({name: token, args: []});"}},
+        {"path": "track/parse.mjs", "line": "case 'space': case 'echo': case 'cloud': case 'master': case 'auto': track[name] = parseParams(value); break;"},
+        {"path": "audio/describe.mjs", "range": {"start": "export function settings(params, types = {}) {", "end": "if (Number.isFinite(n)) out[name] = n;"}},
+        {"path": "audio/describe.mjs", "range": {"start": "export function describeBuses(track) {", "end": "cloud: track.cloud?.length ? settings(track.cloud) : null, master: settings(track.master)};"}},
+        {"path": "audio/fx.mjs", "line": "space: ['size', 'decay', 'damp', 'pre', 'mod', 'shim', 'lo'],"},
+        {"path": "audio/fx.mjs", "line": "echo: ['fb', 'tone', 'ping', 'wow', 'lo', 'rev'],"},
+        {"path": "audio/fx.mjs", "line": "master: ['glue', 'sat', 'air', 'low', 'wide', 'tape', 'ceil', 'gain', 'pump', 'recover']"},
+        {"path": "audio/fx.mjs", "range": {"start": "export function createSpace(rate, settings = {}) {", "end": "const size = clamp(s.size / 100, .05, 1.2), t60 = clamp(s.decay / 10, .15, 30), damp = clamp(s.damp / 100, 0, .98);"}},
+        {"path": "audio/fx.mjs", "range": {"start": "export function divisionBeats(word) {", "end": "return match[2] === 'd' ? beats * 1.5 : match[2] === 't' ? beats * 2 / 3 : beats;"}},
+        {"path": "audio/fx.mjs", "line": "const s = {time: '8d', fb: 42, tone: 55, ping: true, wow: 12, lo: 180, ...settings};"},
+        {"path": "audio/fx.mjs", "line": "const feedback = clamp(s.fb / 100, 0, .95), ping = Boolean(s.ping);"},
+        {"path": "audio/fx.mjs", "line": "const beats = divisionBeats(s.time) ?? .75, wobble = clamp(s.wow / 100, 0, 1) * rate * .0012;"},
+        {"path": "audio/fx.mjs", "line": "const s = {glue: 35, sat: 12, air: 0, low: 0, wide: 100, tape: 0, ceil: -1, gain: 0, ...settings};"},
+        {"path": "audio/fx.mjs", "line": "const sat = clamp(s.sat / 100, 0, 1), tape = clamp(s.tape / 100, 0, 1);"},
+        {"path": "audio/fx.mjs", "range": {"start": "const pump = clamp((s.pump ?? 0) / 100, 0, 1) * .94;", "end": "L[i] *= g; R[i] *= g;"}},
+        {"path": "audio/fx.mjs", "line": "if (s.glue > 0) glue(L, R, n, -8 - s.glue * .2, 1.4 + s.glue * .02, s.glue * .045);"},
+        {"path": "audio/mixer.mjs", "line": "for (const e of list) if (e.lane === 'k') kicks.push(e.t);"},
+        {"path": "audio/mixer.mjs", "line": "if (e.lane === 'k') kicks.push(e.t);"},
+        {"path": "audio/mixer.mjs", "line": "const space = createSpace(rate, settings(track.space, spaces));"},
+        {"path": "audio/mixer.mjs", "line": "const echo = hasEcho ? createEcho(rate, settings(track.echo)) : null;"},
+        {"path": "audio/mixer.mjs", "line": "const master = createMaster(rate, settings(track.master));"},
+        {"path": "audio/mixer.mjs", "line": "const ctx = {kicks, time: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, lastKick: -10, nextKick: Infinity,"},
+        {"path": "audio/mixer.mjs", "range": {"start": "const sec = sections[sectionIndex], spb = 60 / sec.tempo;", "end": "ctx.beatsPerBar = sec.beatsPerBar; ctx.secondsPerBeat = spb;"}},
+        {"path": "audio/mixer.mjs", "line": "master.process(mixL, mixR, n, ctx);"},
+        {"path": "tools/reference.mjs", "line": "pump: ['0–100', 0, 'Ducking depth after the kick attack'], recover: ['45–1600 ms', '0.72 beats', 'Time from each kick to full level']"}
+      ],
+      "targets": [
+        {"path": "skill/SKILL.md", "quote": "**Buses** include", "context": "line"},
+        {"path": "docs/language.md", "quote": "| `space` | `space=plate`", "context": "line"},
+        {"path": "docs/language.md", "quote": "| `echo` | `echo=8d.fb45`", "context": "line"},
+        {"path": "docs/language.md", "quote": "| `master` | `master=glue40.pump55.recover135`", "context": "line"},
+        {"path": "docs/language.md", "quote": "`master=pump55.recover135`"},
+        {"path": "docs/language.md", "quote": "The kick lane triggers the dip"},
+        {"path": "docs/composing.md", "quote": "`master=pump55.recover130`", "context": "line"},
+        {"path": "docs/reference.md", "quote": "Use `master=glue35.pump55.recover135`"},
+        {"path": "docs/reference.md", "quote": "| `pump` |", "context": "line"},
+        {"path": "docs/reference.md", "quote": "| `recover` |", "context": "line"}
+      ],
+      "terms": ["pump55.recover", "45–1600", "4 8 8d 8t 16"]
     },
     "audio.playback": {
       "statement": "Loading prepares a score. Calling play starts playback. An early extension can follow the current score without a gap. A late extension can force a rewind.",
