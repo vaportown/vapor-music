@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Vapor Music</title>
+    <link rel="stylesheet" href="studio.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+        <path d="M7 2C14 10 -1 13 6 22M13 2C20 10 5 13 12 22M19 2C26 10 11 13 18 22" /></svg
+      ><strong>Vapor Music</strong> <span id="storage"></span>
+      <div class="tools">
+        <button id="new">New</button><button id="open">Open</button
+        ><input type="file" id="pick" accept=".v19,.vmusic,.txt,.json" hidden /> <button id="source">Score</button
+        ><button id="saveProject">Save project</button>
+      </div>
+    </header>
+    <main>
+      <div class="head">
+        <div>
+          <select id="tracks" aria-label="Choose project"></select>
+          <div id="meta" class="sub"></div>
+        </div>
+        <div class="tools">
+          <output id="clock">05.01</output><button id="play" class="orange" disabled>▶ Play</button
+          ><button id="loop" aria-pressed="true">Loop</button><button id="all">Full song</button
+          ><button id="share">Share song</button>
+        </div>
+      </div>
+      <div id="board">
+        <div id="scroll"><div id="lanes"></div></div>
+        <div class="strip">
+          <strong id="range"></strong><span class="sub">Drag across bars. Select a part to share it alone.</span>
+          <div class="tools"><button id="mix">All parts</button><button id="send">Share selection</button></div>
+        </div>
+      </div>
+      <div id="transport" class="line">
+        <div class="tools">
+          <button id="a" aria-pressed="true">A · Working</button
+          ><button id="b" aria-pressed="false">B · Proposal</button><button id="keep">Keep B</button
+          ><button id="discard">Discard</button><button id="undo">Undo</button>
+        </div>
+        <span id="status" role="status"></span>
+      </div>
+      <p id="error" role="alert"></p>
+      <div id="review">
+        <section>
+          <div class="line">
+            <h2 id="which"></h2>
+            <span id="context"></span><small id="where"></small>
+          </div>
+          <div id="detail"></div>
+          <div class="line">
+            <input
+              id="clip"
+              aria-label="Edit scene clip"
+              maxlength="4096"
+              spellcheck="false"
+              autocomplete="off"
+            /><button id="stage">Try as B</button>
+          </div>
+          <p id="note" class="detailhint"></p>
+        </section>
+        <section>
+          <div class="line">
+            <h2>Ask for a take</h2>
+            <small id="credit"></small>
+          </div>
+          <textarea
+            id="ask"
+            rows="2"
+            aria-label="Describe the edit"
+            maxlength="2000"
+            placeholder="Leave room for the melody on beat one."
+          ></textarea>
+          <div class="tools">
+            <select aria-label="Choose agent" id="provider">
+              <option value="codex">Codex</option>
+              <option value="claude">Claude Code</option>
+              <option value="agy">Antigravity</option></select
+            ><button class="orange" id="request">Review request</button
+            ><button id="stop" hidden>Cancel request</button>
+          </div>
+          <p class="detailhint" id="caption"></p>
+        </section>
+      </div>
+      <footer>
+        <span id="hint">Space to play · 1 / 2 to compare · L to loop</span>
+        <div class="tools"><button id="midi">Export MIDI</button><button id="wav">Export WAV</button></div>
+        <button id="reset">Reset demo</button>
+      </footer>
+      <dialog id="dialog" aria-labelledby="title">
+        <div class="head">
+          <h2 id="title">Share selection</h2>
+          <button data-close>Close</button>
+        </div>
+        <p id="scope"></p>
+        <div class="line"><button id="preview">Preview link</button><span id="length"></span></div>
+        <p id="desc">
+          Preview the score on its own. Room tails restart, and timing and mix can change. Anyone with the link can
+          read the score.
+        </p>
+        <div class="line"><textarea id="url" aria-label="Score link" rows="4" readonly></textarea></div>
+        <div class="line">
+          <button class="orange" id="copy">Copy link</button
+          ><a target="_blank" rel="noopener noreferrer" class="link" id="go">Open player ↗</a
+          ><button id="save">Save score</button><button id="short" hidden>Use short demo link</button>
+        </div>
+        <p id="message" role="status"></p>
+      </dialog>
+      <dialog id="brief" aria-labelledby="briefTitle">
+        <div class="head">
+          <h2 id="briefTitle">Review request</h2>
+          <button data-close>Close</button>
+        </div>
+        <p>
+          Send the working clip, chords, and instructions to your agent. Vapor opens a terminal with your
+          subscription and its permissions. Keep the project open to receive the take.
+        </p>
+        <div class="line"><textarea id="payload" aria-label="Request JSON" readonly rows="8"></textarea></div>
+        <div class="line">
+          <button id="launch" class="orange">Launch</button><button id="copyBrief">Copy request</button>
+        </div>
+        <p>Or paste the agent’s JSON reply here to try it as B. A new take replaces any unkept proposal.</p>
+        <textarea id="reply" aria-label="Take JSON" rows="3" spellcheck="false"></textarea>
+        <div class="line"><button id="import">Try reply</button><span id="briefError" role="alert"></span></div>
+      </dialog>
+      <dialog id="editor" aria-labelledby="scoreTitle">
+        <div class="head">
+          <h2 id="scoreTitle">Edit working score</h2>
+          <button data-close>Close</button>
+        </div>
+        <p>
+          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the previous score
+          in Undo.
+        </p>
+        <div class="line">
+          <textarea id="score" aria-label="Working score" rows="15" spellcheck="false"></textarea>
+        </div>
+        <button class="orange" id="apply">Apply score</button>
+        <p id="scoreError" role="alert"></p>
+      </dialog>
+    </main>
+  </body>
+</html>

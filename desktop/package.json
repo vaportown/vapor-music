@@ -1,0 +1,19 @@
+{
+  "name": "vapor-music-desktop",
+  "productName": "Vapor Music",
+  "description": "Edit and play Vapor Music scores on your computer.",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "package": "node package.mjs",
+    "smoke": "electron --mute-audio test/smoke.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.7.0"
+  }
+}

@@ -1,0 +1,103 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {demos} from '../studio/demos.mjs';
+import {openProject, createBrief, propose, revise, performanceFor} from '../studio/project.mjs';
+import {clipFor} from '../studio/core.mjs';
+import {timeline} from '../studio/transport.mjs';
+import {changeNote, noteTokens} from '../studio/arrangement.mjs';
+
+const {a, b, part} = demos[0],
+  scope = {part, section: 1};
+
+test('a proposal stays separate, saves its model only after Keep, and loses that credit on manual overwrite', async () => {
+  const working = openProject(a);
+  const brief = await createBrief(a, scope, 'Move the answer.');
+  const take = {...brief.example, clip: clipFor(b, scope), model: 'example/composer-1'};
+  const proposed = await propose(a, brief, JSON.stringify(take));
+  const accepted = revise(working, proposed, scope);
+  assert.deepEqual(working, {version: 1, score: a, credits: []});
+  const saved = JSON.stringify(accepted);
+  assert.doesNotMatch(saved, /Move the answer|request|instruction/);
+  assert.deepEqual(openProject(saved), accepted);
+  assert.deepEqual(accepted.credits, [{...scope, model: take.model, source: 'self-reported'}]);
+  assert.deepEqual(revise(accepted, {score: a}, scope), working);
+  for (const bad of [
+    {model: 'a\nb'},
+    {model: {}},
+    {clip: '1---/tempo=160'},
+    {code: 'print()'},
+    {part: 'low'},
+    {base: 'abc'},
+  ])
+    await assert.rejects(propose(a, brief, JSON.stringify({...take, ...bad})));
+  await assert.rejects(propose(a, await createBrief(a, scope, 'Try again.'), JSON.stringify(take)));
+  await assert.rejects(propose(b, brief, JSON.stringify(take)));
+});
+
+test('invalid project data cannot supply credit, editor state, or a non-score', () => {
+  for (const input of [
+    '{',
+    '{}',
+    'v18.abc',
+    'x'.repeat(131073),
+    JSON.stringify({...openProject(a), credits: [null]}),
+  ])
+    assert.throws(() => openProject(input));
+  assert.deepEqual(openProject(JSON.stringify({...openProject(a), request: 'private'})), openProject(a));
+});
+
+test('the ruler uses performed time across tempo changes and counts tail seconds outside the last bar', () => {
+  const score = 'v19.Turn/human=0/tempo=120/keys:piano/A=chords:C,F;keys:C4/B=tempo:60;chords:C;keys:C4';
+  const t = timeline(performanceFor(score));
+  assert.deepEqual(t.starts, [0, 2, 4, 8]);
+  assert.deepEqual([0, 1, 2, 4, 6, 8, 10].map(t.barAt), [0, 0.5, 1, 2, 2.5, 3, 3]);
+});
+
+test('one click keeps articulation and changes one attack without rewriting the surrounding notes', () => {
+  const clip = 'K1-u2-,ap3--Fs4',
+    tokens = noteTokens(
+      clip,
+      Array.from({length: 4}, (_, beat) => ({beat})),
+      2,
+    );
+  assert.equal(changeNote(clip, tokens[2], 63), 'K1-u2-,apEb4--Fs4');
+  assert.equal(changeNote(clip, tokens[3], 67), 'K1-u2-,ap3--G4');
+  for (const text of ['x---', '1+3', '~arp', '1*3', 'U--', 'D--']) assert.deepEqual(noteTokens(text, [{}], 1), []);
+  assert.deepEqual(noteTokens('1---', [{}], 4), []);
+});
+
+test('only the exact published bytes of a demo get its short link', async () => {
+  const {createHash} = await import('node:crypto');
+  for (const demo of demos) assert.equal(createHash('sha256').update(demo.b).digest('hex'), demo.published);
+});
+
+test('note edits address written attacks even when lag moves two notes to the same frame', () => {
+  const clip = 'G4C4..............';
+  const p = performanceFor('v19.Tick/tempo=240/human=0/p:piano.lag-100/A=chords:C;p:' + clip);
+  assert.equal(p.events[0].pitch, 60);
+  assert.equal(changeNote(clip, noteTokens(clip, p.events, 1)[0], 61), 'G4Cs4..............');
+});
+
+test('six eighth notes occupy the six ruler divisions of a 6/8 measure', () => {
+  const p = performanceFor(demos[1].a);
+  const ruler = timeline(p);
+  assert.equal(ruler.divisions, 6);
+  assert.equal(ruler.beatAt(ruler.starts[1] * 0.92), 6);
+});
+
+test('a project with over 512 credited clips can reopen after a take', () => {
+  const score =
+    'v19.Many/tempo=200/human=0/a:piano/b:piano/c:piano/d:piano/e:piano/A=chords:C;a:C4;b:C4;c:C4;d:C4;e:C4/form=' +
+    Array(128).fill('A').join('.');
+  const project = openProject(score);
+  const credit = {model: 'Example', source: 'self-reported'};
+  for (let section = 0; section < 128; section++) {
+    for (const part of 'abcd') project.credits.push({...credit, part, section});
+  }
+  const target = {part: 'e', section: 0};
+  const revision = revise(project, {score, credit: {...credit, ...target}}, target);
+  assert.deepEqual(openProject(JSON.stringify(revision)), revision);
+  assert.throws(() => openProject('é'.repeat(66000)), /128 KiB/);
+});

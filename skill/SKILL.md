@@ -1,11 +1,11 @@
 ---
 name: vapor-music
-description: Compose, edit, or continue a Vapor Music score. Use for a song, beat, loop, jingle, soundtrack, or DJ handoff. Return a URL that plays in a browser at vapor.town/music.
+description: Compose or edit Vapor Music scores, answer clip requests, share selected bars, or prepare DJ handoffs.
 ---
 
 # Vapor Music
 
-Write the score as one line of URL-safe ASCII. Return the link with one or two sentences on what to listen for.
+For a song, return one URL-safe ASCII link and a listening cue. For a clip request, return JSON alone.
 
 ```text
 https://vapor.town/music/v19.Exchange/tempo=168/key=Fm/human=0/auto=off/d:kimpact/l:glasspluck.pan-40.lift25/r:pluck.pan40.warp60/A=chords:i,bVI;d:~digicore;l:~relay;r:~reply/B=A;l:~coil;r:~spring;r.disp:80_250~1100;into:cut
@@ -20,6 +20,23 @@ npx -y https://github.com/vaportown/vapor-music/releases/download/v2.10.1/vapor-
 In the commands below, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
 
 Use the same package with `render "<link>" --out song.wav` for audio or `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.
+
+## Propose or share a clip
+
+From a source checkout, count bars and scenes from 1, including repeats. Edit one non-kit part.
+
+```sh
+node bin/vapor-music.mjs brief - --section 2 --part bell --instruction "Lift the answer" < song.txt > request.json
+```
+
+Copy `example` to `take.json`. Change `clip` and set `model` to your model ID if known, or omit it. Preserve every other field.
+
+```sh
+node bin/vapor-music.mjs propose - --context request.json --response take.json < song.txt > proposed.txt
+node bin/vapor-music.mjs excerpt - --start 5 --end 8 --part bell < proposed.txt
+```
+
+The proposal URL contains the whole score. Share the excerpt URL for the bell in bars 5 through 8. Omit `--part` for the mix. Refresh stale briefs.
 
 ## Use local vocals and samples
 

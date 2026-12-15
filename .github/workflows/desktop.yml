@@ -1,0 +1,60 @@
+name: Desktop previews
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "studio/**"
+      - "track/**"
+      - "audio/**"
+      - "package*.json"
+      - ".github/workflows/desktop.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "studio/**"
+      - ".github/workflows/desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin-arm64
+          - os: ubuntu-24.04
+            platform: linux-x64
+    name: Package ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - run: npm run studio:build
+      - run: npm ci --prefix desktop --ignore-scripts
+      - run: npm test --prefix desktop
+      - run: npm run package --prefix desktop
+      - name: Archive the app and preserve permissions
+        working-directory: desktop/out
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -c -k --keepParent 'Vapor Music-darwin-arm64/Vapor Music.app' Vapor-Music-darwin-arm64.zip
+          else
+            tar -czf Vapor-Music-linux-x64.tar.gz 'Vapor Music-linux-x64'
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Vapor-Music-${{ matrix.platform }}
+          path: desktop/out/Vapor-Music-${{ matrix.platform }}.*
+          if-no-files-found: error
+          compression-level: 0

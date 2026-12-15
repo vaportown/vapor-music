@@ -1,6 +1,12 @@
 {
   "version": 1,
   "cases": {
+    "studio-brief": {"kind": "document", "path": "skill/SKILL.md", "before": "--section 2 --part bell", "after": "--section 1 --part bell", "expect": ["studio.selection"]},
+    "studio-bars": {"kind": "document", "path": "skill/SKILL.md", "before": "bars 5 through 8", "after": "bars 5 through 7", "expect": ["studio.selection"]},
+    "studio-inclusive": {"path": "bin/vapor-music.mjs", "before": "end: count('end'), part:", "after": "end: count('end') - 1, part:", "expect": ["studio.selection"], "expectBroken": []},
+    "studio-current": {"path": "studio/project.mjs", "before": "expected.base !== await hash(score)", "after": "false", "expect": ["studio.selection"], "expectBroken": []},
+    "studio-include": {"path": "package.json", "before": "\"studio/core.mjs\",", "after": "\"studio/other.mjs\",", "expect": ["studio.selection"], "expectBroken": ["studio.selection"]},
+    "studio-legacy-control": {"path": "bin/vapor-music.mjs", "before": "generate(values.style ? options : surprise(seed))", "after": "generate(options)", "expect": [], "expectBroken": []},
     "first-light.notes": {"kind": "document", "path": "README.md", "before": "146 notes", "after": "164 notes", "expect": ["score.quickstart"]},
     "first-light.mix": {"kind": "document", "path": "README.md", "before": "-14.1 LUFS", "after": "-41.1 LUFS", "expect": ["score.quickstart"]},
     "first-light.tempo": {"kind": "document", "path": "README.md", "before": "\nhttps://vapor.town/music/v19.First-Light/tempo=118", "after": "\nhttps://vapor.town/music/v19.First-Light/tempo=128", "expect": ["score.quickstart"]},
