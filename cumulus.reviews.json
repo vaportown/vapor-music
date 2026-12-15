@@ -95,6 +95,12 @@
     "evidence": "At ddb92c7 the opening URL and check argument matched. The source and a fresh offline install of the 2.10.1 package printed all four lines, including 8.1 seconds, 146 notes, 118 bpm, and -14.1 LUFS. The score parser accepted a README with 164 notes. The report test rejected it, a different tempo, changed rounding, and a different default rate. Editing the octaves pattern had no effect.",
     "fingerprint": "03f34277a3c36debee441cabad7db465bb9364a12340ccbf2f6fb404fd60504d"
   },
+  "studio.listening": {
+    "assessment": "supported",
+    "date": "2026-12-15",
+    "evidence": "On 67dd72b with the listening set, 54 Studio tests passed. Installed the local package offline, verified all eight A hashes against the web catalog, and rendered bars 5 through 12 of the Blue Atlas lead via demo 1 source, a, and b. A retains the melody under a softer attack. B adds a descending answer.",
+    "fingerprint": "4dd10628137a9d44cb7c5ab5218f5809175ac1db74414d9790e4dab0c5ee52c6"
+  },
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-15",

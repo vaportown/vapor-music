@@ -1,6 +1,19 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {createPlayback} from '../audio/play.mjs';
+
+const playbackGain = 0.9;
+
+function makeWorker() {
+  const url = URL.createObjectURL(new Blob([WORKER], {type: 'text/javascript'}));
+  try {
+    return new Worker(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function timeline(performance) {
   const starts = [];
   for (const s of performance.sections) {
@@ -67,13 +80,18 @@ export class Transport {
     this.previewId = 0;
   }
   get time() {
+    if (this.live) return this.live.time;
     if (!this.playing) return this.offset;
     const now = this.ctx.currentTime - this.origin;
-    return this.loop ? this.start + (Math.max(0, now - this.start) % (this.end - this.start)) : Math.max(0, now);
+    return this.loop
+      ? this.start + (Math.max(0, now - this.start) % (this.end - this.start))
+      : Math.max(0, now);
   }
   pause() {
     this.generation++;
     this.offset = this.time;
+    this.live?.dispose();
+    this.live = null;
     this.pending = false;
     this.nodes.forEach(([src, g]) => {
       g.gain.cancelScheduledValues(this.ctx.currentTime);
@@ -91,6 +109,52 @@ export class Transport {
     // snapshots the requested loop before the next block arrives.
     if (this.loop && job?.buf && job.frames >= Math.round(this.end * job.buf.sampleRate)) return job.buf;
   }
+  // Unlooped playback can start anywhere. The independent render from zero
+  // continues to supply exact WAV exports and sample-aligned loop comparisons.
+  canPlay(i) {
+    return !!this.buffer(i) || (!this.loop && !!this.jobs[i] && !this.jobs[i].error);
+  }
+  async seek(seconds) {
+    const resume = this.playing || this.pending;
+    this.pause();
+    this.loop = false;
+    this.offset = seconds;
+    this.refresh();
+    if (resume) await this.play();
+  }
+  async startStream() {
+    const worker = makeWorker();
+    const failed = (error) => {
+      if (this.live !== live) return;
+      this.pause();
+      this.fail(error);
+    };
+    const live = createPlayback({
+      worker,
+      context: this.ctx,
+      onBuffer: () => {
+        if (this.live !== live || !this.pending || live.contextTime(this.offset) === null) return;
+        this.playing = true;
+        this.pending = false;
+        this.refresh();
+      },
+      onError: failed,
+      onInterrupt: () => {
+        if (this.live === live) this.pause();
+      },
+      onEnd: () => {
+        if (this.live !== live) return;
+        this.pause();
+        this.offset = 0;
+        this.refresh();
+      },
+    });
+    worker.onerror = () => failed(new Error('Playback stopped. Press Play to retry.'));
+    this.live = live;
+    live.volume(playbackGain);
+    live.load(this.jobs[this.take].text, this.offset);
+    await live.play();
+  }
   async play() {
     const job = this.jobs[this.take];
     if (this.playing || this.pending || !job || (job.error && !this.buffer(this.take))) return;
@@ -103,6 +167,10 @@ export class Transport {
       await this.ctx.resume();
       if (generation !== this.generation) return;
       this.resumed = true;
+      if (!this.loop && !this.buffer(this.take)) {
+        await this.startStream();
+        return;
+      }
       this.syncPlayback();
       this.refresh();
     } catch (error) {
@@ -112,6 +180,7 @@ export class Transport {
     }
   }
   syncPlayback() {
+    if (this.live) return;
     const buf = this.buffer(this.take);
     if (!buf || (!this.playing && !(this.pending && this.resumed))) return;
     const when = this.ctx.currentTime + 0.025;
@@ -137,18 +206,23 @@ export class Transport {
       time = (time - this.start + src.buffer.duration) % src.buffer.duration;
     } else src.buffer = buf;
     g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(i === this.take ? 0.9 : 0, when + 0.008);
+    g.gain.linearRampToValueAtTime(i === this.take ? playbackGain : 0, when + 0.008);
     src.connect(g);
     g.connect(this.ctx.destination);
     src.start(when, time);
     return [src, g];
   }
   choose(take) {
+    if (this.take !== take && (this.live || (this.playing && !this.loop && !this.buffer(take)))) {
+      this.pause();
+      this.take = take;
+      return this.play();
+    }
     this.take = take;
     if (this.pending) this.syncPlayback();
     this.nodes.forEach(([, g], i) => {
       g.gain.cancelScheduledValues(this.ctx.currentTime);
-      g.gain.setTargetAtTime(i === take ? 0.9 : 0, this.ctx.currentTime, 0.008);
+      g.gain.setTargetAtTime(i === take ? playbackGain : 0, this.ctx.currentTime, 0.008);
     });
     this.refresh();
   }
@@ -164,7 +238,8 @@ export class Transport {
     // Keep and Discard can happen while a take is rendering. Retain its
     // renderer, PCM, and outstanding pull even if B changes slots to A.
     this.jobs = texts.map(
-      (text, i) => previous.find((job) => job.text === text && !job.error) ?? this.job(text, i === 0 ? reuse : null),
+      (text, i) =>
+        previous.find((job) => job.text === text && !job.error) ?? this.job(text, i === 0 ? reuse : null),
     );
     this.buffers = this.jobs.map((job) => (job.done ? job.buf : undefined));
     if (previous.some((job) => this.jobs.includes(job) && !job.done)) {
@@ -188,9 +263,7 @@ export class Transport {
       this.jobs.find((job) => !job.error && !job.done);
     if (!job) return;
     if (!this.worker) {
-      const url = URL.createObjectURL(new Blob([WORKER], {type: 'text/javascript'}));
-      const w = (this.worker = new Worker(url));
-      URL.revokeObjectURL(url);
+      const w = (this.worker = makeWorker());
       w.onerror = () => {
         if (w !== this.worker) return;
         w.terminate();

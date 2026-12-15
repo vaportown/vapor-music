@@ -28,6 +28,7 @@
         <div>
           <select id="tracks" aria-label="Choose project"></select>
           <div id="meta" class="sub"></div>
+          <p id="cue" hidden></p>
         </div>
         <div class="tools">
           <output id="clock">05.01</output><button id="play" class="orange" disabled>▶ Play</button
@@ -36,6 +37,31 @@
         </div>
       </div>
       <div id="board">
+        <div id="overview">
+          <button
+            id="copyCue"
+            title="Copy song, take, time, and bar"
+            aria-label="Copy a timestamp for feedback"
+          >
+            <span id="elapsed">0:00</span><span id="duration"></span>
+            <span id="copyResult" role="status"></span>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <rect x="5" y="5" width="9" height="9" rx="1.5" />
+              <path d="M3 11H2V2H11V3" />
+            </svg>
+          </button>
+          <div
+            id="minimap"
+            role="slider"
+            tabindex="0"
+            aria-label="Seek in song"
+            aria-valuemin="1"
+            title="Drag to seek. Arrow keys move one bar, Shift moves four."
+          >
+            <canvas id="mapNotes" width="2048" height="96" aria-hidden="true"></canvas>
+            <i id="mapView"></i><i id="mapRange"></i><i id="mapHead"></i>
+          </div>
+        </div>
         <div id="scroll"><div id="lanes"></div></div>
         <div class="strip">
           <strong id="range"></strong

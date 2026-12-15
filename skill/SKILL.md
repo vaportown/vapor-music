@@ -163,18 +163,18 @@ Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `
 | cinematic | 84 | `perc` `~taiko` | `contrabass` | `strings` `~ostinato`, `horn`, and `into:build4` |
 | minimal | 120 | None | None | `marimba` `~phase3`, `vibes` `~phase5`, and `piano` `~phase7` |
 
-## Two complete examples
+## Compare a mix
+
+In a source checkout, run `node bin/vapor-music.mjs demo` for numbered cues. Use `demo 1 source` for the generated sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit. Render each URL. Compare at similar loudness.
+
+Anchor feedback to a title, take, and time. For a stiff groove, vary the kick against the bass before adding swing. For a piercing solo, lower the dry level and darken the highs before increasing reverb. Check the change in a busy section and a quiet one.
+
+## Complete example
 
 Deep house, two arpeggios phasing over a Dorian vamp:
 
 ```text
 https://vapor.town/music/v19.Glass-Hours/tempo=122/key=D.dor/space=hall.decay34/echo=8d.fb38/drums:k909.lp9500/bass:contour.duck35/arp:celestial.dly18/arp2:glasspluck.dly12.vol-2/pad:warm.duck45/top:vibes.vol-4.rev35/Intro=chords:i9,i9,IV9,IV9;arp:~phase5;pad:x;pad.lp:500~6000;into:rise/A=Intro;drums:~deep;bass:1--1--1-,1--1-n1-;arp2:~phase3;pad.lp:.;into:fill/B=A;chords:bVIImaj7,bVIImaj7,vm9,IV13;top:K..5---3-,.2------,..3---5-,.6--5---/Break=Intro;arp2:~phase7;pad.lp:700~9000;energy:60;into:build2/Peak=B;chords:i9,i9,IV9,IV9;arp.oct:1;drums.sh:4264426442644264;top:Ku1---7-5-,.6--5---,u1---7-5-,.3--5---/Out=Intro;arp2:~phase3;into:fade/form=Intro.A.A.B.A.Break.Peak.Peak.B.Out
-```
-
-Lo-fi soul, written-out bass, keys, and two answering melodies:
-
-```text
-https://vapor.town/music/v19.Paper-Lanterns/tempo=78/key=Eb/shuffle=58/human=28/space=room/master=glue40.tape22/drums:klofi.lp7000/bass:ubass/keys:wurli.trem20.rev18/gtr:nylon.rev20.vol-2/lead:kalimba.dly20/dust:vinyl/A=chords:Imaj9,vi9,IVmaj9,V13sus;drums:~lofi;bass:1--5-1--,1---n1-.;keys:x---.x--,x--x-...;dust:x/B=A;chords:ii9,V13,iii7,VI7b9;gtr:..3212..,.5.3.2.1;lead:K..5-6-u1-,.6-5-3--,..5-6-u2-,u1------/C=A;lead:K3-2-1---,.d6-1---.,3-2-1-5-,.3-2----;keys.lp:900~6000;into:fill/Out=A;drums:.;bass:1-------;into:fade/form=A.A.B.C.B.Out
 ```
 
 ## Changing a score

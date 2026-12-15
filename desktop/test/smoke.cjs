@@ -35,6 +35,28 @@ async function checkEditor(win) {
   contents.setBackgroundThrottling(false);
   const run = (fn) => contents.executeJavaScript('(' + fn.toString() + ')()', true);
   assert.equal(contents.getURL(), 'studio://local/index.html');
+  const scrub = await run(() => {
+    const el = (id) => document.getElementById(id);
+    const map = el('minimap');
+    const before = el('range').textContent;
+    map.dispatchEvent(new KeyboardEvent('keydown', {key: 'End'}));
+    const result = {
+      before,
+      after: el('range').textContent,
+      cue: el('cue').textContent,
+      bar: map.getAttribute('aria-valuenow'),
+      total: map.getAttribute('aria-valuemax'),
+      projects: el('tracks').options.length,
+      playable: !el('play').disabled,
+    };
+    el('loop').click();
+    return result;
+  });
+  assert.equal(scrub.before, scrub.after);
+  assert.equal(scrub.bar, scrub.total);
+  assert.ok(scrub.playable);
+  assert.ok(scrub.cue);
+  assert.equal(scrub.projects, 9);
   await run(async () => {
     while (document.getElementById('play').disabled || document.getElementById('b').disabled)
       await new Promise(requestAnimationFrame);
@@ -51,7 +73,8 @@ async function checkEditor(win) {
   });
   assert.match(original.id, /^[a-f0-9]{64}$/);
   assert.equal(original.link, 'https://vapor.town/music/s/' + original.id);
-  assert.match(original.byline, /Vapor Music · .+ · Seed [0-9]+/);
+  assert.match(original.byline, /Vapor Music · .+/);
+  assert.doesNotMatch(original.byline, /Seed |undefined/);
   await run(() => document.getElementById('play').click());
   const state = await run(async () => {
     const byId = (id) => document.getElementById(id);

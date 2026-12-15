@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 import {legacyDemos} from './legacy-demos.mjs';
+import {playerDemos} from './player-demos.mjs';
 import {openProject} from './project.mjs';
 
 // The first release used positions 0–2 for the demos and 3 for opened files.
@@ -27,13 +28,18 @@ export function library(demos, read) {
 
   const slots = new Map(demos.map((demo) => [demo.published, {title: demo.title, demo}]));
   slots.set(custom, {title: 'My project'});
-  for (const [index, old] of legacyDemos.entries()) {
-    const history = restore(index);
+  const retired = [
+    ...legacyDemos.map((demo, i) => [String(i), demo]),
+    ...playerDemos.map((demo) => [demo.published, demo]),
+  ];
+  for (const [id, old] of retired) {
+    if (slots.has(id)) continue;
+    const history = restore(id);
     if (!history) continue;
     // Even an untouched demo was autosaved on first launch. Keep every edit,
     // credit, and undo stack, without copying or deleting the original data.
     if (history.length === 1 && !history[0].credits.length && history[0].score === old.a) continue;
-    slots.set(String(index), {title: old.title + ' · Saved'});
+    slots.set(id, {title: old.title + ' · Saved'});
   }
 
   const previous = read(sessionKey);
@@ -41,6 +47,7 @@ export function library(demos, read) {
   const initial = slots.has(previous) ? previous : (demos[oldIndex] ?? demos[0]).published;
   const published = new Map([
     ...legacyDemos.map((demo) => [demo.b, demo.published]),
+    ...playerDemos.map((demo) => [demo.a, demo.published]),
     ...demos.map((demo) => [demo.a, demo.published]),
   ]);
   return {slots, initial, restore, published};

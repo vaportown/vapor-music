@@ -169,6 +169,21 @@
       ],
       "terms": ["UTF-16 offsets", "UTF-16 completions", "--offset N", "source locations"]
     },
+    "studio.listening": {
+      "statement": "The demo command lists the numbered listening set. Source regenerates the composer sketch, A returns the published score, and B changes a single clip.",
+      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'demo') {", "end": "} else console.log(site + song.a);"}},
+        {"path": "examples/listening.mjs", "line": "export const listeningSet = ["},
+        {"path": "studio/demos.mjs", "line": "return (alternate ??= replaceClip(song.a, song));"},
+        {"path": "package.json", "line": "\"examples/\","}
+      ],
+      "targets": [
+        {"path": "skill/SKILL.md", "quote": "In a source checkout, run `node bin/vapor-music.mjs demo`"}
+      ],
+      "terms": ["demo 1 source", "numbered cues"]
+    },
     "studio.selection": {
       "statement": "The CLI counts bars and scene occurrences from 1. A brief names one part and occurrence. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part.",
       "review": "Run node --test test/studio-cli.test.mjs test/studio-core.test.mjs. Compare the skill commands to a multiline score with repeated scenes. Check an interrupted response, a stale request, a silent selection, and an edit that changes another part's voicing.",
