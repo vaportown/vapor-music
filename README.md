@@ -38,6 +38,22 @@ npm install https://github.com/vaportown/vapor-music/releases/download/v2.10.1/v
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
 
+### Ask your agent
+
+<!-- watch[score.quickstart] -->
+```text
+Try Vapor Music from https://github.com/vaportown/vapor-music.
+Check Node.js against engines.node in package.json. Reuse a
+matching local package or install the README’s pinned tarball
+in a new temporary directory. Leave my project and global
+packages alone.
+Run the First Light check from the quickstart. Compare its
+duration, note count, and tempo with the published output.
+Show the result, the command to repeat it, and the playable link.
+If setup needs a login or extra permissions, stop and tell me.
+Do not publish anything.
+```
+
 ## Quickstart
 
 Generate a link in one of 34 styles, cross two styles, or check a handwritten score. Run these commands from the directory where you installed the package.
