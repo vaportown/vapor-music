@@ -103,7 +103,14 @@ function compact(clip) {
 
 function sliceScene(track, section, from, length, parts) {
   const source = resolveScene(track, section.name), fields = [];
-  if (section.into && section.into !== 'none') throw new RangeError('Choose bars without a scene transition');
+  // The mixer edits the last beat or the second half of a fade. These
+  // changes need a separate check because they can leave every note intact.
+  const remaining = section.bars - from - length;
+  for (const word of section.into?.split('.') ?? []) {
+    if ((word === 'fade' && remaining * 2 < section.bars)
+        || (/^(?:chop|brake|cut|stop|drop)\d*$/.test(word) && remaining * section.beatsPerBar < 1))
+      throw new RangeError('Choose bars before the scene transition');
+  }
   for (const word of ['key', 'tempo', 'energy']) if (source.has(word)) fields.push(source.get(word));
   const chords = source.get('chords')?.value;
   if (chords && chords !== '.' && parts.some(p => instrument(p.inst).kind !== 'kit')) {
@@ -177,9 +184,12 @@ export function excerpt(text, {start, end, part = ''}) {
   const seconds = sections[0].start + (beats - sections[0].startBeat) * 60 / sections[0].tempo;
   const events = new Map();
   for (const e of p.events) {
-    const id = p.parts[e.part].id;
-    if (e.beat >= end * bq || (part && id !== part)) continue;
-    if (e.beat < beats) {
+    const {id, hidden} = p.parts[e.part];
+    // An effect can share the name of a written part. Never include it in
+    // a solo. The note comparison below also checks fills on a written kit.
+    if (e.beat >= end * bq - 1e-6 || (part && (id !== part || hidden))) continue;
+    if (hidden && e.t + e.d > seconds + 1e-6) throw new RangeError('Choose bars without a transition effect');
+    if (e.beat < beats - 1e-6) {
       if (e.t + e.d > seconds + 1e-6) throw new RangeError(unsupported);
       continue;
     }

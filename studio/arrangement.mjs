@@ -71,6 +71,7 @@ export function drawBoard(p, timeline, actions) {
   }
   drag(time);
   for (const v of p.parts) {
+    if (v.hidden) continue;
     const index = v.index,
       color = colors[index % colors.length];
     const row = element(lanes, 'div', 'r');
