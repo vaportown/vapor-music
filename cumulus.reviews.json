@@ -92,8 +92,8 @@
   "score.quickstart": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "At 5126e60, the First Light test and fresh and repeat installs of the 2.10.1 release tarball matched the full README report, including 8.1 s, 146 notes, and 118 bpm. The same score with a 164-note report failed. A heading edit passed.",
-    "fingerprint": "5d4467c7fc31b9af5b9333ea68b684e885c6c4191b7ae856cd82caeac78bda20"
+    "evidence": "At 01d35e5, the First Light test and fresh and repeat installs of the 2.10.1 release tarball matched the full README report, including 8.1 s, 146 notes, and 118 bpm. The same score with a 164-note report failed. A heading edit passed.",
+    "fingerprint": "38dc54953539fb8872015750b05446117c80ef59d830003c071b6011b2e5b991"
   },
   "studio.listening": {
     "assessment": "supported",

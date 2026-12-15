@@ -43,9 +43,10 @@ The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is curre
 <!-- watch[score.quickstart] -->
 ```text
 Try Vapor Music from https://github.com/vaportown/vapor-music.
-Check for Node.js 20 or later. Reuse a matching local package
-or install the tarball pinned in the README in a new temporary
-directory. Leave my project and global packages alone.
+Check Node.js against engines.node in package.json. Reuse a
+matching local package or install the README’s pinned tarball
+in a new temporary directory. Leave my project and global
+packages alone.
 Run the First Light check from the quickstart. Compare its
 duration, note count, and tempo with the published output.
 Show the result, the command to repeat it, and the playable link.
