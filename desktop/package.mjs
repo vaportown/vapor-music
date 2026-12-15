@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import {execFileSync} from 'node:child_process';
+import {flipFuses, FuseV1Options, FuseVersion} from '@electron/fuses';
 import {packager} from '@electron/packager';
-import {copyFile, mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {copyFile, cp, mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import checksums from 'electron/checksums.json' with {type: 'json'};
@@ -18,6 +19,7 @@ try {
     'main.cjs',
     'preload.cjs',
     'agent.cjs',
+    'pty.cjs',
     'files.cjs',
     'AppIcon.png',
     'LICENSE.icon',
@@ -25,8 +27,17 @@ try {
     await copyFile(join(import.meta.dirname, name), join(stage, name));
   }
   await copyFile(join(import.meta.dirname, '../LICENSE'), join(stage, 'LICENSE'));
-  for (const name of ['index.html', 'app.js', 'studio.css']) {
-    await copyFile(join(import.meta.dirname, '../studio/dist', name), join(stage, 'studio', name));
+  for (const name of [
+    'index.html',
+    'app.js',
+    'studio.css',
+    'OpenMono.woff2',
+    'OpenMono-Bold.woff2',
+    'licenses',
+  ]) {
+    await cp(join(import.meta.dirname, '../studio/dist', name), join(stage, 'studio', name), {
+      recursive: true,
+    });
   }
   const [dir] = await packager({
     dir: stage,
@@ -36,14 +47,24 @@ try {
     electronVersion: pkg.devDependencies.electron,
     appVersion: pkg.version,
     asar: true,
+    extraResource: [join(import.meta.dirname, 'out/pty')],
     download: {checksums},
     prune: false,
     overwrite: true,
     out: join(import.meta.dirname, 'out'),
   });
-  if (process.platform === 'darwin') {
+  const mac = process.platform === 'darwin';
+  const bundle = join(dir, pkg.productName + (mac ? '.app' : ''));
+  await flipFuses(bundle, {
+    version: FuseVersion.V1,
+    [FuseV1Options.RunAsNode]: false,
+    [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+    [FuseV1Options.EnableNodeCliInspectArguments]: false,
+    [FuseV1Options.OnlyLoadAppFromAsar]: true,
+    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: mac,
+  });
+  if (mac) {
     // Re-seal renamed Electron helpers with a local, ad hoc preview signature.
-    const bundle = join(dir, pkg.productName + '.app');
     execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', bundle]);
     execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
   }

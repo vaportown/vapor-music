@@ -6,145 +6,275 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>Vapor Music</title>
     <link rel="stylesheet" href="studio.css" />
     <script defer src="app.js"></script>
   </head>
+
   <body>
     <header>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-        <path d="M7 2C14 10 -1 13 6 22M13 2C20 10 5 13 12 22M19 2C26 10 11 13 18 22" /></svg
-      ><strong>Vapor Music</strong> <span id="storage"></span>
-      <div class="tools">
-        <button id="new">New</button><button id="open">Open</button
-        ><input type="file" id="pick" accept=".v19,.vmusic,.txt,.json" hidden />
-        <button id="source">Score</button><button id="saveProject">Save project</button>
+      <div class="project">
+        <button
+          id="files"
+          popovertarget="commands"
+          class="icon"
+          aria-label="Project menu"
+          title="Project menu"
+        >
+          &#xea83;
+        </button>
+        <div id="commands" popover>
+          <button id="new">New song <kbd data-key="N"></kbd></button>
+          <button id="open">Open… <kbd data-key="O"></kbd></button>
+          <button id="saveProject">Save project… <kbd data-key="S"></kbd></button>
+          <button id="source">Edit score</button>
+          <hr />
+          <button id="midi">Export MIDI</button>
+          <button id="wav">Export WAV</button>
+          <hr />
+          <button id="reset">Reset demo</button>
+          <button id="help">Keyboard shortcuts <kbd>?</kbd></button>
+        </div>
+        <input type="file" id="pick" accept=".v19,.vmusic,.txt,.json" hidden />
+        <div class="identity">
+          <label class="chooser"
+            ><strong id="trackTitle" aria-hidden="true"></strong><i aria-hidden="true">&#xeab4;</i>
+            <select id="tracks" aria-label="Choose project"></select
+          ></label>
+          <div id="meta"></div>
+        </div>
+        <div class="step">
+          <button
+            id="prevDemo"
+            class="icon"
+            title="Previous demo · ["
+            aria-label="Previous demo"
+            aria-keyshortcuts="["
+          >
+            &#xeab5;
+          </button>
+          <button
+            id="nextDemo"
+            class="icon"
+            title="Next demo · ]"
+            aria-label="Next demo"
+            aria-keyshortcuts="]"
+          >
+            &#xeab6;
+          </button>
+        </div>
+      </div>
+      <div class="player">
+        <button id="all" class="icon" title="Return to the start · Home" aria-label="Return to the start">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M2 2v12M14 2L5 8l9 6Z" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button id="play" aria-keyshortcuts="Space" class="primary" disabled>Play</button>
+        <button id="loop" title="Loop selection · L" aria-pressed="true">Loop</button>
+        <output id="clock" title="Bar and beat"></output>
+      </div>
+      <div class="actions">
+        <button id="undo" title="Undo the last edit" aria-label="Undo" class="icon">&#xebb0;</button>
+        <button id="share">Share</button>
+        <button id="agentToggle" aria-expanded="true" title="Show or hide agent · Shift+A">
+          <i aria-hidden="true">&#xea85;</i> Agent<span id="liveDot" hidden></span>
+        </button>
       </div>
     </header>
     <main>
-      <div class="head">
-        <div class="project">
-          <div class="picker">
-            <button id="prevDemo" title="Previous demo · [" aria-label="Previous demo" aria-keyshortcuts="[">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5" /></svg>
+      <div id="desk">
+        <div id="board">
+          <div id="overview">
+            <button
+              id="copyCue"
+              title="Copy song, take, time, and bar"
+              aria-label="Copy a timestamp for feedback"
+            >
+              <span id="elapsed">0:00</span><span id="duration"></span>
+              <span id="copyResult" role="status"></span>
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                aria-hidden="true"
+              >
+                <rect x="5" y="5" width="9" height="9" rx="1.5" />
+                <path d="M3 11H2V2H11V3" />
+              </svg>
             </button>
-            <button id="nextDemo" title="Next demo · ]" aria-label="Next demo" aria-keyshortcuts="]">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
-            </button>
-            <label class="chooser">
-              <span id="trackTitle" aria-hidden="true"></span>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
-              <select id="tracks" aria-label="Choose project"></select>
-            </label>
+            <div
+              id="minimap"
+              role="slider"
+              tabindex="0"
+              aria-label="Seek in song"
+              aria-valuemin="1"
+              title="Drag to seek. Arrow keys move one bar, Shift moves four."
+            >
+              <canvas id="mapNotes" width="2048" height="96" aria-hidden="true"></canvas>
+              <i id="mapView"></i><i id="mapRange"></i><i id="mapHead"></i>
+            </div>
           </div>
-          <div id="meta" class="sub"></div>
-          <p id="listen" hidden>
-            <button id="playCue" title="Play highlight · H" aria-keyshortcuts="H">
-              <span aria-hidden="true">▶</span> Play highlight
-            </button>
-            <span id="cue"></span>
-          </p>
+          <div id="scroll"><div id="lanes"></div></div>
         </div>
-        <div class="tools">
-          <output id="clock">05.01</output><button id="play" class="orange" disabled>▶ Play</button
-          ><button id="loop" aria-pressed="true">Loop</button><button id="all">Full song</button
-          ><button id="share">Share song</button>
-        </div>
-      </div>
-      <div id="board">
-        <div id="overview">
-          <button
-            id="copyCue"
-            title="Copy song, take, time, and bar"
-            aria-label="Copy a timestamp for feedback"
-          >
-            <span id="elapsed">0:00</span><span id="duration"></span>
-            <span id="copyResult" role="status"></span>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-              <rect x="5" y="5" width="9" height="9" rx="1.5" />
-              <path d="M3 11H2V2H11V3" />
-            </svg>
-          </button>
-          <div
-            id="minimap"
-            role="slider"
-            tabindex="0"
-            aria-label="Seek in song"
-            aria-valuemin="1"
-            title="Drag to seek. Arrow keys move one bar, Shift moves four."
-          >
-            <canvas id="mapNotes" width="2048" height="96" aria-hidden="true"></canvas>
-            <i id="mapView"></i><i id="mapRange"></i><i id="mapHead"></i>
-          </div>
-        </div>
-        <div id="scroll"><div id="lanes"></div></div>
         <div class="strip">
-          <strong id="range"></strong
-          ><span class="sub">Drag across bars. Select a part to share it alone.</span>
-          <div class="tools">
-            <button id="mix">All parts</button><button id="send">Share selection</button>
+          <strong id="range"></strong>
+          <button id="mix" title="Include every part in the shared selection">All parts</button>
+          <button id="send">Share selection</button>
+          <div class="zoom">
+            <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="fit" title="Fit song to the window">Fit</button>
+            <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
           </div>
         </div>
-      </div>
-      <div id="transport" class="line">
-        <div class="tools">
-          <button id="a" aria-pressed="true">A · Working</button
-          ><button id="b" aria-pressed="false">B · Proposal</button><button id="keep">Keep B</button
-          ><button id="discard">Discard</button><button id="undo">Undo</button>
+        <p id="error" role="alert"></p>
+        <div id="review">
+          <section id="inspector">
+            <div class="line partTitle">
+              <h2 id="which"></h2>
+              <small id="where"></small>
+              <button id="syntax" title="Edit clip text" aria-expanded="false" aria-controls="textEdit">
+                Clip
+              </button>
+            </div>
+            <div id="detail"></div>
+            <div id="textEdit" hidden>
+              <div class="line">
+                <input
+                  id="clip"
+                  aria-label="Edit scene clip"
+                  maxlength="4096"
+                  spellcheck="false"
+                  autocomplete="off"
+                /><button id="stage">Try as B</button>
+              </div>
+              <p id="note"></p>
+            </div>
+            <div id="transport" class="line">
+              <div class="choices">
+                <button id="a" title="Hear the working score · 1" aria-pressed="true">
+                  A<span> Working</span>
+                </button>
+                <button id="b" title="Hear the proposal · 2" aria-pressed="false">
+                  B<span> Proposal</span>
+                </button>
+              </div>
+              <button id="keep">Keep B</button><button id="discard">Discard</button>
+              <small id="context"></small><small id="credit"></small>
+            </div>
+          </section>
+          <section id="composer">
+            <div class="line">
+              <h2>Ask for a take</h2>
+              <span id="askScope"></span>
+            </div>
+            <div class="field">
+              <textarea
+                id="ask"
+                rows="2"
+                aria-label="Describe the edit"
+                maxlength="2000"
+                placeholder="Describe a change to this part…"
+              ></textarea>
+              <div class="line">
+                <select aria-label="Choose agent" id="provider">
+                  <option value="codex">Codex</option>
+                  <option value="claude">Claude Code</option>
+                  <option value="agy">Antigravity</option>
+                </select>
+                <button class="send" id="request" title="Review edit request">
+                  Review <i aria-hidden="true">&#xeaa1;</i>
+                </button>
+              </div>
+            </div>
+            <p id="caption"></p>
+          </section>
         </div>
-        <span id="status" role="status"></span>
+        <footer>
+          <div id="listen" hidden>
+            <button id="playCue" title="Play highlight · H" aria-keyshortcuts="H">
+              <i aria-hidden="true">&#xeb2c;</i> Highlight</button
+            ><span id="cue"></span>
+          </div>
+          <span id="status" role="status"></span><span id="storage"></span>
+        </footer>
       </div>
-      <p id="error" role="alert"></p>
-      <div id="review">
-        <section>
+      <aside id="sessionPane" aria-label="Vapor session" hidden>
+        <div
+          id="grip"
+          tabindex="0"
+          role="separator"
+          aria-label="Session width"
+          aria-orientation="vertical"
+        ></div>
+        <div class="sessionTop line">
+          <h2 id="sessionLabel"></h2>
+          <button
+            id="expand"
+            title="Expand session"
+            aria-label="Expand session"
+            class="icon"
+            aria-pressed="false"
+          >
+            &#xeb7f;
+          </button>
+          <button id="hideSession" title="Hide session" class="icon" aria-label="Hide session">
+            &#xea76;
+          </button>
+        </div>
+        <div id="sessionScope"></div>
+        <div id="terminal" aria-label="Interactive session"></div>
+        <div class="sessionBottom">
+          <p id="sessionStatus" role="status"></p>
           <div class="line">
-            <h2 id="which"></h2>
-            <span id="context"></span><small id="where"></small>
+            <button id="inspectTake" hidden>Hear B</button>
+            <button id="focusAgent">Focus terminal</button><button id="stop">End session</button>
           </div>
-          <div id="detail"></div>
-          <div class="line">
-            <input
-              id="clip"
-              aria-label="Edit scene clip"
-              maxlength="4096"
-              spellcheck="false"
-              autocomplete="off"
-            /><button id="stage">Try as B</button>
-          </div>
-          <p id="note" class="detailhint"></p>
-        </section>
-        <section>
-          <div class="line">
-            <h2>Ask for a take</h2>
-            <small id="credit"></small>
-          </div>
-          <textarea
-            id="ask"
-            rows="2"
-            aria-label="Describe the edit"
-            maxlength="2000"
-            placeholder="Leave room for the melody on beat one."
-          ></textarea>
-          <div class="tools">
-            <select aria-label="Choose agent" id="provider">
-              <option value="codex">Codex</option>
-              <option value="claude">Claude Code</option>
-              <option value="agy">Antigravity</option></select
-            ><button class="orange" id="request">Review request</button
-            ><button id="stop" hidden>Cancel request</button>
-          </div>
-          <p class="detailhint" id="caption"></p>
-        </section>
-      </div>
-      <footer>
-        <span id="hint">Space to play · 1 / 2 to compare · L to loop</span>
-        <div class="tools"><button id="midi">Export MIDI</button><button id="wav">Export WAV</button></div>
-        <button id="reset">Reset demo</button>
-      </footer>
+        </div>
+      </aside>
+      <dialog id="shortcuts" aria-labelledby="keysTitle">
+        <div class="line dialog-title">
+          <h2 id="keysTitle">Keyboard shortcuts</h2>
+          <button data-close>Close</button>
+        </div>
+        <dl>
+          <dt>Space</dt>
+          <dd>Play or pause</dd>
+          <dt>Home</dt>
+          <dd>Go to start</dd>
+          <dt>L</dt>
+          <dd>Loop selection</dd>
+          <dt>H</dt>
+          <dd>Play highlight</dd>
+          <dt>1 / 2</dt>
+          <dd>Compare A and B</dd>
+          <dt>[ / ]</dt>
+          <dd>Previous or next demo</dd>
+          <dt>− / + / 0</dt>
+          <dd>Zoom out, zoom in, or fit</dd>
+          <dt>Shift+A</dt>
+          <dd>Show or hide the agent</dd>
+          <dt data-key="Enter"></dt>
+          <dd>Review the edit in the prompt</dd>
+        </dl>
+        <p>
+          Drag over the ruler to loop bars. Drag in a track to select one part. The agent edits one scene at
+          a time.
+        </p>
+      </dialog>
       <dialog id="newProject" aria-labelledby="newTitle">
-        <div class="head">
+        <div class="line dialog-title">
           <h2 id="newTitle">New song</h2>
           <button data-close>Close</button>
         </div>
@@ -171,7 +301,7 @@
         </form>
       </dialog>
       <dialog id="dialog" aria-labelledby="title">
-        <div class="head">
+        <div class="line dialog-title">
           <h2 id="title">Share selection</h2>
           <button data-close>Close</button>
         </div>
@@ -190,32 +320,45 @@
         <p id="message" role="status"></p>
       </dialog>
       <dialog id="brief" aria-labelledby="briefTitle">
-        <div class="head">
-          <h2 id="briefTitle">Review request</h2>
+        <div class="line dialog-title">
+          <h2 id="briefTitle">Review edit</h2>
           <button data-close>Close</button>
         </div>
-        <p>
-          Send the working clip, chords, and instructions to your agent. Vapor opens a terminal with your
-          subscription and its permissions. Keep the project open to receive the take.
+        <p id="summary"></p>
+        <blockquote id="instruction"></blockquote>
+        <p id="disclosure">
+          Vapor starts a session in a temporary folder. The agent receives this instruction, the working
+          clip, chords, timing, and any matching mix notes. Its tools and permissions apply.
         </p>
-        <div class="line"><textarea id="payload" aria-label="Request JSON" readonly rows="8"></textarea></div>
+        <p id="install" hidden>
+          <a href="https://vapor.town/docs/getting-started" target="_blank" rel="noopener noreferrer"
+            >Install Vapor</a
+          >
+          to start a session here, or copy the request to your agent.
+        </p>
+        <details id="requestData">
+          <summary>Request data</summary>
+          <textarea id="payload" aria-label="Request JSON" readonly rows="7"></textarea>
+        </details>
         <div class="line">
-          <button id="launch" class="orange">Launch</button><button id="copyBrief">Copy request</button>
+          <button id="launch" class="primary">Start session</button
+          ><button id="copyBrief">Copy request</button>
         </div>
-        <p>Or paste the agent’s JSON reply here to try it as B. A new take replaces any unkept proposal.</p>
-        <textarea id="reply" aria-label="Take JSON" rows="3" spellcheck="false"></textarea>
-        <div class="line">
-          <button id="import">Try reply</button><span id="briefError" role="alert"></span>
-        </div>
+        <details id="manual">
+          <summary>Paste a reply from another session</summary>
+          <textarea id="reply" aria-label="Take JSON" rows="4" spellcheck="false"></textarea>
+          <button id="import">Try reply</button>
+        </details>
+        <p id="briefError" role="alert"></p>
       </dialog>
       <dialog id="editor" aria-labelledby="scoreTitle">
-        <div class="head">
+        <div class="line dialog-title">
           <h2 id="scoreTitle">Edit working score</h2>
           <button data-close>Close</button>
         </div>
         <p>
-          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the previous
-          score in Undo.
+          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the
+          previous score in Undo.
         </p>
         <div class="line">
           <textarea id="score" aria-label="Working score" rows="15" spellcheck="false"></textarea>

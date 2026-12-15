@@ -13,11 +13,14 @@ const assets = new Map([
   ['index.html', 'text/html'],
   ['app.js', 'text/javascript'],
   ['studio.css', 'text/css'],
+  ['OpenMono.woff2', 'font/woff2'],
+  ['OpenMono-Bold.woff2', 'font/woff2'],
 ]);
 const policy = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "worker-src 'self' blob:",
   "img-src 'self' data:",
   "media-src 'self' blob:",
@@ -82,7 +85,7 @@ async function confirmLaunch(win, label) {
     type: 'question',
     message: 'Start ' + label + ' through Vapor?',
     detail:
-      'The agent can send your request and selection to its provider using your subscription. It starts in a temporary folder with its own tools and permissions. Review prompts in the terminal.',
+      'Vapor starts a session in a temporary folder using your subscription. Your client can send the request to its provider and use its own tools and permissions. Review prompts in the session.',
     buttons: ['Cancel', 'Start session'],
     defaultId: 0,
     cancelId: 0,
@@ -93,7 +96,10 @@ async function confirmLaunch(win, label) {
 
 function connectEditor(win) {
   const contents = win.webContents;
-  const agent = createAgentBridge({confirm: (label) => confirmLaunch(win, label)});
+  const agent = createAgentBridge({
+    confirm: (label) => confirmLaunch(win, label),
+    helper: app.isPackaged ? join(process.resourcesPath, 'pty') : undefined,
+  });
   function handle(name, callback) {
     ipcMain.handle('studio:' + name, (event, ...args) => {
       if (
@@ -106,20 +112,30 @@ function connectEditor(win) {
       return callback(...args);
     });
   }
+  handle('availability', agent.availability);
   handle('launch', agent.launch);
+  handle('input', agent.input);
+  handle('resize', agent.resize);
+  handle('output', agent.readOutput);
   handle('take', agent.readTake);
   handle('cancel', agent.cancel);
   handle('open', () => openScore(win));
   handle('save', (text) => saveScore(win, text));
 
+  // A refreshed or crashed editor cannot reclaim its previous terminal.
+  contents.on('did-start-navigation', ({isMainFrame, isSameDocument}) => {
+    if (isMainFrame && !isSameDocument) void agent.reset();
+  });
+  contents.on('render-process-gone', () => void agent.reset());
   contents.on('will-navigate', (event) => event.preventDefault());
   contents.setWindowOpenHandler(({url}) => {
     const score = /^https:\/\/vapor\.town\/music\/v19[./]/.test(url) && url.length < 32768;
     const demo = /^https:\/\/vapor\.town\/music\/s\/[a-f0-9]{64}$/.test(url);
-    if (score || demo) {
+    const install = url === 'https://vapor.town/docs/getting-started';
+    if (score || demo || install) {
       shell
         .openExternal(url)
-        .catch(() => dialog.showErrorBox('Cannot open the player', 'Copy the link into your browser.'));
+        .catch(() => dialog.showErrorBox('Cannot open the link', 'Copy the link into your browser.'));
     }
     return {action: 'deny'};
   });
@@ -152,11 +168,11 @@ app
   .then(async () => {
     serveEditor();
     const win = new BrowserWindow({
-      width: 1280,
-      height: 920,
+      width: 1410,
+      height: 900,
       minWidth: 390,
-      minHeight: 440,
-      backgroundColor: '#111315',
+      minHeight: 480,
+      backgroundColor: '#101010',
       icon: join(__dirname, 'AppIcon.png'),
       title: 'Vapor Music',
       webPreferences: {
@@ -175,6 +191,7 @@ app
         {role: 'windowMenu'},
       ]),
     );
+    win.on('page-title-updated', (event) => event.preventDefault());
     connectEditor(win);
     await win.loadURL(page);
   })

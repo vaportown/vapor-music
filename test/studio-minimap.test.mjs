@@ -43,3 +43,95 @@ test('viewport omits the pinned instrument rail and clamps elastic scrolling', (
   assert.deepEqual(viewport(580, 80, 1000, -50), {from: 0, span: 0.5});
   assert.deepEqual(viewport(580, 80, 500, 0), {from: 0, span: 1});
 });
+
+test('the overview follows display density, CSS resizing, and pointer cancellation', async (t) => {
+  const {createMinimap} = await import('../studio/minimap.mjs');
+  const notes = [],
+    canvas = {
+      width: 2048,
+      height: 96,
+      getContext: () => ({
+        clearRect() {
+          notes.length = 0;
+        },
+        fillRect(...rect) {
+          notes.push(rect);
+        },
+      }),
+    };
+  let resize;
+  const map = {
+    width: 120,
+    height: 24,
+    setAttribute() {},
+    setPointerCapture() {},
+    focus() {},
+    getBoundingClientRect() {
+      return {left: 0, width: this.width, height: this.height};
+    },
+  };
+  const nodes = {
+    minimap: map,
+    mapNotes: canvas,
+    duration: {},
+    mapView: {style: {}},
+    scroll: {clientWidth: 160, scrollLeft: 20, addEventListener() {}},
+    overlay: {offsetLeft: 80, clientWidth: 200},
+  };
+  const original = Object.getOwnPropertyDescriptors(globalThis);
+  for (const id of ['document', 'ResizeObserver', 'devicePixelRatio']) {
+    t.after(() =>
+      original[id] ? Object.defineProperty(globalThis, id, original[id]) : delete globalThis[id],
+    );
+  }
+  globalThis.document = {getElementById: (id) => nodes[id]};
+  globalThis.devicePixelRatio = 2;
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      resize = callback;
+    }
+    observe() {}
+  };
+  let canceled, committed;
+  const minimap = createMinimap({
+    begin: () => 8,
+    preview() {},
+    cancel: (offset) => (canceled = offset),
+    commit: (sec) => (committed = sec),
+  });
+  minimap.draw(
+    {
+      seconds: 24,
+      parts: [{index: 0}, {index: 1, hidden: true}],
+      sections: [],
+      events: [
+        {part: 0, t: 4, d: 1, pitch: 64, vel: 1},
+        {part: 0, t: 8, d: 1, pitch: 48, vel: 1},
+        {part: 1, t: 6, d: 1, pitch: 72, vel: 1},
+      ],
+    },
+    grid,
+  );
+  assert.deepEqual([canvas.width, canvas.height], [240, 48]);
+  assert.deepEqual(
+    notes.map((r) => r[0]),
+    [60, 120],
+  );
+  assert.ok(notes[0][1] < notes[1][1]);
+  map.width = 100;
+  resize();
+  assert.equal(canvas.width, 200);
+  assert.deepEqual(
+    notes.map((r) => r[0]),
+    [50, 100],
+  );
+  const event = {pointerId: 3, button: 0, clientX: 50};
+  map.onpointerdown(event);
+  map.onpointercancel(event);
+  map.onpointerup(event);
+  assert.equal(canceled, 8);
+  assert.equal(committed, undefined);
+  map.onpointerdown(event);
+  map.onpointerup(event);
+  assert.equal(committed, 8);
+});
