@@ -1,23 +1,31 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-// Run against the source window with a disposable profile, no subscriptions,
-// and no system file dialogs. The packaging allowlist excludes this file.
+// Use a disposable profile, no subscriptions, and no system file dialogs.
+// Release packages exclude this file. The Windows test packages it as the entry point.
 const assert = require('node:assert/strict');
 const {accessSync, constants, mkdtempSync, rmSync, writeFileSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const {app, dialog, shell} = require('electron');
 
-const temp = mkdtempSync(join(tmpdir(), 'vapor-smoke-'));
+const temp = app.isPackaged
+  ? app.commandLine.getSwitchValue('user-data-dir')
+  : mkdtempSync(join(tmpdir(), 'vapor-smoke-'));
+assert.ok(temp);
 const project = join(temp, 'sample.vmusic');
-const fake = join(temp, 'vapor');
-writeFileSync(fake, '#!/usr/bin/env node\n(' + fakeVapor.toString() + ')();\n', {mode: 0o700});
-accessSync(fake, constants.X_OK);
-process.env.PATH = temp + ':' + process.env.PATH;
-assert.equal(require('../pty.cjs').searchPath()[0], temp);
+if (app.isPackaged) {
+  // Keep the manual workflow independent of programs on the runner's PATH.
+  require('../pty.cjs').searchPath = () => [];
+} else {
+  const fake = join(temp, 'vapor');
+  writeFileSync(fake, '#!/usr/bin/env node\n(' + fakeVapor.toString() + ')();\n', {mode: 0o700});
+  accessSync(fake, constants.X_OK);
+  process.env.PATH = temp + ':' + process.env.PATH;
+  assert.equal(require('../pty.cjs').searchPath()[0], temp);
+  app.on('quit', () => rmSync(temp, {recursive: true, force: true}));
+}
 app.setPath('userData', temp);
-app.on('quit', () => rmSync(temp, {recursive: true, force: true}));
 const opened = [];
 const saved = [];
 shell.openExternal = async (url) => opened.push(url);
@@ -27,6 +35,7 @@ dialog.showSaveDialog = async (_, options) => {
   return {canceled: false, filePath: project};
 };
 dialog.showMessageBox = async (_, options) => {
+  assert.ok(!app.isPackaged, 'The manual workflow must not launch a session.');
   assert.equal(options.defaultId, 0);
   assert.equal(options.cancelId, 0);
   assert.match(options.message, /Codex/);
@@ -177,6 +186,75 @@ async function checkSession(win, run) {
   console.log(
     'Embedded Vapor session, rejected take, hidden terminal, follow-up edits, A/B, and stop passed.',
   );
+}
+
+async function checkManualTake(run) {
+  const result = await run(async () => {
+    const el = (id) => document.getElementById(id);
+    const wait = async (step, ready) => {
+      const end = performance.now() + 15_000;
+      while (!ready()) {
+        if (performance.now() > end)
+          throw new Error([step, el('briefError').textContent, el('error').textContent].join(' | '));
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    const original = el('clip').value;
+    el('ask').value = 'Try a new voicing';
+    el('ask').dispatchEvent(new Event('input'));
+    const request = async () => {
+      el('request').click();
+      await wait('Review', () => el('brief').open && el('launch').disabled && el('manual').open);
+      let copied;
+      navigator.clipboard.writeText = (text) => (copied = text);
+      el('copyBrief').click();
+      await wait('Copy request', () => copied);
+      const {example, bars} = JSON.parse(copied);
+      return {...example, clip: Array(bars).fill('D4').join(','), model: 'Manual fixture'};
+    };
+    const stale = await request();
+    await new Promise((resolve) => {
+      el('brief').addEventListener('close', resolve, {once: true});
+      el('brief').close();
+    });
+    const current = await request();
+    el('reply').value = JSON.stringify(stale);
+    el('import').click();
+    await wait('Reject stale reply', () => el('briefError').textContent);
+    const rejected = el('brief').open && el('b').disabled && el('clip').value === original;
+    el('reply').value = JSON.stringify(current);
+    el('import').click();
+    await wait('Offer B', () => !el('brief').open && !el('keep').disabled);
+    const proposed = el('clip').value === current.clip && el('b').getAttribute('aria-pressed') === 'true';
+    el('keep').click();
+    const kept = el('clip').value === current.clip && el('b').disabled;
+    const storage = el('storage').textContent;
+    el('saveProject').click();
+    await wait('Save project', () => el('storage').textContent !== storage);
+    el('undo').click();
+    const undone = el('clip').value === original && original !== current.clip;
+    await wait('Render after undo', () => !el('wav').disabled);
+    return {rejected, proposed, kept, undone};
+  });
+  assert.deepEqual(result, {rejected: true, proposed: true, kept: true, undone: true});
+  console.log('Canceled request, stale reply, pasted take, Keep B, save, and undo passed.');
+}
+
+async function checkExports(win, run) {
+  for (const [click, name] of [
+    [() => document.getElementById('midi').click(), 'Music.mid'],
+    [() => document.getElementById('wav').click(), 'Music.wav'],
+  ]) {
+    const path = join(temp, name);
+    const done = new Promise((resolve) => {
+      win.webContents.session.once('will-download', (_, item) => {
+        item.setSavePath(path);
+        item.once('done', (_, state) => resolve(state));
+      });
+    });
+    await run(click);
+    assert.equal(await done, 'completed');
+  }
 }
 
 async function checkEditor(win) {
@@ -354,7 +432,10 @@ async function checkEditor(win) {
   assert.ok(newSong.intro);
   assert.match(newSong.starter, /4 bars/);
   assert.equal(newSong.errors, '');
-  await checkSession(win, run);
+  if (app.isPackaged) {
+    await checkManualTake(run);
+    await checkExports(win, run);
+  } else await checkSession(win, run);
   clearTimeout(timer);
   console.log('Playback, A/B, sharing, new songs, native files, and narrow and wide windows passed.');
   win.close();
