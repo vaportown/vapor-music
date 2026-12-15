@@ -4,6 +4,7 @@ import {legacyDemos} from './legacy-demos.mjs';
 import {playerDemos} from './player-demos.mjs';
 import {previousMixes} from './previous-mixes.mjs';
 import {openProject} from './project.mjs';
+import {parseTrack} from '../track/parse.mjs';
 
 // The first release used positions 0–2 for the demos and 3 for opened files.
 // Continue reading those positions in place, even when the catalog changes.
@@ -41,7 +42,26 @@ export function library(demos, read) {
     // Even an untouched demo was autosaved on first launch. Keep every edit,
     // credit, and undo stack, without copying or deleting the original data.
     if (history.length === 1 && !history[0].credits.length && history[0].score === old.a) continue;
-    slots.set(id, {title: old.title + ' · Saved'});
+    slots.set(id, {savedName: parseTrack(history.at(-1).score).title || 'My project'});
+  }
+
+  // A score edit or Undo can change which saved titles need a suffix.
+  function labelSaved() {
+    const saved = [...slots].filter(([, entry]) => entry.savedName);
+    for (const [id, entry] of saved) {
+      const siblings = saved.filter(([key, other]) => key !== id && other.savedName === entry.savedName);
+      let length = 8;
+      while (siblings.some(([key]) => key.slice(0, length) === id.slice(0, length))) length++;
+      entry.title = entry.savedName + ' · Saved' + (siblings.length ? ' ' + id.slice(0, length) : '');
+    }
+  }
+  labelSaved();
+  function renameSaved(id, name) {
+    const entry = slots.get(id);
+    if (!entry?.savedName || entry.savedName === name) return false;
+    entry.savedName = name;
+    labelSaved();
+    return true;
   }
 
   const previous = read(sessionKey);
@@ -54,5 +74,5 @@ export function library(demos, read) {
     ...archived.map((demo) => [demo.a, demo.published]),
     ...demos.map((demo) => [demo.a, demo.published]),
   ]);
-  return {slots, initial, restore, published};
+  return {slots, initial, restore, published, renameSaved};
 }

@@ -90,3 +90,52 @@ test('the trap answer puts a single attack at a time across the three plucks', (
   assert.equal(new Set(plucks.map(e => e.part)).size, 3);
   assert.equal(new Set(plucks.map(e => e.beat)).size, plucks.length);
 });
+
+test('industrial drafts and both Shear Pin takes leave the upper percussion to noise', () => {
+  const {a, b} = demos.find(d => d.source.style === 'industrial');
+  for (const score of [a, b, ...[0, 4, 7].map(seed => composeScore({style: 'industrial', mix: true, seed}))]) {
+    const {events} = performanceFor(score);
+    assert.ok(!events.some(e => e.lane === 'cb' || e.lane === 'r'));
+    assert.ok(events.some(e => e.lane === 'lt'));
+    assert.ok(events.some(e => e.lane === 'o'));
+  }
+});
+
+test('the library gives deep house and disco different rhythms over four kicks', () => {
+  for (const style of ['club', 'disco']) {
+    const {a} = demos.find(d => d.source.style === style);
+    for (const score of [a, ...[0, 4].map(seed => composeScore({style, mix: true, seed}))]) {
+      const {track, parts, events} = performanceFor(score);
+      const section = events.find(e => e.lane === 'k' &&
+        events.some(b => b.section === e.section && parts[b.part].id === 'bass'))?.section;
+      const kicks = events.filter(e => e.section === section && e.lane === 'k').slice(0, 4);
+      assert.deepEqual(kicks.map(e => e.beat - kicks[0].beat), [0, 1, 2, 3]);
+      const plays = inst => events.some(e => e.section === section && parts[e.part].inst === inst);
+      if (style === 'club') {
+        assert.ok(track.swing.grid === 16 && track.swing.amount > 50);
+        assert.ok(plays('wurli') && plays('contour'));
+      } else {
+        assert.ok(plays('clean') && plays('fingerbass'));
+        assert.ok(!parts.some(p => ['strings', 'stringpad'].includes(p.inst)));
+      }
+    }
+  }
+});
+
+test('city pop sustains a pad and roots reggae separates the guitar and organ', () => {
+  for (const [style, voices] of [['citypop', ['pulse', 'stringpad', 'epiano', 'fretless']],
+    ['reggae', ['sax', 'strings', 'clean', 'organ']]]) {
+    const {a} = demos.find(d => d.source.style === style);
+    for (const score of [a, ...[0, 4].map(seed => composeScore({style, mix: true, seed}))]) {
+      const {parts, events} = performanceFor(score);
+      const notes = inst => events.filter(e => parts[e.part].inst === inst);
+      for (const inst of voices) assert.ok(notes(inst).length, inst);
+      if (style === 'citypop') {
+        assert.ok(notes('stringpad').some(e => e.d > 1));
+      } else {
+        const pan = inst => Number(parts.find(p => p.inst === inst).params.get('pan')[0]);
+        assert.ok(pan('clean') * pan('organ') < 0);
+      }
+    }
+  }
+});

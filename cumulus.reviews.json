@@ -98,8 +98,8 @@
   "studio.listening": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "On 01d35e53 plus the style library, the studio CLI, composer, and project suites passed. Matched all 34 addresses to the SHA-256 of A and every notes passage to its performed bars and time. Rendered and heard the second half of section 2 in the trap source, A, and B. Packed produce matched Studio at seed 7 for trap, minimal, and Celtic.",
-    "fingerprint": "7f20d42f00877d694235098ffe4bd12fe5aac5b779d75649bd1fba180563d0f1"
+    "evidence": "On 0ee8a28 with the revised arrangements, 56 CLI, composer, and project tests passed. All 34 published SHA-256 addresses, cues, and bar ranges matched demo notes. Rendered source, A, and B of Split Lip through their first eight-bar phrases. Studio and CLI agreed on trap seed 7. Across 128 seeds per revised style, all 768 mixes preserved section lengths.",
+    "fingerprint": "ddc918c61a9e5ea90d6dd14986e4e7586e568e0a6ab0725d17bc11336c812a93"
   },
   "studio.selection": {
     "assessment": "supported",
