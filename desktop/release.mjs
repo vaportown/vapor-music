@@ -8,7 +8,16 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {hash} from 'node:crypto';
-import {lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {parseArgs} from 'node:util';
@@ -18,7 +27,8 @@ const music = 'vaportown/vapor-music';
 const signer = 'vaportown/vapor-mac';
 const linux = 'Vapor-Music-linux-x64';
 const mac = 'Vapor-Music-darwin-arm64';
-const usage = 'node desktop/release.mjs --linux RUN_ID (--mac SIGNING_RUN_ID | --linux-only) [--publish]';
+const usage =
+  'node desktop/release.mjs --linux RUN_ID (--mac SIGNING_RUN_ID | --linux-only) [--publish] [--feed PATH]';
 
 export function options(args) {
   const {values} = parseArgs({
@@ -28,10 +38,15 @@ export function options(args) {
       mac: {type: 'string'},
       'linux-only': {type: 'boolean'},
       publish: {type: 'boolean'},
+      feed: {type: 'string'},
     },
   });
   assert(/^[1-9]\d*$/.test(values.linux), usage);
   assert(values['linux-only'] ? !('mac' in values) : /^[1-9]\d*$/.test(values.mac), usage);
+  assert(
+    !values.feed || (values.publish && values.mac),
+    'Publish both platforms before producing a feed pin.',
+  );
   const tag = (values.mac ? 'desktop-v' : 'desktop-linux-v') + pkg.version;
   return {...values, tag};
 }
@@ -80,7 +95,14 @@ export function verifyLinux(list) {
     paths.every((file) => file.startsWith(root) && !file.split('/').includes('..')),
     'Invalid Linux archive.',
   );
-  for (const file of ['Vapor Music', 'resources/app.asar', 'resources/pty']) {
+  for (const file of [
+    'Vapor Music',
+    'resources/app.asar',
+    'resources/pty',
+    'install.sh',
+    'version',
+    'resources/AppIcon.png',
+  ]) {
     assert(paths.includes(root + file), 'Missing ' + file);
   }
 }
@@ -175,7 +197,7 @@ function publish(tag, dir, files, checkTag) {
   assert(!result.isDraft && result.isImmutable, 'Check release visibility and immutability on GitHub.');
 }
 
-function main({tag, linux: linuxId, mac: macId, publish: upload}) {
+function main({tag, linux: linuxId, mac: macId, publish: upload, feed}) {
   if (macId) assert.equal(process.platform, 'darwin', 'Verify the Mac release on macOS.');
   const sha = run('git', 'rev-parse', 'HEAD');
   const checkTag = () =>
@@ -198,6 +220,18 @@ function main({tag, linux: linuxId, mac: macId, publish: upload}) {
     writeFileSync(join(dir, 'SHA256SUMS'), sums);
     if (upload) publish(tag, dir, [...files, 'SHA256SUMS'], checkTag);
     else console.log('Verification passed. Add --publish to publish the release.');
+    if (feed) {
+      function describe(file) {
+        const path = join(dir, file);
+        return {sha256: digest(path), size: statSync(path).size};
+      }
+      const pin = {
+        version: pkg.version,
+        mac: describe(mac + '.zip'),
+        linux: describe(linux + '.tar.gz'),
+      };
+      writeFileSync(feed, JSON.stringify(pin, null, 2) + '\n', {flag: 'wx'});
+    }
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

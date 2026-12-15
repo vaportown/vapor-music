@@ -66,6 +66,21 @@ jobs:
             xvfb-run -a npm run smoke --prefix desktop
           fi
       - run: npm run package --prefix desktop
+      - name: Check the Linux desktop launcher
+        if: runner.os == 'Linux'
+        working-directory: desktop/out/Vapor Music-linux-x64
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/Install Musique café 100%
+        run: |
+          ./install.sh
+          ./install.sh
+          app="$XDG_DATA_HOME/vapor-music/current"
+          test -x "$app/Vapor Music"
+          test -x "$app/resources/pty"
+          test -f "$app/resources/AppIcon.png"
+          test -s "$XDG_DATA_HOME/applications/town.vapor.music.desktop"
+          cmp version "$app/version"
+          grep -Fq 'Install Musique café 100%%/' "$XDG_DATA_HOME/applications/town.vapor.music.desktop"
       - name: Archive the app and preserve permissions
         working-directory: desktop/out
         run: |
