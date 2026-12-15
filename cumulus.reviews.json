@@ -91,9 +91,9 @@
   },
   "score.quickstart": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "At ddb92c7 the opening URL and check argument matched. The source and a fresh offline install of the 2.10.1 package printed all four lines, including 8.1 seconds, 146 notes, 118 bpm, and -14.1 LUFS. The score parser accepted a README with 164 notes. The report test rejected it, a different tempo, changed rounding, and a different default rate. Editing the octaves pattern had no effect.",
-    "fingerprint": "03f34277a3c36debee441cabad7db465bb9364a12340ccbf2f6fb404fd60504d"
+    "date": "2026-12-15",
+    "evidence": "At 5126e60, the First Light test and fresh and repeat installs of the 2.10.1 release tarball matched the full README report, including 8.1 s, 146 notes, and 118 bpm. The same score with a 164-note report failed. A heading edit passed.",
+    "fingerprint": "5d4467c7fc31b9af5b9333ea68b684e885c6c4191b7ae856cd82caeac78bda20"
   },
   "studio.listening": {
     "assessment": "supported",

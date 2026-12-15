@@ -82,6 +82,8 @@ node --test --test-name-pattern 'First Light' test/open-docs.test.mjs
 
 ## Writing and documentation standards (`WRITING.md` & `STYLE.md`)
 
+Use the [Vapor README guide](https://github.com/vaportown/.github/blob/main/README_GUIDELINES.md#keep-readmes-and-vaportown-aligned) for the opening and first example. Keep a copyable [Ask your agent](https://github.com/vaportown/.github/blob/main/DOCUMENTATION_GUIDELINES.md#offer-a-copyable-agent-prompt) request beside the manual setup steps. After a shared section changes, [update the website from the merged README](https://github.com/vaportown/vaportown/blob/main/docs/engineering/content-review.md#update-a-developer-guide).
+
 All coding and writing agents must read and obey synced [`WRITING.md`](WRITING.md) and [`STYLE.md`](STYLE.md) (canonical source in `vaportown/.github`) before touching any copy, `README.md`, `docs/*.md` (excluding machine-generated `docs/reference.md`), `skill/SKILL.md`, or CLI help and error text:
 
 - **Builder-to-builder register:** Lead with what a writer or listener can do in concrete developer English, state the mechanism in one sentence, and show a playable score URL or runnable command immediately.
