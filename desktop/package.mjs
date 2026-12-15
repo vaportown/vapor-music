@@ -4,7 +4,7 @@
 import {execFileSync} from 'node:child_process';
 import {flipFuses, FuseV1Options, FuseVersion} from '@electron/fuses';
 import {packager} from '@electron/packager';
-import {copyFile, cp, mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {copyFile, cp, mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import checksums from 'electron/checksums.json' with {type: 'json'};
@@ -19,6 +19,9 @@ try {
     'main.cjs',
     'preload.cjs',
     'agent.cjs',
+    'updates.cjs',
+    'update-release.cjs',
+    'linux-update.cjs',
     'pty.cjs',
     'files.cjs',
     'AppIcon.png',
@@ -67,6 +70,11 @@ try {
     // Re-seal renamed Electron helpers with a local, ad hoc preview signature.
     execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', bundle]);
     execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
+  }
+  if (!mac) {
+    await cp(join(import.meta.dirname, 'linux-install.sh'), join(dir, 'install.sh'));
+    await copyFile(join(import.meta.dirname, 'AppIcon.png'), join(dir, 'resources/AppIcon.png'));
+    await writeFile(join(dir, 'version'), pkg.version + '\n');
   }
   console.log(dir);
 } finally {

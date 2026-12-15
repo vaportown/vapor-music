@@ -9,7 +9,15 @@ Press **Play** for the whole song or **H** for the highlight. Drag across the ru
 Choose your platform on [the Music page](https://vapor.town/music). You can compose, edit, and export without installing an agent.
 
 - **Mac with Apple silicon**. Open the disk image and drag Vapor Music into Applications.
-- **Linux x64**. Extract the archive and start the executable named `Vapor Music` inside the folder. The desktop must allow Chromium to create its user namespace sandbox. On [Ubuntu 24.04](https://documentation.ubuntu.com/release-notes/24.04/), ask your administrator about an AppArmor profile for Vapor Music if the sandbox cannot start.
+- **Linux x64**. Extract the archive and run `./install.sh` in the folder. Start Vapor Music from your applications menu. You can also open the executable named `Vapor Music` for a portable session. The desktop must allow Chromium to create its user namespace sandbox. On [Ubuntu 24.04](https://documentation.ubuntu.com/release-notes/24.04/), ask your administrator about an AppArmor profile for Vapor Music if the sandbox cannot start.
+
+## Updates
+
+On Mac, open **Vapor Music → Check for updates**. On Linux, open **Help → Check for updates**. The app checks on its own while open. Restart when the update is ready.
+
+On Mac, the updater checks Apple's code signature before installation. On Linux, the installer creates a launcher in your applications menu. Updates verify the downloaded archive against the published SHA-256, stage a version in your user data directory, and switch the launcher for your next launch. Portable Linux copies can check for a newer version and open its download page.
+
+If you installed 0.1.0, download a newer installer once to enable update checks.
 
 ## Ask for a take
 

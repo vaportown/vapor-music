@@ -54,7 +54,15 @@ test('rejects previews, failed jobs, forks, other tags, and unreviewed sources',
 
 test('a Linux package includes the agent terminal and stays under one directory', () => {
   const root = 'Vapor Music-linux-x64/';
-  const app = [root, root + 'Vapor Music', root + 'resources/app.asar', root + 'resources/pty'];
+  const app = [
+    '',
+    'Vapor Music',
+    'resources/app.asar',
+    'resources/pty',
+    'install.sh',
+    'version',
+    'resources/AppIcon.png',
+  ].map((name) => root + name);
   verifyLinux(app.join('\n'));
   assert.throws(() => verifyLinux(app.slice(0, -1).join('\n')));
   assert.throws(() => verifyLinux([...app, root + '../other'].join('\n')));

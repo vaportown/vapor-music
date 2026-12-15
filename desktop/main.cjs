@@ -1,9 +1,20 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-const {app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell} = require('electron');
+const {
+  app,
+  autoUpdater,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  protocol,
+  session,
+  shell,
+} = require('electron');
 const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
+const {connectUpdates} = require('./updates.cjs');
 const {createAgentBridge} = require('./agent.cjs');
 const {projectLimit, readText, saveText, scoreExtension} = require('./files.cjs');
 
@@ -30,6 +41,7 @@ const policy = [
 ].join('; ');
 
 app.enableSandbox();
+const primary = !app.isPackaged || app.requestSingleInstanceLock();
 protocol.registerSchemesAsPrivileged([{scheme: 'studio', privileges: {standard: true, secure: true}}]);
 
 function serveEditor() {
@@ -160,12 +172,15 @@ function connectEditor(win) {
     event.preventDefault();
     agent.close().finally(() => app.quit());
   });
+  return agent.close;
 }
 
-app.on('window-all-closed', () => app.quit());
+if (!primary) app.quit();
+else app.on('window-all-closed', () => app.quit());
 app
   .whenReady()
   .then(async () => {
+    if (!primary) return;
     serveEditor();
     const win = new BrowserWindow({
       width: 1410,
@@ -184,15 +199,44 @@ app
         devTools: !app.isPackaged,
       },
     });
-    Menu.setApplicationMenu(
-      Menu.buildFromTemplate([
-        ...(process.platform === 'darwin' ? [{role: 'appMenu'}] : []),
-        {role: 'editMenu'},
-        {role: 'windowMenu'},
-      ]),
-    );
+    const updates = connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu});
+    function refreshMenu() {
+      const update = {label: updates.label(), click: () => void updates.check()};
+      Menu.setApplicationMenu(
+        Menu.buildFromTemplate([
+          ...(process.platform === 'darwin'
+            ? [
+                {
+                  role: 'appMenu',
+                  submenu: [
+                    {role: 'about'},
+                    ...(updates.enabled ? [update] : []),
+                    {type: 'separator'},
+                    {role: 'services'},
+                    {type: 'separator'},
+                    {role: 'hide'},
+                    {role: 'hideOthers'},
+                    {role: 'unhide'},
+                    {type: 'separator'},
+                    {role: 'quit'},
+                  ],
+                },
+              ]
+            : []),
+          {role: 'editMenu'},
+          {role: 'windowMenu'},
+          ...(updates.enabled && process.platform === 'linux' ? [{label: 'Help', submenu: [update]}] : []),
+        ]),
+      );
+    }
+    refreshMenu();
+    app.on('second-instance', () => {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    });
     win.on('page-title-updated', (event) => event.preventDefault());
-    connectEditor(win);
+    const closeSession = connectEditor(win);
+    updates.start(closeSession);
     await win.loadURL(page);
   })
   .catch(() => {
