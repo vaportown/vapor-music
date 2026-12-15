@@ -1,11 +1,18 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 import {performanceFor} from './core.mjs';
+import {createStream} from '../audio/stream.mjs';
 import {createRenderer, noteCache} from '../audio/mixer.mjs';
 
 const cache = noteCache(48);
 const renders = new Map();
-self.onmessage = ({data: {id, text, discard}}) => {
+let stream;
+self.onmessage = ({data}) => {
+  if (data.type) {
+    stream ??= createStream((message, transfer) => self.postMessage(message, transfer ?? []), {cache});
+    return stream.handle(data);
+  }
+  const {id, text, discard} = data;
   if (discard) return renders.delete(id);
   try {
     const renderer = renders.get(id) ?? createRenderer(performanceFor(text), {cache, rate: 44100, tail: 2});

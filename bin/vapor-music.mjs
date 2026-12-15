@@ -8,6 +8,7 @@ import {stemDestination, writeStems} from './stems.mjs';
 
 const help = `vapor-music: music as a URL
 
+  vapor-music demo [number [source|a|b]]                       list listening cues or print one score URL
   vapor-music new [--style club] [--with jazz] [--seed 7]     write a new score, print its URL
   vapor-music excerpt <url|-> --start 5 --end 8 [--part bell]  print a URL for bars 5 through 8
   vapor-music brief <url|-> --section 2 --part bell --instruction "Lift the answer"   print an edit request as JSON
@@ -102,6 +103,30 @@ try {
     }
   } else if (['start', 'end', 'section', 'part', 'instruction', 'response'].some(name => values[name] !== undefined))
     throw new RangeError('Use selection and proposal options with excerpt, brief, or propose');
+  else if (command === 'demo') {
+    const {listeningSet} = await import('../examples/listening.mjs');
+    const [number, take = 'a'] = positionals;
+    if (tokens.some(t => t.kind === 'option') || positionals.length > 2 || !['source', 'a', 'b'].includes(take))
+      throw new RangeError('Use demo [number [source|a|b]]');
+    if (number === undefined) {
+      const entries = listeningSet.map(({title, style, cue, changes, published, source, part, section, request}, i) => ({
+        number: i + 1, title, style, cue, changes, url: site + 's/' + published, source,
+        proposal: {part, section: section + 1, request},
+      }));
+      console.log(JSON.stringify(entries, null, 2));
+    } else {
+      const song = /^0*[1-9][0-9]*$/.test(number) && listeningSet[Number(number) - 1];
+      if (!song) throw new RangeError('Choose a demo from 1 to ' + listeningSet.length);
+      // The source is generated afresh. A is always the published score.
+      if (take === 'source') {
+        const {generate} = await import('../compose/index.mjs');
+        console.log(site + generate({...song.source, instrumental: true}));
+      } else if (take === 'b') {
+        const {replaceClip} = await import('../studio/core.mjs');
+        console.log(site + replaceClip(song.a, song));
+      } else console.log(site + song.a);
+    }
+  }
   else if (command === 'new') {
     const {generate, surprise, styleNames} = await import('../compose/index.mjs');
     const seed = whole('seed', Math.floor(Math.random() * 1e9), 0, 4294967295);

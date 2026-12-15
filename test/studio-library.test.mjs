@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {legacyDemos} from '../studio/legacy-demos.mjs';
 import {performanceFor} from '../studio/core.mjs';
-import {demos as originals} from '../studio/demos.mjs';
+import {playerDemos as originals} from '../studio/player-demos.mjs';
 import {library, custom, openingPart, sessionKey} from '../studio/library.mjs';
 
 const hash = (score) => createHash('sha256').update(score).digest('hex');
@@ -92,4 +92,29 @@ test('opening a score selects a visible instrument with notes in its first scene
   }
   const drums = performanceFor('v19/d:k909/A=chords:C;d:~four');
   assert.equal(openingPart(drums), 'd');
+});
+
+test('eight current demos coexist with saved projects and previous player hashes', () => {
+  const next = Array.from({length: 8}, (_, i) => {
+    const a = 'v19.Song-' + i + '/p:piano/A=chords:C;p:K3';
+    return {title: 'Song ' + i, a, published: hash(a)};
+  });
+  const [old, edited, untouched] = originals;
+  const histories = {
+    [old.published]: [project(old.a), project(old.b)],
+    [edited.published]: [project(edited.b)],
+    [untouched.published]: [project(untouched.a)],
+    3: [project(next[2].a)],
+  };
+  const {slots, initial, restore, published} = saved(edited.published, histories, next);
+  assert.equal(initial, edited.published);
+  assert.equal(slots.size, 11);
+  assert.deepEqual(restore('3'), histories[3]);
+  assert.deepEqual(restore(old.published), histories[old.published]);
+  assert.equal(slots.has(untouched.published), false);
+  for (const d of originals) {
+    assert.equal(published.get(d.a), hash(d.a));
+    assert.equal(published.has(d.b), false);
+  }
+  assert.equal(saved(untouched.published, histories, next).initial, next[0].published);
 });

@@ -37,6 +37,7 @@ function fixture(t) {
     }
   }
   class Context {
+    state = 'running';
     currentTime = 0;
     async resume() {}
     createBuffer(channels, length, sampleRate) {
@@ -56,11 +57,23 @@ function fixture(t) {
     createGain() {
       return {
         connect() {},
-        gain: {cancelScheduledValues() {}, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}},
+        disconnect() {},
+        gain: {
+          cancelScheduledValues() {},
+          setTargetAtTime() {},
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+        },
       };
     }
   }
-  for (const [key, value] of Object.entries({Worker, WORKER: '', AudioBuffer: PCM, AudioContext: Context, self: {}})) {
+  for (const [key, value] of Object.entries({
+    Worker,
+    WORKER: '',
+    AudioBuffer: PCM,
+    AudioContext: Context,
+    self: {},
+  })) {
     const previous = globalThis[key];
     globalThis[key] = value;
     t.after(() => (previous === undefined ? delete globalThis[key] : (globalThis[key] = previous)));
@@ -241,5 +254,86 @@ test('a preview stopped before the context resumes cannot start a render', async
   await pending;
   assert.equal(audio.previewing, false);
   assert.equal(requests.length, 0);
+  assert.equal(starts.length, 0);
+});
+
+function chunk({worker, data}) {
+  const left = new Float32Array(11025);
+  worker.onmessage({data: {id: data.id, type: 'chunk', at: data.from, left, right: left, levels: []}});
+}
+
+test('a deep seek starts at the cue, preserves the loop range, and ignores late playback', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 12);
+  audio.start = 4;
+  await audio.seek(95);
+  assert.equal(audio.loop, false);
+  assert.equal(audio.time, 95);
+  assert.equal(audio.playing, false);
+  assert.equal(requests.length, 1);
+  assert.equal(audio.canPlay(0), true);
+  assert.equal(audio.buffer(0), undefined);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  assert.equal(first.data.from, 95);
+  assert.equal(first.data.text, 'a');
+  await audio.seek(120);
+  assert.ok(first.worker.closed);
+  chunk(first);
+  assert.equal(starts.length, 0);
+  const second = requests.find(({data}) => data.from === 120);
+  chunk(second);
+  assert.equal(starts.length, 1);
+  assert.ok(audio.playing);
+  audio.ctx.currentTime = 0.56;
+  assert.equal(audio.time, 120.5);
+  await audio.choose(1);
+  const other = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  assert.equal(other.data.from, 120.5);
+  assert.ok(second.worker.closed);
+  chunk(other);
+  assert.equal(starts.length, 2);
+  assert.equal(audio.take, 1);
+  assert.equal(audio.start, 4);
+  assert.equal(audio.end, 12);
+  audio.pause();
+  assert.ok(other.worker.closed);
+  assert.ok(starts.every(({node}) => node.stopped));
+});
+
+test('completing the WAV never duplicates a playing stream, and later seeks reuse the WAV', async (t) => {
+  const {audio, requests, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  await audio.seek(2);
+  await audio.play();
+  const live = requests.find(({data}) => data.type === 'load');
+  chunk(live);
+  tick(1000);
+  assert.equal(starts.length, 1);
+  assert.ok(audio.buffers[0]);
+  await audio.seek(0.5);
+  assert.ok(live.worker.closed);
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1].offset, 0.5);
+  assert.equal(starts[1].node.buffer, audio.buffers[0]);
+});
+
+test('a stopped seek cannot resume after its context wakes or after a stream error', async (t) => {
+  const {audio, requests, errors, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  await audio.seek(14);
+  const pending = audio.play();
+  audio.pause();
+  await pending;
+  assert.equal(requests.length, 1);
+  await audio.play();
+  const live = requests.find(({data}) => data.type === 'load');
+  live.worker.onerror();
+  assert.equal(audio.pending, false);
+  assert.equal(errors.length, 1);
+  chunk(live);
   assert.equal(starts.length, 0);
 });

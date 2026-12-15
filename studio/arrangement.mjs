@@ -1,6 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
-const colors = ['#ff946c', '#9acaf9', '#c6a7fb', '#eed18a', '#88decb', '#e5abc9'];
+export const colors = ['#ff946c', '#9acaf9', '#c6a7fb', '#eed18a', '#88decb', '#e5abc9'];
 const el = (id) => document.getElementById(id);
 function element(parent, tag, cls, text) {
   const item = document.createElement(tag);
