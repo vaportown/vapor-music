@@ -1,0 +1,78 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+import {documentPath} from '../track/source.mjs';
+import {clipFor, replaceClip, performanceFor} from './core.mjs';
+export {performanceFor};
+
+async function hash(score) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(score));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function createBrief(score, {section, part}, instruction) {
+  if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > 2000)
+    throw new RangeError('Describe the edit in 1 to 2,000 characters');
+  const clip = clipFor(score, {section, part});
+  const p = performanceFor(score);
+  const s = p.sections[section];
+  return {
+    instruction,
+    instrument: p.parts.find(v => v.id === part).inst,
+    bars: s.bars, firstBar: s.startBar + 1, tempo: s.tempo, meter: p.track.meter, key: s.keyLabel,
+    chords: s.chords.map(c => ({symbol:c.symbol, beat: Math.round((c.start - s.start)*s.tempo/60*1000)/1000})),
+    format: 'Return only the example JSON object. Replace clip with one changed v19 clip and set model to your model ID if known, or omit model. Keep all other fields. Commas separate bars. Steps divide a bar evenly. Use . for rest and - for hold. Absolute notes include Eb4 and Fs5. A single K at the start makes digits scale degrees in the key. Prefix u raises a degree an octave, d lowers it, a accents it. No score separators.',
+    example:{version:1, request:crypto.randomUUID(), base:await hash(score), section, part, clip, model:''}
+  };
+}
+
+function modelName(model) {
+  if (model === undefined || model === '') return null;
+  if (typeof model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._ /:+@-]{0,95}$/.test(model))
+    throw new RangeError('Use a short model name or omit model');
+  return model.trim();
+}
+
+// A request is ephemeral. Only an accepted score and its attribution enter a project.
+export async function propose(score, brief, raw) {
+  if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > 8192)
+    throw new RangeError('Return one JSON object up to 8 KiB');
+  const take = JSON.parse(raw);
+  const expected = brief?.example;
+  if (!expected || expected.version !== 1 || typeof expected.request !== 'string' || !expected.request ||
+      !take || typeof take !== 'object' ||
+      Object.keys(take).some(k => !['version','base','request','section','part','clip','model'].includes(k)) ||
+      ['version','base','request','section','part'].some(k => take[k] !== expected[k]) ||
+      expected.base !== await hash(score)) throw new RangeError('Take does not match this request, score, and part');
+  const {section, part, clip} = take;
+  const model = modelName(take.model);
+  const current = clipFor(score, take);
+  if (current !== expected.clip || typeof clip !== 'string' || clip === current || clip.length > 4096)
+    throw new RangeError('Return a changed clip up to 4,096 characters for the requested part');
+  const next = replaceClip(score, {section, part, clip});
+  return {score: next, credit: model ? {section, part, model, source:'self-reported'} : null};
+}
+
+export function revise(project, result, target) {
+  const credits = project.credits.filter(c => c.part !== target.part || c.section !== target.section);
+  if (result.credit) credits.push(result.credit);
+  return openProject(JSON.stringify({version:1, score:result.score, credits}));
+}
+
+export function openProject(raw) {
+  if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > 131072) throw new RangeError('Choose a project under 128 KiB');
+  const project = raw.trimStart().startsWith('{') ? JSON.parse(raw) :
+    {version:1, score:documentPath(raw).score, credits:[]};
+  if (project?.version !== 1 || typeof project.score !== 'string' || !Array.isArray(project.credits))
+    throw new RangeError('Use a version 1 Vapor Music project');
+  const p = performanceFor(project.score);
+  const credits = project.credits.map(c => {
+    if (!c || typeof c !== 'object' || !Number.isInteger(c.section) || !p.sections[c.section] || !p.parts.some(v => v.id === c.part)
+        || c.source !== 'self-reported' || !modelName(c.model))
+      throw new RangeError('Invalid clip credit');
+    return {section:c.section, part:c.part, model:modelName(c.model), source:c.source};
+  });
+  const clean = {version:1, score:project.score, credits};
+  if (new TextEncoder().encode(JSON.stringify(clean)).length > 131072)
+    throw new RangeError('The saved project would exceed 128 KiB');
+  return clean;
+}

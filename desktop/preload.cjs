@@ -1,0 +1,12 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
+const {contextBridge, ipcRenderer} = require('electron');
+
+contextBridge.exposeInMainWorld('vaporStudio', {
+  openScore: () => ipcRenderer.invoke('studio:open'),
+  saveScore: (text) => ipcRenderer.invoke('studio:save', text),
+  launch: (provider, brief) => ipcRenderer.invoke('studio:launch', provider, brief),
+  readTake: (id) => ipcRenderer.invoke('studio:take', id),
+  cancel: (id) => ipcRenderer.invoke('studio:cancel', id),
+});

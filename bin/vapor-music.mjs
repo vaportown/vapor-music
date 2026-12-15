@@ -9,6 +9,9 @@ import {stemDestination, writeStems} from './stems.mjs';
 const help = `vapor-music: music as a URL
 
   vapor-music new [--style club] [--with jazz] [--seed 7]     write a new score, print its URL
+  vapor-music excerpt <url|-> --start 5 --end 8 [--part bell]  print a URL for bars 5 through 8
+  vapor-music brief <url|-> --section 2 --part bell --instruction "Lift the answer"   print an edit request as JSON
+  vapor-music propose <url|-> --context request.json --response take.json   print the proposed score URL
   vapor-music dj-context <url|-> [--at seconds]                 JSON context for a score at a playback position
   vapor-music new --context brief.json [--style club]          generate using the current key, tempo and meter
   vapor-music submit <url|-> --context brief.json [--id ID]    print a handoff URL for that listening session
@@ -26,6 +29,7 @@ const help = `vapor-music: music as a URL
 
 Use https://vapor.town/music/v19.… or the part from v19 on.
 For a score on standard input, write - in place of its URL.
+Count bars and sections from 1, including each repeat. The end bar is included.
 (Earlier editions: vapor-music midi --seed 21 --bars 16 --out music.mid)`;
 
 const site = 'https://vapor.town/music/';
@@ -45,6 +49,8 @@ try {
     at: {type:'string'}, context: {type:'string'}, session: {type:'string'}, id: {type:'string'}, mix: {type:'string'},
     samples: {type: 'string'}, take: {type: 'string', multiple: true}, chop: {type: 'string', multiple: true},
     'voice-bank': {type: 'string'}, rate: {type: 'string'}, stems: {type: 'string'},
+    start: {type: 'string'}, end: {type: 'string'}, section: {type: 'string'}, part: {type: 'string'},
+    instruction: {type: 'string'}, response: {type: 'string'},
     offset: {type: 'string'}, bars: {type: 'string', default: '16'}, help: {type: 'boolean', short: 'h'}}});
   const score = positionals[0];
   // A number an option must be, or the run stops: a mistyped option is never quietly replaced by a default.
@@ -68,6 +74,34 @@ try {
     console.log(JSON.stringify(pack, null, 2));
   } else if (command !== 'render' && (values.rate !== undefined || values.stems !== undefined))
     throw new RangeError('Use --rate and --stems with render');
+  else if (['excerpt', 'brief', 'propose'].includes(command)) {
+    const required = {excerpt: ['start', 'end'], brief: ['section', 'part', 'instruction'], propose: ['context', 'response']}[command];
+    const allowed = command === 'excerpt' ? [...required, 'part'] : required;
+    const options = tokens.filter(t => t.kind === 'option').map(t => t.name);
+    if (positionals.length !== 1 || options.some(name => !allowed.includes(name) || !values[name].trim())
+        || options.length !== new Set(options).size || required.some(name => !options.includes(name)))
+      throw new RangeError('Give ' + command + ' one score and ' + required.map(name => '--' + name).join(' '));
+    const {documentPath} = await import('../track/source.mjs');
+    const input = documentPath(await sourceArg(score)).score;
+    const count = name => {
+      if (!/^[1-9][0-9]*$/.test(values[name]) || !Number.isSafeInteger(Number(values[name])))
+        throw new RangeError('--' + name + ' must be a whole number starting at 1');
+      return Number(values[name]);
+    };
+    if (command === 'excerpt') {
+      const {excerpt} = await import('../studio/core.mjs');
+      console.log(site + excerpt(input, {start: count('start') - 1, end: count('end'), part: values.part}));
+    } else if (command === 'brief') {
+      const {createBrief} = await import('../studio/project.mjs');
+      const request = await createBrief(input, {section: count('section') - 1, part: values.part}, values.instruction);
+      console.log(JSON.stringify(request, null, 2));
+    } else {
+      const {propose} = await import('../studio/project.mjs');
+      const result = await propose(input, await contextFile(values.context), await readFile(values.response, 'utf8'));
+      console.log(site + result.score);
+    }
+  } else if (['start', 'end', 'section', 'part', 'instruction', 'response'].some(name => values[name] !== undefined))
+    throw new RangeError('Use selection and proposal options with excerpt, brief, or propose');
   else if (command === 'new') {
     const {generate, surprise, styleNames} = await import('../compose/index.mjs');
     const seed = whole('seed', Math.floor(Math.random() * 1e9), 0, 4294967295);

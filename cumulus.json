@@ -169,6 +169,30 @@
       ],
       "terms": ["UTF-16 offsets", "UTF-16 completions", "--offset N", "source locations"]
     },
+    "studio.selection": {
+      "statement": "The CLI counts bars and scene occurrences from 1. A brief names one part and occurrence. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part.",
+      "review": "Run node --test test/studio-cli.test.mjs test/studio-core.test.mjs. Compare the skill commands to a multiline score with repeated scenes. Check an interrupted response, a stale request, a silent selection, and an edit that changes another part's voicing.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "package.json", "line": "\"studio/core.mjs\","},
+        {"path": "package.json", "line": "\"studio/project.mjs\","},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "else if (['excerpt', 'brief', 'propose'].includes(command)) {", "end": "console.log(site + result.score);"}},
+        {"path": "studio/project.mjs", "range": {"start": "export async function createBrief(score, {section, part}, instruction) {", "end": "example:{version:1, request:crypto.randomUUID(), base:await hash(score), section, part, clip, model:''}"}},
+        {"path": "studio/project.mjs", "range": {"start": "export async function propose(score, brief, raw) {", "end": "return {score: next, credit: model ? {section, part, model, source:'self-reported'} : null};"}},
+        {"path": "studio/core.mjs", "range": {"start": "export function performanceFor(score) {", "end": "return track.form[section];"}},
+        {"path": "studio/core.mjs", "range": {"start": "export function replaceClip(text, {section, part, clip}) {", "end": "return changed;"}},
+        {"path": "studio/core.mjs", "range": {"start": "export function excerpt(text, {start, end, part = ''}) {", "end": "if (!changed) return result;"}}
+      ],
+      "targets": [
+        {"path": "skill/SKILL.md", "quote": "From a source checkout, count bars"},
+        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs brief -", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "Copy `example` to `take.json`."},
+        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs propose -", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs excerpt -", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "The proposal URL contains the whole score."}
+      ],
+      "terms": ["--instruction", "--response", "excerpt URL"]
+    },
     "dj.submission": {
       "statement": "DJ submissions require a session ID and use a request ID for retries. Each ID takes 1 to 128 ASCII letters, digits, dots, underscores, or dashes. The compact score limit is 16,384 UTF-16 code units. The raw score input and full URL each allow 65,536.",
       "review": "Run node --test test/dj.test.mjs. Check the session requirement, allowed ID characters, score cap, and full input cap on each side of their limits. Compare the CLI, schema, and guide.",

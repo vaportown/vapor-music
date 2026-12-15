@@ -95,6 +95,12 @@
     "evidence": "At ddb92c7 the opening URL and check argument matched. The source and a fresh offline install of the 2.10.1 package printed all four lines, including 8.1 seconds, 146 notes, 118 bpm, and -14.1 LUFS. The score parser accepted a README with 164 notes. The report test rejected it, a different tempo, changed rounding, and a different default rate. Editing the octaves pattern had no effect.",
     "fingerprint": "03f34277a3c36debee441cabad7db465bb9364a12340ccbf2f6fb404fd60504d"
   },
+  "studio.selection": {
+    "assessment": "supported",
+    "date": "2026-12-15",
+    "evidence": "On 5c04f4d with the Studio changes, the locally packed CLI took a multiline Half a Landing score through brief, propose, excerpt, and check. Scene 2 started at bar 5. Bars 5 through 8 exported 13 bell notes in 7.3 seconds. The Studio tests passed for repeated scenes, isolated parts, stale and interrupted responses, silence, and neighboring voicings. All 5,164 playable demo selections reproduced their source notes. The other 276 selections were silent and rejected.",
+    "fingerprint": "2322c4667aae82028af25adbeaeaadb2a1798c682dbbc7a7ebaee3c0b5b23e00"
+  },
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-14",

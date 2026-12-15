@@ -1,0 +1,72 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {check} from '../check.mjs';
+import {clipFor} from '../studio/core.mjs';
+import {demos} from '../studio/demos.mjs';
+
+const cli = fileURLToPath(new URL('../bin/vapor-music.mjs', import.meta.url));
+const {a, b, part} = demos[0];
+const brief = ['brief', '-', '--section', '2', '--part', part, '--instruction', 'Lift the answer'];
+const propose = ['propose', '-', '--context', 'request.json', '--response', 'take.json'];
+const excerpt = ['excerpt', '-', '--start', '5', '--end', '8', '--part', part];
+const run = (input, args, cwd) => spawnSync(process.execPath, [cli, ...args], {input, encoding: 'utf8', cwd});
+
+test('the skill proposes an edit against a multiline score and shares four bars from its URL', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'music-edit-'));
+  t.after(() => rmSync(cwd, {force: true, recursive: true}));
+  const source = a.replaceAll('/', '\n').replaceAll(';', '\n  ');
+  const request = run(source, brief, cwd);
+  assert.equal(request.status, 0, request.stderr);
+  const {example, firstBar, bars} = JSON.parse(request.stdout);
+  assert.deepEqual([firstBar, bars, example.section, example.part], [5, 4, 1, part]);
+  assert.equal(example.clip, clipFor(a, example));
+  assert.doesNotMatch(request.stdout, /drums|tone|Stairs|Landing/);
+  writeFileSync(join(cwd, 'request.json'), request.stdout);
+  const response = {...example, clip: clipFor(b, example), model: 'example/model-1'};
+  const submit = (raw, text = source) => {
+    writeFileSync(join(cwd, 'take.json'), raw);
+    return run(text, propose, cwd);
+  };
+  const result = submit(JSON.stringify(response));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^https:\/\/vapor\.town\/music\/v19\./);
+  assert.deepEqual(check(result.stdout).performance.events, check(b).performance.events);
+  const selected = run(result.stdout, excerpt, cwd);
+  assert.equal(selected.status, 0, selected.stderr);
+  const {performance: p, warnings} = check(selected.stdout);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(p.parts.map(r => r.id), [part]);
+  assert.deepEqual(p.sections.map(s => s.bars), [4]);
+  assert.equal(p.events.length, check(b).performance.events.filter(e => e.section === 1 && e.part === 0).length);
+  assert.equal(submit(JSON.stringify({...response, model: undefined})).stdout, result.stdout);
+  for (const invalid of [submit('{'), submit(JSON.stringify(response), b),
+    submit(JSON.stringify({...response, part: 'tone'})), submit(JSON.stringify({...response, clip: 'K3;tempo:60'}))]) {
+    assert.equal(invalid.status, 1);
+    assert.equal(invalid.stdout, '');
+  }
+  assert.equal(readFileSync(join(cwd, 'request.json'), 'utf8'), request.stdout);
+});
+
+test('section and bar numbers are one-based, and bad options cannot broaden a selection', () => {
+  const url = 'https://vapor.town/music/v19/p:sine/d:k909/A=chords:C,F;p:K1,3;d:~four/form=A.A';
+  const line = run('', ['excerpt', url, '--start', '4', '--end', '4']);
+  assert.equal(line.status, 0, line.stderr);
+  assert.match(line.stdout, /chords:F;p:K3;d.k:/);
+  for (const args of [
+    [...brief.slice(0, 3), '0', ...brief.slice(4)], [...brief.slice(0, 3), '5', ...brief.slice(4)],
+    [...excerpt, '--part', 'tone'], [...excerpt, '--section', '1'], excerpt.slice(0, 4),
+    ['excerpt', '-', '--start', '1.1', '--end', '3'], ['excerpt', '-', '--start', '1', '--end', '3', '--part', ''],
+  ]) {
+    const error = run(a, args);
+    assert.equal(error.status, 1);
+    assert.equal(error.stdout, '');
+  }
+});

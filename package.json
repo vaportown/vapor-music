@@ -100,6 +100,8 @@
     "runtime/",
     "bin/",
     "examples/",
+    "studio/core.mjs",
+    "studio/project.mjs",
     "LICENSE",
     "THIRD_PARTY.md",
     "licenses/"
@@ -111,9 +113,11 @@
     "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --project test/tsconfig.json",
     "reference": "node tools/reference.mjs",
-    "budgets": "node tools/check-budgets.mjs"
+    "budgets": "node tools/check-budgets.mjs",
+    "studio:build": "node studio/build.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "typescript": "5.9.3"
   },
   "keywords": [
