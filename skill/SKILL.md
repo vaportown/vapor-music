@@ -7,7 +7,7 @@ description: Compose or edit Vapor Music scores, answer clip requests, share sel
 
 For a song, return one URL-safe ASCII link and a listening cue. For a clip request, return JSON alone.
 
-Audition several composer seeds. Keep the groove and voicings that fit. Vary a phrase on its return.
+Use the style library below. Audition several seeds. Keep the groove and vary the return.
 
 ```sh
 vapor-music new --seed 4 > song.txt
@@ -41,7 +41,7 @@ node bin/vapor-music.mjs propose - --context request.json --response take.json <
 node bin/vapor-music.mjs excerpt - --start 5 --end 8 --part lead < proposed.txt
 ```
 
-The proposal URL contains the whole score. Share the excerpt URL for the lead in bars 5 through 8. Omit `--part` for a mix when the bars have no overlapping transition. Refresh stale briefs.
+The proposal URL contains the whole score. Share the excerpt URL for the lead in bars 5 through 8. Omit `--part` for a mix when the bars have no overlapping transition. Briefs include production notes when the bus settings match one library mix. Refresh stale briefs.
 
 ## Use local vocals and samples
 
@@ -147,30 +147,28 @@ Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `
 | deep house | 120 | `k909` `~deep` | `contour` `~pump` | `epiano` `~stabs`, `celestial` `~phase5`, and `warm` pad; minor 9ths |
 | techno | 132 | `k909` `~techno` | `acid` `~synth` | one chord; `sweep` pad with `lp` sweep |
 | hyperpop | 164 | `kimpact` `~digicore` | `fuse` `~sprint` | `filament` over `~relay` and `~reply` |
-| industrial | 152 | `kimpact` `~industrial` | `fuse` `~piston` | `shard` slides, `~order` plucks, and two bars of `~overrun` |
 | drum and bass | 172 | layer `kimpact` and `kit.hp180` | `reese` over `sub` | slide the synth hook, ghost the snare, and delay one backbeat an eighth |
-| trap | 140 | `k808` `~trap` | `b808` | sparse minor hook |
 | rage trap | 158 | clap on three, rolling hats | sliding `b808` under `fuse.hp68` | stutter `supersaw`, then switch to double time |
 | lo-fi | 78 | `klofi` `~lofi` | `ubass` | `wurli`, `nylon`, and `vinyl`; `shuffle=58`, `master=tape25` |
 | funk | 104 | `kit` `~funk` | `slap` | `clav`, `muted` `~chop`, 9th chords, and `space=room` |
 | city pop | 104 | `k80s` `~citypop` | `contour` `~octaves` | `dx`, `stringpad`, and `sax`; maj7 and 13sus |
 | synthwave | 96 | `k80s` `~synthpop` | `fmbass` `~eighths` | `warm` pad, `pulse` lead, and `blip` arp |
 | rock | 128 | `kit` `~rock` | `pickbass` `~eighths` | `crunch.vo=power` and `organ` |
-| folk | 96 | None | `ubass` `~two` | `steel` `~folk`, and `whistle` or `voice` |
 | bossa nova | 132 | `brushes` `~bossa` | `ubass` `~bossa` | `nylon` `~bossa` and `flute`; maj7 and 69 |
 | dub | 74 | one drop | `fingerbass` pickups | trade offbeats between guitar and organ, then leave space for a snare echo |
 | piano waltz | 79 | `meter=3.4` | descending bass | move an inner voice under a melody that crosses the bar line |
 | reggae | 76 | `kit` `~onedrop` | `fingerbass` `~dub` | `organ` `~skank`, `echo=8d.fb60`, and `space=dark` |
 | jazz | 140 | `brushes` `~swing` | `ubass` `~walk` | `piano.vo=rootless` `~charleston`; `swing=66` |
 | ambient | 66 | None | None | `airpad`, `bowls`, `celestial`, and `surf`; `space=shimmer` |
-| cinematic | 84 | `perc` `~taiko` | `contrabass` | `strings` `~ostinato`, `horn`, and `into:build4` |
 | minimal | 120 | None | None | `marimba` `~phase3`, `vibes` `~phase5`, and `piano` `~phase7` |
 
-## Compare a mix
+## Use the style library
 
-In a source checkout, run `node bin/vapor-music.mjs demo` for numbered cues. Use `demo 1 source` for the generated sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit. Render each URL. Compare at similar loudness.
+In a source checkout, run `node bin/vapor-music.mjs demo` for numbered cues and style IDs. Read `demo trap notes` for the production choices, passage bars, and edit request. Use `demo 1 source` for the generated sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit. Use the same number or style ID throughout a comparison.
 
-Give the title, take, and time. Isolate a dry click by muting drums, then keys. For a harsh solo, lower the dry level and darken the highs before adding reverb. For a stiff groove, vary the kick against the bass. Compare a quiet phrase and a busy one. If the tune feels mechanical on its own, try delaying an entrance or changing where the second phrase lands before adding layers.
+Run `node bin/vapor-music.mjs produce --style trap --seed 7` for a new instrumental with that style’s mix. Compare seeds at similar loudness. Keep one and rewrite the weak passage. Render the approach, the change, and the return.
+
+Give the title, take, and time. Isolate a dry click by muting drums, then keys. Darken a harsh solo before adding reverb. For a stiff groove, vary the kick against the bass. If the tune feels mechanical alone, delay an entrance or change where the answer lands. Save the winning change in the style’s production notes.
 
 ## Complete example
 

@@ -107,3 +107,26 @@ test('demo lists the listening cues and prints the sketch, published score, or o
     assert.equal(invalid.stdout, '');
   }
 });
+
+test('a style ID retrieves its listening notes, the matching passage, and a fresh library mix', async () => {
+  const {demos} = await import('../studio/demos.mjs');
+  const {composeScore} = await import('../studio/composer.mjs');
+  const trap = demos.find(d => d.source.style === 'trap');
+  const site = 'https://vapor.town/music/';
+  const notes = JSON.parse(run('', ['demo', 'trap', 'notes']).stdout);
+  const passage = check(trap.a).performance.sections[trap.section];
+  assert.equal(notes.production, trap.production);
+  assert.equal(notes.url, site + 's/' + trap.published);
+  assert.deepEqual(notes.passage, {name: passage.name, seconds: passage.start,
+    start: passage.startBar + 1, end: passage.startBar + passage.bars});
+  assert.equal(run('', ['demo', 'trap', 'b']).stdout.trim(), site + trap.b);
+  const fresh = run('', ['produce', '--style', 'trap', '--seed', '7']);
+  assert.equal(fresh.stdout.trim(), site + composeScore({style: 'trap', seed: 7, mix: true}));
+  for (const args of [[], ['--style', 'unknown'], ['--style', 'trap', '--seed', ' '],
+    ['--style', 'trap', '--seed', '-2'], ['--style', 'trap', '--with', 'ambient'],
+    ['--style', 'trap', '--style', 'jazz'], ['--style', 'trap', '7']]) {
+    const invalid = run('', ['produce', ...args]);
+    assert.notEqual(invalid.status, 0);
+    assert.equal(invalid.stdout, '');
+  }
+});

@@ -1,5 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
+import {listeningSet} from '../examples/listening.mjs';
+import {parseTrack} from '../track/parse.mjs';
 import {documentPath} from '../track/source.mjs';
 import {clipFor, replaceClip, performanceFor} from './core.mjs';
 export {performanceFor};
@@ -7,6 +9,19 @@ export {performanceFor};
 async function hash(score) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(score));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// A clip edit retains the bus settings. Offer the associated production notes
+// as a reference, without adding provenance to the score or sharing other clips.
+const mixKey = ({space, echo, cloud, master}) => JSON.stringify([space, echo, cloud, master]);
+let referenceMixes;
+function mixReference(track) {
+  referenceMixes ??= listeningSet.map(song => ({key: mixKey(parseTrack(song.a)), song}));
+  const key = mixKey(track);
+  const matches = referenceMixes.filter(m => m.key === key);
+  if (matches.length !== 1) return;
+  const {style, production} = matches[0].song;
+  return {style, production};
 }
 
 export async function createBrief(score, {section, part}, instruction) {
@@ -17,6 +32,7 @@ export async function createBrief(score, {section, part}, instruction) {
   const s = p.sections[section];
   return {
     instruction,
+    mixReference: mixReference(p.track),
     instrument: p.parts.find(v => v.id === part).inst,
     bars: s.bars, firstBar: s.startBar + 1, tempo: s.tempo, meter: p.track.meter, key: s.keyLabel,
     chords: s.chords.map(c => ({symbol:c.symbol, beat: Math.round((c.start - s.start)*s.tempo/60*1000)/1000})),

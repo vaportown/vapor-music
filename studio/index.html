@@ -25,10 +25,27 @@
     </header>
     <main>
       <div class="head">
-        <div>
-          <select id="tracks" aria-label="Choose project"></select>
+        <div class="project">
+          <div class="picker">
+            <button id="prevDemo" title="Previous demo · [" aria-label="Previous demo" aria-keyshortcuts="[">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5" /></svg>
+            </button>
+            <button id="nextDemo" title="Next demo · ]" aria-label="Next demo" aria-keyshortcuts="]">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+            </button>
+            <label class="chooser">
+              <span id="trackTitle" aria-hidden="true"></span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+              <select id="tracks" aria-label="Choose project"></select>
+            </label>
+          </div>
           <div id="meta" class="sub"></div>
-          <p id="cue" hidden></p>
+          <p id="listen" hidden>
+            <button id="playCue" title="Play highlight · H" aria-keyshortcuts="H">
+              <span aria-hidden="true">▶</span> Play highlight
+            </button>
+            <span id="cue"></span>
+          </p>
         </div>
         <div class="tools">
           <output id="clock">05.01</output><button id="play" class="orange" disabled>▶ Play</button
@@ -143,6 +160,9 @@
             /></label>
           </div>
           <p>Leave the seed blank for a new arrangement each time.</p>
+          <label id="mixChoice" hidden
+            ><input id="libraryMix" type="checkbox" checked /> Use library mix</label
+          >
           <div class="tools">
             <button type="submit" class="orange" id="compose">Compose song</button>
             <button type="button" id="starter">Use 4-bar starter</button>
