@@ -36,6 +36,20 @@ test('a proposal stays separate, saves its model only after Keep, and loses that
   await assert.rejects(propose(b, brief, JSON.stringify(take)));
 });
 
+test('a matching mix sends its style guidance with the edit and leaves other clips out', async () => {
+  const {composeScore} = await import('../studio/composer.mjs');
+  const trap = demos.find(d => d.source.style === 'trap');
+  const fresh = composeScore({style:'trap', seed:7, mix:true});
+  for (const score of [trap.a, trap.b, fresh]) {
+    const brief = await createBrief(score, {part:'lead', section:2}, 'Leave a breath.');
+    assert.deepEqual(brief.mixReference, {style: trap.style, production: trap.production});
+    assert.ok(!('mixReference' in brief.example));
+    assert.ok(!JSON.stringify(brief).includes('boot:kimpact'));
+  }
+  const custom = await createBrief('v19.Test/lead:tri/A=chords:C;lead:K3', {part:'lead', section:0}, 'Rest.');
+  assert.ok(!JSON.stringify(custom).includes('mixReference'));
+});
+
 test('invalid project data cannot supply credit, editor state, or a non-score', () => {
   for (const input of [
     '{',

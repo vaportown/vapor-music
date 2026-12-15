@@ -1,11 +1,15 @@
 {
   "version": 1,
   "cases": {
+    "studio-produce-mix": {"path": "compose/production.mjs", "before": "mix = parseTrack(song.a)", "after": "mix = track", "expect": ["studio.listening"]},
+    "studio-produce-skill": {"kind": "document", "path": "skill/SKILL.md", "before": "for a new instrumental with that style’s mix", "after": "for a copy of the reference", "expect": ["studio.listening"]},
     "setup.prompt": {"kind": "document", "path": "README.md", "before": "duration, note count, and tempo", "after": "duration only", "expect": ["score.quickstart"]},
     "setup.heading": {"kind": "document", "path": "README.md", "before": "### Ask your agent", "after": "### Give the request to your agent", "expect": []},
     "studio-listen-source": {"path": "bin/vapor-music.mjs", "before": "generate({...song.source, instrumental: true})", "after": "song.a", "expect": ["studio.listening"]},
     "studio-listen-a": {"kind": "document", "path": "skill/SKILL.md", "before": "for the published mix", "after": "for another sketch", "expect": ["studio.listening"]},
     "studio-listen-control": {"kind": "document", "path": "skill/SKILL.md", "before": "For a stiff groove", "after": "For a rigid groove", "expect": []},
+    "studio-brief-mix": {"path": "studio/project.mjs", "before": "if (matches.length !== 1) return;", "after": "if (!matches.length) return;", "expect": ["studio.selection"]},
+    "studio-brief-passage": {"kind": "document", "path": "skill/SKILL.md", "before": "match one library mix", "after": "match several library mixes", "expect": ["studio.selection"]},
     "studio-brief": {"kind": "document", "path": "skill/SKILL.md", "before": "--section 2 --part lead", "after": "--section 1 --part lead", "expect": ["studio.selection"]},
     "studio-bars": {"kind": "document", "path": "skill/SKILL.md", "before": "bars 5 through 8", "after": "bars 5 through 7", "expect": ["studio.selection"]},
     "studio-inclusive": {"path": "bin/vapor-music.mjs", "before": "end: count('end'), part:", "after": "end: count('end') - 1, part:", "expect": ["studio.selection"], "expectBroken": []},

@@ -15,9 +15,10 @@ test('Surprise still reproduces the three original player scores', () => {
   }
 });
 
-test('the nine arrangements cover distinct styles and starting points', () => {
-  assert.equal(demos.length, 9);
-  for (const key of ['title', 'style', 'published', 'cue']) assert.equal(new Set(demos.map(d => d[key])).size, demos.length);
+test('every composer style has one numbered arrangement and a production guide', () => {
+  assert.deepEqual(demos.map(d => d.source.style).sort(), [...styleNames].sort());
+  for (const d of demos) assert.ok(d.family && d.production);
+  for (const key of ['title', 'style', 'published', 'cue', 'production']) assert.equal(new Set(demos.map(d => d[key])).size, demos.length);
   assert.equal(new Set(demos.map(d => d.source.style)).size, demos.length);
 });
 
@@ -60,4 +61,32 @@ test('New exposes the player styles, keeps the chosen seed, and offers a four-ba
 test('New rejects unusable inputs without substituting another seed or style', () => {
   for (const seed of [-1, 1.5, '4', NaN, Infinity, 2 ** 32]) assert.throws(() => composeScore({seed}), /seed/);
   assert.throws(() => composeScore({style: 'unknown'}), /style/);
+});
+
+test('each library mix makes a new instrumental without changing the seed or form', () => {
+  for (const style of styleNames) {
+    const opts = {style, seed: 4};
+    const plain = composeScore(opts);
+    const mixed = composeScore({...opts, mix: true});
+    const p = performanceFor(mixed);
+    const source = performanceFor(plain);
+    assert.notEqual(mixed, plain, style);
+    assert.notEqual(mixed, demos.find(d => d.source.style === style).a);
+    assert.equal(p.track.seed, opts.seed);
+    assert.equal(p.track.title, source.track.title);
+    assert.deepEqual(p.track.form, source.track.form);
+    assert.deepEqual(p.sections.map(s => s.bars), source.sections.map(s => s.bars));
+    assert.ok(!p.parts.some(v => ['glasspluck', 'emma'].includes(v.inst)), style);
+  }
+});
+
+test('the trap answer puts a single attack at a time across the three plucks', () => {
+  const input = {style: 'trap', seed: 0, mix: true};
+  const first = composeScore(input);
+  assert.equal(first, composeScore(input));
+  assert.notEqual(first, composeScore({...input, seed: 2}));
+  const {parts, events} = performanceFor(first);
+  const plucks = events.filter(e => ['pick', 'zip', 'pin'].includes(parts[e.part].id));
+  assert.equal(new Set(plucks.map(e => e.part)).size, 3);
+  assert.equal(new Set(plucks.map(e => e.beat)).size, plucks.length);
 });

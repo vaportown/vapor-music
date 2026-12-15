@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 import {generate, surprise, styles as catalog, styleNames} from '../compose/index.mjs';
+import {produce} from '../compose/production.mjs';
 import {performanceFor} from './core.mjs';
 
 export const styles = styleNames.map(id => ({id, name: catalog[id].name ?? id}));
 
-// Start from the same instrumental composer and style blends as the browser player.
-// Keep the output intact so a seed can reproduce a demo, including its arrangement.
-export function composeScore({style = '', seed} = {}) {
+// Surprise and the unmixed option reproduce the original player recipes.
+export function composeScore({style = '', seed, mix = false} = {}) {
   if (style !== '' && !styleNames.includes(style)) throw new RangeError('Choose a style or Surprise');
   const random = seed === undefined || seed === '';
   if (!random && (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff))
@@ -16,7 +16,7 @@ export function composeScore({style = '', seed} = {}) {
   for (let i = 0; i < 3; i++) {
     const next = random ? crypto.getRandomValues(new Uint32Array(1))[0] : seed;
     const recipe = style ? {style, seed: next} : surprise(next);
-    const score = generate({...recipe, instrumental: true});
+    const score = style && mix ? produce(recipe) : generate({...recipe, instrumental: true});
     try {
       performanceFor(score);
       return score;

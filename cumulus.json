@@ -170,29 +170,32 @@
       "terms": ["UTF-16 offsets", "UTF-16 completions", "--offset N", "source locations"]
     },
     "studio.listening": {
-      "statement": "The demo command lists the numbered listening set. Source regenerates the composer sketch, A returns the published score, and B changes a single clip.",
-      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement.",
+      "statement": "The demo command accepts a number or style ID. Source regenerates the sketch, A returns the published score, B changes one clip, and notes gives the production guide and passage. Produce writes a fresh instrumental with the selected mix.",
+      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement. Check the passage bars against notes and compare produce with Studio for the same style and seed.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'demo') {", "end": "} else console.log(site + song.a);"}},
         {"path": "examples/listening.mjs", "line": "export const listeningSet = ["},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'produce') {", "end": "console.log(site + produce({style: values.style, seed}));"}},
+        {"path": "compose/production.mjs", "range": {"start": "export function produce({style, seed = 1} = {}) {", "end": "return formatTrack(track);"}},
         {"path": "studio/demos.mjs", "line": "return (alternate ??= replaceClip(song.a, song));"},
         {"path": "package.json", "line": "\"examples/\","}
       ],
       "targets": [
-        {"path": "skill/SKILL.md", "quote": "In a source checkout, run `node bin/vapor-music.mjs demo`"}
+        {"path": "skill/SKILL.md", "quote": "In a source checkout, run `node bin/vapor-music.mjs demo`"},
+        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs produce --style trap"}
       ],
       "terms": ["demo 1 source", "numbered cues"]
     },
     "studio.selection": {
-      "statement": "The CLI counts bars and scene occurrences from 1. A brief names one part and occurrence. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part.",
+      "statement": "The CLI counts bars and scene occurrences from 1. A brief names one part and occurrence. It adds production advice for a unique library bus match. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part.",
       "review": "Run node --test test/studio-cli.test.mjs test/studio-core.test.mjs. Compare the skill commands to a multiline score with repeated scenes. Check an interrupted response, a stale request, a silent selection, and an edit that changes another part's voicing.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "package.json", "line": "\"studio/core.mjs\","},
         {"path": "package.json", "line": "\"studio/project.mjs\","},
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (['excerpt', 'brief', 'propose'].includes(command)) {", "end": "console.log(site + result.score);"}},
-        {"path": "studio/project.mjs", "range": {"start": "export async function createBrief(score, {section, part}, instruction) {", "end": "example:{version:1, request:crypto.randomUUID(), base:await hash(score), section, part, clip, model:''}"}},
+        {"path": "studio/project.mjs", "range": {"start": "const mixKey = ({space, echo, cloud, master}) => JSON.stringify([space, echo, cloud, master]);", "end": "example:{version:1, request:crypto.randomUUID(), base:await hash(score), section, part, clip, model:''}"}},
         {"path": "studio/project.mjs", "range": {"start": "export async function propose(score, brief, raw) {", "end": "return {score: next, credit: model ? {section, part, model, source:'self-reported'} : null};"}},
         {"path": "studio/core.mjs", "range": {"start": "export function performanceFor(score) {", "end": "return track.form[section];"}},
         {"path": "studio/core.mjs", "range": {"start": "export function replaceClip(text, {section, part, clip}) {", "end": "return changed;"}},

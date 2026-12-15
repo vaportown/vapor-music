@@ -120,10 +120,51 @@ async function checkEditor(win) {
     });
     assert.equal(overflow, 0);
   }
+  const library = await run(async () => {
+    const el = (id) => document.getElementById(id);
+    const tracks = el('tracks');
+    const copied = [];
+    Object.defineProperty(navigator, 'clipboard', {value: {writeText: (text) => copied.push(text)}});
+    el('copyCue').click();
+    el('a').click();
+    el('copyCue').click();
+    const entries = [...tracks.options].map((option) => ({id: option.value, label: option.text}));
+    el('minimap').dispatchEvent(new KeyboardEvent('keydown', {key: 'Home'}));
+    el('playCue').click();
+    const range = el('range').textContent;
+    el('prevDemo').click();
+    const last = tracks.value;
+    const clock = el('clock').textContent;
+    while (el('clock').textContent === clock) await new Promise(requestAnimationFrame);
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: ']'}));
+    const first = tracks.value;
+    const loop = el('loop').getAttribute('aria-pressed');
+    el('play').click();
+    return {entries, first, last, loop, range, copied};
+  });
+  assert.equal(library.first, listeningSet[0].published);
+  assert.equal(library.last, listeningSet.at(-1).published);
+  assert.equal(library.loop, 'false');
+  assert.equal(library.range, scrub.before);
+  assert.ok(!library.copied[0].includes('https://'));
+  assert.ok(library.copied[1].endsWith(original.link));
+  listeningSet.forEach(({published, title, style}, i) => {
+    const {id, label} = library.entries[i];
+    assert.equal(id, published);
+    assert.ok(label.startsWith(i + 1 + '. ') && label.includes(title) && label.includes(style));
+  });
   const newSong = await run(() => {
     const byId = (id) => document.getElementById(id);
     byId('new').click();
-    const surprise = byId('style').value;
+    const select = byId('style');
+    const surprise = select.value;
+    const styles = [...select.options].slice(1).map((option) => option.value);
+    const mixHidden = byId('mixChoice').hidden;
+    select.value = styles[0];
+    select.dispatchEvent(new Event('change'));
+    const mix = !byId('mixChoice').hidden && byId('libraryMix').checked;
+    select.value = surprise;
+    select.dispatchEvent(new Event('change'));
     byId('seed').value = '4';
     byId('compose').click();
     const created = byId('tracks').value;
@@ -132,6 +173,9 @@ async function checkEditor(win) {
     byId('starter').click();
     return {
       surprise,
+      styles,
+      mixHidden,
+      mix,
       created,
       intro,
       starter: byId('meta').textContent,
@@ -139,6 +183,8 @@ async function checkEditor(win) {
     };
   });
   assert.equal(newSong.surprise, '');
+  assert.deepEqual(newSong.styles.sort(), listeningSet.map((song) => song.source.style).sort());
+  assert.ok(newSong.mixHidden && newSong.mix);
   assert.equal(newSong.created, '3');
   assert.ok(newSong.intro);
   assert.match(newSong.starter, /4 bars/);

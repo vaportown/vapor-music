@@ -98,14 +98,14 @@
   "studio.listening": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "On 67dd72b with the listening set, 54 Studio tests passed. Installed the local package offline, verified all eight A hashes against the web catalog, and rendered bars 5 through 12 of the Blue Atlas lead via demo 1 source, a, and b. A retains the melody under a softer attack. B adds a descending answer.",
-    "fingerprint": "4dd10628137a9d44cb7c5ab5218f5809175ac1db74414d9790e4dab0c5ee52c6"
+    "evidence": "On 01d35e53 plus the style library, the studio CLI, composer, and project suites passed. Matched all 34 addresses to the SHA-256 of A and every notes passage to its performed bars and time. Rendered and heard the second half of section 2 in the trap source, A, and B. Packed produce matched Studio at seed 7 for trap, minimal, and Celtic.",
+    "fingerprint": "7f20d42f00877d694235098ffe4bd12fe5aac5b779d75649bd1fba180563d0f1"
   },
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "On 8aa212a with the player composer changes, the packaged CLI took seed 4 through brief, propose, and excerpt. Section 2 gave the lead in bars 5 through 12. The proposed bars 5 through 8 exported nine lead notes alone. Studio core and CLI tests covered repeated scenes, stale and interrupted replies, silent cuts, affected transitions, and changes to other parts.",
-    "fingerprint": "33fc9e2d191cff0cf360c1c447eb2ce90df62851c4dae460d44e75f61add3aa1"
+    "evidence": "On 01d35e53 plus the library changes, the studio CLI, core, composer, project, and library suites passed. Multiline input, silent selections, interrupted and stale proposals, and voicing changes are covered. Compared guidance on A, B, and a fresh trap seed with an unrelated tri score. Packed CLI brief returned matching notes for trap, minimal, and Celtic.",
+    "fingerprint": "8f226c21df2226445412aa077fa0d616914ef4ce8a53638ca89323a6a442895d"
   },
   "voice.guide": {
     "assessment": "supported",

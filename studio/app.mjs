@@ -78,6 +78,9 @@ function persist() {
     put('storage', 'Use Save project to keep A');
   }
 }
+function demoTitle(demo, title) {
+  return demos.indexOf(demo) + 1 + '. ' + title;
+}
 function load(id, history = restore(id), resume = true) {
   const {demo} = slots.get(id);
   versions = history ?? [openProject(demo?.a ?? starter)];
@@ -89,7 +92,7 @@ function load(id, history = restore(id), resume = true) {
     } catch {}
   }
   el('tracks').value = id;
-  el('reset').hidden = !demo;
+  el('prevDemo').hidden = el('nextDemo').hidden = el('reset').hidden = !demo;
   isolated = false;
   const example = demo && versions.length === 1 && working().score === demo.a && view?.showExample !== false;
   el('ask').value = example ? demo.request : '';
@@ -135,7 +138,10 @@ function render(other, scope, {reset = false, reuse, listen = false, view} = {})
   }
   const entry = slots.get(projectId);
   const saved = !entry.demo && projectId !== custom;
-  el('tracks').selectedOptions[0].textContent = (p.track.title || 'My project') + (saved ? ' · Saved' : '');
+  const title = (p.track.title || 'My project') + (saved ? ' · Saved' : '');
+  const heading = entry.demo ? demoTitle(entry.demo, title) : title;
+  put('trackTitle', heading);
+  el('tracks').selectedOptions[0].textContent = heading + (entry.demo ? ' · ' + entry.demo.style : '');
   audio.render(
     takes.map((t) => t.score),
     reuse,
@@ -236,8 +242,8 @@ function frame() {
   if (audio.playing || displayedTime !== audio.time) clock();
   requestAnimationFrame(frame);
 }
-function range(a, b, lane) {
-  const active = audio.playing || audio.pending;
+function range(a, b, lane, stream = false) {
+  const active = stream || audio.playing || audio.pending;
   audio.pause();
   start = a;
   end = b;
@@ -245,7 +251,7 @@ function range(a, b, lane) {
     part = lane;
     isolated = true;
   }
-  audio.loop = true;
+  audio.loop = !stream;
   audio.start = grid.starts[a];
   audio.end = grid.starts[b];
   audio.offset = audio.start;
@@ -285,7 +291,7 @@ function update() {
   const original = demos.find((d) => d.a === working().score);
   const cue = original?.cue ?? '';
   put('cue', cue);
-  el('cue').hidden = !cue;
+  el('listen').hidden = !cue;
   minimap.selection(start, end);
   highlight(start, end, grid.bars);
   document
@@ -382,16 +388,30 @@ click('loop', () => {
   if (active) audio.play();
 });
 click('all', () => seek(0));
+click('playCue', () => {
+  const demo = demos.find((d) => d.a === working().score);
+  if (!demo) return;
+  const s = pair[0].sections[demo.section];
+  range(s.startBar, s.startBar + s.bars, demo.part, true);
+  showSelection();
+});
+function publishedLink(score) {
+  const hash = published.get(score);
+  return hash ? 'https://vapor.town/music/s/' + hash : '';
+}
 let copiedTimer;
 click('copyCue', async () => {
   const track = pair[audio.take].track;
-  const number = demos.findIndex((d) => d.published === projectId);
-  const text = [
-    (number < 0 ? '' : number + 1 + '. ') + (track.title || 'Untitled'),
+  const {demo} = slots.get(projectId);
+  const title = track.title || 'Untitled';
+  const link = publishedLink(selected().score);
+  const stamp = [
+    demo ? demoTitle(demo, title) : title,
     'Take ' + (audio.take ? 'B' : 'A'),
     timestamp(audio.time),
     'Bar ' + Math.min(grid.bars, Math.floor(grid.barAt(audio.time)) + 1),
   ].join(' · ');
+  const text = link ? stamp + ' ' + link : stamp;
   try {
     await navigator.clipboard.writeText(text);
     put('copyResult', 'Copied');
@@ -521,9 +541,9 @@ function share(full) {
   shared = full ? score : excerpt(score, {start, end, part: isolated ? part : ''});
   audio.pause();
   audio.stopPreview();
-  const hash = full && published.get(shared);
-  el('short').hidden = !hash;
-  el('short').onclick = hash ? () => setLink('https://vapor.town/music/s/' + hash) : null;
+  const short = full && publishedLink(shared);
+  el('short').hidden = !short;
+  el('short').onclick = short ? () => setLink(short) : null;
   function setLink(link) {
     el('url').value = link;
     el('go').href = link;
@@ -577,16 +597,31 @@ function open(raw) {
   const previous = projectId === custom ? versions : (restore(custom) ?? []);
   load(custom, [...previous.slice(-11), next], false);
 }
-for (const {id, name} of styles) el('style').add(new Option(name, id));
+const groups = new Map();
+for (const {id, name} of styles) {
+  const {family} = demos.find((d) => d.source.style === id);
+  if (!groups.has(family)) {
+    const group = document.createElement('optgroup');
+    group.label = family;
+    groups.set(family, group);
+    el('style').add(group);
+  }
+  groups.get(family).append(new Option(name, id));
+}
+el('style').onchange = () => (el('mixChoice').hidden = !el('style').value);
 click('new', () => {
   el('composeForm').reset();
+  el('mixChoice').hidden = true;
   put('composeError', '');
   el('newProject').showModal();
 });
 el('composeForm').onsubmit = handle((event) => {
   event.preventDefault();
   const seed = el('seed').value;
-  open(composeScore({style: el('style').value, seed: seed ? Number(seed) : undefined}));
+  const style = el('style').value;
+  open(
+    composeScore({style, seed: seed ? Number(seed) : undefined, mix: !!style && el('libraryMix').checked}),
+  );
   el('newProject').close();
 }, 'composeError');
 click(
@@ -610,9 +645,25 @@ el('pick').onchange = handle(async () => {
   open(await file.text());
 });
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
-for (const [id, {title}] of slots) el('tracks').add(new Option(title, id));
+for (const [id, {title, demo}] of slots)
+  el('tracks').add(new Option(demo ? demoTitle(demo, title) + ' · ' + demo.style : title, id));
+function switchProject(id) {
+  const active = audio.playing || audio.pending;
+  load(id);
+  // Stream the next selection while the renderer prepares its loop and WAV.
+  if (active && slots.get(id).demo) {
+    seek(audio.start);
+    return audio.play();
+  }
+}
+function stepDemo(delta) {
+  const index = demos.indexOf(slots.get(projectId).demo);
+  return switchProject(demos[(index + delta + demos.length) % demos.length].published);
+}
+click('prevDemo', () => stepDemo(-1));
+click('nextDemo', () => stepDemo(1));
 el('tracks').onchange = handle((event) => {
-  load(event.target.value);
+  switchProject(event.target.value);
   event.target.blur();
 });
 document.onkeydown = (event) => {
@@ -631,6 +682,11 @@ document.onkeydown = (event) => {
   }
   if (event.key === '1' || event.key === '2') el(event.key === '1' ? 'a' : 'b').click();
   if (event.key.toLowerCase() === 'l') el('loop').click();
+  if (event.key.toLowerCase() === 'h' && !el('listen').hidden) el('playCue').click();
+  if (!el('nextDemo').hidden) {
+    if (event.key === '[') el('prevDemo').click();
+    if (event.key === ']') el('nextDemo').click();
+  }
 };
 addEventListener('pagehide', () => {
   cancelRequest();

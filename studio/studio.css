@@ -108,18 +108,62 @@ p {
   line-height: 1.56;
   color: var(--grey);
 }
-#tracks {
-  background: none;
-  border: none;
+.project {
+  flex: 1 1 430px;
+}
+.picker,
+.chooser {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.picker {
+  margin-bottom: 3px;
+}
+.chooser {
+  position: relative;
+  border-radius: 4px;
+}
+#nextDemo {
+  margin-right: 4px;
+}
+.chooser:focus-within {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+#trackTitle {
   font-size: 26px;
   font-weight: 620;
   letter-spacing: -1px;
-  padding: 0 7px 0 0;
-  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#tracks option {
-  background: #17191b;
-  font-size: 17px;
+#tracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.picker svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.picker button {
+  padding: 7px;
+  display: grid;
+  place-items: center;
+}
+.chooser:hover {
+  color: var(--hi);
 }
 .sub,
 small {
@@ -370,6 +414,19 @@ dialog {
 #seed {
   font-family: var(--mono);
 }
+#mixChoice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  cursor: pointer;
+}
+#libraryMix {
+  margin: 0;
+  accent-color: var(--hi);
+  width: 16px;
+  height: 16px;
+}
 #composeForm .tools {
   margin-top: 20px;
 }
@@ -452,8 +509,11 @@ textarea {
   header strong {
     font-size: 14px;
   }
-  #tracks {
-    font-size: 23px;
+  #trackTitle {
+    font-size: 21px;
+  }
+  .picker button {
+    padding: 9px;
   }
   .sub {
     font-size: 11px;
@@ -641,6 +701,7 @@ footer button {
   color: #ffb486;
 }
 #error:not(:empty) {
+  overflow-wrap: anywhere;
   margin-top: 10px;
 }
 #editor {
@@ -728,9 +789,37 @@ footer button {
     margin-top: 10px;
   }
 }
-#cue {
+@media (max-width: 369px) {
+  #clock {
+    display: none;
+  }
+  #transport button {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  #transport .tools {
+    gap: 3px;
+  }
+}
+#meta {
+  text-wrap: balance;
+}
+#listen {
   margin-top: 5px;
   font-size: 13px;
+}
+#playCue {
+  color: var(--hi);
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  margin-right: 6px;
+}
+#playCue:hover {
+  text-decoration: underline;
+}
+#playCue span {
+  font-size: 10px;
 }
 #overview {
   display: grid;
