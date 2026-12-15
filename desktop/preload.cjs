@@ -6,6 +6,10 @@ const {contextBridge, ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('vaporStudio', {
   openScore: () => ipcRenderer.invoke('studio:open'),
   saveScore: (text) => ipcRenderer.invoke('studio:save', text),
+  availability: () => ipcRenderer.invoke('studio:availability'),
+  input: (id, data) => ipcRenderer.invoke('studio:input', id, data),
+  resize: (id, cols, rows) => ipcRenderer.invoke('studio:resize', id, cols, rows),
+  readOutput: (id) => ipcRenderer.invoke('studio:output', id),
   launch: (provider, brief) => ipcRenderer.invoke('studio:launch', provider, brief),
   readTake: (id) => ipcRenderer.invoke('studio:take', id),
   cancel: (id) => ipcRenderer.invoke('studio:cancel', id),

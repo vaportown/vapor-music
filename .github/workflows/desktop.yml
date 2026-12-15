@@ -1,9 +1,10 @@
-name: Desktop previews
+name: Desktop packages
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ["desktop-v*", "desktop-linux-v*"]
     paths:
       - "desktop/**"
       - "studio/**"
@@ -21,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  preview:
+  package:
     strategy:
       fail-fast: false
       matrix:
@@ -39,22 +40,37 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
+      - name: Match the release tag to the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p 'require("./desktop/package.json").version')
+          test "$GITHUB_REF_NAME" = "desktop-v$version" || test "$GITHUB_REF_NAME" = "desktop-linux-v$version"
       - run: npm ci --ignore-scripts
       - run: npm run studio:build
       - run: npm ci --prefix desktop --ignore-scripts
       - run: npm test --prefix desktop
+      - name: Exercise the editor and a local Vapor fixture
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            npm run smoke --prefix desktop
+          else
+            xvfb-run -a npm run smoke --prefix desktop
+          fi
       - run: npm run package --prefix desktop
       - name: Archive the app and preserve permissions
         working-directory: desktop/out
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
-            ditto -c -k --keepParent 'Vapor Music-darwin-arm64/Vapor Music.app' Vapor-Music-darwin-arm64.zip
+            test -x 'Vapor Music-darwin-arm64/Vapor Music.app/Contents/Resources/pty'
+            ditto -c -k --keepParent 'Vapor Music-darwin-arm64/Vapor Music.app' Vapor-Music-darwin-arm64-preview.zip
           else
+            test -x 'Vapor Music-linux-x64/resources/pty'
+            test -x 'Vapor Music-linux-x64/Vapor Music'
             tar -czf Vapor-Music-linux-x64.tar.gz 'Vapor Music-linux-x64'
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Vapor-Music-${{ matrix.platform }}
-          path: desktop/out/Vapor-Music-${{ matrix.platform }}.*
+          path: desktop/out/Vapor-Music-${{ matrix.platform }}*
           if-no-files-found: error
           compression-level: 0

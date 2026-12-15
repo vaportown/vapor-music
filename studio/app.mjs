@@ -1,5 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
+import {endSession, startSession, sessionRunning} from './session.mjs';
 import {demos} from './demos.mjs';
 import {composeScore, starter, styles} from './composer.mjs';
 import {custom, library, openingPart, sessionKey} from './library.mjs';
@@ -25,7 +26,14 @@ function handle(fn, id = 'error') {
     }
   };
 }
-const click = (id, fn, output) => (el(id).onclick = handle(fn, output));
+function leaveSession() {
+  return !request?.id || !sessionRunning() || confirm('End the Vapor session to continue?');
+}
+const click = (id, fn, output) =>
+  (el(id).onclick = handle((event) => {
+    if (['keep', 'discard', 'undo', 'stage', 'apply', 'reset'].includes(id) && !leaveSession()) return;
+    return fn(event);
+  }, output));
 const native = window.vaporStudio;
 const audio = new Transport(refresh, report);
 const minimap = createMinimap({
@@ -55,6 +63,7 @@ let projectId,
   part,
   isolated = false,
   proposal,
+  queued,
   request,
   shared;
 const working = () => versions.at(-1);
@@ -73,7 +82,7 @@ function persist() {
   try {
     localStorage.setItem(sessionKey + '.' + projectId, JSON.stringify(versions));
     localStorage.setItem(sessionKey, projectId);
-    put('storage', 'A saved on device');
+    put('storage', 'Saved locally');
   } catch {
     put('storage', 'Use Save project to keep A');
   }
@@ -94,8 +103,11 @@ function load(id, history = restore(id), resume = true) {
   el('tracks').value = id;
   el('prevDemo').hidden = el('nextDemo').hidden = el('reset').hidden = !demo;
   isolated = false;
-  const example = demo && versions.length === 1 && working().score === demo.a && view?.showExample !== false;
+  const example =
+    demo && versions.length === 1 && working().score === demo.a && view?.showExample !== false;
   el('ask').value = example ? demo.request : '';
+  el('textEdit').hidden = true;
+  el('syntax').setAttribute('aria-expanded', false);
   const alternative = example ? openProject(demo.b) : null;
   const scope = example ? {part: demo.part, section: demo.section} : null;
   if (example) alternative.credits = [{...scope, model: 'Codex', source: 'self-reported'}];
@@ -107,8 +119,9 @@ function commit(next, reuse) {
   render(null, null, {reuse});
   persist();
 }
-function render(other, scope, {reset = false, reuse, listen = false, view} = {}) {
-  cancelRequest();
+function render(other, scope, {reset = false, reuse, listen = false, view, live = false} = {}) {
+  if (!live) cancelRequest();
+  queued = null;
   const current = working();
   takes = other ? [current, other] : [current];
   pair = takes.map((t) => performanceFor(t.score));
@@ -120,7 +133,7 @@ function render(other, scope, {reset = false, reuse, listen = false, view} = {})
     const s = p.sections[scope?.section ?? 0];
     start = s.startBar;
     end = start + s.bars;
-    audio.loop = true;
+    audio.loop = !reset;
     isolated = !!scope;
   }
   if (
@@ -154,10 +167,11 @@ function render(other, scope, {reset = false, reuse, listen = false, view} = {})
   );
   audio.start = grid.starts[start];
   audio.end = grid.starts[end];
-  audio.offset = audio.start;
+  audio.offset = audio.loop ? audio.start : 0;
   if (listen) audio.choose(1);
   paint();
-  if (reset || scope) showSelection();
+  if (reset && !view) showPosition();
+  else if (reset || scope) showSelection();
   refresh();
 }
 // An edit can be far outside the first screen of a long score. Move only
@@ -189,33 +203,27 @@ function refresh() {
   const b = !!proposal && audio.canPlay(1);
   const full = !!audio.buffers[audio.take];
   el('play').disabled = !(audio.playing || audio.pending || audio.canPlay(audio.take));
-  put('play', audio.playing ? 'Ⅱ Pause' : audio.pending ? 'Cancel' : '▶ Play');
+  put('play', audio.playing ? 'Pause' : audio.pending ? 'Cancel' : 'Play');
+  el('play').toggleAttribute('data-playing', audio.playing);
+  el('play').toggleAttribute('data-busy', audio.pending);
   el('a').disabled = !a;
-  el('b').disabled = !b;
-  el('keep').disabled = !b;
-  el('discard').disabled = !proposal;
+  el('b').disabled = !b && !queued;
+  el('b').classList.toggle('incoming', !!queued);
+  el('b').querySelector('span').textContent = queued ? ' Hear new take' : ' Proposal';
+  el('keep').disabled = !b || !!queued;
+  el('discard').disabled = !proposal && !queued;
   el('undo').disabled = versions.length < 2;
   el('wav').disabled = !full;
   el('preview').textContent = audio.previewing ? 'Stop preview' : 'Preview link';
   pressed('loop', audio.loop);
   pressed('a', !audio.take);
   pressed('b', !!audio.take);
-  let status;
-  if (audio.pending) status = 'Preparing playback…';
+  let status = '';
+  if (queued) status = 'New take · Press 2';
+  else if (audio.pending) status = 'Preparing playback…';
   else if (!a) status = 'Rendering A…';
   else if (proposal && !b) status = 'Rendering B…';
-  else {
-    const credit = takes[1]?.credits.find((c) => c.part === proposal.part && c.section === proposal.section);
-    status = proposal
-      ? 'B · ' +
-        proposal.part +
-        ' · scene ' +
-        (proposal.section + 1) +
-        ' · ' +
-        (credit?.model ?? 'Uncredited')
-      : 'A · Working score';
-    if (!full) status += ' · Rendering full song…';
-  }
+  else if (!full) status = 'Rendering WAV…';
   put('status', status);
 }
 let displayedTime, displayedBar;
@@ -274,6 +282,7 @@ function paint() {
     },
   });
   minimap.draw(pair[audio.take], grid);
+  labels();
   update();
 }
 function update() {
@@ -323,10 +332,29 @@ function update() {
       .join(' · '),
   );
   put('which', part + ' · ' + seat.name);
-  put('where', 'Edit bars ' + (s.startBar + 1) + '–' + (s.startBar + s.bars));
-  put('context', audio.take ? 'B · Outlines show A' : 'A · Working');
+  put('where', 'Bars ' + (s.startBar + 1) + '–' + (s.startBar + s.bars));
+  el('meta').title = el('meta').textContent;
+  el('range').title = el('range').textContent;
+  put('askScope', part + ' · ' + el('where').textContent);
+  el('syntax').hidden = kit;
+  if (kit) {
+    el('textEdit').hidden = true;
+    el('syntax').setAttribute('aria-expanded', false);
+  }
+  el('ask').disabled = kit;
+  const demo = slots.get(projectId).demo;
+  if (demo && el('ask').value === demo.request && (part !== demo.part || s.index !== demo.section))
+    el('ask').value = '';
+  put(
+    'context',
+    audio.take
+      ? 'Outlines show A'
+      : proposal
+        ? 'B · ' + proposal.part + ' · scene ' + (proposal.section + 1)
+        : '',
+  );
   const text = kit ? '' : clipFor(selected().score, target());
-  el('clip').value = text;
+  el('clip').defaultValue = el('clip').value = text;
   el('clip').disabled = el('stage').disabled = kit;
   el('request').disabled = kit || !!request?.id;
   const credit = selected().credits.find((c) => c.part === part && c.section === s.index);
@@ -340,19 +368,21 @@ function update() {
         ? 'Click a note to raise it one semitone. Shift-click to lower it.'
         : 'Use commas between bars, a dot for a rest, and a dash to hold.',
   );
-  if (!request?.id)
-    put(
-      'caption',
-      kit
-        ? 'Choose a pitched part for a take.'
-        : 'Request one scene of ' + part + ' from A. Try as B replaces the proposal. Save project keeps A.',
-    );
+  put(
+    'caption',
+    kit
+      ? 'Choose a pitched part. Edit drums in the score.'
+      : start !== s.startBar || end !== s.startBar + s.bars
+        ? 'Edits the whole scene containing bar ' + (start + 1) + '.'
+        : 'Audition the reply as B before saving.',
+  );
   refresh();
   clock();
 }
 function change(token, pitch, i) {
   put('error', '');
   try {
+    if (!leaveSession()) return;
     stage(changeNote(clipFor(selected().score, target()), token, pitch));
     el('detail').querySelectorAll('button')[i]?.focus({preventScroll: true});
   } catch (e) {
@@ -364,14 +394,14 @@ function stage(clip) {
   if (clip === clipFor(working().score, scope)) throw new Error('Change a note in A to try a new take.');
   offer({score: replaceClip(working().score, {...scope, clip})}, scope);
 }
-function offer(result, scope) {
+function offer(result, scope, live = false) {
   const next = revise(working(), result, scope);
   const s = pair[0].sections[scope.section];
   start = s.startBar;
   end = start + s.bars;
   part = scope.part;
   audio.loop = true;
-  render(next, scope, {reuse: audio.buffers[0], listen: true});
+  render(next, scope, {reuse: audio.buffers[0], listen: true, live});
 }
 async function choose(take) {
   if (!audio.canPlay(take)) return;
@@ -432,7 +462,7 @@ click('mix', () => {
 });
 click('stage', () => stage(el('clip').value.trim()));
 click('a', () => choose(0));
-click('b', () => choose(1));
+click('b', () => (queued ? hearQueued() : choose(1)));
 click('keep', () => commit(takes[1], audio.buffers[1]));
 click('discard', () => render(null, null, {reuse: audio.buffers[0]}));
 click('undo', () => {
@@ -445,46 +475,82 @@ click('reset', () => {
 });
 
 function cancelRequest() {
-  const old = request;
   request = null;
-  if (old?.id) native.cancel(old.id).catch(report);
-  clearTimeout(old?.timer);
-  el('stop').hidden = true;
+  endSession();
 }
 async function receive(job, raw) {
   if (request !== job) return;
   const result = await propose(working().score, job.brief, raw);
   if (request !== job) return;
-  offer(result, job.scope);
+  // The session can reply during a drag, playback, or a local clip edit.
+  // Keep the latest validated reply separate until the musician auditions it.
+  if (job.id) {
+    queued = {result, scope: job.scope};
+    refresh();
+  } else {
+    if (!replaceDraft()) return;
+    offer(result, job.scope);
+  }
   el('brief').close();
 }
-async function poll(job) {
-  if (request !== job) return;
-  try {
-    const raw = await native.readTake(job.id);
-    if (request !== job) return;
-    if (raw !== null) await receive(job, raw);
-    else job.timer = setTimeout(() => poll(job), 700);
-  } catch (error) {
-    if (request !== job) return;
-    cancelRequest();
-    update();
-    report(error);
-  }
+function replaceDraft() {
+  return (
+    el('clip').value === el('clip').defaultValue ||
+    confirm('Replace your unsubmitted clip edit with the agent take?')
+  );
 }
-click('stop', () => {
-  cancelRequest();
-  update();
-  put('caption', 'Stopped waiting. Close the agent in its terminal to end the session.');
-});
-click('request', async () => {
-  const job = (request = {scope: target()});
-  job.brief = await createBrief(working().score, job.scope, el('ask').value);
+function hearQueued() {
+  if (!replaceDraft()) return;
+  offer(queued.result, queued.scope, !!request?.id);
+  return audio.play();
+}
+function hear(job) {
   if (job !== request) return;
+  if (queued) return hearQueued();
+  if (!replaceDraft()) return;
+  const s = pair[0].sections[job.scope.section];
+  range(s.startBar, s.startBar + s.bars, job.scope.part);
+  showSelection();
+  audio.choose(1);
+  paint();
+  return audio.play();
+}
+function scopeLabel(s, seat) {
+  return seat.name + ' · bars ' + (s.startBar + 1) + '–' + (s.startBar + s.bars);
+}
+click('request', async () => {
+  const agent = el('provider').selectedOptions[0];
+  const job = (request = {scope: target(), provider: agent.value, client: agent.text});
+  job.label =
+    part +
+    ' · ' +
+    scopeLabel(
+      scene(),
+      pair[0].parts.find((v) => v.id === part),
+    );
+  job.brief = await createBrief(working().score, job.scope, el('ask').value);
+  const installed = native && (await native.availability()).vapor;
+  if (job !== request) return;
+  if (
+    job.scope.part !== part ||
+    job.scope.section !== scene().index ||
+    job.provider !== el('provider').value ||
+    job.brief.instruction !== el('ask').value
+  ) {
+    request = null;
+    throw new Error('The selection or request changed. Review it again.');
+  }
+  put('summary', job.client + ' · ' + job.label);
+  put('instruction', job.brief.instruction);
   el('payload').value = JSON.stringify(job.brief, null, 2);
   el('reply').value = '';
   el('launch').hidden = !native;
-  put('launch', 'Launch ' + el('provider').selectedOptions[0].text);
+  el('launch').disabled = !installed;
+  put('launch', 'Start ' + agent.text);
+  el('disclosure').hidden = !installed;
+  el('install').hidden = !native || installed;
+  el('manual').open = !installed;
+  el('requestData').open = false;
   put('briefError', '');
   el('brief').showModal();
 });
@@ -492,23 +558,37 @@ click(
   'launch',
   async () => {
     const job = request;
+
     el('launch').disabled = true;
     try {
-      const response = await native.launch(el('provider').value, el('payload').value);
+      const response = await native.launch(job.provider, el('payload').value);
       if (job !== request) {
         if (response.ok) await native.cancel(response.id);
         return;
       }
       if (!response.ok) throw new Error(response.message);
       job.id = response.id;
+      try {
+        startSession({
+          native,
+          id: job.id,
+          label: job.client,
+          scope: job.label,
+          receive: (raw) => receive(job, raw),
+          hear: handle(() => hear(job)),
+          close: () => {
+            cancelRequest();
+            el('request').disabled = el('ask').disabled;
+          },
+        });
+      } catch (error) {
+        endSession();
+        await native.cancel(job.id);
+        job.id = null;
+        throw error;
+      }
       el('brief').close();
-      el('stop').hidden = false;
       el('request').disabled = true;
-      put(
-        'caption',
-        'Waiting for ' + job.scope.part + ' · scene ' + (job.scope.section + 1) + '. ' + response.message,
-      );
-      poll(job);
     } finally {
       el('launch').disabled = false;
     }
@@ -599,6 +679,7 @@ click(
 );
 function open(raw) {
   const next = openProject(raw);
+  if (!leaveSession()) return;
   const previous = projectId === custom ? versions : (restore(custom) ?? []);
   load(custom, [...previous.slice(-11), next], false);
 }
@@ -653,6 +734,10 @@ for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.c
 for (const [id, {title, demo}] of slots)
   el('tracks').add(new Option(demo ? demoTitle(demo, title) + ' · ' + demo.style : title, id));
 function switchProject(id) {
+  if (!leaveSession()) {
+    el('tracks').value = projectId;
+    return;
+  }
   const active = audio.playing || audio.pending;
   load(id);
   // Stream the next selection while the renderer prepares its loop and WAV.
@@ -671,28 +756,92 @@ el('tracks').onchange = handle((event) => {
   switchProject(event.target.value);
   event.target.blur();
 });
+el('commands').addEventListener('click', (event) => {
+  if (event.target.closest('button')) el('commands').hidePopover();
+});
+click('help', () => el('shortcuts').showModal());
+click('syntax', () => {
+  const panel = el('textEdit');
+  panel.hidden = !panel.hidden;
+  el('syntax').setAttribute('aria-expanded', !panel.hidden);
+  if (!panel.hidden) el('clip').focus();
+});
+const steps = [0, 16, 24, 31, 48, 72, 108, 162, 243, 365];
+let zoom = 3;
+function labels() {
+  const width = el('overlay').clientWidth / grid.bars;
+  const stride = width < 7 ? 8 : width < 13 ? 4 : width < 25 ? 2 : 1;
+  document.querySelectorAll('.time button').forEach((b, i) => {
+    b.classList.toggle('tick', i % stride !== 0);
+  });
+}
+function zoomTo(i) {
+  zoom = i;
+  el('desk').style.setProperty('--bar', steps[i] + 'px');
+  el('zoomOut').disabled = !zoom;
+  el('zoomIn').disabled = zoom === steps.length - 1;
+  if (audio.loop) showSelection();
+  else showPosition();
+  labels();
+}
+click('zoomOut', () => zoomTo(zoom - 1));
+click('zoomIn', () => {
+  const current = el('overlay').clientWidth / grid.bars;
+  const next = steps.findIndex((width) => width > current + 1);
+  zoomTo(next < 0 ? steps.length - 1 : next);
+});
+click('fit', () => zoomTo(0));
+const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+for (const key of document.querySelectorAll('[data-key]')) key.textContent = mod + key.dataset.key;
 document.onkeydown = (event) => {
   if (
+    event.defaultPrevented ||
+    event.target.closest?.('#terminal') ||
     document.querySelector('dialog[open]') ||
-    event.metaKey ||
-    event.ctrlKey ||
     event.altKey ||
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
+    event.repeat
   )
     return;
-  if (event.repeat) return;
-  if (event.code === 'Space' && (event.target.tagName !== 'BUTTON' || event.target.id === 'play')) {
-    event.preventDefault();
-    el('play').click();
+  const editing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName);
+  const key = event.key.toLowerCase();
+  if (event.metaKey || event.ctrlKey) {
+    const command =
+      event.target.id === 'ask' && key === 'enter'
+        ? 'request'
+        : editing || event.shiftKey
+          ? null
+          : {n: 'new', s: 'saveProject', o: 'open', z: 'undo'}[key];
+    if (typeof command === 'string') {
+      event.preventDefault();
+      el(command).click();
+    }
+    return;
   }
-  if (event.key === '1' || event.key === '2') el(event.key === '1' ? 'a' : 'b').click();
-  if (event.key.toLowerCase() === 'l') el('loop').click();
-  if (event.key.toLowerCase() === 'h' && !el('listen').hidden) el('playCue').click();
-  if (!el('nextDemo').hidden) {
-    if (event.key === '[') el('prevDemo').click();
-    if (event.key === ']') el('nextDemo').click();
+  if (editing || el('commands').matches(':popover-open')) return;
+  const actions = {
+    1: 'a',
+    2: 'b',
+    l: 'loop',
+    h: 'playCue',
+    '[': 'prevDemo',
+    ']': 'nextDemo',
+    home: 'all',
+    '-': 'zoomOut',
+    '+': 'zoomIn',
+    '=': 'zoomIn',
+    0: 'fit',
+    '?': 'help',
+  };
+  if (event.shiftKey && key === 'a') actions.a = 'agentToggle';
+  if (event.code === 'Space' && (event.target.tagName !== 'BUTTON' || event.target.id === 'play'))
+    actions[key] = 'play';
+  const id = actions[key];
+  if (Object.hasOwn(actions, key) && id && !el(id).hidden) {
+    event.preventDefault();
+    el(id).click();
   }
 };
+
 addEventListener('pagehide', () => {
   cancelRequest();
   audio.pause();
@@ -700,5 +849,6 @@ addEventListener('pagehide', () => {
   audio.worker?.terminate();
 });
 load(initial);
+new ResizeObserver(labels).observe(el('lanes'));
 addEventListener('resize', () => (audio.loop ? showSelection() : showPosition()));
 frame();

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
-import {colors} from './arrangement.mjs';
+import {colors, noteScale, trackNotes} from './arrangement.mjs';
 
 export const timestamp = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
@@ -43,6 +43,7 @@ export function createMinimap({begin, preview, commit, cancel}) {
     view = el('mapView'),
     range = el('mapRange');
   let grid,
+    score,
     time = 0,
     drag,
     lastBar,
@@ -53,32 +54,48 @@ export function createMinimap({begin, preview, commit, cancel}) {
     lastBar = lastSecond = undefined;
     map.setAttribute('aria-valuemax', grid.bars);
     el('duration').textContent = timestamp(p.seconds);
+    score = p;
+    paint(true);
+    sync();
+  }
+
+  // Match physical pixels so one-pixel attacks stay sharp on a Retina
+  // display, after a resize, and when opening the agent pane.
+  function paint(force = false) {
+    if (!score) return;
+    const rect = map.getBoundingClientRect(),
+      scale = devicePixelRatio;
+    const width = Math.round(rect.width * scale),
+      height = Math.round(rect.height * scale);
+    if (!width || !height || (!force && canvas.width === width && canvas.height === height)) return;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     const ctx = canvas.getContext('2d');
-    const {width, height} = canvas;
-    const visible = p.parts.filter((v) => !v.hidden);
-    const rows = new Map(visible.map((v, i) => [v.index, i]));
-    const rowHeight = height / visible.length;
-    const x = (seconds) => (grid.barAt(seconds) * width) / grid.bars;
+    const visible = score.parts.filter((v) => !v.hidden);
+    const tracks = trackNotes(score);
+    const row = height / visible.length;
+    const x = (seconds) => Math.round((grid.barAt(seconds) * width) / grid.bars);
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#ffffff0e';
-    for (const s of p.sections) {
+    for (const s of score.sections) {
       if (s.index % 2) ctx.fillRect(x(s.start), 0, x(s.end) - x(s.start), height);
     }
-    for (const e of p.events) {
-      const row = rows.get(e.part);
-      if (row === undefined) continue;
-      const left = x(e.t);
-      ctx.fillStyle = colors[e.part % colors.length];
-      ctx.globalAlpha = Math.min(1, 0.45 + e.vel * 0.65);
-      ctx.fillRect(
-        left,
-        row * rowHeight + rowHeight * 0.15,
-        Math.max(2, x(e.t + e.d) - left),
-        rowHeight * 0.7,
-      );
+    for (const [i, part] of visible.entries()) {
+      const events = tracks[part.index],
+        {y} = noteScale(events);
+      const thickness = Math.max(1, Math.round(Math.min(row * 0.4, 2.5 * scale)));
+      ctx.fillStyle = colors[part.index % colors.length];
+      for (const e of events) {
+        const left = x(e.t),
+          center = (i + 0.5 + (y(e) - 0.5) * 0.6) * row;
+        const length = e.lane
+          ? Math.round(1.5 * scale)
+          : Math.max(Math.round(2 * scale), x(e.t + e.d) - left - 1);
+        ctx.globalAlpha = 0.45 + e.vel * 0.55;
+        ctx.fillRect(left, Math.round(center - thickness / 2), Math.max(1, length), thickness);
+      }
     }
     ctx.globalAlpha = 1;
-    sync();
   }
 
   function sync() {
@@ -113,7 +130,7 @@ export function createMinimap({begin, preview, commit, cancel}) {
     return timeAt(grid, (event.clientX - rect.left) / rect.width);
   }
   map.onpointerdown = (event) => {
-    if (event.button !== 0 || drag) return;
+    if (!grid || event.button !== 0 || drag) return;
     map.focus({preventScroll: true});
     map.setPointerCapture(event.pointerId);
     drag = {id: event.pointerId, resume: begin()};
@@ -128,20 +145,26 @@ export function createMinimap({begin, preview, commit, cancel}) {
     drag = null;
     commit(point(event), resume);
   };
-  map.onlostpointercapture = (event) => {
+  map.onpointercancel = map.onlostpointercapture = (event) => {
     if (drag?.id !== event.pointerId) return;
     const {resume} = drag;
     drag = null;
     cancel(resume);
   };
   map.onkeydown = (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || drag) return;
+    if (!grid || event.metaKey || event.ctrlKey || event.altKey || drag) return;
     const at = keyTime(grid, time, event.key, event.shiftKey);
     if (at === undefined) return;
     event.preventDefault();
     commit(at);
   };
   scroll.addEventListener('scroll', sync, {passive: true});
-  new ResizeObserver(sync).observe(scroll);
+  const resize = new ResizeObserver(() => {
+    paint();
+    sync();
+  });
+  resize.observe(map);
+  resize.observe(scroll);
+  resize.observe(el('lanes'));
   return {draw, clock, selection, sync};
 }
