@@ -45,9 +45,11 @@ function fixture(t) {
     }
     createBufferSource() {
       return {
-        connect() {},
+        connect(destination) {
+          this.output = destination;
+        },
         start(when, offset) {
-          starts.push({node: this, when, offset});
+          starts.push({node: this, when, offset, gain: this.output?.gain?.value});
         },
         stop() {
           this.stopped = true;
@@ -59,10 +61,13 @@ function fixture(t) {
         connect() {},
         disconnect() {},
         gain: {
+          value: 1,
           cancelScheduledValues() {},
           setTargetAtTime() {},
           setValueAtTime() {},
-          linearRampToValueAtTime() {},
+          linearRampToValueAtTime(value) {
+            this.value = value;
+          },
         },
       };
     }
@@ -223,6 +228,7 @@ test('a share preview runs at the next block, cancels without playback, and reus
   while (requests.length) tick();
   await audio.listen('a');
   assert.equal(starts[1].node.buffer, audio.buffers[0]);
+  assert.equal(starts[0].gain, starts[1].gain, 'streaming and rendered takes play at the same level');
   assert.equal(requests.length, 0);
   starts[1].node.onended();
   assert.equal(audio.previewing, false);
@@ -318,6 +324,7 @@ test('completing the WAV never duplicates a playing stream, and later seeks reus
   assert.equal(starts.length, 2);
   assert.equal(starts[1].offset, 0.5);
   assert.equal(starts[1].node.buffer, audio.buffers[0]);
+  assert.equal(starts[0].gain, starts[1].gain, 'streaming and rendered takes play at the same level');
 });
 
 test('a stopped seek cannot resume after its context wakes or after a stream error', async (t) => {

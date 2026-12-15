@@ -3,6 +3,8 @@
 
 import {createPlayback} from '../audio/play.mjs';
 
+const playbackGain = 0.9;
+
 function makeWorker() {
   const url = URL.createObjectURL(new Blob([WORKER], {type: 'text/javascript'}));
   try {
@@ -149,6 +151,7 @@ export class Transport {
     });
     worker.onerror = () => failed(new Error('Playback stopped. Press Play to retry.'));
     this.live = live;
+    live.volume(playbackGain);
     live.load(this.jobs[this.take].text, this.offset);
     await live.play();
   }
@@ -203,7 +206,7 @@ export class Transport {
       time = (time - this.start + src.buffer.duration) % src.buffer.duration;
     } else src.buffer = buf;
     g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(i === this.take ? 0.9 : 0, when + 0.008);
+    g.gain.linearRampToValueAtTime(i === this.take ? playbackGain : 0, when + 0.008);
     src.connect(g);
     g.connect(this.ctx.destination);
     src.start(when, time);
@@ -219,7 +222,7 @@ export class Transport {
     if (this.pending) this.syncPlayback();
     this.nodes.forEach(([, g], i) => {
       g.gain.cancelScheduledValues(this.ctx.currentTime);
-      g.gain.setTargetAtTime(i === take ? 0.9 : 0, this.ctx.currentTime, 0.008);
+      g.gain.setTargetAtTime(i === take ? playbackGain : 0, this.ctx.currentTime, 0.008);
     });
     this.refresh();
   }
