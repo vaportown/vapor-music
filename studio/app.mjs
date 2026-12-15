@@ -61,7 +61,7 @@ const working = () => versions.at(-1);
 const scene = () => pair[0].sections.findLast((s) => s.startBar <= start);
 const target = () => ({section: scene().index, part});
 const selected = () => takes[audio.take];
-const {slots, initial, restore, published} = library(demos, read);
+const {slots, initial, restore, published, renameSaved} = library(demos, read);
 function read(key) {
   try {
     return localStorage.getItem(key);
@@ -137,9 +137,14 @@ function render(other, scope, {reset = false, reuse, listen = false, view} = {})
     isolated = !!view.isolated;
   }
   const entry = slots.get(projectId);
-  const saved = !entry.demo && projectId !== custom;
-  const title = (p.track.title || 'My project') + (saved ? ' · Saved' : '');
-  const heading = entry.demo ? demoTitle(entry.demo, title) : title;
+  const title = p.track.title || 'My project';
+  if (renameSaved(projectId, title)) {
+    for (const option of el('tracks').options) {
+      const saved = slots.get(option.value);
+      if (saved.savedName) option.textContent = saved.title;
+    }
+  }
+  const heading = entry.demo ? demoTitle(entry.demo, title) : entry.savedName ? entry.title : title;
   put('trackTitle', heading);
   el('tracks').selectedOptions[0].textContent = heading + (entry.demo ? ' · ' + entry.demo.style : '');
   audio.render(

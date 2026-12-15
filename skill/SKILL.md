@@ -129,12 +129,12 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 ## Composing structure
 
 1. Choose a tempo and key. Give each part a job.
-2. Try a four-bar loop. Repeat a two- to five-note motif, change its ending, and leave room for an answer. Try `~phase3` against `~phase5`.
+2. Repeat a two- to five-note motif over four bars. Change its ending and leave space for a reply.
 3. Inherit the loop. Thin the intro, change chords for B, or lift the arp with `arp.oct:1`.
 4. Try a gap before a return. `into:build2` rolls over two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the last beat, and `into:cut` mutes the last half beat.
 5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm in 4/4, these 10 four-bar scenes last 80 seconds. A longer form with 16 four-bar scenes lasts 128 seconds.
 
-Check the automatic balance by ear. Try `vol-3` for a supporting layer, `rev20` on a lead, or `duck30` on a pad.
+Match loudness. Mute kick and bass in turn. Shorten the bass tail or high-pass its double if the hook disappears. Check the verse and the drop.
 
 ### Pass a hook between two plucks
 
@@ -144,20 +144,22 @@ Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `
 
 | Style | Tempo | Time | Bottom | Accompaniment |
 |---|---|---|---|---|
-| deep house | 120 | `k909` `~deep` | `contour` `~pump` | `epiano` `~stabs`, `celestial` `~phase5`, and `warm` pad; minor 9ths |
+| deep house | 119 | `shuffle=57` | `contour` pickups | late `wurli` ninths, `organ` answers, and congas |
+| disco | 120 | `~disco` | `fingerbass` octaves | clip the guitar chords and answer horns with piano thirds |
+| industrial | 146 | `kimpact` | gated `fuse` | low `reese` riff, filtered noise, and sparse low toms |
 | techno | 132 | `k909` `~techno` | `acid` `~synth` | one chord; `sweep` pad with `lp` sweep |
 | hyperpop | 164 | `kimpact` `~digicore` | `fuse` `~sprint` | `filament` over `~relay` and `~reply` |
 | drum and bass | 172 | layer `kimpact` and `kit.hp180` | `reese` over `sub` | slide the synth hook, ghost the snare, and delay one backbeat an eighth |
-| rage trap | 158 | clap on three, rolling hats | sliding `b808` under `fuse.hp68` | stutter `supersaw`, then switch to double time |
+| rage trap | 158 | clap on three, rolling hats | sliding `b808` under `fuse.hp160` | stutter `supersaw`, then switch to double time |
 | lo-fi | 78 | `klofi` `~lofi` | `ubass` | `wurli`, `nylon`, and `vinyl`; `shuffle=58`, `master=tape25` |
 | funk | 104 | `kit` `~funk` | `slap` | `clav`, `muted` `~chop`, 9th chords, and `space=room` |
-| city pop | 104 | `k80s` `~citypop` | `contour` `~octaves` | `dx`, `stringpad`, and `sax`; maj7 and 13sus |
+| city pop | 94 | `k80s` | descending `fretless` | hold a soft `pulse` over `epiano` ninths and `stringpad` |
 | synthwave | 96 | `k80s` `~synthpop` | `fmbass` `~eighths` | `warm` pad, `pulse` lead, and `blip` arp |
 | rock | 128 | `kit` `~rock` | `pickbass` `~eighths` | `crunch.vo=power` and `organ` |
 | bossa nova | 132 | `brushes` `~bossa` | `ubass` `~bossa` | `nylon` `~bossa` and `flute`; maj7 and 69 |
 | dub | 74 | one drop | `fingerbass` pickups | trade offbeats between guitar and organ, then leave space for a snare echo |
 | piano waltz | 79 | `meter=3.4` | descending bass | move an inner voice under a melody that crosses the bar line |
-| reggae | 76 | `kit` `~onedrop` | `fingerbass` `~dub` | `organ` `~skank`, `echo=8d.fb60`, and `space=dark` |
+| reggae | 74 | `kit` `~onedrop` | late `fingerbass` | split guitar and organ, pair sax and trumpet, and echo the flute |
 | jazz | 140 | `brushes` `~swing` | `ubass` `~walk` | `piano.vo=rootless` `~charleston`; `swing=66` |
 | ambient | 66 | None | None | `airpad`, `bowls`, `celestial`, and `surf`; `space=shimmer` |
 | minimal | 120 | None | None | `marimba` `~phase3`, `vibes` `~phase5`, and `piano` `~phase7` |
@@ -172,10 +174,10 @@ Give the title, take, and time. Isolate a dry click by muting drums, then keys. 
 
 ## Complete example
 
-Deep house, two arpeggios phasing over a Dorian vamp:
+The organ answers the piano over a swung house beat.
 
 ```text
-https://vapor.town/music/v19.Glass-Hours/tempo=122/key=D.dor/space=hall.decay34/echo=8d.fb38/drums:k909.lp9500/bass:contour.duck35/arp:celestial.dly18/arp2:glasspluck.dly12.vol-2/pad:warm.duck45/top:vibes.vol-4.rev35/Intro=chords:i9,i9,IV9,IV9;arp:~phase5;pad:x;pad.lp:500~6000;into:rise/A=Intro;drums:~deep;bass:1--1--1-,1--1-n1-;arp2:~phase3;pad.lp:.;into:fill/B=A;chords:bVIImaj7,bVIImaj7,vm9,IV13;top:K..5---3-,.2------,..3---5-,.6--5---/Break=Intro;arp2:~phase7;pad.lp:700~9000;energy:60;into:build2/Peak=B;chords:i9,i9,IV9,IV9;arp.oct:1;drums.sh:4264426442644264;top:Ku1---7-5-,.6--5---,u1---7-5-,.3--5---/Out=Intro;arp2:~phase3;into:fade/form=Intro.A.A.B.A.Break.Peak.Peak.B.Out
+https://vapor.town/music/v19.Glass-Hours/tempo=119/key=Fm/shuffle=57/space=dark/echo=8d.fb38/d:k909/b:contour.gate76.vol-4/keys:wurli.vo=rootless.n3.lag15.cho39/p:warm.hp280.duck50/l:organ.rotary60.dly24.rev48/Intro=chords:i9,i9,bVIImaj9,bVIImaj9;keys:...x--....x-....,......x--..o..x-;p:x;p.lp:500~2100/A=Intro;d:~house;b:..1--..g1..5--.3.,..1--.1....3--5.;p.lp:./B=A;chords:bVImaj9,bVImaj9,iv9,V7sus;l:K.,..5-3-2-,1---.3-2,1-----../Break=Intro;p.lp:1700~500/Peak=B;d.sh:..57..35..64..56;l:K.5-3-.2-,1---.5-3,1---.3-2,1-----../Out=A;b:.;into:fade/form=Intro.A.A.B.A.Break.Peak.Peak.B.Out
 ```
 
 ## Changing a score
@@ -184,8 +186,8 @@ Preserve unrelated text. Extend a scene by inheritance and append it to `form=`,
 
 ## Mistakes to avoid
 
-- A part name starting with an uppercase letter or a scene name starting with lowercase (parts use `keys`, scenes use `A`).
-- An unintended accent from an extra step (`1--5-1--` has eight steps).
+- Wrong case for parts (`keys`) or scenes (`A`).
+- An extra step (`1--5-1--` has eight steps).
 - Spaces, `#`, `|`, quotes, or line breaks inside the score.
 - Writing every scene out in full instead of inheriting.
 - A melody that never rests, or six parts playing continuously without dynamics.

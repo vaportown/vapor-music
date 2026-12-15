@@ -141,3 +141,26 @@ test('replacing a mix keeps edits and credits under its old link without duplica
     }
   }
 });
+
+test('only saved projects with matching names show their source hash', async () => {
+  const {previousMixes} = await import('../studio/previous-mixes.mjs');
+  const [first, second] = previousMixes.filter((song) => song.title === 'Split Lip');
+  const other = previousMixes.find((song) => song.title !== first.title);
+  const history = (song) => [project(song.a), project(song.a)];
+  const histories = {[first.published]: history(first), [other.published]: history(other)};
+  const single = saved(first.published, histories);
+  assert.equal(single.slots.get(first.published).title, 'Split Lip · Saved');
+  histories[second.published] = history(second);
+  const {slots, initial, restore, renameSaved} = saved(second.published, histories);
+  assert.equal(initial, second.published);
+  for (const {published: id} of [first, second]) {
+    assert.equal(slots.get(id).title, 'Split Lip · Saved ' + id.slice(0, 8));
+    assert.deepEqual(restore(id), histories[id]);
+  }
+  assert.equal(slots.get(other.published).title, other.title + ' · Saved');
+  assert.ok(renameSaved(second.published, 'New title'));
+  assert.equal(slots.get(first.published).title, 'Split Lip · Saved');
+  assert.equal(slots.get(second.published).title, 'New title · Saved');
+  assert.ok(renameSaved(second.published, first.title));
+  assert.notEqual(slots.get(first.published).title, slots.get(second.published).title);
+});
