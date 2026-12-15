@@ -15,10 +15,10 @@ test('Surprise still reproduces the three original player scores', () => {
   }
 });
 
-test('the eight arrangements cover distinct styles and starting points', () => {
-  assert.equal(demos.length, 8);
-  for (const key of ['title', 'style', 'published', 'cue']) assert.equal(new Set(demos.map(d => d[key])).size, 8);
-  assert.equal(new Set(demos.map(d => d.source.style)).size, 8);
+test('the nine arrangements cover distinct styles and starting points', () => {
+  assert.equal(demos.length, 9);
+  for (const key of ['title', 'style', 'published', 'cue']) assert.equal(new Set(demos.map(d => d[key])).size, demos.length);
+  assert.equal(new Set(demos.map(d => d.source.style)).size, demos.length);
 });
 
 for (const {title, source, a, b, part, section} of demos) {

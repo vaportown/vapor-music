@@ -56,7 +56,8 @@ async function checkEditor(win) {
   assert.equal(scrub.bar, scrub.total);
   assert.ok(scrub.playable);
   assert.ok(scrub.cue);
-  assert.equal(scrub.projects, 9);
+  const {listeningSet} = await import('../../examples/listening.mjs');
+  assert.equal(scrub.projects, listeningSet.length + 1);
   await run(async () => {
     while (document.getElementById('play').disabled || document.getElementById('b').disabled)
       await new Promise(requestAnimationFrame);

@@ -71,7 +71,7 @@ test('section and bar numbers are one-based, and bad options cannot broaden a se
   }
 });
 
-test('demo lists eight listening cues and prints the sketch, published score, or one-clip edit', async () => {
+test('demo lists the listening cues and prints the sketch, published score, or one-clip edit', async () => {
   const {demos: songs} = await import('../studio/demos.mjs');
   const {generate} = await import('../compose/index.mjs');
   const listed = run('', ['demo']);
@@ -83,6 +83,7 @@ test('demo lists eight listening cues and prints the sketch, published score, or
     const song = songs[i];
     assert.equal(item.number, i + 1);
     assert.equal(item.title, song.title);
+    assert.equal(item.style, song.style);
     assert.equal(item.cue, song.cue);
     assert.equal(item.url, site + 's/' + song.published);
     assert.equal(item.proposal.section, song.section + 1);
@@ -94,13 +95,13 @@ test('demo lists eight listening cues and prints the sketch, published score, or
     [['1', 'source'], generate({...first.source, instrumental: true})],
     [['1', 'a'], first.a],
     [['1', 'b'], first.b],
-    [['8', 'b'], songs.at(-1).b],
+    [[String(songs.length), 'b'], songs.at(-1).b],
   ]) {
     const result = run('', ['demo', ...args]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), site + score);
   }
-  for (const args of [['0'], ['9'], ['1.0'], ['2', 'c'], ['--style', 'lofi'], ['1', 'a', 'b']]) {
+  for (const args of [['0'], [String(songs.length + 1)], ['1.0'], ['2', 'c'], ['--style', 'lofi'], ['1', 'a', 'b']]) {
     const invalid = run('', ['demo', ...args]);
     assert.notEqual(invalid.status, 0);
     assert.equal(invalid.stdout, '');

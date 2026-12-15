@@ -7,7 +7,7 @@ description: Compose or edit Vapor Music scores, answer clip requests, share sel
 
 For a song, return one URL-safe ASCII link and a listening cue. For a clip request, return JSON alone.
 
-For a full arrangement, start with the player’s composer. Try different seeds. Keep the groove and chord voicings that fit, then vary a phrase on its return.
+Audition several composer seeds. Keep the groove and voicings that fit. Vary a phrase on its return.
 
 ```sh
 vapor-music new --seed 4 > song.txt
@@ -128,13 +128,13 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 
 ## Composing structure
 
-1. Pick a feeling, tempo, and key. Give three to six parts distinct jobs across time, bass, chords, motion, and melody.
-2. Write a four-bar loop with one hook. Repeat a two- to five-note motif, change its ending, and leave space for an answer. Try `~phase3` against `~phase5`.
-3. Inherit from that loop. Remove parts for the intro and break. Change chords for B. Add one line at the peak or lift the arp with `arp.oct:1`.
-4. Change something every four or eight bars. `into:build2` rolls across two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the mix to a stop, and `into:cut` mutes the last half beat including tails.
+1. Choose a tempo and key. Give each part a job.
+2. Try a four-bar loop. Repeat a two- to five-note motif, change its ending, and leave room for an answer. Try `~phase3` against `~phase5`.
+3. Inherit the loop. Thin the intro, change chords for B, or lift the arp with `arp.oct:1`.
+4. Try a gap before a return. `into:build2` rolls over two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the last beat, and `into:cut` mutes the last half beat.
 5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm in 4/4, these 10 four-bar scenes last 80 seconds. A longer form with 16 four-bar scenes lasts 128 seconds.
 
-Automatic balance handles levels. Try `vol-3` for a supporting layer, `rev20` on a lead, and `duck30` on a pad. To cross styles, take one rhythm section and borrow harmony and instruments from the other.
+Check the automatic balance by ear. Try `vol-3` for a supporting layer, `rev20` on a lead, or `duck30` on a pad.
 
 ### Pass a hook between two plucks
 
@@ -148,8 +148,9 @@ Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `
 | techno | 132 | `k909` `~techno` | `acid` `~synth` | one chord; `sweep` pad with `lp` sweep |
 | hyperpop | 164 | `kimpact` `~digicore` | `fuse` `~sprint` | `filament` over `~relay` and `~reply` |
 | industrial | 152 | `kimpact` `~industrial` | `fuse` `~piston` | `shard` slides, `~order` plucks, and two bars of `~overrun` |
-| drum and bass | 172 | `klofi` `~dnb` | `sub` long notes | `dx` chords, `airpad`, and slow melody |
-| trap | 140 | `k808` `~trap` | `b808` | `musicbox` or `bells`, minor, and sparse |
+| drum and bass | 172 | layer `kimpact` and `kit.hp180` | `reese` over `sub` | slide the synth hook, ghost the snare, and delay one backbeat an eighth |
+| trap | 140 | `k808` `~trap` | `b808` | sparse minor hook |
+| rage trap | 158 | clap on three, rolling hats | sliding `b808` under `fuse.hp68` | stutter `supersaw`, then switch to double time |
 | lo-fi | 78 | `klofi` `~lofi` | `ubass` | `wurli`, `nylon`, and `vinyl`; `shuffle=58`, `master=tape25` |
 | funk | 104 | `kit` `~funk` | `slap` | `clav`, `muted` `~chop`, 9th chords, and `space=room` |
 | city pop | 104 | `k80s` `~citypop` | `contour` `~octaves` | `dx`, `stringpad`, and `sax`; maj7 and 13sus |
@@ -157,6 +158,8 @@ Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `
 | rock | 128 | `kit` `~rock` | `pickbass` `~eighths` | `crunch.vo=power` and `organ` |
 | folk | 96 | None | `ubass` `~two` | `steel` `~folk`, and `whistle` or `voice` |
 | bossa nova | 132 | `brushes` `~bossa` | `ubass` `~bossa` | `nylon` `~bossa` and `flute`; maj7 and 69 |
+| dub | 74 | one drop | `fingerbass` pickups | trade offbeats between guitar and organ, then leave space for a snare echo |
+| piano waltz | 79 | `meter=3.4` | descending bass | move an inner voice under a melody that crosses the bar line |
 | reggae | 76 | `kit` `~onedrop` | `fingerbass` `~dub` | `organ` `~skank`, `echo=8d.fb60`, and `space=dark` |
 | jazz | 140 | `brushes` `~swing` | `ubass` `~walk` | `piano.vo=rootless` `~charleston`; `swing=66` |
 | ambient | 66 | None | None | `airpad`, `bowls`, `celestial`, and `surf`; `space=shimmer` |
@@ -167,7 +170,7 @@ Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `
 
 In a source checkout, run `node bin/vapor-music.mjs demo` for numbered cues. Use `demo 1 source` for the generated sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit. Render each URL. Compare at similar loudness.
 
-Anchor feedback to a title, take, and time. For a stiff groove, vary the kick against the bass before adding swing. For a piercing solo, lower the dry level and darken the highs before increasing reverb. Check the change in a busy section and a quiet one.
+Give the title, take, and time. Isolate a dry click by muting drums, then keys. For a harsh solo, lower the dry level and darken the highs before adding reverb. For a stiff groove, vary the kick against the bass. Compare a quiet phrase and a busy one. If the tune feels mechanical on its own, try delaying an entrance or changing where the second phrase lands before adding layers.
 
 ## Complete example
 
@@ -179,7 +182,7 @@ https://vapor.town/music/v19.Glass-Hours/tempo=122/key=D.dor/space=hall.decay34/
 
 ## Changing a score
 
-To edit a link, modify only what was requested and keep the rest of the text unchanged. To continue a piece, add scenes that inherit from earlier ones and append their names to `form=`. Running `evolve "<link>" --steps 3` appends scenes automatically.
+Preserve unrelated text. Extend a scene by inheritance and append it to `form=`, or run `evolve "<link>" --steps 3`.
 
 ## Mistakes to avoid
 
