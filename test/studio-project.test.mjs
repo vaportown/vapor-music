@@ -70,7 +70,7 @@ test('one click keeps articulation and changes one attack without rewriting the 
 
 test('only the exact published bytes of a demo get its short link', async () => {
   const {createHash} = await import('node:crypto');
-  for (const demo of demos) assert.equal(createHash('sha256').update(demo.b).digest('hex'), demo.published);
+  for (const demo of demos) assert.equal(createHash('sha256').update(demo.a).digest('hex'), demo.published);
 });
 
 test('note edits address written attacks even when lag moves two notes to the same frame', () => {
@@ -81,7 +81,7 @@ test('note edits address written attacks even when lag moves two notes to the sa
 });
 
 test('six eighth notes occupy the six ruler divisions of a 6/8 measure', () => {
-  const p = performanceFor(demos[1].a);
+  const p = performanceFor('v19.Six/meter=6.8/p:piano/A=chords:C,F;p:C4');
   const ruler = timeline(p);
   assert.equal(ruler.divisions, 6);
   assert.equal(ruler.beatAt(ruler.starts[1] * 0.92), 6);

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "cases": {
-    "studio-brief": {"kind": "document", "path": "skill/SKILL.md", "before": "--section 2 --part bell", "after": "--section 1 --part bell", "expect": ["studio.selection"]},
+    "studio-brief": {"kind": "document", "path": "skill/SKILL.md", "before": "--section 2 --part lead", "after": "--section 1 --part lead", "expect": ["studio.selection"]},
     "studio-bars": {"kind": "document", "path": "skill/SKILL.md", "before": "bars 5 through 8", "after": "bars 5 through 7", "expect": ["studio.selection"]},
     "studio-inclusive": {"path": "bin/vapor-music.mjs", "before": "end: count('end'), part:", "after": "end: count('end') - 1, part:", "expect": ["studio.selection"], "expectBroken": []},
     "studio-current": {"path": "studio/project.mjs", "before": "expected.base !== await hash(score)", "after": "false", "expect": ["studio.selection"], "expectBroken": []},

@@ -11,7 +11,9 @@ npm start --prefix desktop
 
 The first launch downloads the pinned Electron runtime. Run `npm run studio:build` again after editing the studio source.
 
-Open **Half a Landing** and press **Play**. Switch between **A** and **B** to hear the bell answer change. **Keep B** commits the proposal to A. **Undo** restores the previous take. **Save project** writes A and its clip credits to a `.vmusic` file.
+Press **Play** on a demo. A loops the original passage from the Vapor Music composer. Switch to B to hear a Codex edit in one part. **Keep B** commits the proposal to A. **Undo** restores the previous take. **Save project** writes A and its clip credits to a `.vmusic` file.
+
+Choose **New** to compose a song. Try **Surprise**, pick a style and seed to repeat an arrangement, or use the four-bar starter. Edits to demos from the previous preview appear as saved projects in the song menu.
 
 Drag across the bar numbers, choose a part, and use **Share selection** to preview a standalone excerpt. **Save score** writes a `.v19` file. **Open player** sends the score in the URL to the web player through your browser. Anyone with the link can read the score.
 

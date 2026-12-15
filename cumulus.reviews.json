@@ -43,15 +43,15 @@
   },
   "editor.ranges": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "Node 24 with the 2.10.0 package on 355ba6d. language.test.mjs and the installed inspect command agreed with check after a supplementary-plane title. The misspelling occupied UTF-16 [18, 22), the silent score had null offsets, and --offset 14 on a piano prefix suggested piano.",
-    "fingerprint": "204f097efadfe7ddc9e6ea4fbc15a17eb23b30ab7602b5dbf357d605cda32d7f"
+    "date": "2026-12-15",
+    "evidence": "On 8aa212a with the revised skill, all language tests passed. Installed inspect agreed with check on a multiline title with a supplementary character, located noSuch in the input, returned a null start on the silent score, and suggested piano at UTF-16 offset 15.",
+    "fingerprint": "aaa0e9f990e26af0226e0148b3c5f0055ddade091c66069bf6769c40274d43f2"
   },
   "release.links": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "Packed 2.10.1 at the version in package.json. Installed it offline and compared all 200 files. The four install and check commands use the same tag and tarball name. The Exchange score passed and the installed MIDI command wrote an MThd header. The site builder emitted 231 assets. Both skill URLs and the guides resolved all five release links against the packed files and headings. Verified paths locally before publication.",
-    "fingerprint": "11ad0ac3d2ee009cd4ea7567011fa6147cce4fd2ba6045f48f540eaae92f0e86"
+    "date": "2026-12-15",
+    "evidence": "Packed 2.10.1 from 8aa212a with the player composer changes and installed it offline. The skill matched the package. The new seed 4 example rendered Blue Atlas and passed check. Both the website build and its pinned package point to the same 2.10.1 tarball. Verified the vocal heading and the offline sample and vocal paths. The open-docs tests passed.",
+    "fingerprint": "436ec4ac7bdd9316b04a57cfb15a0ed3bfd2ced39866c1ab71fe13e2c41f86c8"
   },
   "review.commands": {
     "assessment": "supported",
@@ -98,13 +98,13 @@
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-15",
-    "evidence": "On 5c04f4d with the Studio changes, the locally packed CLI took a multiline Half a Landing score through brief, propose, excerpt, and check. Scene 2 started at bar 5. Bars 5 through 8 exported 13 bell notes in 7.3 seconds. The Studio tests passed for repeated scenes, isolated parts, stale and interrupted responses, silence, and neighboring voicings. All 5,164 playable demo selections reproduced their source notes. The other 276 selections were silent and rejected.",
-    "fingerprint": "2322c4667aae82028af25adbeaeaadb2a1798c682dbbc7a7ebaee3c0b5b23e00"
+    "evidence": "On 8aa212a with the player composer changes, the packaged CLI took seed 4 through brief, propose, and excerpt. Section 2 gave the lead in bars 5 through 12. The proposed bars 5 through 8 exported nine lead notes alone. Studio core and CLI tests covered repeated scenes, stale and interrupted replies, silent cuts, affected transitions, and changes to other parts.",
+    "fingerprint": "33fc9e2d191cff0cf360c1c447eb2ce90df62851c4dae460d44e75f61add3aa1"
   },
   "voice.guide": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "The 2.10.1 browser module omits createVoiceBank. Node.js exports it. The installed checker accepted a 24-letter label and warned on 25. The instrumental, emma, and sample-mixer tests covered the sine guide, formants, one MIDI lyric per attack, and unbound parts with a local bank. The reference generator matched the instrument and control tables.",
-    "fingerprint": "4d100c8a5dcfc0ebc04c4c4b5b7e55d16b4d9ba4a3a735fb52257e5bcfee3829"
+    "date": "2026-12-15",
+    "evidence": "On 8aa212a with the revised skill, the instrumental and Emma tests passed for browser and Node.js exports, offline syllables, sine guide playback, MIDI attacks, and formants. The installed checker accepted a 24-letter label and warned on 25. The generated reference and palette passed tools/reference.mjs --check.",
+    "fingerprint": "56583f187fe9e7beffe93f7cf14a4431efcc307e69a1986104972d6c36b0ba12"
   }
 }

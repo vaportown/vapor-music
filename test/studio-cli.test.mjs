@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {check} from '../check.mjs';
 import {clipFor} from '../studio/core.mjs';
-import {demos} from '../studio/demos.mjs';
+import {legacyDemos as demos} from '../studio/legacy-demos.mjs';
 
 const cli = fileURLToPath(new URL('../bin/vapor-music.mjs', import.meta.url));
 const {a, b, part} = demos[0];

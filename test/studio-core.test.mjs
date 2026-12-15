@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {check} from '../check.mjs';
 import {formatTrack, parseTrack} from '../track/parse.mjs';
 import {clipFor, excerpt, replaceClip} from '../studio/core.mjs';
-import {demos} from '../studio/demos.mjs';
+import {legacyDemos as demos} from '../studio/legacy-demos.mjs';
 
 function events(p, start, end, part = '') {
   const seconds = p.seconds / 16;
@@ -79,7 +79,40 @@ test('empty selections, transitions, and partial held notes give a recoverable e
   const text = 'v19/p:piano/A=chords:C*2;p:K1,.';
   for (const [start, end] of [[-1, 1], [0, 0], [1, 2], [0, 3], [.5, 1], [0, NaN]])
     assert.throws(() => excerpt(text, {start, end}), RangeError);
-  assert.throws(() => excerpt(text + ';into:fade', {start: 0, end: 1}), /transition/);
+  assert.throws(() => excerpt(text + ';into:fade', {start: 0, end: 2}), /transition/);
   const tied = text.replace('K1,.', 'K1---,----');
   for (const start of [0, 1]) assert.throws(() => excerpt(tied, {start, end: start + 1}), /surrounding/);
+});
+
+const scene = 'v19/human=0/tempo=132/fx:sine/drums:k909/A=chords:C,F,G,C;bars:8;fx:K1,3;drums:~house';
+
+test('cuts before the transition omit its directive and preserve the selected notes', () => {
+  for (const into of ['fill', 'build2', 'rise2', 'stop', 'drop', 'chop4', 'brake', 'cut', 'fade']) {
+    const end = into === 'fade' ? 4 : 6;
+    const text = scene + ';into:' + into + '/B=A';
+    const slice = excerpt(text, {start: 1, end});
+    assert.doesNotMatch(slice, /into:/);
+    assert.deepEqual(events(check(slice).performance, 0, 16), events(check(text).performance, 1, end));
+  }
+});
+
+test('one part can omit inherited drum transitions without importing the hidden kit named fx', () => {
+  const plain = excerpt(scene + '/B=A', {start: 12, end: 16, part: 'fx'});
+  for (const into of ['fill', 'build2', 'rise', 'crash', 'fall', 'rise.fill']) {
+    const text = scene + ';into:' + into + '/B=A';
+    const solo = excerpt(text, {start: 12, end: 16, part: 'fx'});
+    assert.equal(solo, plain);
+    assert.ok(check(solo).performance.events.every(e => !e.lane));
+  }
+  const kit = excerpt(scene + ';into:rise', {start: 4, end: 8, part: 'drums'});
+  assert.doesNotMatch(kit, /into:|fx:|rise/);
+});
+
+test('cuts through a generated fill, hidden riser, or mix edit refuse to omit affected sounds', () => {
+  for (const into of ['fill', 'build2', 'rise2', 'stop', 'drop', 'chop4', 'brake', 'cut', 'fade'])
+    assert.throws(() => excerpt(scene + ';into:' + into, {start: 4, end: 8}), RangeError, into);
+  assert.throws(() => excerpt(scene + ';into:rise2', {start: 6, end: 7}), RangeError);
+  assert.throws(() => excerpt(scene + ';into:fill', {start: 7, end: 8, part: 'drums'}), RangeError);
+  assert.throws(() => excerpt(scene + ';into:fade', {start: 4, end: 5, part: 'fx'}), /transition/);
+  assert.throws(() => excerpt(scene + ';into:fall/B=A', {start: 8, end: 9}), RangeError);
 });

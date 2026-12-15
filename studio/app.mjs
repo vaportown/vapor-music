@@ -1,8 +1,10 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 import {demos} from './demos.mjs';
-import {excerpt, clipFor, replaceClip} from './core.mjs';
-import {createBrief, propose, revise, openProject, performanceFor} from './project.mjs';
+import {composeScore, starter, styles} from './composer.mjs';
+import {custom, library, openingPart, sessionKey} from './library.mjs';
+import {excerpt, clipFor, replaceClip, performanceFor} from './core.mjs';
+import {createBrief, propose, revise, openProject} from './project.mjs';
 import {Transport, timeline} from './transport.mjs';
 import {drawBoard, highlight, drawDetail, changeNote} from './arrangement.mjs';
 import {encodeWav} from '../audio/wav.mjs';
@@ -25,10 +27,7 @@ function handle(fn, id = 'error') {
 const click = (id, fn, output) => (el(id).onclick = handle(fn, output));
 const native = window.vaporStudio;
 const audio = new Transport(refresh, report);
-const starter =
-  'v19.Untitled/tempo=112/key=C/human=0/auto=off/keys:wurli/low:contour.reg36/lead:glasspluck/Beat=chords:C,Am,F,G;keys:x---;low:1---;lead:K1-3-5---,3--2--1-,.,5-------';
-const custom = demos.length;
-let index,
+let projectId,
   versions = [],
   takes = [],
   pair = [],
@@ -44,7 +43,7 @@ const working = () => versions.at(-1);
 const scene = () => pair[0].sections.findLast((s) => s.startBar <= start);
 const target = () => ({section: scene().index, part});
 const selected = () => takes[audio.take];
-const sessionKey = 'vapor-music.projects.1';
+const {slots, initial, restore, published} = library(demos, read);
 function read(key) {
   try {
     return localStorage.getItem(key);
@@ -54,39 +53,32 @@ function read(key) {
 }
 function persist() {
   try {
-    localStorage.setItem(sessionKey + '.' + index, JSON.stringify(versions));
-    localStorage.setItem(sessionKey, String(index));
+    localStorage.setItem(sessionKey + '.' + projectId, JSON.stringify(versions));
+    localStorage.setItem(sessionKey, projectId);
     put('storage', 'A saved on device');
   } catch {
     put('storage', 'Use Save project to keep A');
   }
 }
-function restore(i) {
-  try {
-    const raw = JSON.parse(read(sessionKey + '.' + i));
-    if (Array.isArray(raw) && raw.length && raw.length <= 12)
-      return raw.map((v) => openProject(JSON.stringify(v)));
-  } catch {}
-  return null;
-}
-function load(i, history = restore(i), resume = true) {
-  const demo = demos[i];
+function load(id, history = restore(id), resume = true) {
+  const {demo} = slots.get(id);
   versions = history ?? [openProject(demo?.a ?? starter)];
-  index = i;
+  projectId = id;
   let view;
   if (history && resume) {
     try {
-      view = JSON.parse(read(sessionKey + '.view.' + i));
+      view = JSON.parse(read(sessionKey + '.view.' + id));
     } catch {}
   }
-  el('tracks').value = String(i);
+  el('tracks').value = id;
   el('reset').hidden = !demo;
-  el('ask').value = demo?.request ?? '';
   isolated = false;
   const example = demo && versions.length === 1 && working().score === demo.a && view?.showExample !== false;
+  el('ask').value = example ? demo.request : '';
   const alternative = example ? openProject(demo.b) : null;
-  if (example) alternative.credits = [{part: demo.part, section: 1, model: 'Codex', source: 'self-reported'}];
-  render(alternative, example ? {part: demo.part, section: 1} : null, {reset: true, view});
+  const scope = example ? {part: demo.part, section: demo.section} : null;
+  if (example) alternative.credits = [{...scope, model: 'Codex', source: 'self-reported'}];
+  render(alternative, scope, {reset: true, view});
   persist();
 }
 function commit(next, reuse) {
@@ -102,13 +94,13 @@ function render(other, scope, {reset = false, reuse, listen = false, view} = {})
   proposal = scope;
   const p = pair[0];
   grid = timeline(p);
-  if (reset || !p.parts.some((v) => v.id === part) || end > grid.bars) {
-    part = scope?.part ?? p.parts.find((v) => v.kind !== 'kit')?.id ?? p.parts[0].id;
+  if (reset || !p.parts.some((v) => !v.hidden && v.id === part) || end > grid.bars) {
+    part = scope?.part ?? openingPart(p);
     const s = p.sections[scope?.section ?? 0];
     start = s.startBar;
     end = start + s.bars;
     audio.loop = true;
-    isolated = false;
+    isolated = !!scope;
   }
   if (
     Number.isInteger(view?.start) &&
@@ -116,60 +108,78 @@ function render(other, scope, {reset = false, reuse, listen = false, view} = {})
     view.start >= 0 &&
     view.end <= grid.bars &&
     view.start < view.end &&
-    p.parts.some((v) => v.id === view.part)
+    p.parts.some((v) => !v.hidden && v.id === view.part)
   ) {
     start = view.start;
     end = view.end;
     part = view.part;
     isolated = !!view.isolated;
   }
-  el('tracks').options[index].textContent = p.track.title || 'My project';
+  const entry = slots.get(projectId);
+  const saved = !entry.demo && projectId !== custom;
+  el('tracks').selectedOptions[0].textContent = (p.track.title || 'My project') + (saved ? ' · Saved' : '');
   audio.render(
     takes.map((t) => t.score),
     reuse,
+    grid.starts[end],
   );
   audio.start = grid.starts[start];
   audio.end = grid.starts[end];
   audio.offset = audio.start;
   if (listen) audio.choose(1);
   paint();
+  if (reset || scope) showSelection();
   refresh();
+}
+// An edit can be far outside the first screen of a long score. Move only
+// the arrangement scroller, keeping the transport and inspector in place.
+function showSelection() {
+  const pane = el('scroll');
+  const selection = el('sel');
+  const width = pane.clientWidth - el('overlay').offsetLeft;
+  pane.scrollLeft = selection.offsetLeft - Math.max(0, (width - selection.offsetWidth) / 2);
+  const row = document.querySelector('.track[aria-pressed="true"]');
+  if (row) pane.scrollTop = Math.max(0, row.offsetTop + row.offsetHeight - pane.clientHeight);
 }
 function refresh() {
   if (!pair.length) return;
-  const b = !!audio.buffers[1],
-    ready = !!audio.buffers[audio.take];
-  el('play').disabled = !ready;
-  put('play', audio.playing ? 'Ⅱ Pause' : '▶ Play');
-  el('a').disabled = !audio.buffers[0];
+  const a = !!audio.buffer(0);
+  const b = !!proposal && !!audio.buffer(1);
+  const full = !!audio.buffers[audio.take];
+  el('play').disabled = !(audio.playing || audio.pending || audio.buffer(audio.take));
+  put('play', audio.playing ? 'Ⅱ Pause' : audio.pending ? 'Cancel' : '▶ Play');
+  el('a').disabled = !a;
   el('b').disabled = !b;
   el('keep').disabled = !b;
   el('discard').disabled = !proposal;
   el('undo').disabled = versions.length < 2;
-  el('wav').disabled = !ready;
+  el('wav').disabled = !full;
+  el('all').disabled = !full;
+  el('loop').disabled = audio.loop && !full;
   el('preview').textContent = audio.previewing ? 'Stop preview' : 'Preview link';
   pressed('loop', audio.loop);
   pressed('a', !audio.take);
   pressed('b', !!audio.take);
-  put(
-    'status',
-    !audio.buffers[0]
-      ? 'Rendering A…'
-      : proposal && !b
-        ? 'Rendering B…'
-        : proposal
-          ? 'B · ' +
-            proposal.part +
-            ' · scene ' +
-            (proposal.section + 1) +
-            ' · ' +
-            (takes[1].credits.find((c) => c.part === proposal.part && c.section === proposal.section)?.model ??
-              'Uncredited')
-          : 'A · Working score',
-  );
+  let status;
+  if (audio.pending) status = 'Preparing playback…';
+  else if (!a) status = 'Rendering A…';
+  else if (proposal && !b) status = 'Rendering B…';
+  else {
+    const credit = takes[1]?.credits.find((c) => c.part === proposal.part && c.section === proposal.section);
+    status = proposal
+      ? 'B · ' +
+        proposal.part +
+        ' · scene ' +
+        (proposal.section + 1) +
+        ' · ' +
+        (credit?.model ?? 'Uncredited')
+      : 'A · Working score';
+    if (!full) status += ' · Rendering full song…';
+  }
+  put('status', status);
 }
 function clock() {
-  if (!audio.loop && audio.playing && audio.time >= audio.buffers[0].duration) {
+  if (!audio.loop && audio.playing && audio.time >= audio.buffers[audio.take]?.duration) {
     audio.pause();
     audio.offset = 0;
   }
@@ -188,7 +198,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 function range(a, b, lane) {
-  const active = audio.playing;
+  const active = audio.playing || audio.pending;
   audio.pause();
   start = a;
   end = b;
@@ -218,16 +228,26 @@ function paint() {
 function update() {
   try {
     localStorage.setItem(
-      sessionKey + '.view.' + index,
-      JSON.stringify({start, end, part, isolated, showExample: takes[1]?.score === demos[index]?.b}),
+      sessionKey + '.view.' + projectId,
+      JSON.stringify({
+        start,
+        end,
+        part,
+        isolated,
+        showExample: !!takes[1] && takes[1].score === slots.get(projectId).demo?.b,
+      }),
     );
   } catch {}
   const p = pair[audio.take],
     s = scene(),
-    seat = p.parts.find((v) => v.id === part);
+    seat = p.parts.find((v) => !v.hidden && v.id === part);
   const kit = seat.kind === 'kit';
+  const original = demos.find((d) => d.a === selected().score);
+  const style = original && (styles.find((s) => s.id === original.style)?.name ?? original.style);
   highlight(start, end, grid.bars);
-  document.querySelectorAll('[data-part]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.part === part));
+  document
+    .querySelectorAll('[data-part]')
+    .forEach((b) => b.setAttribute('aria-pressed', b.dataset.part === part));
   put(
     'range',
     (end === start + 1 ? 'Bar ' + end : 'Bars ' + (start + 1) + '–' + end) +
@@ -242,7 +262,7 @@ function update() {
       s.keyLabel,
       p.track.meter.join('/'),
       grid.bars + ' bars',
-      p.track.by,
+      original ? 'Vapor Music · ' + style + ' · Seed ' + original.seed : p.track.by,
       p.parts.some((v) => v.inst === 'emma') ? 'Emma · sine guide' : '',
     ]
       .filter(Boolean)
@@ -300,14 +320,14 @@ function offer(result, scope) {
   render(next, scope, {reuse: audio.buffers[0], listen: true});
 }
 async function choose(take) {
-  if (!audio.buffers[take]) return;
+  if (!audio.buffer(take)) return;
   audio.choose(take);
   paint();
-  if (!audio.playing) await audio.play();
+  if (!audio.playing && !audio.pending) await audio.play();
 }
-click('play', () => (audio.playing ? audio.pause() : audio.play()));
+click('play', () => (audio.playing || audio.pending ? audio.pause() : audio.play()));
 click('loop', () => {
-  const active = audio.playing;
+  const active = audio.playing || audio.pending;
   audio.pause();
   audio.loop = !audio.loop;
   refresh();
@@ -315,7 +335,7 @@ click('loop', () => {
 });
 click('all', () => {
   isolated = false;
-  const active = audio.playing;
+  const active = audio.playing || audio.pending;
   audio.pause();
   range(0, grid.bars);
   audio.loop = false;
@@ -337,7 +357,7 @@ click('undo', () => {
   persist();
 });
 click('reset', () => {
-  if (confirm('Replace this demo and its undo history with the original takes?')) load(index, null);
+  if (confirm('Replace this demo and its undo history with the original takes?')) load(projectId, null);
 });
 
 function cancelRequest() {
@@ -442,9 +462,9 @@ function share(full) {
   shared = full ? score : excerpt(score, {start, end, part: isolated ? part : ''});
   audio.pause();
   audio.stopPreview();
-  const demo = demos.find((d) => d.b === shared);
-  el('short').hidden = !demo;
-  el('short').onclick = () => setLink('https://vapor.town/music/s/' + demo.published);
+  const hash = full && published.get(shared);
+  el('short').hidden = !hash;
+  el('short').onclick = hash ? () => setLink('https://vapor.town/music/s/' + hash) : null;
   function setLink(link) {
     el('url').value = link;
     el('go').href = link;
@@ -495,10 +515,29 @@ click(
 );
 function open(raw) {
   const next = openProject(raw);
-  const previous = index === custom ? versions : (restore(custom) ?? []);
+  const previous = projectId === custom ? versions : (restore(custom) ?? []);
   load(custom, [...previous.slice(-11), next], false);
 }
-click('new', () => open(starter));
+for (const {id, name} of styles) el('style').add(new Option(name, id));
+click('new', () => {
+  el('composeForm').reset();
+  put('composeError', '');
+  el('newProject').showModal();
+});
+el('composeForm').onsubmit = handle((event) => {
+  event.preventDefault();
+  const seed = el('seed').value;
+  open(composeScore({style: el('style').value, seed: seed ? Number(seed) : undefined}));
+  el('newProject').close();
+}, 'composeError');
+click(
+  'starter',
+  () => {
+    open(starter);
+    el('newProject').close();
+  },
+  'composeError',
+);
 click('open', async () => {
   if (!native) return el('pick').click();
   const raw = await native.openScore();
@@ -512,9 +551,9 @@ el('pick').onchange = handle(async () => {
   open(await file.text());
 });
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
-for (const s of [...demos, {title: 'My project'}]) el('tracks').add(new Option(s.title, el('tracks').length));
+for (const [id, {title}] of slots) el('tracks').add(new Option(title, id));
 el('tracks').onchange = handle((event) => {
-  load(+event.target.value);
+  load(event.target.value);
   event.target.blur();
 });
 document.onkeydown = (event) => {
@@ -540,6 +579,6 @@ addEventListener('pagehide', () => {
   audio.stopPreview();
   audio.worker?.terminate();
 });
-const initial = Number(read(sessionKey));
-load(Number.isInteger(initial) && initial >= 0 && initial <= custom ? initial : 0);
+load(initial);
+addEventListener('resize', showSelection);
 frame();

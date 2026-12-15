@@ -66,8 +66,8 @@ test('a score request travels as data through the terminal and back to the studi
   const {createBrief, propose} = await import('../../studio/project.mjs');
   const {clipFor} = await import('../../studio/core.mjs');
   const {demos} = await import('../../studio/demos.mjs');
-  const {a, b, part} = demos[0];
-  const target = {section: 1, part};
+  const {a, b, part, section} = demos[0];
+  const target = {section, part};
   const brief = await createBrief(a, target, 'Change rhythm $(echo injected) "quotes"\nnext');
   const bridge = await fixture(t);
   const {id, ok} = await bridge.launch('codex', JSON.stringify(brief));

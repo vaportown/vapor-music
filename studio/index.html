@@ -19,8 +19,8 @@
       ><strong>Vapor Music</strong> <span id="storage"></span>
       <div class="tools">
         <button id="new">New</button><button id="open">Open</button
-        ><input type="file" id="pick" accept=".v19,.vmusic,.txt,.json" hidden /> <button id="source">Score</button
-        ><button id="saveProject">Save project</button>
+        ><input type="file" id="pick" accept=".v19,.vmusic,.txt,.json" hidden />
+        <button id="source">Score</button><button id="saveProject">Save project</button>
       </div>
     </header>
     <main>
@@ -38,8 +38,11 @@
       <div id="board">
         <div id="scroll"><div id="lanes"></div></div>
         <div class="strip">
-          <strong id="range"></strong><span class="sub">Drag across bars. Select a part to share it alone.</span>
-          <div class="tools"><button id="mix">All parts</button><button id="send">Share selection</button></div>
+          <strong id="range"></strong
+          ><span class="sub">Drag across bars. Select a part to share it alone.</span>
+          <div class="tools">
+            <button id="mix">All parts</button><button id="send">Share selection</button>
+          </div>
         </div>
       </div>
       <div id="transport" class="line">
@@ -97,6 +100,30 @@
         <div class="tools"><button id="midi">Export MIDI</button><button id="wav">Export WAV</button></div>
         <button id="reset">Reset demo</button>
       </footer>
+      <dialog id="newProject" aria-labelledby="newTitle">
+        <div class="head">
+          <h2 id="newTitle">New song</h2>
+          <button data-close>Close</button>
+        </div>
+        <form id="composeForm">
+          <div class="settings">
+            <label
+              >Style<select id="style" autofocus>
+                <option value="">Surprise</option>
+              </select></label
+            >
+            <label
+              >Seed<input id="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random"
+            /></label>
+          </div>
+          <p>Leave the seed blank for a new arrangement each time.</p>
+          <div class="tools">
+            <button type="submit" class="orange" id="compose">Compose song</button>
+            <button type="button" id="starter">Use 4-bar starter</button>
+          </div>
+          <p id="composeError" role="alert"></p>
+        </form>
+      </dialog>
       <dialog id="dialog" aria-labelledby="title">
         <div class="head">
           <h2 id="title">Share selection</h2>
@@ -105,8 +132,8 @@
         <p id="scope"></p>
         <div class="line"><button id="preview">Preview link</button><span id="length"></span></div>
         <p id="desc">
-          Preview the score on its own. Room tails restart, and timing and mix can change. Anyone with the link can
-          read the score.
+          Preview the score on its own. Room tails restart, and timing and mix can change. Anyone with the
+          link can read the score.
         </p>
         <div class="line"><textarea id="url" aria-label="Score link" rows="4" readonly></textarea></div>
         <div class="line">
@@ -131,7 +158,9 @@
         </div>
         <p>Or paste the agent’s JSON reply here to try it as B. A new take replaces any unkept proposal.</p>
         <textarea id="reply" aria-label="Take JSON" rows="3" spellcheck="false"></textarea>
-        <div class="line"><button id="import">Try reply</button><span id="briefError" role="alert"></span></div>
+        <div class="line">
+          <button id="import">Try reply</button><span id="briefError" role="alert"></span>
+        </div>
       </dialog>
       <dialog id="editor" aria-labelledby="scoreTitle">
         <div class="head">
@@ -139,8 +168,8 @@
           <button data-close>Close</button>
         </div>
         <p>
-          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the previous score
-          in Undo.
+          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the previous
+          score in Undo.
         </p>
         <div class="line">
           <textarea id="score" aria-label="Working score" rows="15" spellcheck="false"></textarea>

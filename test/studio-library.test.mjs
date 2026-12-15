@@ -1,0 +1,95 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {legacyDemos} from '../studio/legacy-demos.mjs';
+import {performanceFor} from '../studio/core.mjs';
+import {demos as originals} from '../studio/demos.mjs';
+import {library, custom, openingPart, sessionKey} from '../studio/library.mjs';
+
+const hash = (score) => createHash('sha256').update(score).digest('hex');
+const demos = ['River', 'Window', 'Dusk'].map((title) => {
+  const a = 'v19.' + title + '/p:piano/A=chords:C;p:K1';
+  return {title, a, b: a.replace('K1', 'K2'), published: hash(a)};
+});
+const project = (score, credits = []) => ({version: 1, score, credits});
+function saved(active, histories, catalog = demos) {
+  const data = new Map([[sessionKey, active]]);
+  for (const [id, history] of Object.entries(histories))
+    data.set(sessionKey + '.' + id, JSON.stringify(history));
+  return library(catalog, (key) => data.get(key) ?? null);
+}
+
+test('fresh and untouched installations open the replacement A/B without reusing the old view', () => {
+  assert.equal(saved(null, {}).initial, demos[0].published);
+  const old = legacyDemos.map((d) => [project(d.a)]);
+  for (const [i, demo] of demos.entries()) {
+    const {initial, slots, restore} = saved(String(i), old);
+    assert.equal(initial, demo.published);
+    assert.equal(slots.size, 4);
+    assert.equal(slots.get(initial).demo, demo);
+    assert.equal(restore(initial), null);
+    assert.deepEqual(restore(i), old[i]);
+  }
+});
+
+test('keep edited originals, credited takes, full undo history, and the custom project in place', () => {
+  const [first, second, third] = legacyDemos;
+  const credit = {part: second.part, section: 1, model: 'Studio', source: 'self-reported'};
+  const histories = [
+    [project(first.b)],
+    [project(second.a, [credit])],
+    [project(third.a), project(third.b), project(third.a)],
+    [project(first.a)],
+  ];
+  assert.equal(custom, '3');
+  for (const [i, history] of histories.entries()) {
+    const {initial, slots, restore} = saved(String(i), histories);
+    assert.equal(initial, String(i));
+    assert.equal(slots.size, demos.length + 4);
+    assert.equal(slots.get(initial).demo, undefined);
+    assert.deepEqual(restore(initial), history);
+  }
+});
+
+test('reordering published demos keeps the current project and history attached to the same score', () => {
+  const demo = demos[0];
+  const history = [project(demo.a), project(demo.b)];
+  const {initial, slots, restore} = saved(demo.published, {[demo.published]: history}, demos.toReversed());
+  assert.equal(initial, demo.published);
+  assert.equal(slots.get(initial).demo, demo);
+  assert.deepEqual(restore(initial), history);
+});
+
+test('only exact published originals and the earlier published B takes get a short link', () => {
+  const {published} = saved(null, {});
+  for (const {a, b} of demos) {
+    assert.equal(published.get(a), hash(a));
+    assert.equal(published.has(b), false);
+  }
+  for (const {a, b} of legacyDemos) {
+    assert.equal(published.get(b), hash(b));
+    assert.equal(published.has(a), false);
+  }
+});
+
+test('invalid storage never selects a missing project or replaces a valid neighbor', () => {
+  const history = [project(legacyDemos[0].b)];
+  const {initial, slots, restore} = saved('missing', {0: history, 1: [{score: 'invalid'}], 2: null});
+  assert.equal(initial, demos[0].published);
+  assert.deepEqual(restore('0'), history);
+  assert.equal(slots.has('1'), false);
+  assert.equal(slots.has('2'), false);
+});
+
+test('opening a score selects a visible instrument with notes in its first scene', () => {
+  for (const {a} of originals) {
+    const p = performanceFor(a);
+    const selected = p.parts.find((v) => !v.hidden && v.id === openingPart(p));
+    assert.notEqual(selected.kind, 'kit');
+    assert.ok(p.events.some((e) => e.section === 0 && e.part === selected.index));
+  }
+  const drums = performanceFor('v19/d:k909/A=chords:C;d:~four');
+  assert.equal(openingPart(drums), 'd');
+});

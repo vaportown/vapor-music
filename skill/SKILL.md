@@ -7,9 +7,14 @@ description: Compose or edit Vapor Music scores, answer clip requests, share sel
 
 For a song, return one URL-safe ASCII link and a listening cue. For a clip request, return JSON alone.
 
-```text
-https://vapor.town/music/v19.Exchange/tempo=168/key=Fm/human=0/auto=off/d:kimpact/l:glasspluck.pan-40.lift25/r:pluck.pan40.warp60/A=chords:i,bVI;d:~digicore;l:~relay;r:~reply/B=A;l:~coil;r:~spring;r.disp:80_250~1100;into:cut
+For a full arrangement, start with the player’s composer. Try different seeds. Keep the groove and chord voicings that fit, then vary a phrase on its return.
+
+```sh
+vapor-music new --seed 4 > song.txt
+vapor-music render - --out song.wav < song.txt
 ```
+
+Listen through a change of section. Can you sing the hook back over the bass? If a bright attack masks the pitch, compare the phrase on a softer patch before rewriting the notes. Say when you could only check the score.
 
 With shell access, run this command and fix warnings before sending.
 
@@ -17,26 +22,26 @@ With shell access, run this command and fix warnings before sending.
 npx -y https://github.com/vaportown/vapor-music/releases/download/v2.10.1/vapor-music-2.10.1.tgz check "<link>"
 ```
 
-In the commands below, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
+In these examples, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
 
-Use the same package with `render "<link>" --out song.wav` for audio or `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.
+Use `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. Pipe multiline text into `inspect -`.
 
 ## Propose or share a clip
 
 From a source checkout, count bars and scenes from 1, including repeats. Edit one non-kit part.
 
 ```sh
-node bin/vapor-music.mjs brief - --section 2 --part bell --instruction "Lift the answer" < song.txt > request.json
+node bin/vapor-music.mjs brief - --section 2 --part lead --instruction "Answer the held notes" < song.txt > request.json
 ```
 
 Copy `example` to `take.json`. Change `clip` and set `model` to your model ID if known, or omit it. Preserve every other field.
 
 ```sh
 node bin/vapor-music.mjs propose - --context request.json --response take.json < song.txt > proposed.txt
-node bin/vapor-music.mjs excerpt - --start 5 --end 8 --part bell < proposed.txt
+node bin/vapor-music.mjs excerpt - --start 5 --end 8 --part lead < proposed.txt
 ```
 
-The proposal URL contains the whole score. Share the excerpt URL for the bell in bars 5 through 8. Omit `--part` for the mix. Refresh stale briefs.
+The proposal URL contains the whole score. Share the excerpt URL for the lead in bars 5 through 8. Omit `--part` for a mix when the bars have no overlapping transition. Refresh stale briefs.
 
 ## Use local vocals and samples
 
@@ -133,7 +138,7 @@ Automatic balance handles levels. Try `vol-3` for a supporting layer, `rev20` on
 
 ### Pass a hook between two plucks
 
-Write `l:glasspluck.pan-40.lift25` and `r:pluck.pan40.warp55`. In the verse use `l:~relay;r:~reply`. In the chorus use `l:~coil;r:~spring`. Each player fills the other’s rests. Try `r:~upcut` over a two-bar drum break with `r.disp:80_210~900` to sweep the attack. Push `r.fold:45` on the last return. Keep the sub centred. Write instrumental scores for the browser. It plays `emma` as a sine guide.
+Write `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. In the verse use `l:~relay;r:~reply`. In the chorus use `l:~coil;r:~spring`. Each player fills the other’s rests. Try `r:~upcut` over a two-bar drum break with `r.disp:80_210~900` to sweep the attack. Push `r.fold:45` on the last return. Keep the sub centred. Write instrumental scores for the browser. It plays `emma` as a sine guide.
 
 ## Starting points
 

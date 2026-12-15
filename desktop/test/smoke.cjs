@@ -28,7 +28,7 @@ function fail(error) {
   console.error(error);
   app.exit(1);
 }
-const timer = setTimeout(() => fail(new Error('Editor did not finish rendering.')), 90000);
+const timer = setTimeout(() => fail(new Error('Editor did not finish rendering.')), 180000);
 
 async function checkEditor(win) {
   const contents = win.webContents;
@@ -40,6 +40,18 @@ async function checkEditor(win) {
       await new Promise(requestAnimationFrame);
   });
   console.log('A and B rendered.');
+  const original = await run(() => {
+    const byId = (id) => document.getElementById(id);
+    byId('share').click();
+    byId('short').click();
+    const link = byId('url').value;
+    byId('go').click();
+    byId('dialog').close();
+    return {link, id: byId('tracks').value, byline: byId('meta').textContent};
+  });
+  assert.match(original.id, /^[a-f0-9]{64}$/);
+  assert.equal(original.link, 'https://vapor.town/music/s/' + original.id);
+  assert.match(original.byline, /Vapor Music · .+ · Seed [0-9]+/);
   await run(() => document.getElementById('play').click());
   const state = await run(async () => {
     const byId = (id) => document.getElementById(id);
@@ -49,6 +61,9 @@ async function checkEditor(win) {
     byId('b').click();
     const choseB = byId('b').getAttribute('aria-pressed');
     byId('play').click();
+    byId('share').click();
+    const separateLink = byId('short').hidden;
+    byId('dialog').close();
     byId('send').click();
     const link = byId('url').value;
     byId('go').click();
@@ -62,13 +77,14 @@ async function checkEditor(win) {
     const score = await native.openScore();
     await native.saveScore('{"version":1}');
     const project = await native.openScore();
-    return {node: typeof require, secure: isSecureContext, choseB, link, score, project};
+    return {node: typeof require, secure: isSecureContext, choseB, separateLink, link, score, project};
   });
   assert.equal(state.node, 'undefined');
   assert.equal(state.secure, true);
   assert.equal(state.choseB, 'true');
+  assert.equal(state.separateLink, true);
   assert.match(state.link, /^https:\/\/vapor\.town\/music\/v19[./]/);
-  assert.deepEqual(opened, [state.link, 'https://vapor.town/music/s/' + 'a'.repeat(64)]);
+  assert.deepEqual(opened, [original.link, state.link, 'https://vapor.town/music/s/' + 'a'.repeat(64)]);
   assert.deepEqual(saved, ['Vapor Music.v19', 'Vapor Music.vmusic']);
   assert.equal(state.score, 'v19.A');
   assert.equal(state.project, '{"version":1}');
@@ -80,8 +96,31 @@ async function checkEditor(win) {
     });
     assert.equal(overflow, 0);
   }
+  const newSong = await run(() => {
+    const byId = (id) => document.getElementById(id);
+    byId('new').click();
+    const surprise = byId('style').value;
+    byId('seed').value = '4';
+    byId('compose').click();
+    const created = byId('tracks').value;
+    const intro = byId('clip').value;
+    byId('new').click();
+    byId('starter').click();
+    return {
+      surprise,
+      created,
+      intro,
+      starter: byId('meta').textContent,
+      errors: byId('composeError').textContent,
+    };
+  });
+  assert.equal(newSong.surprise, '');
+  assert.equal(newSong.created, '3');
+  assert.ok(newSong.intro);
+  assert.match(newSong.starter, /4 bars/);
+  assert.equal(newSong.errors, '');
   clearTimeout(timer);
-  console.log('Playback, A/B, sharing, native files, and narrow and wide windows passed.');
+  console.log('Playback, A/B, sharing, new songs, native files, and narrow and wide windows passed.');
   win.close();
 }
 app.once('browser-window-created', (_, win) => {
