@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import {legacyDemos} from './legacy-demos.mjs';
 import {playerDemos} from './player-demos.mjs';
+import {previousMixes} from './previous-mixes.mjs';
 import {openProject} from './project.mjs';
 
 // The first release used positions 0–2 for the demos and 3 for opened files.
@@ -28,9 +29,10 @@ export function library(demos, read) {
 
   const slots = new Map(demos.map((demo) => [demo.published, {title: demo.title, demo}]));
   slots.set(custom, {title: 'My project'});
+  const archived = [...playerDemos, ...previousMixes];
   const retired = [
     ...legacyDemos.map((demo, i) => [String(i), demo]),
-    ...playerDemos.map((demo) => [demo.published, demo]),
+    ...archived.map((demo) => [demo.published, demo]),
   ];
   for (const [id, old] of retired) {
     if (slots.has(id)) continue;
@@ -44,10 +46,12 @@ export function library(demos, read) {
 
   const previous = read(sessionKey);
   const oldIndex = legacyDemos.findIndex((_, i) => String(i) === previous);
-  const initial = slots.has(previous) ? previous : (demos[oldIndex] ?? demos[0]).published;
+  const prior = archived.find((demo) => demo.published === previous);
+  const replacement = prior && demos.find((demo) => demo.title === prior.title);
+  const initial = slots.has(previous) ? previous : (replacement ?? demos[oldIndex] ?? demos[0]).published;
   const published = new Map([
     ...legacyDemos.map((demo) => [demo.b, demo.published]),
-    ...playerDemos.map((demo) => [demo.a, demo.published]),
+    ...archived.map((demo) => [demo.a, demo.published]),
     ...demos.map((demo) => [demo.a, demo.published]),
   ]);
   return {slots, initial, restore, published};

@@ -5,7 +5,7 @@ import {listeningSet} from '../examples/listening.mjs';
 import {replaceClip} from './core.mjs';
 
 // Prepare only the selected take, once. Opening the app does not need to
-// compile all eight arrangements and their alternates.
+// compile every arrangement and its alternate.
 export const demos = listeningSet.map((song) => {
   let alternate;
   return {

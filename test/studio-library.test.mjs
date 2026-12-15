@@ -118,3 +118,26 @@ test('eight current demos coexist with saved projects and previous player hashes
   }
   assert.equal(saved(untouched.published, histories, next).initial, next[0].published);
 });
+
+test('replacing a mix keeps edits and credits under its old link without duplicating untouched scores', async () => {
+  const {demos: catalog} = await import('../studio/demos.mjs');
+  const {previousMixes} = await import('../studio/previous-mixes.mjs');
+  for (const {title, published: id, a} of previousMixes) {
+    assert.equal(hash(a), id);
+    const next = catalog.find(d => d.title === title);
+    assert.notEqual(next.published, id);
+    const untouched = saved(id, {[id]: [project(a)]}, catalog);
+    assert.equal(untouched.slots.has(id), false);
+    assert.equal(untouched.initial, next.published);
+    const credit = {part: openingPart(performanceFor(a)), section: 0, model: 'Studio', source: 'self-reported'};
+    const edited = [project(a), project(a.replace('v19.', 'v19.Mix-'))];
+    for (const history of [edited, [project(a, [credit])]]) {
+      const {slots, initial, restore, published} = saved(id, {[id]: history}, catalog);
+      assert.equal(initial, id);
+      assert.equal(slots.get(id).demo, undefined);
+      assert.equal(slots.get(next.published).demo, next);
+      assert.deepEqual(restore(id), history);
+      assert.equal(published.get(a), id);
+    }
+  }
+});
