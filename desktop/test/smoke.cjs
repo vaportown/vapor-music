@@ -120,7 +120,10 @@ async function checkSession(win, run) {
     const preservedDraft = el('clip').value === draft;
     window.confirm = () => true;
     el('inspectTake').click();
-    await wait('Hear B', () => el('clip').value === 'C4,C4,C4,C4');
+    // The editor displays the notes before the worker finishes the first loop.
+    await wait('Hear B', () => el('clip').value === 'C4,C4,C4,C4' && el('play').hasAttribute('data-playing'));
+    const beat = text('clock');
+    await wait('B is advancing', () => text('clock') !== beat);
     if (el('sessionPane').hidden) el('agentToggle').click();
     send('D4');
     await wait(

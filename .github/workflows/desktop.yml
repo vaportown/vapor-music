@@ -54,6 +54,15 @@ jobs:
           if [ "$RUNNER_OS" = "macOS" ]; then
             npm run smoke --prefix desktop
           else
+            # Ubuntu 24.04 restricts user namespaces. Give only the fixture's
+            # Electron executable access to create its Chromium sandbox.
+            sudo apparmor_parser -r <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile vapor-music-test "$GITHUB_WORKSPACE/desktop/node_modules/electron/dist/electron" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
             xvfb-run -a npm run smoke --prefix desktop
           fi
       - run: npm run package --prefix desktop
