@@ -56,4 +56,4 @@ npm run package --prefix desktop
 
 The muted smoke test uses a graphical desktop, a temporary profile, simulated file dialogs, and a local Vapor fixture. Packaging writes an app for the build machine to `desktop/out/`. Local Mac builds and the [desktop workflow](../.github/workflows/desktop.yml) use an ad hoc signature. Distribution requires a separately approved Developer ID build. The [release tool](release.mjs) verifies the signature, notarization tickets, source revision, and archive contents before publishing.
 
-The [Vapor app icon](https://github.com/vaportown/vapor-mac/blob/0d3327e1c83776d4d3e4ada968763879fddec169/Sources/VaporApp/Resources/AppIcon.icns) and its embedded PNG use the [MIT license](LICENSE.icon) from that revision.
+The [Music icon](AppIcon.svg) arranges four curves from the [Vapor app icon](https://github.com/vaportown/vapor-mac/blob/0d3327e1c83776d4d3e4ada968763879fddec169/Sources/VaporApp/Resources/AppIcon.svg) under its [MIT license](LICENSE.icon). To rebuild the Mac icon and Linux PNG on macOS, install librsvg and run `bash desktop/generate-icon.sh`.
