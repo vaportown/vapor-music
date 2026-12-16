@@ -76,6 +76,34 @@ test('colour processors stay bounded, preserve silence, and keep state over odd 
   }
 });
 
+test('reverse reverb builds into the drive and drains across irregular blocks', () => {
+  function impulse(size, settings, hz = rate) {
+    const chain = createInserts(hz);
+    const l = new Float32Array(hz), r = new Float32Array(hz);
+    l[0] = r[0] = 1;
+    for (let i = 0; i < hz; i += size) {
+      const n = Math.min(size, hz - i);
+      chain.process(l.subarray(i), r.subarray(i), n, name => settings[name], {time: i / hz});
+      if (i === 0) assert.ok(chain.pending);
+    }
+    assert.ok(!chain.pending);
+    return [l, r];
+  }
+  const settings = {swell: [100]};
+  const pair = impulse(256, settings);
+  assert.deepEqual(pair, impulse(71, settings));
+  assert.notDeepEqual(pair[0], pair[1]);
+  for (const hz of [rate, 44100, 48000]) for (const side of impulse(256, settings, hz)) {
+    const late = energy(side.subarray(hz * .2, hz * .3));
+    assert.ok(late > 5 * energy(side.subarray(0, hz * .1)));
+    assert.equal(energy(side.subarray(hz * .32)), 0);
+    const power = energy(side) ** 2 * hz;
+    assert.ok(power > .75 && power < 1.25, 'impulse energy ' + power);
+  }
+  const driven = impulse(57, {...settings, drive: [74]});
+  for (const [i, side] of pair.entries()) assert.deepEqual(driven[i], insert(side, {drive: [74]}, 57));
+});
+
 test('the ring carrier follows the score clock through rests, sweeps, sliced renders, and seeks', () => {
   for (const hz of ['317', '211~523']) {
     const text = 'v19.Rest/tempo=120/human=0/a:filament.ring90_' + hz + '.dly0.rev0' +
@@ -103,7 +131,7 @@ test('a stereo synth with no dry oscillators puts its phase-modulated attack in 
 });
 
 test('re-enabling an insert on silence cannot replay the previous scene', () => {
-  for (const name of ['fold', 'lift', 'disp']) {
+  for (const name of ['fold', 'lift', 'disp', 'swell']) {
     const chain = createInserts(rate);
     const block = (level, mix) => {
       const out = new Float32Array(256).fill(level);

@@ -3,7 +3,7 @@
 
 import {biquad, clamp, noiseSource, section} from '../dsp.mjs';
 
-// A plucked string: a burst of noise circulating in a tuned delay that loses
+// A plucked string: a displacement circulating in a tuned delay that loses
 // its highs each pass. Pick position, hardness, ring time and what the string
 // is mounted on (a hollow body, a pickup, an overdriven amplifier) make it a
 // nylon guitar, a harp, a koto, a bass or a wall of shoegaze.
@@ -20,9 +20,14 @@ function pluck(p, hz, note, rate, seed) {
   const out = new Float32Array(count);
   const period = rate / hz;
   const blend = .5 * (1 - clamp(p.bright + .25 * (note.vel - .7), 0, 1));   // weight of the older sample
-  const exact = period - blend - .5, whole = Math.floor(exact), fraction = exact - whole;
+  // The two-tap loss filter delays the signal by blend samples at low
+  // frequencies. The allpass supplies the remainder. A hard stroke pulls
+  // the guitar string sharp for the first few turns, then tension settles.
+  const stretch = p.guitar ? Math.min(.8, period * .006 * note.vel) : 0;
+  const exact = period - blend;
+  const whole = Math.floor(exact - stretch), fraction = exact - whole;
   if (whole < 2) return out;
-  const allpass = (1 - fraction) / (1 + fraction);
+  let allpass = (1 - fraction) / (1 + fraction);
   const line = new Float32Array(whole + 1);
   const noise = noiseSource(seed);
   // Excitation: noise softened by the fingertip, with a notch where the string is plucked. A soft
@@ -39,7 +44,8 @@ function pluck(p, hz, note, rate, seed) {
     body += tilt * (x - body);
     if (i >= whole * 2) burst[i - whole * 2] = x * flat + body * (1 - flat) * 3;
   }
-  const notch = Math.max(1, Math.round(whole * clamp(p.pick, .03, .5)));
+  const pick = clamp(p.pick * (p.guitar ? 1 + .19 * noise() : 1), .03, .5);
+  const notch = Math.max(1, Math.round(whole * pick));
   for (let i = 0; i < whole; i++) line[i] = burst[i] - burst[(i + notch) % whole] * .9;
   let mean = 0;
   for (let i = 0; i < whole; i++) mean += line[i];
@@ -47,12 +53,30 @@ function pluck(p, hz, note, rate, seed) {
   let peak = 1e-9;
   for (let i = 0; i < whole; i++) { line[i] -= mean; peak = Math.max(peak, Math.abs(line[i])); }
   for (let i = 0; i < whole; i++) line[i] /= peak;
+  if (p.guitar) {
+    // The two straight lengths either side of the finger give the string
+    // its triangular displacement. Mix in the contact noise after scaling
+    // it so even a hard pick leaves a pitched note beneath the attack.
+    const contact = .09 + .3 * hard;
+    const triangle = x => 2 * (x < pick ? x / pick : (1 - x) / (1 - pick)) - 1;
+    // A stiff pick imparts more velocity as it comes off the string.
+    // The difference spans a fraction of one period at every sample rate.
+    for (let i = 0; i < whole; i++) {
+      const x = (i + .5) / whole, now = triangle(x);
+      const velocity = now - triangle(x < .04 ? x + .96 : x - .04);
+      line[i] = .76 * now + hard * 1.75 * velocity + contact * line[i];
+    }
+  }
   const loopGain = 10 ** (-3 * period / (t60 * rate));
   const dampGain = 10 ** (-3 * period / (Math.max(.02, p.damp) * rate));
   const off = note.ring ? count : Math.round(note.dur * rate);
-  const buzz = p.buzz;
+  const buzz = p.buzz, settle = Math.round(rate * .065);
   let index = 0, previous = 0, apIn = 0, apOut = 0;
   for (let i = 0; i < count; i++) {
+    if (stretch && i <= settle && !(i & 15)) {
+      const delay = fraction - stretch * (1 - i / settle) ** 3;
+      allpass = (1 - delay) / (1 + delay);
+    }
     const current = line[index];
     let y = (1 - blend) * current + blend * previous;
     previous = current;
@@ -84,6 +108,15 @@ export function render(patch, note, rate) {
     const delay = Math.max(1, Math.round(rate / note.hz * p.pickup));
     for (let i = out.length - 1; i >= delay; i--) out[i] -= out[i - delay] * .7;
   }
+  if (p.guitar) {
+    // The scrape stops as soon as the pick clears the string. Keeping it
+    // out of the delay prevents the same click on every revolution.
+    const noise = noiseSource(note.seed + 17);
+    const touch = section(biquad('bandpass', 1200 + 2600 * p.hard, rate, .85));
+    const length = Math.min(out.length, Math.ceil((.012 + .012 * (1 - p.hard)) * rate));
+    const gain = (.06 + .13 * p.hard) * note.vel * (p.pickup ? .48 : 1);
+    for (let i = 0; i < length; i++) out[i] += gain * touch.run(noise()) * (1 - i / length) ** 2;
+  }
   if (p.thump) {
     const noise = noiseSource(note.seed + 3), length = Math.min(out.length, Math.round(.02 * rate));
     let low = 0, lower = 0;
@@ -91,15 +124,18 @@ export function render(patch, note, rate) {
   }
   if (p.body) for (const [hz, gainDb, q] of p.body) section(biquad('peak', hz, rate, q, gainDb)).block(out);
   if (p.drive) {
-    const gain = 1 + p.drive * 28, norm = Math.tanh(gain * .5);
-    section(biquad('highpass', 110, rate, .7)).block(out);
+    const gain = 1 + p.drive * 12, norm = Math.tanh(gain * .5);
+    section(biquad('highpass', 90, rate, .7)).block(out);
     for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * gain) / norm * .55;
+    // The asymmetric string waveform can acquire DC in the amplifier.
+    section(biquad('highpass', 55, rate, .7)).block(out);
     section(biquad('lowpass', 4200, rate, .8)).block(out);
-    section(biquad('peak', 1700, rate, 1, 3)).block(out);
+    section(biquad('peak', 1500, rate, 1, 2)).block(out);
+    section(biquad('lowpass', 5300, rate, .65)).block(out);
   }
   if (p.tone) section(biquad('lowpass', p.tone, rate, .7)).block(out);
   const velGain = (1 - p.velAmp + p.velAmp * note.vel) * p.level;
-  const attack = Math.round(.0015 * rate);
+  const attack = Math.round((p.guitar ? .004 - .0025 * p.hard : .0015) * rate);
   for (let i = 0; i < out.length; i++) out[i] *= velGain * (i < attack ? i / attack : 1);
   return out;
 }

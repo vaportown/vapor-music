@@ -3,7 +3,7 @@
 
 import {biquad, clamp, dbToGain, delayLine, noiseSource, section, sine, svf, tau} from './dsp.mjs';
 import {table} from '../track/table.mjs';
-import {makeDisperser, makeFold, makeLift, makeRing} from './color.mjs';
+import {makeDisperser, makeFold, makeLift, makeRing, makeSwell} from './color.mjs';
 
 // Effects. Every processor works on a pair of buffers in place, a block at a
 // time, and takes its amounts fresh on each block so a score can sweep them.
@@ -26,6 +26,7 @@ export const insertOrder = Object.freeze([
   {name: 'hi', args: 'dB', about: 'high shelf at 5 kHz'},
   {name: 'tone', args: '-100..100', about: 'tilt: negative is darker and warmer, positive brighter and thinner'},
   {name: 'ring', args: 'mix_Hz', about: 'ring modulation, 0 to 100 percent. The default carrier is 317 Hz'},
+  {name: 'swell', args: '0..100', about: 'reverse reverb before drive, from dry to a 300 ms rise'},
   {name: 'drive', args: '0..100', about: 'saturation, from tape warmth to fuzz'},
   {name: 'fold', args: '0..100', about: 'fold peaks back into the wave for a hollow buzz'},
   {name: 'crush', args: '0..100', about: 'bit and sample-rate reduction'},
@@ -321,7 +322,8 @@ export function createInserts(rate, seed = 1) {
   const made = {};
   const get = (name, factory) => made[name] ??= factory();
   return {
-    /** Process a block in place. Returns the three send amounts. */
+    get pending() { return made.swell?.pending ?? false; },
+    /** Process a block in place. */
     process(L, R, n, value, ctx) {
       let v;
       if ((v = value('hp')) && v[0] > 20) get('hp', () => makeFilter(rate, 'high'))(L, R, n, v[0]);
@@ -335,6 +337,8 @@ export function createInserts(rate, seed = 1) {
         get('toneHigh', () => makeShelf(rate, 'highshelf', 2400))(L, R, n, tilt);
       }
       if ((v = value('ring')) && (v[0] > 0 || ctx.ring?.change)) get('ring', () => makeRing(rate))(L, R, n, v[0], v[1], ctx);
+      if ((v = value('swell')) && v[0] > 0) get('swell', () => makeSwell(rate)).process(L, R, n, v[0]);
+      else made.swell = null;
       if ((v = value('drive')) && v[0] > 0) get('drive', makeDrive)(L, R, n, v[0]);
       if ((v = value('fold')) && v[0] > 0) get('fold', makeFold)(L, R, n, v[0]);
       else made.fold = null;

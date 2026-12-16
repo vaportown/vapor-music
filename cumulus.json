@@ -182,8 +182,8 @@
         {"path": "package.json", "line": "\"examples/\","}
       ],
       "targets": [
-        {"path": "skill/SKILL.md", "quote": "In a source checkout, run `node bin/vapor-music.mjs demo`"},
-        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs produce --style trap"}
+        {"path": "skill/SKILL.md", "quote": "Use the numbered cues or style IDs from `vapor-music demo`"},
+        {"path": "skill/SKILL.md", "quote": "vapor-music produce --style trap"}
       ],
       "terms": ["demo 1 source", "numbered cues"]
     },
@@ -203,11 +203,11 @@
         {"path": "studio/core.mjs", "range": {"start": "export function excerpt(text, {start, end, part = ''}) {", "end": "if (!changed) return result;"}}
       ],
       "targets": [
-        {"path": "skill/SKILL.md", "quote": "From a source checkout, count bars"},
-        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs brief -", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "Count bars and scenes from 1"},
+        {"path": "skill/SKILL.md", "quote": "vapor-music brief -", "context": "line"},
         {"path": "skill/SKILL.md", "quote": "Copy `example` to `take.json`."},
-        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs propose -", "context": "line"},
-        {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs excerpt -", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "vapor-music propose -", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "vapor-music excerpt -", "context": "line"},
         {"path": "skill/SKILL.md", "quote": "The proposal URL contains the whole score."},
         {"path": "desktop/README.md", "quote": "Check the instrument, bars, and prompt."},
         {"path": "desktop/README.md", "quote": "checks each `take.json` against"}
@@ -328,6 +328,20 @@
         {"path": "docs/dj.md", "quote": "**Blend**", "context": "line"}
       ],
       "terms": ["outro mode", "outro blend", "30 seconds", "an eighth of a beat"]
+    },
+    "audio.swell": {
+      "statement": "The swell insert gives a roughly 300 ms reverse reverb rise before drive. Zero bypasses the rise.",
+      "review": "Run node --test test/color.test.mjs. Check the duration at 44.1 and 48 kHz, the order of the two processors, and a silent block after bypass.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "audio/color.mjs", "range": {"start": "function scatter(delay) {", "end": "blend(R, stages[1], n, dry, send);"}},
+        {"path": "audio/fx.mjs", "range": {"start": "if ((v = value('swell')) && v[0] > 0) get('swell', () => makeSwell(rate)).process(L, R, n, v[0]);", "end": "if ((v = value('drive')) && v[0] > 0) get('drive', makeDrive)(L, R, n, v[0]);"}},
+        {"path": "audio/mixer.mjs", "line": "if (!part.active.length && part.meter < 1e-5 && !part.inserts.pending) { part.meter = 0; continue; }"}
+      ],
+      "targets": [
+        {"path": "docs/language.md", "quote": "`gtr.swell:81`", "context": "line"},
+        {"path": "skill/SKILL.md", "quote": "`clean.swell81.drive61`", "context": "line"}
+      ]
     },
     "audio.buses": {
       "statement": "The skill shows a hall, a dotted eighth echo, and tape with compression. Master pump ranges from 0 to 100. It passes the first 8 ms of a kick, then ducks both channels. Recovery takes 45 to 1600 ms from the kick, or 0.72 beats by default. Without a kick, pump leaves the mix unchanged.",

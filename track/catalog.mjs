@@ -84,6 +84,7 @@ export const instruments = Object.freeze([
   bass('sub', 'Sine sub', 38, {center: 36, gate: .98}),
   bass('fuse', 'Clipped pulse bass', 38, {center: 39, gate: .92}),
   bass('b808', '808 bass', 38, {center: 36, gate: 1}),
+  bass('logdrum', 'Log drum', 38, {center: 38, gate: .68}),
   bass('reese', 'Reese bass', 39, {gate: 1}),
   bass('acid', 'Acid bass', 38, {gate: .6, center: 40}),
   bass('moog', 'Ladder bass', 39, {gate: .85}),

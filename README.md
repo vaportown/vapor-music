@@ -33,7 +33,7 @@ Everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or sw
 ## Install
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.11.0/vapor-music-2.11.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.12.0/vapor-music-2.12.0.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -168,7 +168,7 @@ Three independent layers transform score text into audio samples:
 | Module | Role | Entry files |
 | --- | --- | --- |
 | `track/` | Reads and formats score text, resolves instruments and idioms, voices chords, applies swing and humanization, provides editor tokenization and completions (`language.mjs`), and plans DJ transitions (`dj.mjs`). | `parse.mjs`, `perform.mjs`, `language.mjs`, `dj.mjs` |
-| `audio/` | 125 patches across 10 engines, including a sine guide for `emma`. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
+| `audio/` | 126 patches across 10 engines, including a sine guide for `emma`. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
 | `samples/` | Load and validate local recordings for the Node.js mixer. | `index.mjs`, `files.mjs`, `wav.mjs` |
 | `voice/` | Optional Python tools build a bank with Kokoro or [sing a connected line](docs/vocals.md#record-a-connected-line) as a dry 24-bit WAV. | `build.py`, `pronounce.py`, `line.mjs`, `sing.py`, `words.json` |
 | `compose/` | Style recipes, crossover generator, context-aware continuation, melody writer, and `evolve()`, which appends one scene at a time for continuous playback. | `generate.mjs`, `evolve.mjs` |

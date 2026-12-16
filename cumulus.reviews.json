@@ -23,6 +23,12 @@
     "evidence": "Installed 2.10.1. The Slip command in docs/stems.md exported 48 kHz stereo float32 parts and returns plus a stereo PCM16 mix. The skill sample used the 44.1 kHz default. The CLI rejected 22050 and a second render into an occupied directory. The stem tests reconstructed the master input and rejected oversized buffers. Matched the packaged stem writer and CLI output branch with the installed files.",
     "fingerprint": "7b99ed0cb509ba635b4135a3926e131c92074ca260e0b36e83e72ad2819e43e8"
   },
+  "audio.swell": {
+    "assessment": "supported",
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The color tests sent stereo impulses through swell at 24, 44.1, and 48 kHz. The last tenth of the rise had more than five times the RMS of the first. The tail ended by 320 ms. Chaining drive after swell matched the insert output and bypass discarded the earlier tail.",
+    "fingerprint": "664a952c4d0eceb252a988e46791aac8ce51771dc7dfe60d4ad2a049aa3dd6de"
+  },
   "dj.blend": {
     "assessment": "supported",
     "date": "2026-12-13",
@@ -37,9 +43,9 @@
   },
   "dj.submission": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At aa65127, the guide commands passed the score through stdin and preserved the session and request IDs. The CLI rejected a brief without a session ID. Both IDs accepted 128 ASCII characters and rejected 129. A 16,384-unit score fit. One extra unit failed for the score and for both 65,536-unit input limits.",
-    "fingerprint": "43a7d3248867f06f82c118a1a2f0bebc6177136393d674f4052abb6ba2b885ce"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The DJ tests covered the session requirement, CLI retry, 16,384-unit score, and 65,536-unit input. Both limits rejected one extra unit. Session and request IDs matched the schema at 1 and 128 ASCII characters. Empty, invalid, and 129-character IDs failed.",
+    "fingerprint": "76de46f4a6e3325a21bfe7886432b7f5ca7aedd9689b2299bbcc82f758603cfa"
   },
   "editor.ranges": {
     "assessment": "supported",
@@ -50,8 +56,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 on c88dde3. The nine open-docs cases passed. The packed CLI installed offline, checked the seed 4 URL, and rendered a 154-second WAV. The release URLs, package files, and vocal heading matched. Both copies of the skill in a web build from the archive matched the source.",
-    "fingerprint": "2e21b99fe672abde9f469c1478c1460d31079368e2a0e9052300ba1734bf8ef6"
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The open-docs tests passed. In a fresh offline install from npm pack, produce --style synthwave --seed 4 made a score that passed check and rendered to WAV. The release links match the version, package files, and vocal heading. The web build from that archive served the same skill bytes at both paths and all five guides matched the package.",
+    "fingerprint": "0fdccf3b79aefb7476d05aa44fcb11d8320a6ab6b63226c996692daad4b4160a"
   },
   "review.commands": {
     "assessment": "supported",
@@ -74,8 +80,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 on c88dde3. The installed CLI pinned a four-second synthetic WAV, chopped bits from lead, and rendered Flash. The documented adapters returned lead, bits, and d, and 282,240 frames. Changing the tempo or replacing the WAV stopped the render. The browser entry omitted the local sample loader.",
-    "fingerprint": "e49a6ec2d5c52f5568358dff869968b64bf4a263a7bf5b8497edf616dd86fab3"
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The sample CLI and mixer tests passed. A fresh install loaded the Node adapters and kept the pack reader out of the browser entry. The CLI pinned a four-second synthetic WAV, played a second part from slices, and rejected a tempo edit and a replaced WAV. Both documented adapters ran.",
+    "fingerprint": "f1d5addf379637e050fe0495cd0f154df1454bf318a729c61434d7036e3aa690"
   },
   "score.duration": {
     "assessment": "supported",
@@ -103,15 +109,15 @@
   },
   "studio.listening": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "On 0ee8a28 with the revised arrangements, 56 CLI, composer, and project tests passed. All 34 published SHA-256 addresses, cues, and bar ranges matched demo notes. Rendered source, A, and B of Split Lip through their first eight-bar phrases. Studio and CLI agreed on trap seed 7. Across 128 seeds per revised style, all 768 mixes preserved section lengths.",
-    "fingerprint": "ddc918c61a9e5ea90d6dd14986e4e7586e568e0a6ab0725d17bc11336c812a93"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The Studio CLI, composer, and project tests passed. All 34 CLI addresses matched the SHA-256 of A. The passage bars matched the score and each seed 7 production matched Studio. Gold Window bars 5 through 12 rendered three distinct WAVs for source, A, and B. The A mix peaked at -2.9 dB.",
+    "fingerprint": "e4706393ab05d5aa078608833976d3f18d269c9a1fe119ea522dafc92d9395c3"
   },
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 review of dbb92c4. All 130 Studio tests passed. The CLI accepted a whole snare occurrence with four repeated bars. Blue Atlas bars 9 through 12 preserved 3,181 outside events. Tests rejected an edit that changed, created, or removed a note held into the next bar, plus a change to a glide in bar 12.",
-    "fingerprint": "ab72a215fc369ac12476089b47b2ed5da0e35b4242e986504829ba16e3e450c3"
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The Studio CLI, core, and range tests passed for multiline scores, repeats, silent bars, kit lanes, and a dependent voicing. The installed brief, propose, and excerpt commands kept the four requested bars. The editor rejected a wider reply and a stale take.",
+    "fingerprint": "17d009750d103c8a06189ecd2e8f54088a7654bf796699ca624dc2c6362664ff"
   },
   "studio.timing": {
     "assessment": "supported",
@@ -122,7 +128,7 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 on c88dde3. The installed Node entry exported createVoiceBank and the browser entry omitted it. An Emma label with 24 lowercase letters passed and 25 produced a warning. The instrumental and Emma tests covered the guide, matched and missing bank labels, and MIDI words. The generated reference matched.",
-    "fingerprint": "590abe123c8b243e33bdf36219580145e37306699af00b31f38357c4e27d3f0b"
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The instrumental and Emma tests verified the pitched guide, isolated banks, missing labels, and MIDI lyric order. The packed Node entry exports createVoiceBank and the browser entry omits it. A 24-letter label passed and 25 letters produced a warning. The generated tables match the formant controls.",
+    "fingerprint": "c0d5e78e7ca6f90c6e957f72e9ec8ad6b2d7051eaac700d5d20c0813b4fe3c34"
   }
 }
