@@ -128,7 +128,7 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The instrumental and Emma tests verified the pitched guide, isolated banks, missing labels, and MIDI lyric order. The packed Node entry exports createVoiceBank and the browser entry omits it. A 24-letter label passed and 25 letters produced a warning. The generated tables match the formant controls.",
-    "fingerprint": "c0d5e78e7ca6f90c6e957f72e9ec8ad6b2d7051eaac700d5d20c0813b4fe3c34"
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The instrumental and Emma tests verified the pitched guide, isolated banks, missing labels, and MIDI lyric order. The packed Node entry exports createVoiceBank and the browser entry omits it. A 24-letter label passed and 25 letters produced a warning. The generated tables match the formant controls. The two-bar upcut example plays 67 events across the three scenes without warnings.",
+    "fingerprint": "a223edafe0c9d1b7787561b438855d57ee146fbeb9633e306ff56195fda259e6"
   }
 }

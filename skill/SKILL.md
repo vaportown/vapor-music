@@ -131,10 +131,10 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 1. Repeat a two- to five-note motif over four bars. Delay one entrance. Leave room for an answer, then vary the ending.
 2. Write bass and drums together. Mute each in turn. Shorten a bass tail if it hides the kick.
 3. Give a second player the rests. Try `V.,....3-2-` over a line that stops at beat three in bar two. Move an inner voice against a held top note.
-4. Inherit the loop. Change register or rhythm before adding parts. Drop one layer before the return. `into:cut` mutes the last half beat.
+4. Try a gap before a return. `into:build2` rolls over two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the last beat, and `into:cut` mutes the last half beat.
 5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm in 4/4, these 10 four-bar scenes last 80 seconds. A longer form with 16 four-bar scenes lasts 128 seconds.
 
-Compare the same bars at matched loudness. Try the same notes on a softer patch, then change the phrasing. For width, pan two performances with different attacks or voicings apart. Keep the bass centred.
+Change register or rhythm before adding parts. Compare the same bars at matched loudness. Try the same notes on a softer patch, then change the phrasing. For width, pan two performances with different attacks or voicings apart. Keep the bass centred.
 
 ### Rework a sound
 
@@ -146,7 +146,7 @@ When the request is about the sound, save the score first. Hold the notes, seed,
 
 ### Pass a hook between two plucks
 
-Set `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. Alternate `l:~relay;r:~reply` in the verse and `l:~coil;r:~spring` in the chorus. Try `r:~upcut` with `r.disp:80_210~900` in a break. Write instrumental scores for the browser. It plays `emma` as a sine guide.
+Set `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. Alternate `l:~relay;r:~reply` in the verse and `l:~coil;r:~spring` in the chorus. Try `r:~upcut` over a two-bar drum break with `r.disp:80_210~900`. Write instrumental scores for the browser. It plays `emma` as a sine guide.
 
 ## Starting points
 
@@ -194,6 +194,10 @@ The organ answers the piano over a swung house beat.
 https://vapor.town/music/v19.Glass-Hours/tempo=119/key=Fm/shuffle=57/space=dark/echo=8d.fb38/d:k909/b:contour.gate76.vol-4/keys:wurli.vo=rootless.n3.lag15.cho39/p:warm.hp280.duck50/l:organ.rotary27.rel156.dly19.rev38/Intro=chords:i9,i9,bVIImaj9,bVIImaj9;keys:...x--....x-....,......x--..o..x-;p:x;p.lp:500~2100/A=Intro;d:~house;b:..1--..g1..5--.3.,..1--.1....3--5.;p.lp:./B=A;chords:bVImaj9,bVImaj9,iv9,V7sus;l:K.,..5-3-2-,1---.3-2,1-----../Break=Intro;p.lp:1700~500/Peak=B;d.sh:..57..35..64..56;l:K.5-3-.2-,1---.5-3,1---.3-2,1-----../Out=A;b:.;into:fade/form=Intro.A.A.B.A.Break.Peak.Peak.B.Out
 ```
 
-Preserve unrelated text. Extend by inheritance or run `evolve "<link>" --steps 3`. Check case, step counts, and bar lengths. Omit spaces, `#`, `|`, quotes, and line breaks from the score.
+## Changing a score
+
+Preserve unrelated text. Extend a scene by inheritance and append it to `form=`, or run `evolve "<link>" --steps 3`.
+
+Check case, step counts, and bar lengths. Omit spaces, `#`, `|`, quotes, and line breaks from the score.
 
 [Language guide](https://vapor.town/music/docs)

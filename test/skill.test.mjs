@@ -47,6 +47,33 @@ test('the skill gives separate durations for the printed form and a longer arran
   }
 });
 
+test('the printed guitar, answer, turn, and build land on the intended beats', () => {
+  const code = prefix => {
+    const line = skill.find(text => text.startsWith(prefix));
+    assert.ok(line, prefix);
+    return [...line.matchAll(/\x60([^\x60]+)\x60/g)].map(m => m[1]);
+  };
+  const [voice, pairs] = code('- For a guitar,');
+  const [answer] = code('3. Give a second player');
+  const [turn] = code('| Celtic reel |');
+  const endings = code('4. Try a gap');
+  assert.deepEqual(endings, ['into:build2', 'into:chop6', 'into:brake', 'into:cut']);
+  const {performance: p} = score('v19.Phrase/human=0/auto=off/tempo=120/g:' + voice + '/a:viola/f:violin/d:k909/' +
+    'A=chords:C*4;g:' + pairs + ';a:' + answer + ';f:' + turn + ';d.k:x---;' + endings[0]);
+  const notes = id => p.events.filter(e => p.parts[e.part].id === id);
+  const guitar = notes('g');
+  assert.equal(guitar[0].beat, guitar[1].beat);
+  assert.notEqual(guitar[0].pitch, guitar[1].pitch);
+  assert.equal(guitar[1].t - guitar[0].t, .008);
+  assert.deepEqual(notes('a').map(e => e.beat), [6, 7, 14, 15]);
+  const ornament = notes('f').filter(e => e.beat >= 1 && e.beat < 2);
+  assert.equal(ornament.length, 3);
+  ornament.forEach((e, i) => assert.ok(Math.abs(e.beat - (1 + i / 3)) < 1e-6));
+  assert.equal(ornament[0].pitch, ornament[2].pitch);
+  assert.ok(ornament[1].pitch > ornament[0].pitch);
+  assert.equal(notes('d').find(e => e.lane === 's').beat, 8);
+});
+
 const busScore = (settings, lane = 'k', tempo = 120) => score('v19.Bus/tempo=' + tempo + '/human=0/' + settings +
   '/d:k909/a:sub/A=chords:C;d.' + lane + ':.x......;a:1---');
 
