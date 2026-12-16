@@ -98,8 +98,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "From fe442ac, node --test test/studio-*.test.mjs and npm test passed with the local model. The desktop suite passed 20 tests. Muted Chromium replayed exact bars, a rejected reply, two alternatives, undo, project export, and a nearby cut. A full localStorage left a 400-character prompt intact. An aborted IndexedDB write kept the warning across projects and the draft returned after retry and reload. With storage disabled a canceled close protected two unsaved projects. The 0.1.1 profile retained its previous history after upgrade and downgrade.",
-    "fingerprint": "c68e7edb85f2e03937e04071fb6856b5f2c2900c5581aee56f49a07d3c48da1a"
+    "evidence": "Against fe442ac, node --test test/studio-*.test.mjs and npm test --prefix desktop passed. Muted Chromium replayed exact bars, a rejected reply, two alternatives, undo, project export, and a nearby cut. Full localStorage retained a 400-character prompt. An aborted IndexedDB write left the warning across songs until retry and reload. Canceling close preserved unsaved projects. Denying legacy reads during a 0.1.1 upgrade left the prior demo, credits, and imported file intact and gave a new song a separate slot.",
+    "fingerprint": "05a002ce7650048d977c49dea14ab1bb3e0a0042930975a99e96420ad3fb2b97"
   },
   "studio.listening": {
     "assessment": "supported",

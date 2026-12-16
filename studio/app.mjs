@@ -101,6 +101,8 @@ function showStorage() {
 }
 click('reviewSaves', () => {
   const rows = el('saveRows');
+  el('storageProtected').hidden =
+    !el('storageUnavailable').hidden || files.unsaved.every((id) => files.canRetry(id));
   rows.replaceChildren();
   for (const id of files.unsaved) {
     const row = document.createElement('div');

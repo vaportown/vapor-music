@@ -239,6 +239,8 @@
       "sources": [
         {"path": "studio/workspace.mjs", "range": {"start": "export function commit(book, project) {", "end": "return at + 1;"}},
         {"path": "studio/workspace.mjs", "range": {"start": "export function editDraft(book, scope, source, text) {", "end": "if (text !== source) book.drafts.push({scope, source, text});"}},
+        {"path": "studio/workspace.mjs", "range": {"start": "function read(key) {", "end": "const book = restore(raw, () => readPart(sessionKey + '.view.' + id));"}},
+        {"path": "studio/library.mjs", "range": {"start": "function create(name) {", "end": "slots.set(id, {savedName: name || 'My project'});"}},
         {"path": "studio/workspace.mjs", "range": {"start": "function save(id, book) {", "end": "return pending.size > 0 || failed.size > 0;"}},
         {"path": "studio/storage.mjs", "range": {"start": "function transaction(mode, run) {", "end": "return matched;"}},
         {"path": "studio/app.mjs", "range": {"start": "function showStorage() {", "end": "el('saveIssues').showModal();"}},

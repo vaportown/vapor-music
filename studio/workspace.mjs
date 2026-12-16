@@ -46,7 +46,7 @@ export function editDraft(book, scope, source, text) {
   if (text !== source) book.drafts.push({scope, source, text});
 }
 
-function restore(raw, oldView) {
+function restore(raw, readView) {
   const data = JSON.parse(raw);
   const legacy = Array.isArray(data);
   const history = legacy ? data.map(page) : data.version === 2 && data.history;
@@ -54,6 +54,7 @@ function restore(raw, oldView) {
   const validate = (project) => openProject(JSON.stringify(project));
   const book = documentFor(history.map((entry) => validate(entry.project)));
   if (legacy) {
+    const oldView = readView();
     if (oldView)
       try {
         book.view = JSON.parse(oldView);
@@ -108,7 +109,8 @@ export function shelf(legacy, database) {
       const db = legacy();
       return db.getItem(key) ?? db.getItem(legacyKey + key.slice(sessionKey.length));
     } catch {
-      return null;
+      // Only null means the key is free. A denied read may hide a previous project.
+      return undefined;
     }
   }
   function ids() {
@@ -124,10 +126,15 @@ export function shelf(legacy, database) {
   }
   function load(id) {
     if (memory.has(id)) return memory.get(id);
-    const raw = read(sessionKey + '.' + id);
-    if (raw === null) return null;
+    function readPart(key) {
+      const raw = read(key);
+      if (raw === undefined) protectedRecords.add(id);
+      return raw;
+    }
+    const raw = readPart(sessionKey + '.' + id);
+    if (raw == null) return null;
     try {
-      const book = restore(raw, read(sessionKey + '.view.' + id));
+      const book = restore(raw, () => readPart(sessionKey + '.view.' + id));
       memory.set(id, book);
       return book;
     } catch {

@@ -11,6 +11,8 @@
     "studio-history-limit": {"path": "studio/workspace.mjs", "before": "book.history.slice(-11)", "after": "book.history.slice(-10)", "expect": ["studio.desktop"]},
     "studio-two-replies": {"path": "studio/workspace.mjs", "before": "takes.length === 2", "after": "takes.length === 3", "expect": ["studio.desktop"]},
     "studio-history-passage": {"kind": "document", "path": "desktop/README.md", "before": "up to 12 revisions", "after": "up to 24 revisions", "expect": ["studio.desktop"]},
+    "studio-save-protect": {"path": "studio/workspace.mjs", "before": "if (raw === undefined) protectedRecords.add(id);", "after": "if (raw === null) protectedRecords.add(id);", "expect": ["studio.desktop"]},
+    "studio-save-slot": {"path": "studio/library.mjs", "before": "read(sessionKey + '.' + custom) !== null", "after": "read(sessionKey + '.' + custom) != null", "expect": ["studio.desktop"]},
     "studio-save-failure": {"path": "studio/workspace.mjs", "before": "return pending.size > 0 || failed.size > 0;", "after": "return pending.size > 0;", "expect": ["studio.desktop"]},
     "studio-save-commit": {"path": "studio/storage.mjs", "before": "tx.oncomplete = () => resolve();", "after": "resolve();", "expect": ["studio.desktop"]},
     "studio-save-cancel": {"path": "desktop/updates.cjs", "before": "if (response === 1) event.preventDefault();", "after": "if (response === 0) event.preventDefault();", "expect": ["studio.desktop"]},

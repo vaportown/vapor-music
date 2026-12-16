@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {openProject} from '../studio/project.mjs';
-import {library, sessionKey} from '../studio/library.mjs';
+import {legacyKey, library, sessionKey} from '../studio/library.mjs';
 import {shelf, documentFor, addTake, commit, draftFor, editDraft} from '../studio/workspace.mjs';
 
 const a = openProject('v19.River/p:piano/A=chords:C,F;p:C4,D4');
@@ -35,7 +35,10 @@ function disk() {
       return data.size;
     },
     key: (n) => [...data.keys()][n],
-    getItem: (key) => data.get(key) ?? null,
+    getItem(key) {
+      if (this.denied?.(key)) throw new DOMException('Access denied', 'SecurityError');
+      return data.get(key) ?? null;
+    },
     setItem(key, value) {
       if (this.full) throw Error('quota');
       data.set(key, value);
@@ -192,6 +195,46 @@ test('a draft on an archived project remains reachable after undoing to the orig
   assert.ok(slots.has('0'));
   assert.equal(initial, '0');
   assert.deepEqual(fresh.load(initial), book);
+});
+
+test('a denied legacy read cannot hide a draft behind the first demo or a new song', async () => {
+  const storage = disk();
+  const prior = {...documentFor([b]), prompt: 'previous local idea'};
+  storage.setItem(sessionKey + '.' + demo.published, JSON.stringify(prior));
+  storage.setItem(legacyKey + '.3', JSON.stringify([a, c]));
+  storage.denied = () => true;
+  const files = storage.open();
+  const projects = library([demo], files.read, files.ids());
+  assert.equal(projects.initial, demo.published);
+  assert.equal(files.load(projects.initial), null);
+  assert.equal(await files.save(projects.initial, documentFor([a])), false);
+  assert.equal(files.canRetry(projects.initial), false);
+  const id = projects.create('New song');
+  assert.match(id, /^local-/);
+  assert.ok(await files.save(id, documentFor([c])));
+  assert.deepEqual(files.unsaved, [demo.published]);
+  const migrated = storage.open();
+  const fresh = migrated.load(id);
+  fresh.prompt = 'another edit';
+  assert.ok(await migrated.save(id, fresh));
+  storage.denied = null;
+  const reopened = storage.open();
+  assert.deepEqual(reopened.load(demo.published), prior);
+  assert.deepEqual(reopened.load('3'), documentFor([a, c]));
+  assert.deepEqual(reopened.load(id), fresh);
+});
+
+test('an inaccessible legacy view can be restored after access returns', async () => {
+  const storage = disk();
+  storage.setItem(legacyKey + '.3', JSON.stringify([b]));
+  storage.setItem(legacyKey + '.view.3', JSON.stringify(scope));
+  storage.denied = (key) => key === legacyKey + '.view.3';
+  const files = storage.open();
+  const book = files.load('3');
+  assert.deepEqual(book.history[0].project, b);
+  assert.equal(await files.save('3', book), false);
+  storage.denied = null;
+  assert.deepEqual(storage.open().load('3').view, scope);
 });
 
 test('a full legacy store cannot hide a failed project behind a successful switch', async () => {
