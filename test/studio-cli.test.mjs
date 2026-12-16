@@ -71,6 +71,24 @@ test('section and bar numbers are one-based, and bad options cannot broaden a se
   }
 });
 
+test('brief constrains an exact bar range and drum lane, including malformed edges', () => {
+  const text='v19/p:tri/d:k909/A=chords:C,F,G,C;p:K1,3;d:~house/form=A.A';
+  const args=['brief','-','--section','2','--part','p','--instruction','Hold the last note'];
+  const range=['--start','6','--end','7'];
+  const req=run(text,[...args,...range]);
+  assert.equal(req.status,0,req.stderr);
+  const {example}=JSON.parse(req.stdout);
+  assert.deepEqual([example.firstBar,example.bars,example.clip],[6,2,'K3,1']);
+  const kit=args.with(5,'d');
+  const hits=run(text,[...kit,...range,'--lane','s']);
+  assert.equal(hits.status,0,hits.stderr);
+  assert.equal(JSON.parse(hits.stdout).example.lane,'s');
+  for (const invalid of [[...args,'--start','6'],[...args,'--end','7'],[...kit,'--lane','vol'],
+    [...args,...range,'--lane','s'],[...args,'--start','4','--end','6'],[...args,...range,...range]]) {
+    assert.equal(run(text,invalid).status,1);
+  }
+});
+
 test('demo lists the listening cues and prints the sketch, published score, or one-clip edit', async () => {
   const {demos: songs} = await import('../studio/demos.mjs');
   const {generate} = await import('../compose/index.mjs');

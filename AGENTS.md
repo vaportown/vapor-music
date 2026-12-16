@@ -31,6 +31,8 @@ python3 specs/dj-deck/check.py --traces /tmp/vm-traces
 npm run budgets
 ```
 
+Replay the Studio editor with `npm run studio:build` followed by `npm run smoke --prefix desktop` on a graphical macOS or Linux runner with the desktop dependencies installed. It opens a muted window with a temporary profile. Use CI on a shared Mac. The journey selects four bars, rejects a wider reply, keeps and undoes a take while playing, previews a nearby cut, edits a drum lane, and tests an interrupted edit with a local Vapor fixture. The Windows job runs the packaged editor with a pasted reply and verifies the saved project, MIDI, and WAV.
+
 Run the Cumulus checks from CI before committing.
 
 <!-- watch[review.commands] -->

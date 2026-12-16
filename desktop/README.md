@@ -1,8 +1,8 @@
 # Vapor Music for desktop
 
-Open a song, edit a part, and compare two takes over the same bars. Vapor Music plays the score locally and can run a [Vapor](https://vapor.town/docs/getting-started) session beside the timeline.
+Select a phrase and compare two alternatives over the same bars. Vapor Music plays the score locally and can run a [Vapor](https://vapor.town/docs/getting-started) session beside the timeline.
 
-Press **Play** for the whole song or **H** for the highlight. Drag across the ruler and press **1** for the working score, A, or **2** for the proposal, B. Each demo includes an example edit. **Keep B** saves it as A. **Undo** restores the previous score.
+Open Blue Atlas and press **2** to hear the first change. Press **1** to hear the working score, A. Use **F** to hear the change again. **Keep B** saves the proposal as A. **Undo** brings back the previous score and its alternatives. **Home** returns to the start of the song and **H** plays the demo highlight.
 
 ## Install
 
@@ -21,27 +21,30 @@ If you installed 0.1.0, download a newer installer once to enable update checks.
 
 ## Ask for a take
 
-Choose a pitched instrument and a scene. Open **Agent**, choose Codex, Claude Code, or Antigravity, and describe the change. Try this on the lead in the verse of Blue Atlas.
+Drag over bars 9 through 12 of the Blue Atlas lead. Open **Agent**, choose Codex, Claude Code, or Antigravity, and describe the change.
 
-> Keep the first four bars. Give the second phrase a lower answer and leave the last beat open.
+> Give the held note in bar 11 a lower answer. Leave the last beat open.
 
-Choose **Review**. Check the instrument, bars, and prompt. **Request data** shows the exact clip, timing, chords, and any mix notes. The agent edits the whole scene containing the first selected bar. A shorter selection changes what you loop and share.
+Choose **Review**. Check the instrument, bars, and prompt. **Request data** shows the clip, timing, chords, and any mix notes. For drums, choose a lane such as Snare. If you cross a scene boundary, choose one of the displayed ranges for the edit. You can loop or share across scenes.
 
 1. Install [Vapor](https://vapor.town/docs/getting-started) and configure your subscription. Start the session and confirm the provider. The app looks for the `vapor` executable on your path and in common local install directories.
 2. Read replies, respond to permission prompts, and type follow-ups in the terminal beside the score. Drag its left edge to resize it. **Shift+A** outside the terminal hides or shows it. Hiding the pane leaves the session running.
-3. Choose **Hear B** to listen. Orange marks changed notes and outlines show the notes they replaced. A reply that arrives during playback waits for **Hear B** or **2**. Ask for another pass on the same part or choose **Keep B**. Keeping it ends the session.
-4. **End session** stops Vapor and closes the terminal. You can keep listening to a valid proposal. Only A and its clip credits are saved in your working project. Model names are self-reported.
+3. Choose **Hear B** to listen. Orange marks changed notes and outlines show the notes they replaced. A reply waits for you to select it. Ask for another pass, then compare B1 and B2 with **2** and **3** outside the terminal. The editor retains two proposals per revision and protects the take you are hearing when another arrives. Use the two **Hear** buttons in the session to switch between them.
+4. **Keep** makes the selected proposal your working score and ends the session. **End session** stops Vapor and closes the terminal. You can hear both proposals after disconnecting. Model names are self-reported.
 
 You can also choose **Copy request**, paste it into another session, and use **Paste a reply from another session** to try its JSON reply.
 
-The [launcher](agent.cjs) writes the request and instructions into a temporary folder. The client can send the request to its provider and use its own tools, permissions, and network access. Vapor starts with automatic approvals and automatic follow-ups off. The [editor](../studio/project.mjs) checks each `take.json` against the request ID, the working score's SHA-256, the scene, and the part. A failed check leaves the score untouched. You can ask the agent to correct the file in the same session. Closing the session removes the request files. A crash or additional files written by the client can leave temporary data behind.
+The [launcher](agent.cjs) writes the request and instructions into a temporary folder. The client can send the request to its provider and use its own tools, permissions, and network access. Vapor starts with automatic approvals and automatic follow-ups off. The [editor](../studio/project.mjs) checks each `take.json` against the request ID, the working score's SHA-256, the scene, the bars, the part, and any selected drum lane. A failed check leaves the score untouched. You can ask the agent to correct the file in the same session. Closing the session removes the request files. A crash or additional files written by the client can leave temporary data behind.
 
 ## Edit and share
 
-- Open the folder menu to create a song, edit the score, save a `.vmusic` project, or export MIDI or WAV. **New song** offers a style, a seed, and a four-bar starter. WAV export becomes available when the full render finishes.
+- Open the folder menu to create a song, edit score A, save a `.vmusic` project, or export MIDI or WAV. **New song** offers a style, a seed, and a four-bar starter. Each song you create or open has its own undo history.
+- **Save project** and **Share** name the selected take. Saving B writes its score and credits and leaves A in place. The editor keeps up to 12 revisions, unkept alternatives, and unfinished edits locally. Clip drafts, unsent prompts, and score drafts stay out of project files and links. Open **Clip drafts** in the folder menu to copy an unfinished phrase. If the status says **Session only**, save each take and copy your drafts before closing the window.
 - Drag in the overview to seek. With the overview focused, use the arrow keys to move one bar, Shift with an arrow to move four, and Home or End to reach the first or last bar. **Loop** returns to your selected bars. Click the elapsed time to copy the song, take, time, and bar.
-- Click a note in the lower editor to raise it one semitone. Shift-click lowers it. **Clip** opens the text for a pitched part. Edit drum lanes in **Edit score**.
-- Drag in a track and choose **Share selection** to preview an excerpt. **All parts** includes the other instruments. **Save score** writes a `.v19` file. **Open player** sends the score in the URL to your browser. Anyone with the link can read the score.
+- Select a note and use Up or Down to change pitch. Left and Right move a step. Shift with Left or Right changes length. Double-click an empty step to add a note. Delete removes the selected note. Moving or resizing a chord affects every note in the step. **Clip** lets you edit ties, upstrokes, and anticipated chords as text.
+- For a kit, choose a bar. Click to toggle a hit, Shift-click to change its accent, or drag it to an empty step. Edits preview one occurrence, even on a repeating pattern. When a tie or glide crosses the selected bars, include the affected bar or use a different ending.
+- **−** and **+** change the part gain across the song by one dB per click. **Mute** and **Solo** affect playback. Reset the monitor and let the render finish to export the full mix as WAV.
+- Drag in a track and choose **Share selection** to preview an excerpt. **All parts** includes the other instruments. If a cut fails, preview a nearby range and choose **Use cut** to review its link. The original selection stays in place. **Save score** writes a `.v19` file. **Open player** sends the score in the URL to your browser. Anyone with the link can read the score.
 
 ## Build and test
 

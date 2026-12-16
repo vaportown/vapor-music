@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/samples.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md"],
+  "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/samples.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md", "desktop/README.md"],
   "claims": {
     "review.commands": {
       "statement": "The guide uses Cumulus 0.13.0 or later to find passages and write proposed reviews to a separate file. Its review and test commands match CI.",
@@ -188,17 +188,17 @@
       "terms": ["demo 1 source", "numbered cues"]
     },
     "studio.selection": {
-      "statement": "The CLI counts bars and scene occurrences from 1. A brief names one part and occurrence. It adds production advice for a unique library bus match. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part.",
-      "review": "Run node --test test/studio-cli.test.mjs test/studio-core.test.mjs. Compare the skill commands to a multiline score with repeated scenes. Check an interrupted response, a stale request, a silent selection, and an edit that changes another part's voicing.",
+      "statement": "The CLI counts bars and scene occurrences from 1. A request names one part and occurrence, with an optional inclusive bar range and a lane for drums. It adds production advice for a unique library bus match. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part.",
+      "review": "Run node --test test/studio-{cli,core,range}.test.mjs. Compare the skill commands to a multiline score with repeated scenes. Check a stale request, a silent selection, a four-bar reply, a drum lane, and an edit that changes another part’s voicing.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "package.json", "line": "\"studio/core.mjs\","},
         {"path": "package.json", "line": "\"studio/project.mjs\","},
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (['excerpt', 'brief', 'propose'].includes(command)) {", "end": "console.log(site + result.score);"}},
-        {"path": "studio/project.mjs", "range": {"start": "const mixKey = ({space, echo, cloud, master}) => JSON.stringify([space, echo, cloud, master]);", "end": "example:{version:1, request:crypto.randomUUID(), base:await hash(score), section, part, clip, model:''}"}},
-        {"path": "studio/project.mjs", "range": {"start": "export async function propose(score, brief, raw) {", "end": "return {score: next, credit: model ? {section, part, model, source:'self-reported'} : null};"}},
-        {"path": "studio/core.mjs", "range": {"start": "export function performanceFor(score) {", "end": "return track.form[section];"}},
-        {"path": "studio/core.mjs", "range": {"start": "export function replaceClip(text, {section, part, clip}) {", "end": "return changed;"}},
+        {"path": "studio/project.mjs", "range": {"start": "const mixKey = ({space, echo, cloud, master}) => JSON.stringify([space, echo, cloud, master]);", "end": "example:{version:range.bars ? 2 : 1, request:crypto.randomUUID(), base:await hash(score), section, part, ...range, clip, model:''}"}},
+        {"path": "studio/project.mjs", "range": {"start": "export async function propose(score, brief, raw) {", "end": "return {score: next, credit: model ? {...scope, model, source:'self-reported'} : null};"}},
+        {"path": "studio/core.mjs", "range": {"start": "export function performanceFor(score, onAttack) {", "end": "return selectedClip(performanceFor(text), scope);"}},
+        {"path": "studio/core.mjs", "range": {"start": "function spliceClip({scene, value, bounded, from, length}, clip) {", "end": "return changed;"}},
         {"path": "studio/core.mjs", "range": {"start": "export function excerpt(text, {start, end, part = ''}) {", "end": "if (!changed) return result;"}}
       ],
       "targets": [
@@ -207,9 +207,54 @@
         {"path": "skill/SKILL.md", "quote": "Copy `example` to `take.json`."},
         {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs propose -", "context": "line"},
         {"path": "skill/SKILL.md", "quote": "node bin/vapor-music.mjs excerpt -", "context": "line"},
-        {"path": "skill/SKILL.md", "quote": "The proposal URL contains the whole score."}
+        {"path": "skill/SKILL.md", "quote": "The proposal URL contains the whole score."},
+        {"path": "desktop/README.md", "quote": "Check the instrument, bars, and prompt."},
+        {"path": "desktop/README.md", "quote": "checks each `take.json` against"}
       ],
-      "terms": ["--instruction", "--response", "excerpt URL"]
+      "terms": ["--instruction", "--response", "excerpt URL", "--lane s", "--start 5"]
+    },
+    "studio.timing": {
+      "statement": "A timing mark in a scene restarts the part’s sequence of timing and touch values from an attack count. Drum lanes have independent counts. Bars increase within a lane from 2 through 256 and counts range from 0 through 120,000.",
+      "review": "Run node --test test/studio-timing.test.mjs. Compare overlapping edits, separate drum lanes, and unedited notes before and after a link round trip. Verify the documented limits and invalid marks.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/perform.mjs", "line": "export const limits = Object.freeze({seconds: 1800, notes: 120000, held: 96, scenes: 1000});"},
+        {"path": "track/perform.mjs", "line": "if (after !== undefined) state = (seed + Math.imul(2 * after, 0x6d2b79f5)) >>> 0;"},
+        {"path": "track/perform.mjs", "range": {"start": "export function readTiming(values, kit) {", "end": "return marks;"}},
+        {"path": "track/perform.mjs", "range": {"start": "const marks = seat.params.has('timing') && readTiming(seat.params.get('timing'), part.entry.kind === 'kit');", "end": "event.vel = clamp(event.vel * level * (1 + (r() - .5) * .16 * loose), .02, 1);"}},
+        {"path": "check.mjs", "range": {"start": "if (field.sub === 'timing') {", "end": "warn('Invalid timing marks (' + scene.name + ', ' + field.target + ')', {field});"}},
+        {"path": "studio/core.mjs", "range": {"start": "function resumeTiming(scene, p, next, {scene: s, seat, sub, from, length, bounded}) {", "end": "else scene.fields.push(field(seat.id, value, 'timing'));"}},
+        {"path": "studio/core.mjs", "range": {"start": "if (!resumeTiming(scene, performance, next, target)) throw error;", "end": "checkOutside(performance, performanceFor(changed), target);"}}
+      ],
+      "targets": [
+        {"path": "docs/language.md", "quote": "resumes the original timing and touch"}
+      ],
+      "terms": [".timing:", "120,000"]
+    },
+    "studio.desktop": {
+      "statement": "Studio stores up to twelve revisions and two alternatives per revision. A saved file and a shared link use the selected take. Drafts remain local. The monitor affects playback, and WAV export uses the full mix. A nearby cut requires a choice.",
+      "review": "Run the Studio workspace, decisions, and transport tests. Replay the desktop journey with a failed reply and two accepted edits. Check Keep, Undo, the selected project file, a blocked excerpt, and local drafts after reopening.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "studio/workspace.mjs", "range": {"start": "export function commit(book, project) {", "end": "return at + 1;"}},
+        {"path": "studio/workspace.mjs", "range": {"start": "export function editDraft(book, scope, source, text) {", "end": "if (text !== source) book.drafts.push({scope, source, text});"}},
+        {"path": "studio/workspace.mjs", "range": {"start": "function save(id, book) {", "end": "if (db.getItem(sessionKey) !== id) db.setItem(sessionKey, id);"}},
+        {"path": "studio/app.mjs", "line": "const selected = () => takes[audio.take];"},
+        {"path": "studio/app.mjs", "range": {"start": "el('wav').disabled = !full || monitoring;", "end": "put('send', 'Share selection · ' + takeName());"}},
+        {"path": "studio/app.mjs", "range": {"start": "function share(full) {", "end": "const options = nearby(score, selection);"}},
+        {"path": "studio/app.mjs", "range": {"start": "click('saveProject', async () => {", "end": "download(encodeWav(buf.getChannelData(0), buf.getChannelData(1), buf.sampleRate), 'Music.wav');"}},
+        {"path": "studio/decisions.mjs", "range": {"start": "export function cueFor(a, b, scope) {", "end": "return results;"}},
+        {"path": "studio/decisions.mjs", "range": {"start": "export function adjustGain(text, id, delta) {", "end": "return muted.length ? JSON.stringify({score, muted}) : score;"}}
+      ],
+      "targets": [
+        {"path": "desktop/README.md", "quote": "Open Blue Atlas and press"},
+        {"path": "desktop/README.md", "quote": "The editor retains two proposals"},
+        {"path": "desktop/README.md", "quote": "Each song you create or open has"},
+        {"path": "desktop/README.md", "quote": "Saving B writes its score"},
+        {"path": "desktop/README.md", "quote": "change the part gain across"},
+        {"path": "desktop/README.md", "quote": "If a cut fails, preview a nearby range"}
+      ],
+      "terms": ["12 revisions", "two proposals", "Clip drafts", "Use cut", "Hear B"]
     },
     "dj.submission": {
       "statement": "DJ submissions require a session ID and use a request ID for retries. Each ID takes 1 to 128 ASCII letters, digits, dots, underscores, or dashes. The compact score limit is 16,384 UTF-16 code units. The raw score input and full URL each allow 65,536.",
@@ -333,7 +378,7 @@
         {"path": "audio/play.mjs", "range": {"start": "if (playing) place(data); else pending.push(data);", "end": "} else if (data.type === 'rewind') rewind(data);"}},
         {"path": "audio/play.mjs", "range": {"start": "function load(score, at = 0, prebuffer) {", "end": "request(at, prebuffer);"}},
         {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch});"}},
-        {"path": "audio/play.mjs", "range": {"start": "async function play(when) {", "end": "for (const chunk of pending.splice(0)) place(chunk);"}},
+        {"path": "audio/play.mjs", "range": {"start": "async function play(when, skipTo) {", "end": "for (const chunk of pending.splice(0)) place(chunk);"}},
         {"path": "audio/stream.mjs", "range": {"start": "if (pending && at >= pending.seam - 1e-6) swap(pending.performance, 64);", "end": "const chunk = renderer.render(want);"}},
         {"path": "audio/stream.mjs", "range": {"start": "const wasEnded = ended;", "end": "post({type: 'rewind', id, at, jump, epoch});"}}
       ],

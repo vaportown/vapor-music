@@ -7,8 +7,10 @@ import {openProject} from './project.mjs';
 import {parseTrack} from '../track/parse.mjs';
 
 // The first release used positions 0–2 for the demos and 3 for opened files.
-// Continue reading those positions in place, even when the catalog changes.
-export const sessionKey = 'vapor-music.projects.1';
+// Read the original positions, but give the new history its own keys so
+// opening the previous version cannot replace edits or delete drafts.
+export const legacyKey = 'vapor-music.projects.1';
+export const sessionKey = 'vapor-music.projects.2';
 export const custom = '3';
 
 export function openingPart({parts, events}) {
@@ -18,10 +20,11 @@ export function openingPart({parts, events}) {
   return (instruments.find(active) ?? visible.find(active) ?? instruments[0] ?? visible[0]).id;
 }
 
-export function library(demos, read) {
+export function library(demos, read, ids = []) {
   function restore(id) {
     try {
-      const raw = JSON.parse(read(sessionKey + '.' + id));
+      const data = JSON.parse(read(sessionKey + '.' + id));
+      const raw = data?.version === 2 ? data.history.map((entry) => entry.project) : data;
       if (Array.isArray(raw) && raw.length && raw.length <= 12)
         return raw.map((v) => openProject(JSON.stringify(v)));
     } catch {}
@@ -29,7 +32,12 @@ export function library(demos, read) {
   }
 
   const slots = new Map(demos.map((demo) => [demo.published, {title: demo.title, demo}]));
-  slots.set(custom, {title: 'My project'});
+  const locals = [custom, ...ids.filter((id) => /^local-[a-f0-9-]{36}$/.test(id))];
+  for (const id of locals) {
+    const history = restore(id);
+    if (history) slots.set(id, {savedName: parseTrack(history.at(-1).score).title || 'My project'});
+  }
+  if (!slots.has(custom)) slots.set(custom, {title: 'My project'});
   const archived = [...playerDemos, ...previousMixes];
   const retired = [
     ...legacyDemos.map((demo, i) => [String(i), demo]),
@@ -56,9 +64,19 @@ export function library(demos, read) {
     }
   }
   labelSaved();
+  function create(name) {
+    const id =
+      slots.get(custom).savedName || read(sessionKey + '.' + custom) !== null
+        ? 'local-' + crypto.randomUUID()
+        : custom;
+    slots.set(id, {savedName: name || 'My project'});
+    labelSaved();
+    return id;
+  }
+
   function renameSaved(id, name) {
     const entry = slots.get(id);
-    if (!entry?.savedName || entry.savedName === name) return false;
+    if ((!entry?.savedName && id !== custom) || entry.savedName === name) return false;
     entry.savedName = name;
     labelSaved();
     return true;
@@ -74,5 +92,5 @@ export function library(demos, read) {
     ...archived.map((demo) => [demo.a, demo.published]),
     ...demos.map((demo) => [demo.a, demo.published]),
   ]);
-  return {slots, initial, restore, published, renameSaved};
+  return {slots, initial, restore, published, renameSaved, create};
 }

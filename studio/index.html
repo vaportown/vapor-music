@@ -28,8 +28,11 @@
         <div id="commands" popover>
           <button id="new">New song <kbd data-key="N"></kbd></button>
           <button id="open">Open… <kbd data-key="O"></kbd></button>
-          <button id="saveProject">Save project… <kbd data-key="S"></kbd></button>
-          <button id="source">Edit score</button>
+          <button id="saveProject">
+            <span id="saveLabel">Save project A…</span> <kbd data-key="S"></kbd>
+          </button>
+          <button id="source">Edit score A</button>
+          <button id="savedDrafts" hidden>Clip drafts</button>
           <hr />
           <button id="midi">Export MIDI</button>
           <button id="wav">Export WAV</button>
@@ -86,7 +89,7 @@
       </div>
       <div class="actions">
         <button id="undo" title="Undo the last edit" aria-label="Undo" class="icon">&#xebb0;</button>
-        <button id="share">Share</button>
+        <button id="share">Share A</button>
         <button id="agentToggle" aria-expanded="true" title="Show or hide agent · Shift+A">
           <i aria-hidden="true">&#xea85;</i> Agent<span id="liveDot" hidden></span>
         </button>
@@ -148,16 +151,51 @@
                 Clip
               </button>
             </div>
-            <div id="detail"></div>
+            <div id="mixer" class="line">
+              <button
+                id="lower"
+                aria-label="Lower part gain by one dB"
+                title="Lower this part across the song"
+              >
+                −
+              </button>
+              <output id="gain" title="Part gain across the song"></output>
+              <button
+                id="raise"
+                aria-label="Raise part gain by one dB"
+                title="Raise this part across the song"
+              >
+                +
+              </button>
+              <button id="mute" aria-pressed="false" title="Mute this part during playback">Mute</button>
+              <button id="solo" aria-pressed="false" title="Hear this part alone · S">Solo</button>
+              <button id="unmute" hidden>Reset monitor</button>
+              <select id="drum" hidden aria-label="Drum lane"></select>
+              <select id="beatBar" hidden aria-label="Drum bar"></select>
+            </div>
+            <div id="split" hidden></div>
+            <div id="detail" aria-label="Selected music"></div>
+            <div id="noteTools" class="line">
+              <span id="tip"></span>
+              <div class="line" id="noteActions" hidden>
+                <button id="earlier" title="Move one step earlier · Left" aria-label="Move earlier">←</button>
+                <button id="later" title="Move one step later · Right" aria-label="Move later">→</button>
+                <button id="down" title="Lower one semitone · Down" aria-label="Lower pitch">−</button>
+                <button id="up" title="Raise one semitone · Up" aria-label="Raise pitch">+</button>
+                <button id="shorter" title="Shorten one step · Shift+Left">Shorter</button>
+                <button id="longer" title="Extend one step · Shift+Right">Longer</button>
+                <button id="removeNote" title="Remove note · Delete">Delete</button>
+              </div>
+            </div>
             <div id="textEdit" hidden>
               <div class="line">
                 <input
                   id="clip"
-                  aria-label="Edit scene clip"
+                  aria-label="Edit selected bars"
                   maxlength="4096"
                   spellcheck="false"
                   autocomplete="off"
-                /><button id="stage">Try as B</button>
+                /><button id="stage">Try as B</button><button id="clearDraft" hidden>Revert</button>
               </div>
               <p id="note"></p>
             </div>
@@ -167,9 +205,13 @@
                   A<span> Working</span>
                 </button>
                 <button id="b" title="Hear the proposal · 2" aria-pressed="false">
-                  B<span> Proposal</span>
+                  <b id="bName">B</b><span> Proposal</span>
                 </button>
+                <button id="c" title="Hear the second proposal · 3" aria-pressed="false" hidden>B2</button>
               </div>
+              <button id="difference" title="Play from one beat before the first change · F">
+                Hear change
+              </button>
               <button id="keep">Keep B</button><button id="discard">Discard</button>
               <small id="context"></small><small id="credit"></small>
             </div>
@@ -239,6 +281,7 @@
           <p id="sessionStatus" role="status"></p>
           <div class="line">
             <button id="inspectTake" hidden>Hear B</button>
+            <button id="otherTake" hidden>Hear B1</button>
             <button id="focusAgent">Focus terminal</button><button id="stop">End session</button>
           </div>
         </div>
@@ -257,8 +300,12 @@
           <dd>Loop selection</dd>
           <dt>H</dt>
           <dd>Play highlight</dd>
-          <dt>1 / 2</dt>
-          <dd>Compare A and B</dd>
+          <dt>1 / 2 / 3</dt>
+          <dd>Compare A, B1, and B2</dd>
+          <dt>F</dt>
+          <dd>Play from the first change</dd>
+          <dt>S</dt>
+          <dd>Solo the selected part</dd>
           <dt>[ / ]</dt>
           <dd>Previous or next demo</dd>
           <dt>− / + / 0</dt>
@@ -269,8 +316,8 @@
           <dd>Review the edit in the prompt</dd>
         </dl>
         <p>
-          Drag over the ruler to loop bars. Drag in a track to select one part. The agent edits one scene at
-          a time.
+          Drag over the ruler to loop bars. Drag in a track to select one part. The agent edits one scene at a
+          time.
         </p>
       </dialog>
       <dialog id="newProject" aria-labelledby="newTitle">
@@ -300,6 +347,23 @@
           <p id="composeError" role="alert"></p>
         </form>
       </dialog>
+      <dialog id="draftList" aria-labelledby="draftHeading">
+        <div class="line dialog-title">
+          <h2 id="draftHeading">Clip drafts</h2>
+          <button data-close>Close</button>
+        </div>
+        <p>Drafts stay on this device. Select the matching bars to resume editing, or copy the notes here.</p>
+        <div id="draftRows"></div>
+      </dialog>
+      <dialog id="recover" aria-labelledby="recoverHeading">
+        <div class="line dialog-title">
+          <h2 id="recoverHeading">Choose a playable cut</h2>
+          <button data-close>Cancel</button>
+        </div>
+        <p id="reason"></p>
+        <div id="alternatives"></div>
+        <p id="recoverHint"></p>
+      </dialog>
       <dialog id="dialog" aria-labelledby="title">
         <div class="line dialog-title">
           <h2 id="title">Share selection</h2>
@@ -327,8 +391,8 @@
         <p id="summary"></p>
         <blockquote id="instruction"></blockquote>
         <p id="disclosure">
-          Vapor starts a session in a temporary folder. The agent receives this instruction, the working
-          clip, chords, timing, and any matching mix notes. Its tools and permissions apply.
+          Vapor starts a session in a temporary folder. The agent receives this instruction, the working clip,
+          chords, timing, and any matching mix notes. Its tools and permissions apply.
         </p>
         <p id="install" hidden>
           <a href="https://vapor.town/docs/getting-started" target="_blank" rel="noopener noreferrer"
@@ -357,13 +421,14 @@
           <button data-close>Close</button>
         </div>
         <p>
-          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the
-          previous score in Undo.
+          Paste a v19 link or edit the score. Applying replaces A, clears clip credits, and puts the previous
+          score in Undo.
         </p>
         <div class="line">
           <textarea id="score" aria-label="Working score" rows="15" spellcheck="false"></textarea>
         </div>
         <button class="orange" id="apply">Apply score</button>
+        <button id="revertScore" hidden>Revert draft</button>
         <p id="scoreError" role="alert"></p>
       </dialog>
     </main>

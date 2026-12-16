@@ -78,6 +78,10 @@ export class Transport {
     this.offset = 0;
     this.loop = true;
     this.previewId = 0;
+    this.retiring = new Set();
+  }
+  get switching() {
+    return !!this.incoming || (this.playing && !this.live && !this.buffer(this.take));
   }
   get time() {
     if (this.live) return this.live.time;
@@ -87,17 +91,24 @@ export class Transport {
       ? this.start + (Math.max(0, now - this.start) % (this.end - this.start))
       : Math.max(0, now);
   }
+  stopNode([src, g], when = this.ctx.currentTime) {
+    g.gain.cancelScheduledValues(when);
+    g.gain.setTargetAtTime(0, when, 0.003);
+    src.stop(when + 0.02);
+  }
   pause() {
     this.generation++;
     this.offset = this.time;
     this.live?.dispose();
     this.live = null;
+    this.incoming?.dispose();
+    this.incoming = null;
+    for (const stream of this.retiring) stream.dispose();
+    this.retiring.clear();
     this.pending = false;
-    this.nodes.forEach(([src, g]) => {
-      g.gain.cancelScheduledValues(this.ctx.currentTime);
-      g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.003);
-      src.stop(this.ctx.currentTime + 0.02);
-    });
+    this.nodes.forEach((node) => node && this.stopNode(node));
+    if (this.waitingNode) this.stopNode(this.waitingNode);
+    this.waitingNode = null;
     this.nodes = [];
     this.playing = false;
     this.refresh();
@@ -122,17 +133,58 @@ export class Transport {
     this.refresh();
     if (resume) await this.play();
   }
-  async startStream() {
+  // Keep the current stream audible until its replacement covers the same
+  // clock position. Warm-up can take several slices on a busy machine.
+  retire(when) {
+    const old = this.live;
+    this.live = null;
+    old.output.gain.cancelScheduledValues(when);
+    old.output.gain.setTargetAtTime(0, when, 0.003);
+    this.retiring.add(old);
+    const finish = () => {
+      if (!this.retiring.has(old)) return;
+      if (this.ctx.currentTime < when + 0.025 && this.ctx.state === 'running') return setTimeout(finish, 50);
+      this.retiring.delete(old);
+      old.dispose();
+    };
+    setTimeout(finish, 80);
+  }
+  startStream(replace = false) {
+    const output = this.ctx.createGain();
+    output.connect(this.ctx.destination);
     const worker = makeWorker();
     const failed = (error) => {
-      if (this.live !== live) return;
+      if (this.live !== live && this.incoming !== live) return;
       this.pause();
       this.fail(error);
     };
     const live = createPlayback({
       worker,
       context: this.ctx,
+      destination: output,
       onBuffer: () => {
+        if (this.incoming === live) {
+          const origin = this.live?.contextTime(0) ?? this.origin;
+          const when = Math.max(this.ctx.currentTime + 0.025, origin + this.time);
+          const at = when - origin;
+          if (live.bufferedTo < at + 0.15) {
+            // A slow warm-up may have exhausted the initial lookahead.
+            worker.postMessage({type: 'clock', time: this.time});
+            return;
+          }
+          this.incoming = null;
+          if (this.live) this.retire(when);
+          this.nodes.forEach((node) => node && this.stopNode(node, when));
+          this.nodes = [];
+          if (this.waitingNode) this.stopNode(this.waitingNode, when);
+          this.waitingNode = null;
+          this.live = live;
+          output.gain.setValueAtTime(0, when);
+          output.gain.linearRampToValueAtTime(1, when + 0.008);
+          live.play(when, at).catch(failed);
+          this.refresh();
+          return;
+        }
         if (this.live !== live || !this.pending || live.contextTime(this.offset) === null) return;
         this.playing = true;
         this.pending = false;
@@ -150,10 +202,21 @@ export class Transport {
       },
     });
     worker.onerror = () => failed(new Error('Playback stopped. Press Play to retry.'));
-    this.live = live;
+    live.output = output;
+    const release = live.dispose;
+    live.dispose = () => {
+      release();
+      output.disconnect();
+    };
     live.volume(playbackGain);
+    if (replace) {
+      this.incoming = live;
+      live.load(this.jobs[this.take].text, this.time);
+      return;
+    }
+    this.live = live;
     live.load(this.jobs[this.take].text, this.offset);
-    await live.play();
+    return live.play().catch(failed);
   }
   async play() {
     const job = this.jobs[this.take];
@@ -180,10 +243,27 @@ export class Transport {
     }
   }
   syncPlayback() {
-    if (this.live) return;
+    if (!this.playing && !(this.pending && this.resumed)) return;
     const buf = this.buffer(this.take);
-    if (!buf || (!this.playing && !(this.pending && this.resumed))) return;
+    const text = this.jobs[this.take].text;
+    if (this.incoming && (this.incoming.text !== text || buf)) {
+      this.incoming.dispose();
+      this.incoming = null;
+    }
+    if (this.live?.text === text) return;
+    if (this.live && !this.playing) {
+      this.live.dispose();
+      this.live = null;
+    }
+    if (!buf) {
+      if (!this.loop && !this.incoming) this.startStream(this.playing);
+      return;
+    }
     const when = this.ctx.currentTime + 0.025;
+    if (this.live) {
+      this.origin = this.live.contextTime(0);
+      this.retire(when);
+    }
     if (!this.playing) {
       if (this.loop && (this.offset >= this.end || this.offset < this.start)) this.offset = this.start;
       if (this.offset >= buf.duration) this.offset = 0;
@@ -191,9 +271,18 @@ export class Transport {
       this.pending = false;
       this.playing = true;
     }
+    if (this.waitingNode) {
+      this.stopNode(this.waitingNode, when);
+      this.waitingNode = null;
+    }
     this.jobs.forEach((_, i) => {
       const ready = this.buffer(i);
       if (ready && !this.nodes[i]) this.nodes[i] = this.attach(ready, i, when);
+      else if (this.nodes[i]) {
+        const {gain} = this.nodes[i][1];
+        gain.cancelScheduledValues(when);
+        gain.setTargetAtTime(i === this.take ? playbackGain : 0, when, 0.008);
+      }
     });
   }
   attach(buf, i, when) {
@@ -213,34 +302,40 @@ export class Transport {
     return [src, g];
   }
   choose(take) {
-    if (this.take !== take && (this.live || (this.playing && !this.loop && !this.buffer(take)))) {
-      this.pause();
-      this.take = take;
-      return this.play();
-    }
+    if (!this.jobs[take]) return;
     this.take = take;
-    if (this.pending) this.syncPlayback();
-    this.nodes.forEach(([, g], i) => {
-      g.gain.cancelScheduledValues(this.ctx.currentTime);
-      g.gain.setTargetAtTime(i === take ? playbackGain : 0, this.ctx.currentTime, 0.008);
-    });
+    this.syncPlayback();
+    this.pull();
     this.refresh();
   }
   job(text, buf) {
     return {text, id: ++this.nextId, buf, frames: buf?.length ?? 0, done: !!buf};
   }
-  render(texts, reuse, previewEndSeconds) {
-    this.pause();
+  render(texts, reuse, previewEndSeconds, {take = 0, preserve = false, remember = false} = {}) {
+    const continuing = preserve && previewEndSeconds === this.end && (this.playing || this.pending);
+    if (!continuing) this.pause();
     this.stopPreview();
-    const previous = this.jobs;
-    this.take = 0;
+    const previous = this.jobs,
+      oldTake = this.take;
+    this.take = take;
     this.end = previewEndSeconds;
-    // Keep and Discard can happen while a take is rendering. Retain its
-    // renderer, PCM, and outstanding pull even if B changes slots to A.
+    // Reuse both the PCM and the running node. Keep one extra slot for the
+    // last working score so Undo can bring it back on the original clock.
     this.jobs = texts.map(
       (text, i) =>
         previous.find((job) => job.text === text && !job.error) ?? this.job(text, i === 0 ? reuse : null),
     );
+    if (remember && previous[0] && !previous[0].error && !this.jobs.includes(previous[0]))
+      this.jobs.push(previous[0]);
+    if (continuing) {
+      const nodes = this.nodes;
+      this.nodes = this.jobs.map((job) => nodes[previous.indexOf(job)]);
+      nodes.forEach((node, i) => {
+        if (!node || this.nodes.includes(node)) return;
+        if (i === oldTake && !this.waitingNode) this.waitingNode = node;
+        else this.stopNode(node);
+      });
+    }
     this.buffers = this.jobs.map((job) => (job.done ? job.buf : undefined));
     if (previous.some((job) => this.jobs.includes(job) && !job.done)) {
       for (const job of previous) {
@@ -250,6 +345,7 @@ export class Transport {
       this.worker?.terminate();
       this.worker = this.running = null;
     }
+    if (continuing) this.syncPlayback();
     this.pull();
     this.refresh();
   }
@@ -259,6 +355,9 @@ export class Transport {
     if (this.running) return;
     const job =
       this.previewJob ??
+      (this.playing && !this.buffer(this.take) && !this.jobs[this.take]?.error
+        ? this.jobs[this.take]
+        : null) ??
       this.jobs.find((job, i) => !job.error && !this.buffer(i)) ??
       this.jobs.find((job) => !job.error && !job.done);
     if (!job) return;
@@ -270,7 +369,7 @@ export class Transport {
         this.worker = this.running = null;
         for (const task of this.jobs) if (!task.done) task.error = true;
         this.stopPreview();
-        if (this.pending) this.pause();
+        if (this.pending || this.jobs[this.take]?.error) this.pause();
         this.fail('Audio rendering stopped. Reopen the project to retry.');
       };
       w.onmessage = ({data}) => {
@@ -288,7 +387,7 @@ export class Transport {
     if (error) {
       job.error = true;
       if (job === this.previewJob) this.stopPreview();
-      if (this.pending && this.jobs[this.take] === job) this.pause();
+      if (this.jobs[this.take] === job && !this.buffer(this.take)) this.pause();
       this.fail(error);
       return;
     }

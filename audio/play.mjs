@@ -61,11 +61,11 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   let ctx = context, out = null, id = 0, epoch = 0, origin = 0, from = 0, endAt = Infinity, playing = false, loaded = false, frozen = 0;
   // `started` is false between asking for sound and the first slice of it: the clock waits there instead of running ahead.
   let text = null, started = false, sources = [], pending = [], meters = [], timer = null, ended = false;
-  let bufferedTo = 0, startAt = null, disposed = false, playRequest = 0, watchedCtx = null;
+  let bufferedTo = 0, startAt = null, disposed = false, playRequest = 0, watchedCtx = null, onState;
   const watchContext = target => {
     if (!target || target === watchedCtx || typeof target.addEventListener !== 'function') return;
     watchedCtx = target;
-    target.addEventListener('statechange', () => {
+    onState = () => {
       if (disposed) return;
       if (target.state === 'interrupted' || target.state === 'closed') {
         if (playing) {
@@ -78,7 +78,8 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
         }
         onInterrupt?.(target.state);
       }
-    });
+    };
+    target.addEventListener('statechange', onState);
   };
   const ensure = () => {
     if (!ctx && audio) ({context: ctx, destination} = audio());
@@ -192,12 +193,27 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
       }
     }
   }
-  async function play(when) {
+  async function play(when, skipTo) {
     const requestId = ++playRequest;
     ensure();
     if (ctx.state !== 'running') await unlock();
     if (disposed || requestId !== playRequest || playing || text === null) return;
     if (ended) load(text, 0);
+    // A second take can warm up behind the playing deck. Start it on the
+    // same sample, discarding only audio the listener has already passed.
+    if (!started && Number.isFinite(when) && Number.isFinite(skipTo) && skipTo > from) {
+      const first = pending.findIndex(chunk => Math.round((skipTo - chunk.at) * rate) < chunk.left.length);
+      if (first < 0) throw new RangeError('Wait for the requested audio before playing');
+      pending.splice(0, first);
+      const chunk = pending[0], trim = Math.max(0, Math.round((skipTo - chunk.at) * rate));
+      chunk.left = chunk.left.subarray(trim);
+      chunk.right = chunk.right.subarray(trim);
+      chunk.at += trim / rate;
+      // Carry fractional sample rounding into the start time, so repeated
+      // switches cannot accumulate error against the original clock.
+      when += chunk.at - skipTo;
+      meters = meters.filter(m => m.at >= chunk.at);
+    }
     startAt = Number.isFinite(when) ? when : null;
     playing = true;
     for (const chunk of pending.splice(0)) place(chunk);
@@ -260,6 +276,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     volume(value) { ensure(); out.gain.value = value; },
     dispose() {
       disposed = true; playRequest++;
+      watchedCtx?.removeEventListener?.('statechange', onState);
       silence(); clearInterval(timer); timer = null; playing = false;
       worker.postMessage({type: 'stop'}); worker.terminate();
       out?.disconnect?.();

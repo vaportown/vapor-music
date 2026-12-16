@@ -70,6 +70,8 @@ Balance is automatic. Each part is set to a level that suits its role (drums, ba
 
 Set `human=0` for exact timing across the score. Set `drums:kimpact.human0` or `r.human:0` to tighten one part or scene. Swing, shuffle, and deliberate `lag` offsets continue to apply.
 
+An edit can change how many notes play before the next bar. A scene field such as `lead.timing:5.4` resumes the original timing and touch at bar 5 of that scene, after four attacks. A kit uses a separate count for each lane, as in `drums.timing:k.3.8_s.3.4`. List marks in increasing bar order within each lane. The first number is a bar from 2 through 256. The second counts attacks from 0 through 120,000. The editor writes these marks when a shorter or longer phrase would move later notes.
+
 Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch. `port85` sets the glide time in milliseconds. On analog synth patches such as `fuse`, `shard`, `filament`, and `prism`, `bend-2` drops the pitch two semitones over the second half of each note. `warp55` adds phase modulation that fades as the note rings.
 
 ### Shape the attack and tail
@@ -220,7 +222,7 @@ A language model can read the same request into the same shape. Give it `intentI
 
 `drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
-The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.10.1/README.md).
+The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.11.0/README.md).
 
 ### Editors and agent authors
 

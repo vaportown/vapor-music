@@ -96,7 +96,7 @@ export function startSession({native, id, label, scope, receive, hear, close}) {
   document.body.classList.add('hasSession');
   el('sessionLabel').textContent = 'Vapor · ' + label;
   el('sessionScope').textContent = scope;
-  el('inspectTake').hidden = true;
+  el('inspectTake').hidden = el('otherTake').hidden = true;
   el('liveDot').hidden = false;
   el('focusAgent').hidden = false;
   el('stop').textContent = 'End session';
@@ -156,17 +156,18 @@ export function startSession({native, id, label, scope, receive, hear, close}) {
     document.body.classList.remove('hasSession');
     toggle.removeAttribute('data-update');
     el('liveDot').hidden = true;
-    el('stop').onclick = el('inspectTake').onclick = null;
+    el('stop').onclick = el('inspectTake').onclick = el('otherTake').onclick = null;
     pane.hidden = true;
     expand(false);
     composer(!narrow.matches);
   };
   el('stop').onclick = close;
-  el('inspectTake').onclick = () => {
-    if (compact.matches) show(false);
-    else expand(false);
-    hear();
-  };
+  for (const button of ['inspectTake', 'otherTake'])
+    el(button).onclick = () => {
+      if (compact.matches) show(false);
+      else expand(false);
+      hear(button === 'otherTake');
+    };
 
   // The take may arrive during a long reply or immediately before exit.
   // Serialize file reads independently of terminal output and drain once at exit.
@@ -176,10 +177,14 @@ export function startSession({native, id, label, scope, receive, hear, close}) {
       const raw = await native.readTake(id);
       if (!current() || raw === null || raw === last) return;
       last = raw;
-      await receive(raw);
-      if (!current()) return;
+      const choice = await receive(raw);
+      if (!current() || !choice) return;
+      const {take, other} = choice;
+      el('otherTake').hidden = !other;
+      if (other) el('otherTake').textContent = 'Hear ' + other;
       rejected = null;
-      status('Take ' + ++version + ' ready. Hear B or ask for another pass.');
+      el('inspectTake').textContent = 'Hear ' + take;
+      status('Take ' + ++version + ' ready. Hear ' + take + ' or ask for another pass.');
       el('inspectTake').hidden = false;
       if (pane.hidden) toggle.toggleAttribute('data-update', true);
     } catch (error) {
@@ -222,7 +227,8 @@ export function startSession({native, id, label, scope, receive, hear, close}) {
     status(
       reason +
         ' ' +
-        (rejected ?? (version ? 'Hear B or close this session.' : 'No take received. Close to try again.')),
+        (rejected ??
+          (version ? 'Hear a take or close this session.' : 'No take received. Close to try again.')),
     );
     if (pane.hidden) {
       el('liveDot').hidden = false;

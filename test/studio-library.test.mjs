@@ -124,12 +124,17 @@ test('replacing a mix keeps edits and credits under its old link without duplica
   const {previousMixes} = await import('../studio/previous-mixes.mjs');
   for (const {title, published: id, a} of previousMixes) {
     assert.equal(hash(a), id);
-    const next = catalog.find(d => d.title === title);
+    const next = catalog.find((d) => d.title === title);
     assert.notEqual(next.published, id);
     const untouched = saved(id, {[id]: [project(a)]}, catalog);
     assert.equal(untouched.slots.has(id), false);
     assert.equal(untouched.initial, next.published);
-    const credit = {part: openingPart(performanceFor(a)), section: 0, model: 'Studio', source: 'self-reported'};
+    const credit = {
+      part: openingPart(performanceFor(a)),
+      section: 0,
+      model: 'Studio',
+      source: 'self-reported',
+    };
     const edited = [project(a), project(a.replace('v19.', 'v19.Mix-'))];
     for (const history of [edited, [project(a, [credit])]]) {
       const {slots, initial, restore, published} = saved(id, {[id]: history}, catalog);
@@ -163,4 +168,11 @@ test('only saved projects with matching names show their source hash', async () 
   assert.equal(slots.get(second.published).title, 'New title · Saved');
   assert.ok(renameSaved(second.published, first.title));
   assert.notEqual(slots.get(first.published).title, slots.get(second.published).title);
+});
+
+test('a blank project edited with unavailable storage keeps its slot when opening a file', () => {
+  const {create, slots, renameSaved} = saved(null, {});
+  renameSaved(custom, 'My draft');
+  assert.notEqual(create('A file'), custom);
+  assert.equal(slots.get(custom).savedName, 'My draft');
 });

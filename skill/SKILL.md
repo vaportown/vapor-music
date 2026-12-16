@@ -19,7 +19,7 @@ Listen through a change of section. Can you sing the hook back over the bass? If
 With shell access, run this command and fix warnings before sending.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.10.1/vapor-music-2.10.1.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.11.0/vapor-music-2.11.0.tgz check "<link>"
 ```
 
 In these examples, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
@@ -28,13 +28,13 @@ Use `inspect "<link>" --offset N` for JSON diagnostics and UTF-16 completions. P
 
 ## Propose or share a clip
 
-From a source checkout, count bars and scenes from 1, including repeats. Edit one non-kit part.
+From a source checkout, count bars and scenes from 1, including repeats. Add `--start 5 --end 8` to edit only those four bars. Kits need a lane, e.g. `--lane s` for snare.
 
 ```sh
 node bin/vapor-music.mjs brief - --section 2 --part lead --instruction "Answer the held notes" < song.txt > request.json
 ```
 
-Copy `example` to `take.json`. Change `clip` and set `model` to your model ID if known, or omit it. Preserve every other field.
+Copy `example` to `take.json`. Change `clip` within the same bar count. Set `model` to your ID or omit it. Keep other fields.
 
 ```sh
 node bin/vapor-music.mjs propose - --context request.json --response take.json < song.txt > proposed.txt
@@ -45,7 +45,7 @@ The proposal URL contains the whole score. Share the excerpt URL for the lead in
 
 ## Use local vocals and samples
 
-For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.10.1/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
+For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.11.0/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
 
 ```sh
 vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
@@ -53,7 +53,7 @@ vapor-music check - --samples pack.json < song.txt
 vapor-music render - --samples pack.json --stems mix < song.txt
 ```
 
-Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.10.1/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
+Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.11.0/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
 
 For offline instructions, open `docs/vocals.md` and `docs/samples.md` in the package.
 

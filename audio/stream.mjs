@@ -25,7 +25,8 @@ import {describeBuses} from './describe.mjs';
 //                                     so playback goes back to it
 //   {type: 'error', id, message}
 
-export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm = 5, lead = 1, cache = noteCache(128), defer = fn => setTimeout(fn, 0)} = {}) {
+export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm = 5, lead = 1, cache = noteCache(128), defer = fn => setTimeout(fn, 0),
+  compile = text => perform(parseTrack(text))} = {}) {
   let lookahead = ahead;
   let renderer = null, id = 0, epoch = 0, heard = 0, at = 0, scheduled = false, ended = false, pending = null;
   // Where two performances of a growing score part ways: the start of the first scene that differs.
@@ -84,7 +85,7 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
         if (message.type === 'load') {
           lookahead = Number.isFinite(message.prebuffer) ? Math.max(ahead, Math.min(32, message.prebuffer)) : ahead;
           id = message.id; epoch = 0; heard = at = Math.max(0, message.from ?? 0); ended = false; pending = null;
-          const performance = perform(parseTrack(message.text));
+          const performance = compile(message.text);
           renderer = at > 0 ? warmUp(performance, at) : open(performance, 0);
           at = renderer.position / rate;
           schedule();
@@ -95,7 +96,7 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
           // The stream keeps its id, so slices already on their way are still played.
           const wasEnded = ended;
           epoch = message.epoch ?? epoch + 1; ended = false;
-          const next = perform(parseTrack(message.text)), old = renderer.performance, seam = divergence(old, next);
+          const next = compile(message.text), old = renderer.performance, seam = divergence(old, next);
           if (at < seam - .05) pending = {performance: next, seam};
           else {
             // Too late for the seam: sound past it has already been rendered, and some of it sent.

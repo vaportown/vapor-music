@@ -118,6 +118,7 @@ async function checkSession(win, run) {
     const focused = document.activeElement.matches('#terminal textarea');
     el('syntax').click();
     const draft = (el('clip').value = 'F4,F4,F4,F4');
+    el('clip').dispatchEvent(new Event('input'));
     send('C4');
     el('hideSession').click();
     await wait('Background take', () => !el('inspectTake').hidden && !el('b').disabled);
@@ -140,12 +141,22 @@ async function checkSession(win, run) {
       () => terminal().includes('Wrote D4') && text('sessionStatus').startsWith('Take 2'),
     );
     const didNotInterrupt =
-      el('keep').disabled && el('clip').value === 'C4,C4,C4,C4' && el('play').hasAttribute('data-playing');
+      !el('c').hidden &&
+      !el('otherTake').hidden &&
+      text('otherTake') === 'Hear B1' &&
+      text('inspectTake') === 'Hear B2' &&
+      text('keep') === 'Keep B1' &&
+      el('clip').value === 'C4,C4,C4,C4' &&
+      el('play').hasAttribute('data-playing');
     el('inspectTake').click();
     await wait(
       'Hear revision',
-      () => !el('b').disabled && !el('a').disabled && el('clip').value === 'D4,D4,D4,D4',
+      () => !el('keep').disabled && !el('a').disabled && el('clip').value === 'D4,D4,D4,D4',
     );
+    el('otherTake').click();
+    await wait('Hear the earlier revision', () => !el('keep').disabled && el('clip').value === 'C4,C4,C4,C4');
+    el('inspectTake').click();
+    await wait('Hear the latest revision', () => !el('keep').disabled && el('clip').value === 'D4,D4,D4,D4');
     let prompted = false;
     window.confirm = () => {
       prompted = true;
@@ -156,7 +167,7 @@ async function checkSession(win, run) {
     const credit = text('credit');
     el('a').click();
     await wait('Return to A', () => el('a').getAttribute('aria-pressed') === 'true');
-    const unchanged = el('clip').value === original;
+    const unchanged = el('clip').value === draft && el('clip').defaultValue === original;
     window.confirm = () => true;
     el('stop').click();
     await wait('Stop', () => el('sessionPane').hidden && !el('request').disabled && el('liveDot').hidden);
@@ -180,7 +191,7 @@ async function checkSession(win, run) {
     didNotInterrupt: true,
     stayedOpen: true,
     unchanged: true,
-    credit: 'Fixture D4 · self-reported',
+    credit: 'Fixture D4 · Bars 1–4 · self-reported',
     safe: true,
   });
   console.log(
@@ -255,6 +266,114 @@ async function checkExports(win, run) {
     await run(click);
     assert.equal(await done, 'completed');
   }
+}
+
+async function checkPhrase(run) {
+  const result = await run(async () => {
+    const el = (id) => document.getElementById(id);
+    const wait = async (ready) => {
+      const limit = performance.now() + 45000;
+      while (!ready()) {
+        if (performance.now() > limit)
+          throw new Error(
+            [el('status'), el('briefError'), el('error')].map((n) => n.textContent).join(' | '),
+          );
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    const select = (first, last) => {
+      const bars = document.querySelectorAll('.time button');
+      bars[first - 1].click();
+      for (let i = first - 1; i < last - 1; i++)
+        bars[i].dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true}));
+    };
+    const lead = document.querySelector('[data-part="lead"]');
+    if (lead.getAttribute('aria-pressed') !== 'true') lead.click();
+    select(9, 12);
+    const original = el('clip').value;
+    el('syntax').click();
+    el('clip').value = 'unfinished';
+    el('clip').dispatchEvent(new Event('input'));
+    el('mix').click();
+    const protectedDraft = el('clip').value === 'unfinished';
+    el('clearDraft').click();
+    el('syntax').click();
+    el('ask').value = 'Try another ending.';
+    el('request').click();
+    await wait(() => el('brief').open);
+    const {example} = JSON.parse(el('payload').value);
+    const paste = (clip) => {
+      el('reply').value = JSON.stringify({...example, clip});
+      el('import').click();
+    };
+    paste('K1,2,3,4,5,6,7,1');
+    await wait(() => el('briefError').textContent);
+    const rejected = el('brief').open && el('clip').value === original;
+    const bars = example.clip.split(',');
+    bars[2] = '3-------..2-1---';
+    paste(bars.join(','));
+    await wait(() => !el('brief').open && !el('keep').disabled);
+    const named = el('saveLabel').textContent.includes(' B') && el('send').textContent.endsWith('B');
+    el('difference').click();
+    await wait(() => el('play').hasAttribute('data-playing'));
+    const cue = el('clock').textContent;
+    el('keep').click();
+    const kept = el('clip').value === bars.join(',') && el('play').hasAttribute('data-playing');
+    el('undo').click();
+    const undone =
+      el('clip').value === original &&
+      el('play').hasAttribute('data-playing') &&
+      el('loop').getAttribute('aria-pressed') === 'true' &&
+      el('range').textContent.includes('9–12');
+    el('play').click();
+    select(7, 10);
+    el('mix').click();
+    el('send').click();
+    const offered = el('recover').open && el('alternatives').textContent.includes('6–10');
+    el('alternatives').querySelector('button:last-child').click();
+    const recovered = el('scope').textContent.includes('6–10') && el('range').textContent.includes('7–10');
+    el('dialog').close();
+    select(11, 14);
+    const split = el('request').disabled && el('split').querySelectorAll('button').length === 2;
+    el('split').querySelector('button').click();
+    document.querySelector('[data-part="drums"]').click();
+    const snare = '[data-lane="s"][data-step="0"]';
+    const prior = document.querySelector(snare).getAttribute('aria-pressed');
+    document.querySelector(snare).click();
+    const toggled = document.querySelector(snare).getAttribute('aria-pressed') !== prior;
+    return {
+      first: example.firstBar,
+      bars: example.bars,
+      protectedDraft,
+      rejected,
+      named,
+      cue,
+      kept,
+      undone,
+      offered,
+      recovered,
+      split,
+      toggled,
+      error: el('error').textContent,
+    };
+  });
+  const {cue, ...rest} = result;
+  assert.match(cue, /^1[01]\./);
+  assert.deepEqual(rest, {
+    first: 9,
+    bars: 4,
+    protectedDraft: true,
+    rejected: true,
+    named: true,
+    kept: true,
+    undone: true,
+    offered: true,
+    recovered: true,
+    split: true,
+    toggled: true,
+    error: '',
+  });
+  console.log('Exact edit, rejected reply, comparison, Undo, playable cut, and drum step passed.');
 }
 
 async function checkEditor(win) {
@@ -396,6 +515,7 @@ async function checkEditor(win) {
     assert.equal(id, published);
     assert.ok(label.startsWith(i + 1 + '. ') && label.includes(title) && label.includes(style));
   });
+  await checkPhrase(run);
   const newSong = await run(() => {
     const byId = (id) => document.getElementById(id);
     byId('new').click();
@@ -420,6 +540,7 @@ async function checkEditor(win) {
       mixHidden,
       mix,
       created,
+      separate: byId('tracks').value !== created && byId('undo').disabled,
       intro,
       starter: byId('meta').textContent,
       errors: byId('composeError').textContent,
@@ -429,6 +550,7 @@ async function checkEditor(win) {
   assert.deepEqual(newSong.styles.sort(), listeningSet.map((song) => song.source.style).sort());
   assert.ok(newSong.mixHidden && newSong.mix);
   assert.equal(newSong.created, '3');
+  assert.ok(newSong.separate);
   assert.ok(newSong.intro);
   assert.match(newSong.starter, /4 bars/);
   assert.equal(newSong.errors, '');
