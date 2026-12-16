@@ -4,7 +4,7 @@
 import {lanes} from '../track/catalog.mjs';
 import {selectedClip} from './core.mjs';
 import {noteChanges} from './arrangement.mjs';
-import {drumSteps, hitEdit, insertAt, pitchName, roll, stepEdit} from './roll.mjs';
+import {drumSteps, hitEdit, insertAt, laneName, pitchName, roll, stepEdit} from './roll.mjs';
 
 const el = (id) => document.getElementById(id);
 function button(parent, label, title) {
@@ -33,7 +33,7 @@ function drawKit(detail, pair, take, scope, actions) {
     row.className = 'hits';
     detail.append(row);
     const name = lanes[id].name;
-    const label = button(row, id === 'h' ? 'Hat' : name, 'Select ' + name);
+    const label = button(row, laneName(id), 'Select ' + name);
     label.className = 'laneName';
     label.setAttribute('aria-pressed', lane === id);
     label.onclick = () => actions.lane(id);

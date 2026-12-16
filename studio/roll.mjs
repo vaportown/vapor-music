@@ -1,13 +1,14 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {instrument} from '../track/catalog.mjs';
+import {instrument, lanes} from '../track/catalog.mjs';
 import {readClip} from '../track/clips.mjs';
 import {performanceFor, selectedClip} from './core.mjs';
 
 const order = new WeakMap();
 export const editorPerformance = (score) => performanceFor(score, (e, i) => order.set(e, i));
 
+export const laneName = (id) => (id === 'h' ? 'Hat' : lanes[id].name);
 const names = ['C', 'Cs', 'D', 'Eb', 'E', 'F', 'Fs', 'G', 'Ab', 'A', 'Bb', 'B'];
 export const pitchName = (n) => names[n % 12] + (Math.floor(n / 12) - 1);
 function pitch(n) {
@@ -17,7 +18,7 @@ function pitch(n) {
 
 // The parser supplies the original spelling. Replace steps in reverse so
 // multi-character pitches never move another step's character offsets.
-function stepsFor(clip) {
+export function stepsFor(clip) {
   const {frame, bars} = readClip(clip, 'pitched', undefined, true);
   let at = frame?.length ?? 0;
   const steps = [];
