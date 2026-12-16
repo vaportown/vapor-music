@@ -170,12 +170,14 @@
       "terms": ["UTF-16 offsets", "UTF-16 completions", "--offset N", "source locations"]
     },
     "studio.listening": {
-      "statement": "The demo command accepts a number or style ID. Source regenerates the sketch, A returns the published score, B changes one clip, and notes gives the production guide and passage. Produce writes a fresh instrumental with the selected mix.",
-      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement. Check the passage bars against notes and compare produce with Studio for the same style and seed.",
+      "statement": "The demo command accepts a number or style ID. Source regenerates the sketch, A returns the published score, B changes one clip, and notes gives the production guide, listening bar, and editable passage. Produce writes a fresh instrumental with the selected mix.",
+      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement. Compare the highlight bar with Studio playback and the passage bars with the proposed edit. Compare produce with Studio for the same style and seed.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'demo') {", "end": "} else console.log(site + song.a);"}},
         {"path": "examples/listening.mjs", "line": "export const listeningSet = ["},
+        {"path": "examples/listening.mjs", "range": {"start": "export function highlightFor(song, {sections}) {", "end": "return {bar, seconds: s.start + (s.end - s.start) * (bar - 1 - s.startBar) / s.bars};"}},
+        {"path": "studio/app.mjs", "line": "seek(highlightFor(demo, pair[0]).seconds, {resume: true});"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'produce') {", "end": "console.log(site + produce({style: values.style, seed}));"}},
         {"path": "compose/production.mjs", "range": {"start": "export function produce({style, seed = 1} = {}) {", "end": "return formatTrack(track);"}},
         {"path": "studio/demos.mjs", "line": "return (alternate ??= replaceClip(song.a, song));"},

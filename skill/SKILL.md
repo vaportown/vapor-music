@@ -180,7 +180,7 @@ Set `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. Alternate `l:~relay;
 
 ## Use the style library
 
-Use the numbered cues or style IDs from `vapor-music demo`. Read `demo trap notes` for production choices and passage bars. Use `demo 1 source` for the sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit.
+Use the numbered cues or style IDs from `vapor-music demo`. Read `demo trap notes` for production choices. Start at `highlight.bar` to hear the cue. Edit the bars in `passage`. Use `demo 1 source` for the sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit.
 
 Use `vapor-music produce --style trap --seed 7` for a new instrumental with that style’s mix. Use `new --style trap --with ambient` for a blend.
 

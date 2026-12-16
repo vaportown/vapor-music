@@ -149,6 +149,19 @@ test('a style ID retrieves its listening notes, the matching passage, and a fres
   }
 });
 
+test('the listening highlight can lead into the editable phrase across a tempo change', () => {
+  const notes = JSON.parse(run('', ['demo', 'cinematic', 'notes']).stdout);
+  const score = run('', ['demo', 'cinematic']).stdout.trim();
+  const {sections} = check(score).performance;
+  const shelf = sections.find(s => s.name === 'Shelf');
+  const seconds = shelf.end - 2 * shelf.beatsPerBar * 60 / shelf.tempo;
+  assert.equal(notes.highlight.bar, 35);
+  assert.ok(Math.abs(notes.highlight.seconds - seconds) < 1e-6);
+  assert.equal(notes.passage.name, 'Summit');
+  assert.equal(notes.passage.start, 37);
+  assert.equal(notes.proposal.part, 'horn');
+});
+
 test('a whole snare lane includes every repetition and accepts its full-length reply', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'drum-edit-'));
   t.after(() => rmSync(cwd, {force: true, recursive: true}));

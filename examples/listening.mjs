@@ -1,6 +1,14 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+// The listening cue can start before a change of scene, or after the
+// editable phrase. Show the same one-based bar in the CLI and Studio.
+export function highlightFor(song, {sections}) {
+  const bar = song.highlightBar ?? sections[song.section].startBar + 1;
+  const s = sections.find(s => s.startBar < bar && bar <= s.startBar + s.bars);
+  return {bar, seconds: s.start + (s.end - s.start) * (bar - 1 - s.startBar) / s.bars};
+}
+
 // Each published A is frozen, including the arrangement and mix. The seed and
 // style recover its starting point for a listening comparison. The alternate
 // take changes only the named occurrence. Never reuse a hash for a new mix.
@@ -178,6 +186,7 @@ export const listeningSet = [
     title: 'Gold Window',
     style: 'Shoegaze',
     family: 'Pop and rock',
+    highlightBar: 15,
     cue: 'The guitar on the right swells into the fuzz on the left. A high line emerges above both.',
     changes: 'Let the first guitar sustain, swell a second through distortion, and lift a high pair of notes over the chorus. Thin the bridge to expose the violin.',
     production:
@@ -894,6 +903,7 @@ export const listeningSet = [
     title: 'Cafe Luna',
     style: 'Salsa',
     family: 'Jazz and funk',
+    highlightBar: 13,
     cue: 'On the right, the nylon guitar answers the piano a fraction behind the clave.',
     changes: 'Tuck the guitar into the spaces in the piano pattern. Slide from paired strings to a single note, then let the hand drums take over.',
     production:
@@ -932,6 +942,7 @@ export const listeningSet = [
     title: 'First Taxi',
     style: 'Amapiano',
     family: 'Jazz and funk',
+    highlightBar: 13,
     cue: 'The guitar asks a question. The sax takes the second half over a sliding log drum.',
     changes:
       'Give the bass a pitched knock and a gliding octave. Space the piano chords around it and pass a four-bar tune from the guitar to the sax.',
@@ -976,6 +987,7 @@ export const listeningSet = [
     title: 'Wild Pear',
     style: 'Fingerstyle folk',
     family: 'Folk and roots',
+    highlightBar: 13,
     cue: 'The cello waits for a gap in the piano melody. Listen for a second bow moving the other way.',
     changes:
       'Keep the thumb steady under ringing pairs of strings. Give the cello a moving second line and let a viola join the return for a few bars.',
@@ -1015,6 +1027,7 @@ export const listeningSet = [
     title: 'Rowan Burn',
     style: 'Celtic reel',
     family: 'Folk and roots',
+    highlightBar: 11,
     cue: 'The flute passes the reel to the fiddle. Catch the quick turn above the open fifth.',
     changes:
       'Set the tune in A Dorian. Give the fiddle short cuts and bowed triplets, hold the drone under the chord changes, and trade the high strain with the flute.',
@@ -1351,6 +1364,7 @@ export const listeningSet = [
     title: 'The Weight of Ice',
     style: 'Cinematic score',
     family: 'Atmospheric',
+    highlightBar: 35,
     cue: 'A cello climbs under the flute. After the break, horns carry the theme below soaring violins.',
     changes:
       'Open with the harp over a moving fifth. Let the cello and viola pull against the flute. Cut the pulse before the horn return and save the highest violin line for the crest.',

@@ -570,16 +570,26 @@ async function checkEditor(win) {
     const range = el('range').textContent;
     el('prevDemo').click();
     const last = tracks.value;
+    // Listen across the break before the horns enter, with a different
+    // bar selected for the next edit.
+    document.querySelector('[aria-label="Select bar 2"]').click();
+    const selected = el('range').textContent;
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'h'}));
+    const cueBar = Number(el('minimap').getAttribute('aria-valuenow'));
+    const afterCue = el('range').textContent;
     const clock = el('clock').textContent;
     while (el('clock').textContent === clock) await new Promise(requestAnimationFrame);
     document.dispatchEvent(new KeyboardEvent('keydown', {key: ']'}));
     const first = tracks.value;
     const loop = el('loop').getAttribute('aria-pressed');
     el('play').click();
-    return {entries, first, last, loop, range, copied};
+    return {entries, first, last, loop, range, copied, selected, cueBar, afterCue};
   });
   assert.equal(library.first, listeningSet[0].published);
   assert.equal(library.last, listeningSet.at(-1).published);
+  assert.equal(library.cueBar, listeningSet.at(-1).highlightBar);
+  assert.match(library.selected, /^Bar 2 /);
+  assert.equal(library.afterCue, library.selected);
   assert.equal(library.loop, 'false');
   assert.equal(library.range, scrub.before);
   assert.ok(!library.copied[0].includes('https://'));

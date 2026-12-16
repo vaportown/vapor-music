@@ -29,6 +29,8 @@
     "setup.prompt": {"kind": "document", "path": "README.md", "before": "duration, note count, and tempo", "after": "duration only", "expect": ["score.quickstart"]},
     "setup.heading": {"kind": "document", "path": "README.md", "before": "### Ask your agent", "after": "### Give the request to your agent", "expect": []},
     "studio-listen-source": {"path": "bin/vapor-music.mjs", "before": "generate({...song.source, instrumental: true})", "after": "song.a", "expect": ["studio.listening"]},
+    "studio-highlight-bar": {"path": "examples/listening.mjs", "before": "song.highlightBar ?? sections", "after": "undefined ?? sections", "expect": ["studio.listening"]},
+    "studio-highlight-skill": {"kind": "document", "path": "skill/SKILL.md", "before": "Start at `highlight.bar` to hear the cue", "after": "Start at `passage.start` to hear the cue", "expect": ["studio.listening"]},
     "studio-listen-a": {"kind": "document", "path": "skill/SKILL.md", "before": "for the published mix", "after": "for another sketch", "expect": ["studio.listening"]},
     "studio-listen-control": {"kind": "document", "path": "skill/SKILL.md", "before": "For a stiff groove", "after": "For a rigid groove", "expect": []},
     "studio-brief-mix": {"path": "studio/project.mjs", "before": "if (matches.length !== 1) return;", "after": "if (!matches.length) return;", "expect": ["studio.selection"]},

@@ -110,8 +110,8 @@
   "studio.listening": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The Studio CLI, composer, and project tests passed. All 34 CLI addresses matched the SHA-256 of A. The passage bars matched the score and each seed 7 production matched Studio. Gold Window bars 5 through 12 rendered three distinct WAVs for source, A, and B. The A mix peaked at -2.9 dB.",
-    "fingerprint": "e4706393ab05d5aa078608833976d3f18d269c9a1fe119ea522dafc92d9395c3"
+    "evidence": "Vapor Music 2.12.0 on 7c841a1. The CLI, composer, and project tests passed. For all 34 demos, checked the CLI address against A’s SHA-256, the passage against the editable scene, the highlight against the site, and seed 7 against Studio. Gold Window bars 5 through 12 rendered three distinct WAVs for source, A, and B. The desktop played all nine revised cues at both widths without changing the selection.",
+    "fingerprint": "59b6debae07baccae289e81282083d60555e8d2f7c01b3549c47d206f91bd41b"
   },
   "studio.selection": {
     "assessment": "supported",
