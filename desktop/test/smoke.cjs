@@ -239,9 +239,8 @@ async function checkManualTake(run) {
     const proposed = el('clip').value === current.clip && el('b').getAttribute('aria-pressed') === 'true';
     el('keep').click();
     const kept = el('clip').value === current.clip && el('b').disabled;
-    const storage = el('storage').textContent;
     el('saveProject').click();
-    await wait('Save project', () => el('storage').textContent !== storage);
+    await wait('Save project', () => el('storage').textContent === 'Saved project A');
     el('undo').click();
     const undone = el('clip').value === original && original !== current.clip;
     await wait('Render after undo', () => !el('wav').disabled);
@@ -376,6 +375,80 @@ async function checkPhrase(run) {
   console.log('Exact edit, rejected reply, comparison, Undo, playable cut, and drum step passed.');
 }
 
+async function checkSaveRecovery(win, run) {
+  const current = await run(async () => {
+    const el = (id) => document.getElementById(id);
+    const wait = async (ready) => {
+      const end = performance.now() + 15_000;
+      while (!ready()) {
+        if (performance.now() > end) throw new Error('Saving failed at ' + el('storage').textContent);
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    const edit = (text) => {
+      el('ask').value = text;
+      el('ask').dispatchEvent(new Event('input'));
+    };
+    const id = el('tracks').value;
+    const put = IDBObjectStore.prototype.put;
+    const set = Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('Fixture', 'QuotaExceededError');
+      };
+      edit('Original draft');
+      await wait(() => el('storage').textContent === 'Saved locally');
+      // Abort the entire transaction after queuing the project and its pointer.
+      IDBObjectStore.prototype.put = function (...args) {
+        const request = put.apply(this, args);
+        if (args[1] === 'vapor-music.projects.2') this.transaction.abort();
+        return request;
+      };
+      edit('Keep this draft');
+      await wait(() => !el('reviewSaves').hidden);
+    } finally {
+      IDBObjectStore.prototype.put = put;
+      Storage.prototype.setItem = set;
+    }
+    const tracks = el('tracks');
+    tracks.selectedIndex = tracks.selectedIndex === 0 ? 1 : 0;
+    tracks.dispatchEvent(new Event('change'));
+    await wait(() => el('storage').textContent === '1 unsaved');
+    return id;
+  });
+
+  const canceled = Promise.withResolvers();
+  const prompt = dialog.showMessageBoxSync;
+  dialog.showMessageBoxSync = (parent, options) => {
+    canceled.resolve({sameWindow: parent === win, default: options.defaultId, cancel: options.cancelId});
+    return 0;
+  };
+  try {
+    win.close();
+    assert.deepEqual(await canceled.promise, {sameWindow: true, default: 0, cancel: 0});
+    assert.ok(!win.isDestroyed());
+  } finally {
+    dialog.showMessageBoxSync = prompt;
+  }
+
+  await run(async () => {
+    const el = (id) => document.getElementById(id);
+    el('reviewSaves').click();
+    el('saveRows').querySelector('button').click();
+    while (el('storage').textContent !== 'Saved locally') await new Promise(requestAnimationFrame);
+  });
+  const loaded = require('node:events').once(win.webContents, 'did-finish-load');
+  win.webContents.reload();
+  await loaded;
+  const restored = await run(async () => {
+    const el = (id) => document.getElementById(id);
+    while (el('storage').textContent !== 'Saved locally') await new Promise(requestAnimationFrame);
+    return [el('tracks').value, el('ask').value];
+  });
+  assert.deepEqual(restored, [current, 'Keep this draft']);
+  console.log('Interrupted save, project switch, canceled close, recovery, and reload passed.');
+}
+
 async function checkEditor(win) {
   const contents = win.webContents;
   contents.setBackgroundThrottling(false);
@@ -383,6 +456,7 @@ async function checkEditor(win) {
   assert.equal(contents.getURL(), 'studio://local/index.html');
   assert.equal(win.getTitle(), 'Vapor Music');
   const weights = await run(async () => {
+    while (!document.querySelector('.track') || document.body.inert) await new Promise(requestAnimationFrame);
     const loaded = await Promise.all(
       ['400', '700'].map((weight) => document.fonts.load(weight + ' 13px OpenMono')),
     );
@@ -558,6 +632,7 @@ async function checkEditor(win) {
     await checkManualTake(run);
     await checkExports(win, run);
   } else await checkSession(win, run);
+  await checkSaveRecovery(win, run);
   clearTimeout(timer);
   console.log('Playback, A/B, sharing, new songs, native files, and narrow and wide windows passed.');
   win.close();

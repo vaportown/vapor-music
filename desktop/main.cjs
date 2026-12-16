@@ -14,7 +14,7 @@ const {
 } = require('electron');
 const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
-const {connectUpdates} = require('./updates.cjs');
+const {connectUpdates, guardExit} = require('./updates.cjs');
 const {createAgentBridge} = require('./agent.cjs');
 const {projectLimit, readText, saveText, scoreExtension} = require('./files.cjs');
 
@@ -167,11 +167,6 @@ function connectEditor(win) {
     item.setSaveDialogOptions({title: 'Export music'});
   });
 
-  // Finish removing the temporary request before the process exits.
-  app.once('before-quit', (event) => {
-    event.preventDefault();
-    agent.close().finally(() => app.quit());
-  });
   return agent.close;
 }
 
@@ -199,7 +194,8 @@ app
         devTools: !app.isPackaged,
       },
     });
-    const updates = connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu});
+    const requestRestart = guardExit({app, win, dialog, closeSession: connectEditor(win)});
+    const updates = connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu, requestRestart});
     function refreshMenu() {
       const update = {label: updates.label(), click: () => void updates.check()};
       Menu.setApplicationMenu(
@@ -235,8 +231,7 @@ app
       win.focus();
     });
     win.on('page-title-updated', (event) => event.preventDefault());
-    const closeSession = connectEditor(win);
-    updates.start(closeSession);
+    updates.start();
     await win.loadURL(page);
   })
   .catch(() => {

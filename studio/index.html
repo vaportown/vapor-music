@@ -249,7 +249,8 @@
               <i aria-hidden="true">&#xeb2c;</i> Highlight</button
             ><span id="cue"></span>
           </div>
-          <span id="status" role="status"></span><span id="storage"></span>
+          <span id="status" role="status"></span><span id="storage" role="status"></span>
+          <button id="reviewSaves" hidden>Review saves</button>
         </footer>
       </div>
       <aside id="sessionPane" aria-label="Vapor session" hidden>
@@ -346,6 +347,18 @@
           </div>
           <p id="composeError" role="alert"></p>
         </form>
+      </dialog>
+      <dialog id="saveIssues" aria-labelledby="saveHeading">
+        <div class="line dialog-title">
+          <h2 id="saveHeading">Unsaved projects</h2>
+          <button data-close>Close</button>
+        </div>
+        <p id="storageUnavailable" hidden>The editor could not open local project storage.</p>
+        <p>
+          Keep this window open. If you cannot retry or saving fails again, use the project menu to
+          save each take as a file. Copy unfinished clips, score text, and prompts separately.
+        </p>
+        <div id="saveRows"></div>
       </dialog>
       <dialog id="draftList" aria-labelledby="draftHeading">
         <div class="line dialog-title">

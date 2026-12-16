@@ -15,8 +15,22 @@ const demo = {a: a.score, b: b.score, title: 'River', published: 'a'.repeat(64)}
 
 function disk() {
   const data = new Map();
+  const rows = new Map();
   return {
     data,
+    open() {
+      return shelf(() => this, {
+        records: new Map(rows),
+        write: async (key, expected, raw, id) => {
+          await this.beforeWrite?.();
+          if (this.unwritable) throw Error('write failed');
+          if (rows.get(key) !== expected) return false;
+          rows.set(key, raw);
+          rows.set(sessionKey, id);
+          return true;
+        },
+      });
+    },
     get length() {
       return data.size;
     },
@@ -29,10 +43,10 @@ function disk() {
   };
 }
 
-test('opening twice isolates history, view, drafts, and two unkept takes through a restart', () => {
+test('opening twice isolates history, view, drafts, and two unkept takes through a restart', async () => {
   const storage = disk();
   const stores = () => {
-    const files = shelf(() => storage);
+    const files = storage.open();
     return {files, ...library([demo], files.read, files.ids())};
   };
   const first = stores();
@@ -42,12 +56,12 @@ test('opening twice isolates history, view, drafts, and two unkept takes through
   addTake(book, option(c));
   editDraft(book, scope, 'D4', 'incomplete?');
   book.view = {...scope, take: 2};
-  assert.ok(first.files.save(id1, book));
+  assert.ok(await first.files.save(id1, book));
   const id2 = first.create('River');
   assert.notEqual(id2, id1);
   const other = documentFor([b]);
   commit(other, c);
-  assert.ok(first.files.save(id2, other));
+  assert.ok(await first.files.save(id2, other));
   const after = stores();
   assert.equal(after.initial, id2);
   assert.notEqual(after.slots.get(id1).title, after.slots.get(id2).title);
@@ -81,70 +95,74 @@ test('a new reply preserves the audible alternative and Undo never consumes an e
   assert.equal(book.history.length, 12);
 });
 
-test('keep unsaved changes in memory on quota failure and preserve unrecognized local data', () => {
+test('keep unsaved changes in memory on quota failure and preserve unrecognized local data', async () => {
   const storage = disk();
-  const files = shelf(() => storage);
-  storage.full = true;
+  const files = storage.open();
+  storage.unwritable = true;
   const book = documentFor([a]);
   editDraft(book, scope, 'D4', 'unfinished');
-  assert.equal(files.save('3', book), false);
+  assert.equal(await files.save('3', book), false);
   assert.equal(files.load('3').drafts[0].text, 'unfinished');
-  storage.full = false;
-  assert.ok(files.save('3', book));
+  storage.unwritable = false;
+  assert.ok(await files.save('3', book));
   const invalid = sessionKey + '.bad';
   storage.setItem(invalid, '{wrong');
   assert.equal(files.load('bad'), null);
-  assert.equal(files.save('bad', book), false);
+  assert.equal(await files.save('bad', book), false);
   assert.equal(storage.getItem(invalid), '{wrong');
+  assert.equal(files.canRetry('bad'), false);
   const blocked = shelf(() => {
     throw Error('blocked');
   });
-  assert.equal(blocked.save('3', book), false);
+  assert.equal(await blocked.save('3', book), false);
+  assert.equal(blocked.canRetry('3'), false);
   assert.equal(blocked.load('3').drafts[0].text, 'unfinished');
 });
 
-test('legacy history and view migrate together, without saving a request or terminal', () => {
+test('legacy history and view migrate together, without saving a request or terminal', async () => {
   const storage = disk();
   storage.setItem(sessionKey + '.3', JSON.stringify([a, b]));
   storage.setItem(sessionKey + '.view.3', JSON.stringify(scope));
-  const files = shelf(() => storage);
+  const files = storage.open();
   const old = files.load('3');
   assert.deepEqual(
     old.history.map((x) => x.project),
     [a, b],
   );
   assert.deepEqual(old.view, scope);
-  assert.ok(files.save('3', old));
-  assert.deepEqual(shelf(() => storage).load('3'), old);
+  assert.ok(await files.save('3', old));
+  assert.deepEqual(storage.open().load('3'), old);
 });
 
-test('opening a project in the previous editor cannot replace new drafts or the active project', () => {
+test('opening a project in the previous editor cannot replace new drafts or the active project', async () => {
   const storage = disk();
   const legacy = 'vapor-music.projects.1';
   storage.setItem(legacy, '3');
   storage.setItem(legacy + '.3', JSON.stringify([a, b]));
   storage.setItem(legacy + '.view.3', JSON.stringify(scope));
-  const files = shelf(() => storage);
+  const files = storage.open();
   assert.equal(library([demo], files.read, files.ids()).initial, '3');
   const book = files.load('3');
   assert.deepEqual(book.view, scope);
   editDraft(book, scope, 'E4', 'unfinished');
-  assert.ok(files.save('3', book));
+  assert.ok(await files.save('3', book));
   assert.equal(storage.getItem(legacy + '.3'), JSON.stringify([a, b]));
   storage.setItem(legacy + '.3', JSON.stringify([a]));
   storage.setItem(legacy, demo.published);
-  const next = shelf(() => storage);
+  const next = storage.open();
   assert.equal(library([demo], next.read, next.ids()).initial, '3');
   assert.deepEqual(next.load('3'), book);
-  const other = shelf(() => storage);
+  const other = storage.open();
   const second = other.load('3');
   editDraft(book, scope, 'E4', 'new edit');
-  assert.ok(next.save('3', book));
-  assert.equal(other.save('3', second), false);
-  assert.deepEqual(shelf(() => storage).load('3'), book);
+  assert.ok(await next.save('3', book));
+  assert.equal(await other.save('3', second), false);
+  assert.equal(other.canRetry('3'), false);
+  assert.equal(await other.save('3', second), false);
+  assert.deepEqual(storage.open().load('3'), book);
 });
 
-test('successive edits refine the same manual take, retaining a reply in the other slot', () => {
+test('successive edits refine the same manual take, retaining a reply in the other slot', async () => {
   const book = documentFor([a]);
   addTake(book, option(b));
   const one = addTake(book, {...option(c), manual: true}, 1);
@@ -153,8 +171,8 @@ test('successive edits refine the same manual take, retaining a reply in the oth
   assert.equal(two, one);
   assert.deepEqual(book.history[0].takes, [option(b), {...option(next), manual: true}]);
   const storage = disk();
-  assert.ok(shelf(() => storage).save('3', book));
-  assert.deepEqual(shelf(() => storage).load('3'), book);
+  assert.ok(await storage.open().save('3', book));
+  assert.deepEqual(storage.open().load('3'), book);
 });
 
 test('a draft on an archived project remains reachable after undoing to the original score', async () => {
@@ -163,15 +181,94 @@ test('a draft on an archived project remains reachable after undoing to the orig
   const storage = disk();
   storage.setItem('vapor-music.projects.1', '0');
   storage.setItem('vapor-music.projects.1.0', JSON.stringify([openProject(a), openProject(b)]));
-  const files = shelf(() => storage);
+  const files = storage.open();
   const book = files.load('0');
   book.history.pop();
   book.prompt = 'Unsent arrangement idea';
   book.scoreDraft = 'unfinished';
-  assert.ok(files.save('0', book));
-  const fresh = shelf(() => storage);
+  assert.ok(await files.save('0', book));
+  const fresh = storage.open();
   const {slots, initial} = library([demo], fresh.read, fresh.ids());
   assert.ok(slots.has('0'));
   assert.equal(initial, '0');
   assert.deepEqual(fresh.load(initial), book);
+});
+
+test('a full legacy store cannot hide a failed project behind a successful switch', async () => {
+  const storage = disk();
+  storage.full = true;
+  const files = storage.open();
+  const book = documentFor([a]);
+  book.prompt = 'unfinished phrase';
+  assert.equal(await files.save('3', book), true);
+  assert.deepEqual(storage.open().load('3'), book);
+  storage.unwritable = true;
+  book.prompt = 'edited while offline';
+  assert.equal(await files.save('3', book), false);
+  storage.unwritable = false;
+  assert.equal(await files.save(demo.published, documentFor([b])), true);
+  assert.deepEqual(files.unsaved, ['3']);
+  assert.equal(files.canRetry('3'), true);
+  assert.equal(files.busy, true);
+  assert.equal(storage.open().load('3').prompt, 'unfinished phrase');
+  assert.equal(storage.open().read(sessionKey), demo.published);
+  assert.equal(files.load('3').prompt, 'edited while offline');
+  assert.equal(await files.save('3', book), true);
+  assert.deepEqual(files.unsaved, []);
+  assert.equal(files.busy, false);
+  assert.equal(storage.open().load('3').prompt, 'edited while offline');
+  assert.equal(storage.open().read(sessionKey), '3');
+});
+
+test('opening an unchanged demo in another window must not invalidate the first writer', async () => {
+  const storage = disk();
+  const files = storage.open();
+  const book = documentFor([a]);
+  addTake(book, option({...b, credits: [{part: 'p', section: 0, model: 'Demo', source: 'self-reported'}]}));
+  book.prompt = 'draft';
+  book.scoreDraft = 'unfinished';
+  assert.ok(await files.save(demo.published, book));
+  const other = storage.open();
+  const reopened = other.load(demo.published);
+  assert.deepEqual(reopened, book);
+  assert.ok(await other.save(demo.published, reopened));
+  book.prompt = 'edited in the first window';
+  assert.ok(await files.save(demo.published, book));
+  assert.deepEqual(storage.open().load(demo.published), book);
+  assert.equal(await other.save(demo.published, reopened), false);
+});
+
+test('a late finish cannot mark a newer edit safe or change the last project', async () => {
+  const storage = disk();
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  let writes = 0;
+  storage.beforeWrite = () => {
+    if (++writes === 1) {
+      started.resolve();
+      return release.promise;
+    }
+  };
+  const files = storage.open();
+  const book = documentFor([a]);
+  const one = files.save('3', book);
+  assert.equal(files.busy, true);
+  await started.promise;
+  book.prompt = 'first';
+  const two = files.save('3', book);
+  book.prompt = 'last';
+  const three = files.save('3', book);
+  const four = files.save(demo.published, documentFor([b]));
+  assert.equal(files.busy, true);
+  assert.equal(storage.open().load('3'), null);
+  release.resolve();
+  await one;
+  assert.equal(files.busy, true);
+  await Promise.all([two, three, four]);
+  assert.equal(files.busy, false);
+  assert.equal(writes, 3);
+  const fresh = storage.open();
+  assert.equal(fresh.read(sessionKey), demo.published);
+  assert.deepEqual(fresh.load('3'), book);
+  assert.deepEqual(fresh.load(demo.published), documentFor([b]));
 });

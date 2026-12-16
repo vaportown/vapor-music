@@ -21,16 +21,46 @@ async function macCanUpdate(exe) {
   }
 }
 
+// Closing a window, quitting, and restarting for an update must all honor
+// the editor's unsaved changes. Do not end a live session on a canceled quit.
+function guardExit({app, win, dialog, closeSession}) {
+  let afterClose;
+  win.webContents.on('will-prevent-unload', (event) => {
+    const response = dialog.showMessageBoxSync(win, {
+      type: 'warning',
+      message: 'Leave with unsaved work?',
+      detail:
+        'Keep the window open until saving finishes. Choose Review saves to find projects that could not be saved.',
+      buttons: ['Keep editing', 'Discard unsaved changes'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    // Electron treats preventDefault here as permission to ignore beforeunload.
+    if (response === 1) event.preventDefault();
+    else afterClose = undefined;
+  });
+  app.once('will-quit', (event) => {
+    event.preventDefault();
+    const finish = afterClose ?? (() => app.quit());
+    closeSession().then(finish, finish);
+  });
+  return (restart) => {
+    afterClose = restart;
+    app.quit();
+  };
+}
+
 // Keep network requests and installation in the main process. The editor's
 // local renderer has no update feed, file, or restart permissions.
-function connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu}) {
+function connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu, requestRestart}) {
   const mac = process.platform === 'darwin' && process.arch === 'arm64';
   const linux = process.platform === 'linux' && process.arch === 'x64';
   const enabled = app.isPackaged && (mac || linux);
   const installed = app.getVersion();
   let pending = false;
   let requested = false;
-  let ready;
+  let ready = false;
   let offered;
   let root;
   let timer;
@@ -45,22 +75,17 @@ function connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu}) {
     const {response} = await message({
       type: 'question',
       message: 'Restart Vapor Music to update?',
-      detail:
-        'Your working score is saved locally. Restarting ends the agent session and clears unaccepted takes and clip text edits.',
+      detail: 'Restarting ends the agent session. Saved projects, drafts, and takes stay on this computer.',
       buttons: ['Later', 'Restart'],
       defaultId: 0,
       cancelId: 0,
     });
     if (response !== 1 || win.isDestroyed()) return;
-    if (mac) {
-      // Squirrel's before-quit-for-update event precedes Electron's normal
-      // before-quit event. Close the bridge before it closes any windows.
-      await ready.closeSession();
-      autoUpdater.quitAndInstall();
-    } else {
+    requestRestart(() => {
+      if (mac) return autoUpdater.quitAndInstall();
       app.relaunch({execPath: join(root, 'current', 'Vapor Music')});
       app.quit();
-    }
+    });
   }
 
   function complete(next, error) {
@@ -135,19 +160,19 @@ function connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu}) {
         offered = update.version;
         return complete();
       }
-      if (await stageLinuxUpdate(root, installed, update)) complete({version: update.version});
+      if (await stageLinuxUpdate(root, installed, update)) complete(true);
       else complete();
     } catch (error) {
       complete(null, error);
     }
   }
 
-  function start(closeSession) {
+  function start() {
     if (!enabled) return;
     if (mac) {
       autoUpdater.on('error', (error) => complete(null, error));
       autoUpdater.on('update-not-available', () => complete());
-      autoUpdater.on('update-downloaded', () => complete({closeSession}));
+      autoUpdater.on('update-downloaded', () => complete(true));
       autoUpdater.setFeedURL({url: feed, serverType: 'json'});
     }
     const first = setTimeout(() => void check(), 25_000);
@@ -163,4 +188,4 @@ function connectUpdates({app, autoUpdater, dialog, shell, win, refreshMenu}) {
   return {enabled, label, start, check: () => check(true)};
 }
 
-module.exports = {connectUpdates};
+module.exports = {connectUpdates, guardExit};

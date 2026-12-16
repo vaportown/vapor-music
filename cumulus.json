@@ -233,13 +233,17 @@
       "terms": [".timing:", "120,000"]
     },
     "studio.desktop": {
-      "statement": "Studio stores up to twelve revisions and two alternatives per revision. A saved file and a shared link use the selected take. Drafts remain local. The monitor affects playback, and WAV export uses the full mix. A nearby cut requires a choice.",
-      "review": "Run the Studio workspace, decisions, and transport tests. Replay the desktop journey with a failed reply and two accepted edits. Check Keep, Undo, the selected project file, a blocked excerpt, and local drafts after reopening.",
+      "statement": "Studio stores up to twelve revisions and two alternatives per revision. A saved file and a shared link use the selected take. Drafts remain local. A failed save stays visible across project switches and prompts on close. The monitor affects playback, and WAV export uses the full mix. A nearby cut requires a choice.",
+      "review": "Run the Studio workspace, decisions, and transport tests. Replay the desktop journey with a failed reply and two accepted edits. Check Keep, Undo, the selected project file, a blocked excerpt, and local drafts after reopening. Abort a save, switch songs, cancel closing, and recover the draft.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "studio/workspace.mjs", "range": {"start": "export function commit(book, project) {", "end": "return at + 1;"}},
         {"path": "studio/workspace.mjs", "range": {"start": "export function editDraft(book, scope, source, text) {", "end": "if (text !== source) book.drafts.push({scope, source, text});"}},
-        {"path": "studio/workspace.mjs", "range": {"start": "function save(id, book) {", "end": "if (db.getItem(sessionKey) !== id) db.setItem(sessionKey, id);"}},
+        {"path": "studio/workspace.mjs", "range": {"start": "function save(id, book) {", "end": "return pending.size > 0 || failed.size > 0;"}},
+        {"path": "studio/storage.mjs", "range": {"start": "function transaction(mode, run) {", "end": "return matched;"}},
+        {"path": "studio/app.mjs", "range": {"start": "function showStorage() {", "end": "el('saveIssues').showModal();"}},
+        {"path": "studio/app.mjs", "range": {"start": "addEventListener('beforeunload', (event) => {", "end": "event.returnValue = false;"}},
+        {"path": "desktop/updates.cjs", "range": {"start": "function guardExit({app, win, dialog, closeSession}) {", "end": "closeSession().then(finish, finish);"}},
         {"path": "studio/app.mjs", "line": "const selected = () => takes[audio.take];"},
         {"path": "studio/app.mjs", "range": {"start": "el('wav').disabled = !full || monitoring;", "end": "put('send', 'Share selection · ' + takeName());"}},
         {"path": "studio/app.mjs", "range": {"start": "function share(full) {", "end": "const options = nearby(score, selection);"}},
@@ -255,7 +259,7 @@
         {"path": "desktop/README.md", "quote": "change the part gain across"},
         {"path": "desktop/README.md", "quote": "If a cut fails, preview a nearby range"}
       ],
-      "terms": ["12 revisions", "two proposals", "Clip drafts", "Use cut", "Hear B"]
+      "terms": ["12 revisions", "two proposals", "Clip drafts", "Use cut", "Hear B", "Review saves"]
     },
     "dj.submission": {
       "statement": "DJ submissions require a session ID and use a request ID for retries. Each ID takes 1 to 128 ASCII letters, digits, dots, underscores, or dashes. The compact score limit is 16,384 UTF-16 code units. The raw score input and full URL each allow 65,536.",
