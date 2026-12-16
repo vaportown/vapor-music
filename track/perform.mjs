@@ -396,9 +396,9 @@ export function perform(track, options) {
           if (event.word !== undefined) sounding.word = event.word;
           if (event.glideFrom !== undefined) sounding.glideFrom = event.glideFrom;
           push(sounding, r, part.entry.role === 'bass' ? .4 : 1);
-          // The editor needs strike order before strum, lag, and human timing
-          // reorder a chord. Keep the written position off the public event.
-          options?.onAttack?.(sounding, event.order);
+          // Preserve strike order and the written end for the editor. Timing,
+          // strum, and gate can move both edges of the audible note.
+          options?.onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end));
         }
       };
       for (let bar = 0; bar < section.bars && !full; bar++) for (const step of clip.bars[bar % clip.bars.length]) {

@@ -148,3 +148,19 @@ test('a style ID retrieves its listening notes, the matching passage, and a fres
     assert.equal(invalid.stdout, '');
   }
 });
+
+test('a whole snare lane includes every repetition and accepts its full-length reply', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'drum-edit-'));
+  t.after(() => rmSync(cwd, {force: true, recursive: true}));
+  const score = 'v19/d:k909/A=bars:4;d:~rock/form=A.A';
+  const request = run(score, ['brief','-','--section','2','--part','d','--lane','s','--instruction','Less snare'], cwd);
+  assert.equal(request.status, 0, request.stderr);
+  const {example} = JSON.parse(request.stdout);
+  assert.deepEqual([example.version,example.firstBar,example.bars,example.clip.split(',').length],[2,5,4,4]);
+  writeFileSync(join(cwd, 'request.json'), request.stdout);
+  writeFileSync(join(cwd, 'take.json'), JSON.stringify({...example,clip:'x,x,x,x'}));
+  const reply = run(score, propose, cwd);
+  assert.equal(reply.status, 0, reply.stderr);
+  const snare = {part:'d',section:1,lane:'s'};
+  assert.equal(clipFor(reply.stdout.trim().slice('https://vapor.town/music/'.length),snare),'x,x,x,x');
+});

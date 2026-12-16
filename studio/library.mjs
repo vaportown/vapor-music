@@ -21,9 +21,19 @@ export function openingPart({parts, events}) {
 }
 
 export function library(demos, read, ids = []) {
-  function restore(id) {
+  function restore(id, original) {
     try {
       const data = JSON.parse(read(sessionKey + '.' + id));
+      // Previous releases autosaved untouched demos as one-element arrays.
+      // A migrated project can have drafts or replies even after the last Undo.
+      if (
+        original &&
+        Array.isArray(data) &&
+        data.length === 1 &&
+        data[0].score === original &&
+        !data[0].credits?.length
+      )
+        return null;
       const raw = data?.version === 2 ? data.history.map((entry) => entry.project) : data;
       if (Array.isArray(raw) && raw.length && raw.length <= 12)
         return raw.map((v) => openProject(JSON.stringify(v)));
@@ -45,11 +55,8 @@ export function library(demos, read, ids = []) {
   ];
   for (const [id, old] of retired) {
     if (slots.has(id)) continue;
-    const history = restore(id);
+    const history = restore(id, old.a);
     if (!history) continue;
-    // Even an untouched demo was autosaved on first launch. Keep every edit,
-    // credit, and undo stack, without copying or deleting the original data.
-    if (history.length === 1 && !history[0].credits.length && history[0].score === old.a) continue;
     slots.set(id, {savedName: parseTrack(history.at(-1).score).title || 'My project'});
   }
 

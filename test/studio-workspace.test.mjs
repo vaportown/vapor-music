@@ -156,3 +156,22 @@ test('successive edits refine the same manual take, retaining a reply in the oth
   assert.ok(shelf(() => storage).save('3', book));
   assert.deepEqual(shelf(() => storage).load('3'), book);
 });
+
+test('a draft on an archived project remains reachable after undoing to the original score', async () => {
+  const {legacyDemos} = await import('../studio/legacy-demos.mjs');
+  const {a, b} = legacyDemos[0];
+  const storage = disk();
+  storage.setItem('vapor-music.projects.1', '0');
+  storage.setItem('vapor-music.projects.1.0', JSON.stringify([openProject(a), openProject(b)]));
+  const files = shelf(() => storage);
+  const book = files.load('0');
+  book.history.pop();
+  book.prompt = 'Unsent arrangement idea';
+  book.scoreDraft = 'unfinished';
+  assert.ok(files.save('0', book));
+  const fresh = shelf(() => storage);
+  const {slots, initial} = library([demo], fresh.read, fresh.ids());
+  assert.ok(slots.has('0'));
+  assert.equal(initial, '0');
+  assert.deepEqual(fresh.load(initial), book);
+});

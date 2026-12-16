@@ -46,7 +46,9 @@ function selection(p, scope) {
         if (f.target === part && lane(f.sub) === sub) value = f.value;
     }
   }
-  return {scene, seat, sub, bounded, from, length, value};
+  // Drum lanes always use a version 2 brief. Expand a whole lane just as
+  // an explicit selection of every bar so the reply sees the same clip.
+  return {scene, seat, sub, bounded: bounded || kit, from, length, value};
 }
 
 const pitchFrame = value => /^[KRV]/.test(value) ? value[0] : '';
@@ -100,11 +102,13 @@ function spliceClip({scene, value, bounded, from, length}, clip) {
 
 // Use the written beat for membership. Human timing can put an attack just
 // before the bar, and a held note or a glide can change across either edge.
-function checkOutside(p, next, {scene, seat, sub, from, length}) {
+function checkOutside(p, next, {scene, seat, sub, from, length}, writtenEnd) {
   const left = scene.startBeat + from * scene.beatsPerBar;
   const right = left + length * scene.beatsPerBar;
+  const held = e => e && e.section === scene.index && e.part === seat.index && !sub
+    && e.beat >= left - 1e-6 && e.beat < right - 1e-6 && writtenEnd.get(e) > right + 1e-6;
   const outside = e => e.section !== scene.index || e.part !== seat.index || (sub && e.lane !== sub)
-    || e.beat < left - 1e-6 || e.beat >= right - 1e-6;
+    || e.beat < left - 1e-6 || e.beat >= right - 1e-6 || held(e);
   const before = p.events.filter(outside), after = next.events.filter(outside);
   if (!near(p.seconds, next.seconds) || p.beats !== next.beats)
     throw new RangeError('This change affects the length of the arrangement');
@@ -112,7 +116,13 @@ function checkOutside(p, next, {scene, seat, sub, from, length}) {
     const a = before[i], b = after[i];
     if (a && b && a.part === b.part && a.section === b.section && a.word === b.word && a.beat === b.beat
         && a.t === b.t && a.vel === b.vel && a.d === b.d && a.pitch === b.pitch && a.lane === b.lane
-        && a.glideFrom === b.glideFrom && a.ring === b.ring) continue;
+        && a.glideFrom === b.glideFrom && a.ring === b.ring
+        && writtenEnd.get(a) === writtenEnd.get(b)) continue;
+    if (held(a) || held(b)) {
+      const bar = scene.startBar + from + length + 1;
+      throw new RangeError('This edit changes a held note outside the selection in bar ' + bar +
+        '. Include that bar or try another phrase');
+    }
     const note = a ?? b;
     const bar = Math.floor((note.beat + 1e-6) / scene.beatsPerBar) + 1;
     const reason = a?.glideFrom !== b?.glideFrom ? 'a glide' :
@@ -151,7 +161,9 @@ function resumeTiming(scene, p, next, {scene: s, seat, sub, from, length, bounde
 
 /** Change one occurrence, even when its scene is a base or repeats in the form. */
 export function replaceClip(text, scope) {
-  const performance = performanceFor(text), {track} = performance;
+  const writtenEnd = new WeakMap();
+  const compile = score => performanceFor(score, (event, order, end) => writtenEnd.set(event, end));
+  const performance = compile(text), {track} = performance;
   const target = selection(performance, scope);
   const {section, part} = scope;
   const {name} = target.scene;
@@ -170,14 +182,14 @@ export function replaceClip(text, scope) {
   if (old) old.value = clip;
   else scene.fields.push(field(part, clip, target.sub));
   let changed = formatTrack(track);
-  const next = performanceFor(changed);
+  const next = compile(changed);
   try {
-    checkOutside(performance, next, target);
+    checkOutside(performance, next, target, writtenEnd);
   } catch (error) {
     if (!resumeTiming(scene, performance, next, target)) throw error;
     changed = formatTrack(track);
     // Never let a timing correction hide a changed tie, glide, or voicing.
-    checkOutside(performance, performanceFor(changed), target);
+    checkOutside(performance, compile(changed), target, writtenEnd);
   }
   return changed;
 }

@@ -259,11 +259,11 @@ export class Transport {
       if (!this.loop && !this.incoming) this.startStream(this.playing);
       return;
     }
-    const when = this.ctx.currentTime + 0.025;
-    if (this.live) {
-      this.origin = this.live.contextTime(0);
-      this.retire(when);
-    }
+    // The first streamed slice can be scheduled ahead of this switch.
+    // Keep its future downbeat instead of starting PCM at a negative offset.
+    if (this.live) this.origin = this.live.contextTime(0);
+    const when = Math.max(this.ctx.currentTime + 0.025, this.playing ? this.origin + this.time : 0);
+    if (this.live) this.retire(when);
     if (!this.playing) {
       if (this.loop && (this.offset >= this.end || this.offset < this.start)) this.offset = this.start;
       if (this.offset >= buf.duration) this.offset = 0;

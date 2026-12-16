@@ -152,3 +152,25 @@ test('a shorter spelling of the unchanged reply cannot receive credit or displac
     /changed clip/,
   );
 });
+
+test('a right-edge hold belongs to the following bar even when its attack is inside the edit', async () => {
+  const scope = {section: 0, part: 'p', start: 0, end: 1};
+  for (const [first, clip] of [
+    ['C4', 'D4'],
+    ['.', 'D4'],
+    ['C4', '.'],
+    ['C4+E4', 'D4+E4'],
+  ]) {
+    const score = 'v19/human=0/p:tri/A=chords:C*3;p:' + first + ',-,E4';
+    const request = await createBrief(score, scope, 'Change one bar');
+    await assert.rejects(
+      propose(score, request, JSON.stringify({...request.example, clip})),
+      /held note.*bar 2/,
+    );
+    const longer = replaceClip(score, {...scope, end: 2, clip: clip + ',-'});
+    assert.deepEqual(outside(longer, {...scope, end: 2}), outside(score, {...scope, end: 2}));
+  }
+  // The last attack is the same. Only an earlier note in the phrase changed.
+  const score = 'v19/human=0/p:tri/A=chords:C*3;p:C4F4,-,E4';
+  assert.equal(clipFor(replaceClip(score, {...scope, clip: 'D4F4'}), scope), 'D4F4');
+});

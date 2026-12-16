@@ -198,6 +198,7 @@
         {"path": "studio/project.mjs", "range": {"start": "const mixKey = ({space, echo, cloud, master}) => JSON.stringify([space, echo, cloud, master]);", "end": "example:{version:range.bars ? 2 : 1, request:crypto.randomUUID(), base:await hash(score), section, part, ...range, clip, model:''}"}},
         {"path": "studio/project.mjs", "range": {"start": "export async function propose(score, brief, raw) {", "end": "return {score: next, credit: model ? {...scope, model, source:'self-reported'} : null};"}},
         {"path": "studio/core.mjs", "range": {"start": "export function performanceFor(score, onAttack) {", "end": "return selectedClip(performanceFor(text), scope);"}},
+        {"path": "track/perform.mjs", "line": "options?.onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end));"},
         {"path": "studio/core.mjs", "range": {"start": "function spliceClip({scene, value, bounded, from, length}, clip) {", "end": "return changed;"}},
         {"path": "studio/core.mjs", "range": {"start": "export function excerpt(text, {start, end, part = ''}) {", "end": "if (!changed) return result;"}}
       ],
@@ -224,7 +225,7 @@
         {"path": "track/perform.mjs", "range": {"start": "const marks = seat.params.has('timing') && readTiming(seat.params.get('timing'), part.entry.kind === 'kit');", "end": "event.vel = clamp(event.vel * level * (1 + (r() - .5) * .16 * loose), .02, 1);"}},
         {"path": "check.mjs", "range": {"start": "if (field.sub === 'timing') {", "end": "warn('Invalid timing marks (' + scene.name + ', ' + field.target + ')', {field});"}},
         {"path": "studio/core.mjs", "range": {"start": "function resumeTiming(scene, p, next, {scene: s, seat, sub, from, length, bounded}) {", "end": "else scene.fields.push(field(seat.id, value, 'timing'));"}},
-        {"path": "studio/core.mjs", "range": {"start": "if (!resumeTiming(scene, performance, next, target)) throw error;", "end": "checkOutside(performance, performanceFor(changed), target);"}}
+        {"path": "studio/core.mjs", "range": {"start": "if (!resumeTiming(scene, performance, next, target)) throw error;", "end": "checkOutside(performance, compile(changed), target, writtenEnd);"}}
       ],
       "targets": [
         {"path": "docs/language.md", "quote": "resumes the original timing and touch"}

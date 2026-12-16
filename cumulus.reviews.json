@@ -110,14 +110,14 @@
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 on c88dde3. The installed brief, propose, and excerpt commands accepted a whole occurrence and a separate four-bar response. The range tests rejected the wrong request, lane, and length. Blue Atlas bars 9 through 12 preserved 3,181 outside events. A glide into bar 12 blocked a shorter edit.",
-    "fingerprint": "df37264dd6cb7222520a3f710fdc1a515a2b8f4f33a151afc0a381598184d527"
+    "evidence": "Vapor Music 2.11.0 review of dbb92c4. All 130 Studio tests passed. The CLI accepted a whole snare occurrence with four repeated bars. Blue Atlas bars 9 through 12 preserved 3,181 outside events. Tests rejected an edit that changed, created, or removed a note held into the next bar, plus a change to a glide in bar 12.",
+    "fingerprint": "ab72a215fc369ac12476089b47b2ed5da0e35b4242e986504829ba16e3e450c3"
   },
   "studio.timing": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 on c88dde3. The timing tests covered overlapping edits, order, count limits, kit lanes, MIDI, and audio. The web player built with the packed engine reproduced all 3,192 events of the edited Blue Atlas URL. All 68 original demo performances matched the previous engine.",
-    "fingerprint": "b3a6c0a80f64aaadc18178eb5c2973da0014eeb80bd57106dbbcfda4349945df"
+    "evidence": "Vapor Music 2.11.0 review of dbb92c4. The timing and range tests passed for overlapping edits, held notes, mark order and count limits, kit lanes, MIDI, and audio. All 68 original performances matched. The web player built from the packed release reproduced all 3,192 events of the edited Blue Atlas score URL.",
+    "fingerprint": "4d556885a1cb2fb1c12d7200cb1641d993cfe2120a7b6735caa2cded95e6f8e9"
   },
   "voice.guide": {
     "assessment": "supported",

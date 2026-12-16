@@ -1,6 +1,7 @@
 {
   "version": 1,
   "cases": {
+    "studio-protect-hold": {"path": "track/perform.mjs", "before": "onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end))", "after": "onAttack?.(sounding, event.order, sounding.beat)", "expect": ["studio.selection"], "expectBroken": ["studio.selection"]},
     "studio-range-version": {"path": "studio/project.mjs", "before": "version:range.bars ? 2 : 1", "after": "version:1", "expect": ["studio.selection"], "expectBroken": ["studio.selection"]},
     "studio-range-passage": {"kind": "document", "path": "skill/SKILL.md", "before": "to edit only those four bars", "after": "to edit all eight bars", "expect": ["studio.selection"]},
     "studio-timing-source": {"path": "track/perform.mjs", "before": "bar > 256", "after": "bar > 128", "expect": ["studio.timing"]},

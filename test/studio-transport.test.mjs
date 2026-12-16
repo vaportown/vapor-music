@@ -433,3 +433,22 @@ test('a stopped seek cannot resume after its context wakes or after a stream err
   chunk(live);
   assert.equal(starts.length, 0);
 });
+
+test('a switch before the first streamed sample starts the prepared take on the same future downbeat', async (t) => {
+  const {audio, requests, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 1);
+  await audio.seek(0);
+  tick(1000);
+  audio.choose(1);
+  await audio.play();
+  const b = requests.find((x) => x.data.type === 'load');
+  chunk(b);
+  audio.ctx.currentTime = 0.01;
+  audio.choose(0);
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1].offset, 0);
+  assert.equal(starts[1].when, starts[0].when);
+  assert.equal(audio.time, 0);
+  assert.ok(audio.playing);
+});
