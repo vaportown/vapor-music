@@ -8,14 +8,18 @@ import {drumSteps, laneName, pitchName, stepsFor} from './roll.mjs';
 
 // The editor selection can be several scenes away from the playhead.
 // Resolve repeats and inherited clips with the same rules as the note editor.
-export function scoreBar(p, grid, bar, selected, drum) {
+export function scoreBar(p, bar, selected, drum) {
   const scene = p.sections.findLast((s) => s.startBar <= bar);
   const lines = [];
   const sounding = p.parts.map(() => []);
-  const first = scene.startBeat + (bar - scene.startBar) * scene.beatsPerBar;
+  const offset = (bar - scene.startBar) * scene.beatsPerBar;
+  const first = scene.startBeat + offset;
+  const played = (beat) => scene.start + (swingBeat(p.track, beat, 'played') * 60) / scene.tempo;
+  const start = played(offset),
+    end = played(offset + scene.beatsPerBar);
   const hits = p.parts.map(() => new Set());
   for (const e of p.events) {
-    if (e.t < grid.starts[bar + 1] && e.t + e.d > grid.starts[bar]) sounding[e.part].push(e);
+    if (e.t < end && e.t + e.d > start) sounding[e.part].push(e);
     if (e.lane && e.beat >= first && e.beat < first + scene.beatsPerBar) hits[e.part].add(e.lane);
   }
   for (const part of p.parts) {
@@ -39,15 +43,31 @@ export function scoreBar(p, grid, bar, selected, drum) {
   return {scene, lines};
 }
 
-// The printed steps divide a beat evenly. Undo the time shift applied by perform().
-export function writtenPhase({swing, meter}, scene, phase) {
-  if (swing.amount === 50 || meter[1] === 8) return phase;
-  const pairs = scene.beatsPerBar * (swing.grid === 8 ? 1 : 2);
-  const at = phase * pairs;
-  const fraction = at % 1;
+// perform() starts a new swing grid at each scene. In 6/16, for example,
+// the second bar starts halfway through a pair of swung eighth notes.
+function swingBeat({swing, meter}, beat, direction) {
+  if (swing.amount === 50 || meter[1] === 8) return beat;
+  const unit = swing.grid === 8 ? 1 : 0.5;
+  const pair = Math.floor(beat / unit);
+  const fraction = beat / unit - pair;
   const split = swing.amount / 100;
-  const step = fraction < split ? fraction / split : 1 + (fraction - split) / (1 - split);
-  return (Math.floor(at) + step / 2) / pairs;
+  const [from, to] = direction === 'written' ? [split, 0.5] : [0.5, split];
+  const mapped = fraction < from ? (fraction * to) / from : to + ((fraction - from) * (1 - to)) / (1 - from);
+  return (pair + mapped) * unit;
+}
+
+export function writtenPosition(p, time) {
+  const scene = p.sections.findLast((s) => s.start <= time) ?? p.sections[0];
+  const elapsed = (Math.max(0, time - scene.start) * scene.tempo) / 60;
+  const straight = swingBeat(p.track, elapsed, 'written');
+  // Round a downbeat back onto its boundary after the seconds-to-beats conversion.
+  const position = Math.min(scene.bars - 1e-8, straight / scene.beatsPerBar + 1e-9);
+  const bar = scene.startBar + Math.floor(position);
+  const phase = position % 1;
+  const beat = Math.floor(phase * p.track.meter[0]) + 1;
+  const writtenTime = scene.start + (straight * 60) / scene.tempo;
+  const chord = scene.chords.find((c) => writtenTime < c.end - 1e-9) ?? scene.chords.at(-1);
+  return {bar, phase, beat, chord};
 }
 
 const el = (id) => document.getElementById(id);
@@ -122,13 +142,11 @@ export function createLiveScore(redraw) {
       display();
     }
   }).observe(desk);
-  return (p, grid, time, at, monitor) => {
-    const next = Math.min(grid.bars - 1, Math.floor(at));
-    const {beat} = monitor;
+  return (p, time, {bar: next, phase, beat, chord}, monitor) => {
     put(el('liveMeter'), panel.hidden ? next + 1 + '.' + beat : 'Beat ' + beat);
     if (panel.hidden) return;
     if (p !== source || next !== bar || lane !== monitor.drum || selected !== monitor.part) {
-      const result = scoreBar(p, grid, next, monitor.part, monitor.drum);
+      const result = scoreBar(p, next, monitor.part, monitor.drum);
       selected = monitor.part;
       source = p;
       bar = next;
@@ -141,9 +159,7 @@ export function createLiveScore(redraw) {
       rows = result.lines.map(scoreLine);
       lines.replaceChildren(...rows.map((row) => row.li));
     }
-    const chord = scene.chords.find((c) => time < c.end) ?? scene.chords.at(-1);
     put(el('liveChord'), chord.symbol === chord.name ? chord.name : chord.symbol + ' → ' + chord.name);
-    const phase = writtenPhase(p.track, scene, at - bar);
     for (const row of rows) row.read(time, phase, monitor);
   };
 }
