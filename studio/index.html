@@ -132,17 +132,32 @@
           <div id="scroll"><div id="lanes"></div></div>
         </div>
         <div class="strip">
-          <strong id="range"></strong>
-          <button id="mix" title="Include every part in the shared selection">All parts</button>
-          <button id="send">Share selection</button>
-          <div class="zoom">
-            <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
-            <button id="fit" title="Fit song to the window">Fit</button>
-            <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+          <button
+            id="liveToggle"
+            aria-controls="liveScore"
+            aria-expanded="false"
+            title="Follow the scene and notes at the playhead"
+          >
+            Live score<span id="liveMeter" aria-hidden="true"></span>
+          </button>
+          <div class="line selection">
+            <strong id="range"></strong>
+            <button id="mix" title="Include every part in the shared selection">All parts</button>
+            <button id="send">Share selection</button>
+            <div class="zoom">
+              <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+              <button id="fit" title="Fit song to the window">Fit</button>
+              <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+            </div>
           </div>
         </div>
         <p id="error" role="alert"></p>
         <div id="review">
+          <aside id="liveScore" aria-label="Live score" hidden>
+            <div class="line"><strong id="liveScene"></strong><span id="liveBar"></span></div>
+            <div class="line"><span id="liveChord"></span><span id="liveCue"></span></div>
+            <ul id="liveLines" aria-label="Parts at the playhead"></ul>
+          </aside>
           <section id="inspector">
             <div class="line partTitle">
               <h2 id="which"></h2>

@@ -13,6 +13,7 @@ import {excerpt, selectedClip, replaceClip, performanceFor} from './core.mjs';
 import {createBrief, propose, revise, openProject} from './project.mjs';
 import {Transport, timeline} from './transport.mjs';
 import {createMinimap, timestamp} from './minimap.mjs';
+import {createLiveScore} from './live-score.mjs';
 import {drawBoard, highlight} from './arrangement.mjs';
 import {drawDetail} from './inspector.mjs';
 import {editorPerformance} from './roll.mjs';
@@ -336,6 +337,9 @@ function refresh() {
   else if (!full) status = 'Rendering WAV…';
   put('status', status);
 }
+const liveScore = createLiveScore(() => {
+  if (grid) clock();
+});
 let displayedTime, displayedBar;
 function clock() {
   if (!audio.loop && audio.playing && audio.time >= audio.buffers[audio.take]?.duration) {
@@ -343,16 +347,18 @@ function clock() {
     audio.offset = 0;
   }
   const time = audio.time,
-    t = grid.barAt(time);
+    t = grid.barAt(time),
+    beat = grid.beatAt(time);
   put(
     'clock',
     String(Math.min(grid.bars, Math.floor(t) + 1)).padStart(2, '0') +
       '.' +
-      String(grid.beatAt(time)).padStart(2, '0'),
+      String(beat).padStart(2, '0'),
   );
   displayedTime = time;
   el('needle').style.left = Math.min(99.8, (t * 100) / grid.bars) + '%';
   minimap.clock(time, t);
+  liveScore(pair[audio.take], grid, time, t, {part, drum, muted, solo, beat});
   if (audio.playing && displayedBar !== Math.floor(t)) {
     const pane = el('scroll'),
       overlay = el('overlay');

@@ -550,11 +550,45 @@ async function checkEditor(win) {
   assert.equal(state.project, '{"version":1}');
   for (const width of [1200, 420]) {
     win.setContentSize(width, 720);
-    const overflow = await run(async () => {
+    const sidebar = await run(async () => {
+      const el = (id) => document.getElementById(id);
+      const rect = (id) => el(id).getBoundingClientRect();
       await new Promise(requestAnimationFrame);
-      return document.documentElement.scrollWidth - innerWidth;
+      await new Promise(requestAnimationFrame);
+      const toggle = el('liveToggle');
+      const open = toggle.getAttribute('aria-expanded') === 'true';
+      if (!open) toggle.click();
+      const range = el('range').textContent;
+      const map = el('minimap');
+      map.dispatchEvent(new KeyboardEvent('keydown', {key: 'Home'}));
+      for (let i = 0; i < 3; i++)
+        map.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true}));
+      const score = rect('liveScore');
+      const result = {
+        open,
+        beside: score.right <= rect('inspector').left + 1,
+        below: score.top >= rect('scroll').bottom && score.height > 0,
+        aligned: Math.abs(score.right - document.querySelector('.track').getBoundingClientRect().right) < 1,
+        scene: el('liveScene').textContent,
+        chord: el('liveChord').textContent,
+        cursor: !!el('liveLines').querySelector('mark')?.textContent,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+      toggle.click();
+      return {...result, closed: el('liveScore').hidden, preserved: el('range').textContent === range};
     });
-    assert.equal(overflow, 0);
+    assert.deepEqual(sidebar, {
+      open: width === 1200,
+      beside: width === 1200,
+      below: true,
+      aligned: width === 1200,
+      scene: 'Pre',
+      chord: 'i7 → Dm7',
+      cursor: true,
+      overflow: 0,
+      closed: true,
+      preserved: true,
+    });
   }
   const library = await run(async () => {
     const el = (id) => document.getElementById(id);
