@@ -8,6 +8,9 @@ import {stemDestination, writeStems} from './stems.mjs';
 
 const help = `vapor-music: music as a URL
 
+  vapor-music keep -                                          pin one score or .vmusic project and WAV in this Vapor session
+  vapor-music project <file-id> --out take.vmusic               export a kept project to a new file
+  vapor-music link <file-id>                                  print a web player URL for the selected score
   vapor-music demo [number|style [source|a|b|notes]]            list demos, print a score URL, or get production notes
   vapor-music produce --style trap [--seed 7]                 compose a new instrumental with the library mix
   vapor-music new [--style club] [--with jazz] [--seed 7]     write a new score, print its URL
@@ -67,6 +70,27 @@ try {
     throw new RangeError('Use --samples with check or render');
   else if (command !== 'pack' && (values.take || values.chop))
     throw new RangeError('Use --take and --chop with pack');
+  else if (['keep', 'project', 'link'].includes(command)) {
+    const {keep, projectFile, selectedScore} = await import('./session-takes.mjs');
+    if (positionals.length !== 1 || tokens.some(t => t.kind === 'option' && !(command === 'project' && t.name === 'out')))
+      throw new RangeError('Provide one take and use --out only with project.');
+    if (command === 'keep') {
+      if (score !== '-') throw new RangeError('Pipe one score or project into vapor-music keep -');
+      const parts = [];
+      let size = 0;
+      for await (const chunk of process.stdin) {
+        size += chunk.length;
+        if (size > 131072) throw new RangeError('Choose one project up to 128 KiB.');
+        parts.push(chunk);
+      }
+      const text = new TextDecoder('utf-8', {fatal:true}).decode(Buffer.concat(parts));
+      console.log(JSON.stringify(await keep(text)));
+    } else if (command === 'project') {
+      if (!values.out?.endsWith('.vmusic')) throw new RangeError('Choose a new .vmusic file with --out');
+      await writeFile(values.out, projectFile(score), {flag:'wx', mode:0o600});
+      console.log('Wrote ' + values.out);
+    } else console.log(site + selectedScore(score));
+  }
   else if (command === 'pack') {
     if (positionals.length !== 1 || tokens.some(t => t.kind === 'option' && !['take', 'chop'].includes(t.name)))
       throw new RangeError('Give pack one score, --take for each recording, and --chop for each slice part');

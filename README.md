@@ -95,6 +95,14 @@ vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
 vapor-music render - --samples pack.json --out mix.wav < song.txt
 ```
 
+## Keep a take in a Vapor session
+
+Run `vapor-music new --style club --seed 7 | vapor-music keep -` inside a Vapor session with Files and conversation tabs. You can also use `vapor-music keep - < song.vmusic`. The command validates the selected score, saves the project and a rendered WAV on the host, and pins the pair in Music. Keep the returned `project` and `wav` file IDs if the tab cannot open.
+
+Use `vapor-music project FILE_ID --out take.vmusic` with the project ID to edit the score and credits in Vapor Music. Save the edited file and run `keep` again for a separate take. Only the selected project goes into the file. Other takes, drafts, and recordings stay out.
+
+Run `vapor-music link FILE_ID` to print a web player URL for the selected score. Anyone with that URL can read the score. Keeping a take does not publish it. A changed score from the web player can go back through `keep` on standard input.
+
 ## CLI commands
 
 | Command | Action |

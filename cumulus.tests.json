@@ -1,6 +1,31 @@
 {
   "version": 1,
   "cases": {
+    "session-project-source": {
+      "path": "bin/session-takes.mjs",
+      "before": "const text = JSON.stringify(project);",
+      "after": "const text = raw;",
+      "expect": [
+        "session.takes"
+      ]
+    },
+    "session-project-doc": {
+      "kind": "document",
+      "path": "README.md",
+      "before": "Keeping a take does not publish it.",
+      "after": "Keeping a take publishes it.",
+      "expect": [
+        "session.takes"
+      ]
+    },
+    "session-project-control": {
+      "path": "bin/session-takes.mjs",
+      "before": "const text = JSON.stringify(project);",
+      "after": "const text = JSON.stringify({...project});",
+      "expect": [
+        "session.takes"
+      ]
+    },
     "swell-delay": {"path": "audio/color.mjs", "before": "27.83]", "after": "280.83]", "expect": ["audio.swell"]},
     "swell-order": {"path": "audio/fx.mjs", "before": "get('drive', makeDrive)(L, R, n, v[0]);", "after": "get('drive', makeDrive)(L, R, n, 100);", "expect": ["audio.swell"], "expectBroken": ["audio.swell"]},
     "swell-passage": {"kind": "document", "path": "docs/language.md", "before": "before the drive stage", "after": "after the drive stage", "expect": ["audio.swell"]},
