@@ -82,3 +82,40 @@ test('a corrupt or interrupted download preserves the working Linux installation
   assert.ok((await lstat(join(root, 'current/resources/pty'))).isFile());
   assert.equal(await readFile(exe, 'utf8'), 'old');
 });
+
+test('staying in the editor cancels a restart before ending the agent or scheduling a relaunch', async () => {
+  const {EventEmitter} = require('node:events');
+  const {guardExit} = require('../updates.cjs');
+  for (const accept of [false, true]) {
+    const app = new EventEmitter();
+    const win = {webContents: new EventEmitter()};
+    const events = [];
+    app.quit = () => events.push('quit');
+    const dialog = {
+      showMessageBoxSync(parent, options) {
+        assert.equal(parent, win);
+        assert.equal(options.defaultId, 0);
+        assert.equal(options.cancelId, 0);
+        assert.equal(options.buttons[0], 'Keep editing');
+        return Number(accept);
+      },
+    };
+    const closed = Promise.withResolvers();
+    const closeSession = () => {
+      events.push('close agent');
+      return closed.promise;
+    };
+    const restart = guardExit({app, win, dialog, closeSession});
+    restart(() => events.push('install'));
+    assert.deepEqual(events, ['quit']);
+    win.webContents.emit('will-prevent-unload', {preventDefault: () => events.push('discard')});
+    assert.deepEqual(events, accept ? ['quit', 'discard'] : ['quit']);
+    // After canceling, a later normal quit must not run the old update.
+    app.emit('will-quit', {preventDefault: () => events.push('wait')});
+    assert.deepEqual(events.slice(-2), ['wait', 'close agent']);
+    closed.resolve();
+    await closed.promise;
+    assert.equal(events.at(-1), accept ? 'install' : 'quit');
+    assert.equal(events.filter((e) => e === 'install').length, Number(accept));
+  }
+});

@@ -72,6 +72,7 @@ export function library(demos, read, ids = []) {
   }
   labelSaved();
   function create(name) {
+    // Reserve the original file slot when a storage error prevents checking it.
     const id =
       slots.get(custom).savedName || read(sessionKey + '.' + custom) !== null
         ? 'local-' + crypto.randomUUID()

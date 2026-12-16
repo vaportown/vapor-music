@@ -46,7 +46,7 @@ export function editDraft(book, scope, source, text) {
   if (text !== source) book.drafts.push({scope, source, text});
 }
 
-function restore(raw, oldView) {
+function restore(raw, readView) {
   const data = JSON.parse(raw);
   const legacy = Array.isArray(data);
   const history = legacy ? data.map(page) : data.version === 2 && data.history;
@@ -54,6 +54,7 @@ function restore(raw, oldView) {
   const validate = (project) => openProject(JSON.stringify(project));
   const book = documentFor(history.map((entry) => validate(entry.project)));
   if (legacy) {
+    const oldView = readView();
     if (oldView)
       try {
         book.view = JSON.parse(oldView);
@@ -83,64 +84,113 @@ function restore(raw, oldView) {
   return book;
 }
 
-// Save the history, bar selection, and drafts in one write. A full disk or
-// another window must not overwrite a newer copy or lose a session on switch.
-export function shelf(storage) {
+// Restoration can rebuild the same take or credit with a different key order.
+// Keep the bytes stable so reopening it does not trip the other window's write check.
+function serialize(book) {
+  return JSON.stringify(book, (_, value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, value[key]]),
+    );
+  });
+}
+
+// Read the old workspace without modifying it. A smaller localStorage
+// quota must never prevent saving an edit to the project database.
+export function shelf(legacy, database) {
   const memory = new Map(),
-    previous = new Map(),
-    damaged = new Set();
-  function stored(db, key) {
-    return db.getItem(key) ?? db.getItem(legacyKey + key.slice(sessionKey.length));
+    protectedRecords = new Set();
+  const records = database?.records ?? new Map();
+  function read(key) {
+    if (records.has(key)) return records.get(key);
+    try {
+      const db = legacy();
+      return db.getItem(key) ?? db.getItem(legacyKey + key.slice(sessionKey.length));
+    } catch {
+      // Only null means the key is free. A denied read may hide a previous project.
+      return undefined;
+    }
   }
-  const read = (key) => {
-    try {
-      return stored(storage(), key);
-    } catch {
-      return null;
-    }
-  };
   function ids() {
+    const keys = new Set(records.keys());
     try {
-      const db = storage(),
-        ids = [];
-      const prefix = sessionKey + '.';
-      for (let i = 0; i < db.length; i++) {
-        const key = db.key(i);
-        if (key?.startsWith(prefix)) ids.push(key.slice(prefix.length));
-      }
-      return ids;
-    } catch {
-      return [];
-    }
+      const db = legacy();
+      for (let i = 0; i < db.length; i++) keys.add(db.key(i));
+    } catch {}
+    const prefix = sessionKey + '.';
+    return [...keys]
+      .filter((key) => typeof key === 'string' && key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length));
   }
   function load(id) {
     if (memory.has(id)) return memory.get(id);
-    const raw = read(sessionKey + '.' + id);
-    previous.set(id, raw);
-    if (raw === null) return null;
+    function readPart(key) {
+      const raw = read(key);
+      if (raw === undefined) protectedRecords.add(id);
+      return raw;
+    }
+    const raw = readPart(sessionKey + '.' + id);
+    if (raw == null) return null;
     try {
-      const book = restore(raw, read(sessionKey + '.view.' + id));
+      const book = restore(raw, () => readPart(sessionKey + '.view.' + id));
       memory.set(id, book);
       return book;
     } catch {
-      damaged.add(id);
+      protectedRecords.add(id);
       return null;
     }
   }
+
+  // Take a snapshot at the input event. Coalesce queued edits to the same
+  // project and keep the latest project selection in input order.
+  const pending = new Map(),
+    failed = new Set();
+  let queue = Promise.resolve();
+  const canRetry = (id) => !!database && !protectedRecords.has(id);
   function save(id, book) {
     memory.set(id, book);
-    try {
-      const key = sessionKey + '.' + id,
-        db = storage();
-      if (damaged.has(id) || stored(db, key) !== (previous.get(id) ?? null)) return false;
-      const raw = JSON.stringify(book);
-      if (raw !== previous.get(id) || db.getItem(key) === null) db.setItem(key, raw);
-      previous.set(id, raw);
-      if (db.getItem(sessionKey) !== id) db.setItem(sessionKey, id);
-      return true;
-    } catch {
-      return false;
-    }
+    const ticket = Symbol();
+    pending.set(id, {ticket, raw: serialize(book)});
+    queue = queue.then(async () => {
+      const snapshot = pending.get(id);
+      if (snapshot?.ticket !== ticket) return false;
+      const key = sessionKey + '.' + id;
+      try {
+        if (!canRetry(id) || !(await database.write(key, records.get(key), snapshot.raw, id))) {
+          // Malformed or newer data must survive retries from an older editor.
+          protectedRecords.add(id);
+          failed.add(id);
+          return false;
+        }
+        records.set(key, snapshot.raw);
+        records.set(sessionKey, id);
+        failed.delete(id);
+        return true;
+      } catch {
+        failed.add(id);
+        return false;
+      } finally {
+        if (pending.get(id) === snapshot) pending.delete(id);
+      }
+    });
+    return queue;
   }
-  return {read, ids, load, save};
+  return {
+    read,
+    ids,
+    load,
+    save,
+    canRetry,
+    get unsaved() {
+      return [...failed];
+    },
+    get saving() {
+      return pending.size > 0;
+    },
+    get busy() {
+      return pending.size > 0 || failed.size > 0;
+    },
+  };
 }

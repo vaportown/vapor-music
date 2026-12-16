@@ -98,8 +98,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music desktop 0.2.0 on c88dde3. The workspace and transport tests exercised 12 revisions, separate histories, and two alternatives after reload. In the muted Studio renderer a failed reply left the draft intact, Keep and Undo stayed on beat, saving B named its own score, and a nearby cut required a choice.",
-    "fingerprint": "08fdc136df447d1ae192496d8aaf1cd9fd7bde106b99733da338906924ba5a07"
+    "evidence": "Against fe442ac, node --test test/studio-*.test.mjs and npm test --prefix desktop passed. Muted Chromium replayed exact bars, a rejected reply, two alternatives, undo, project export, and a nearby cut. Full localStorage retained a 400-character prompt. An aborted IndexedDB write left the warning across songs until retry and reload. Canceling close preserved unsaved projects. Denying legacy reads during a 0.1.1 upgrade left the prior demo, credits, and imported file intact and gave a new song a separate slot.",
+    "fingerprint": "05a002ce7650048d977c49dea14ab1bb3e0a0042930975a99e96420ad3fb2b97"
   },
   "studio.listening": {
     "assessment": "supported",

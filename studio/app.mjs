@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import {endSession, startSession, sessionRunning} from './session.mjs';
 import {demos} from './demos.mjs';
+import {openStorage} from './storage.mjs';
 import {composeScore, starter, styles} from './composer.mjs';
 import {library, openingPart} from './library.mjs';
 import {lanes} from '../track/catalog.mjs';
@@ -82,8 +83,47 @@ const target = () => ({section: scene().index, part, start, end, ...(seat().kind
 const selected = () => takes[audio.take];
 const takeName = (n = audio.take) => (!n ? 'A' : takes.length > 2 ? 'B' + n : 'B');
 const option = (n = audio.take || queued || 1) => page().takes[n - 1];
-const files = shelf(() => localStorage);
-const {slots, initial, published, renameSaved, create} = library(demos, files.read, files.ids());
+let files, slots, published, renameSaved, create;
+let savedFile = '';
+function showStorage() {
+  const {unsaved, saving} = files;
+  const warning = unsaved.length > 0;
+  let status = saving ? 'Saving…' : 'Saved locally';
+  if (savedFile && !saving) status = 'Saved project ' + savedFile;
+  if (warning) {
+    const here = unsaved.length === 1 && unsaved[0] === projectId;
+    status = here ? 'Session only' : unsaved.length + ' unsaved';
+    if (savedFile) status = 'File ' + savedFile + ' saved · ' + (here ? 'Drafts unsaved' : status);
+  }
+  put('storage', status);
+  el('storage').classList.toggle('warning', warning);
+  el('reviewSaves').hidden = !warning;
+}
+click('reviewSaves', () => {
+  const rows = el('saveRows');
+  el('storageProtected').hidden =
+    !el('storageUnavailable').hidden || files.unsaved.every((id) => files.canRetry(id));
+  rows.replaceChildren();
+  for (const id of files.unsaved) {
+    const row = document.createElement('div');
+    row.className = 'line';
+    const name = document.createElement('span');
+    name.textContent = slots.get(id).title;
+    const open = document.createElement('button');
+    const active = id === projectId;
+    const retry = files.canRetry(id);
+    open.textContent = !active ? 'Open' : retry ? 'Retry save' : el('saveLabel').textContent;
+    open.onclick = handle(() => {
+      el('saveIssues').close();
+      if (!active) return switchProject(id);
+      if (retry) persist();
+      else el('saveProject').click();
+    });
+    row.append(name, open);
+    rows.append(row);
+  }
+  el('saveIssues').showModal();
+});
 function persist() {
   book.view = {
     start,
@@ -96,9 +136,9 @@ function persist() {
     queued,
     clip: !el('textEdit').hidden,
   };
-  const saved = files.save(projectId, book);
-  put('storage', saved ? 'Saved locally' : 'Session only · Save a project file');
-  el('storage').classList.toggle('warning', !saved);
+  savedFile = '';
+  files.save(projectId, book).then(showStorage);
+  showStorage();
   el('savedDrafts').hidden = !book.drafts.length;
   put('savedDrafts', 'Clip drafts (' + book.drafts.length + ')');
 }
@@ -910,11 +950,10 @@ click('copyBrief', () => copy('payload', 'briefError'), 'briefError');
 click('saveProject', async () => {
   const snapshot = selected(),
     name = takeName();
-  if ((await save(JSON.stringify(snapshot), 'Music.vmusic')) && selected() === snapshot)
-    put(
-      'storage',
-      'Saved project ' + name + (el('storage').classList.contains('warning') ? ' · Drafts in memory' : ''),
-    );
+  if ((await save(JSON.stringify(snapshot), 'Music.vmusic')) && selected() === snapshot) {
+    savedFile = name;
+    showStorage();
+  }
 });
 click('midi', () => download(trackMidi(pair[audio.take]), 'Music.mid'));
 click('wav', () => {
@@ -1007,8 +1046,6 @@ el('pick').onchange = handle(async () => {
   open(await file.text());
 });
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
-for (const [id, {title, demo}] of slots)
-  el('tracks').add(new Option(demo ? demoTitle(demo, title) + ' · ' + demo.style : title, id));
 function switchProject(id) {
   if (!leaveSession()) {
     el('tracks').value = projectId;
@@ -1070,6 +1107,7 @@ const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 for (const key of document.querySelectorAll('[data-key]')) key.textContent = mod + key.dataset.key;
 document.onkeydown = (event) => {
   if (
+    !book ||
     event.defaultPrevented ||
     event.target.closest?.('#terminal') ||
     document.querySelector('dialog[open]') ||
@@ -1126,7 +1164,24 @@ addEventListener('pagehide', () => {
   audio.stopPreview();
   audio.worker?.terminate();
 });
-load(initial);
-new ResizeObserver(labels).observe(el('lanes'));
-addEventListener('resize', () => (audio.loop ? showSelection() : showPosition()));
-frame();
+addEventListener('beforeunload', (event) => {
+  if (!files?.busy) return;
+  event.preventDefault();
+  event.returnValue = false;
+});
+async function openWorkspace() {
+  document.body.inert = true;
+  const database = await openStorage().catch(() => null);
+  files = shelf(() => localStorage, database);
+  el('storageUnavailable').hidden = !!database;
+  const projects = library(demos, files.read, files.ids());
+  ({slots, published, renameSaved, create} = projects);
+  for (const [id, {title, demo}] of slots)
+    el('tracks').add(new Option(demo ? demoTitle(demo, title) + ' · ' + demo.style : title, id));
+  load(projects.initial);
+  document.body.inert = false;
+  new ResizeObserver(labels).observe(el('lanes'));
+  addEventListener('resize', () => (audio.loop ? showSelection() : showPosition()));
+  frame();
+}
+openWorkspace().catch(report);

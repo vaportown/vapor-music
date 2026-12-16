@@ -832,6 +832,7 @@ body.hasSession #composer {
   color: #000;
 }
 #draftRows > div,
+#saveRows .line,
 #alternatives .line {
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
@@ -851,8 +852,22 @@ body.hasSession #composer {
 #alternatives .line {
   flex-wrap: wrap;
 }
+#saveRows span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#reviewSaves {
+  flex: none;
+  padding: 4px 8px;
+  color: var(--hi);
+}
+footer:has(#storage.warning) #listen {
+  display: none;
+}
 #storage.warning {
   display: inline;
+  white-space: normal;
+  text-wrap: balance;
   color: var(--bad);
 }
 #clip {
