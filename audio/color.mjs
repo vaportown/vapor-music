@@ -3,6 +3,54 @@
 
 import {clamp, sine, tau} from './dsp.mjs';
 
+// Reverse the first six terms of an allpass impulse response. Each stage
+// scatters a note into six reflections, with the strongest at the end.
+// Cascading the stages gives a dense rise without reading future samples,
+// storing a whole take, or feeding the distorted output back into itself.
+function scatter(delay) {
+  const [a, b, c, d, e] = Array.from({length: 5}, () => new Float32Array(delay));
+  const g = .57, k = 1 - g * g;
+  let cursor = 0;
+  return (samples, n) => {
+    for (let i = 0; i < n; i++) {
+      const x = samples[i], j = cursor;
+      const sum = d[j] + g * (c[j] + g * (b[j] + g * (a[j] + g * x)));
+      samples[i] = k * sum - g * e[j];
+      e[j] = d[j]; d[j] = c[j]; c[j] = b[j]; b[j] = a[j]; a[j] = x;
+      if (++cursor === delay) cursor = 0;
+    }
+  };
+}
+
+export function makeSwell(rate) {
+  // Keep the two reflection trains slightly apart, with a finite tail
+  // of about 300 ms. Both channels use the same dry-to-wet balance.
+  const delays = [[.71, 1.91, 4.13, 8.73, 16.37, 27.83], [.83, 1.73, 4.67, 9.31, 15.07, 28.11]]
+    .map(channel => channel.map(ms => Math.max(1, Math.round(rate * ms / 1000))));
+  const duration = 5 * Math.max(...delays.map(line => line.reduce((a, b) => a + b)));
+  const stages = delays.map(line => line.map(scatter));
+  let tail = 0, wet = new Float32Array(0);
+  function blend(channel, train, n, dry, send) {
+    wet.set(channel.subarray(0, n));
+    for (const stage of train) stage(wet, n);
+    for (let i = 0; i < n; i++) channel[i] = dry * channel[i] + send * wet[i];
+  }
+  return {
+    get pending() { return tail > 0; },
+    process(L, R, n, amount) {
+      if (n > wet.length) wet = new Float32Array(n);
+      tail = Math.max(0, tail - n);
+      for (let i = n - 1; i >= 0; i--) {
+        if (Math.abs(L[i]) + Math.abs(R[i]) > 1e-8) { tail = duration - (n - i - 1); break; }
+      }
+      const mix = clamp(amount / 100, 0, 1);
+      const dry = Math.sqrt(1 - mix), send = Math.sqrt(mix);
+      blend(L, stages[0], n, dry, send);
+      blend(R, stages[1], n, dry, send);
+    }
+  };
+}
+
 // Integrate the carrier frequency in score time. The mixer can skip silent
 // parts or start halfway through a sweep without changing the next attack.
 export function ringTimeline({sections, seconds}, tables, rate) {

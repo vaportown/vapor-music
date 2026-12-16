@@ -337,6 +337,9 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         if (hz >= 35) part.cut = [section(biquad('highpass', hz, rate, .6)), section(biquad('highpass', hz, rate, .6))];
       }
     }
+    // Rotate attacks per pitch. A global three-note cycle would give
+    // each member of a repeated triad the same stroke on every chord.
+    const strokes = part.base.guitar || part.base.bow ? new Map() : null;
     list.forEach((e, n) => {
       const patch = part.patchFor[e.section] ?? part.base;
       const start = Math.round(e.t * rate);
@@ -358,7 +361,8 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
       } else {
         const spread = keySpread[part.family] ?? 0;
         const pan = clamp((spread ? clamp((e.pitch - (part.center ?? 60)) / 26, -1, 1) * spread : 0) + part.seat, -1, 1);
-        const rr = percussive ? n % 3 : 0;
+        const rr = strokes ? strokes.get(e.pitch) ?? 0 : percussive ? n % 3 : 0;
+        if (strokes) strokes.set(e.pitch, (rr + 1) % 3);
         part.voices.push({e, patch, rr, start, gain: 1, pan});
       }
     });
@@ -472,7 +476,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         voice.fade = 1; voice.choke = 0;
         part.active.push(voice);
       }
-      if (!part.active.length && part.meter < 1e-5) { part.meter = 0; continue; }
+      if (!part.active.length && part.meter < 1e-5 && !part.inserts.pending) { part.meter = 0; continue; }
       const L = part.L, R = part.R;
       L.fill(0, 0, n); R.fill(0, 0, n);
       for (let v = part.active.length - 1; v >= 0; v--) {

@@ -54,7 +54,7 @@ keys:epiano.cho30.rev25
 lead:saw.cut900.res40.oct1.vol-3
 ```
 
-Begin a part name with a lowercase letter and follow it with letters and digits. Short names (`drums`, `bass`, `keys`, `arp`, `pad`, `lead`) keep a score small. The [reference](reference.md) lists 125 instruments in 13 families.
+Begin a part name with a lowercase letter and follow it with letters and digits. Short names (`drums`, `bass`, `keys`, `arp`, `pad`, `lead`) keep a score small. The [reference](reference.md) lists 126 instruments in 13 families.
 
 Words after the instrument are separated by dots. A word is a name with a number (`cho30`, `vol-3`), with two numbers joined by `_` (`lp800_40`: cutoff, then resonance), or with a value after `=` (`vowel=ai`). There are three kinds, and the reference lists each:
 
@@ -79,6 +79,7 @@ Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch.
 | Setting | What to listen for |
 |---|---|
 | `snare.ring:55_317` | A sine oscillator at 317 Hz adds metallic sidebands. The first number sets the mix. |
+| `gtr.swell:81` | Reverse reverb rises over about 300 ms before the drive stage. Try `clean.swell81.drive61` opposite a dry guitar. |
 | `lead.fold:15~67` | The loudest peaks fold back on themselves as the scene progresses. |
 | `pluck.disp:90_240~1200` | An all-pass cascade delays a narrow band of the attack. The centre rises from 240 to 1,200 Hz. |
 | `pad.lift:35` | Three bands of compression raise quiet details and reduce the loudest peaks. |
@@ -222,7 +223,7 @@ A language model can read the same request into the same shape. Give it `intentI
 
 `drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
-The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.11.0/README.md).
+The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.12.0/README.md).
 
 ### Editors and agent authors
 

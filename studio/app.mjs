@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import {endSession, startSession, sessionRunning} from './session.mjs';
 import {demos} from './demos.mjs';
+import {highlightFor} from '../examples/listening.mjs';
 import {openStorage} from './storage.mjs';
 import {composeScore, starter, styles} from './composer.mjs';
 import {library, openingPart} from './library.mjs';
@@ -364,8 +365,8 @@ function frame() {
   if (audio.playing || displayedTime !== audio.time) clock();
   requestAnimationFrame(frame);
 }
-function range(a, b, lane, stream = false) {
-  const active = stream || audio.playing || audio.pending;
+function range(a, b, lane) {
+  const active = audio.playing || audio.pending;
   audio.pause();
   start = a;
   end = b;
@@ -373,7 +374,7 @@ function range(a, b, lane, stream = false) {
     part = lane;
     isolated = true;
   }
-  audio.loop = !stream;
+  audio.loop = true;
   audio.start = grid.starts[a];
   audio.end = grid.starts[b];
   audio.offset = audio.start;
@@ -672,9 +673,8 @@ click('all', () => seek(0));
 click('playCue', () => {
   const demo = demos.find((d) => d.a === working().score);
   if (!demo) return;
-  const s = pair[0].sections[demo.section];
-  range(s.startBar, s.startBar + s.bars, demo.part, true);
-  showSelection();
+  // Audition the cue without moving the edit or changing the request.
+  seek(highlightFor(demo, pair[0]).seconds, {resume: true});
 });
 function publishedLink(score) {
   const hash = published.get(score);

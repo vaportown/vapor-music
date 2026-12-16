@@ -112,7 +112,7 @@ try {
   } else if (['start', 'end', 'section', 'part', 'lane', 'instruction', 'response'].some(name => values[name] !== undefined))
     throw new RangeError('Use selection and proposal options with excerpt, brief, or propose');
   else if (command === 'demo') {
-    const {listeningSet} = await import('../examples/listening.mjs');
+    const {listeningSet, highlightFor} = await import('../examples/listening.mjs');
     const [id, take = 'a'] = positionals;
     if (tokens.some(t => t.kind === 'option') || positionals.length > 2 || !['source', 'a', 'b', 'notes'].includes(take))
       throw new RangeError('Use demo [number|style [source|a|b|notes]]');
@@ -129,9 +129,10 @@ try {
       // The source is generated afresh. A is always the published score.
       if (take === 'notes') {
         const {performanceFor} = await import('../studio/core.mjs');
-        const s = performanceFor(song.a).sections[song.section];
+        const performance = performanceFor(song.a);
+        const s = performance.sections[song.section];
         const passage = {name: s.name, seconds: s.start, start: s.startBar + 1, end: s.startBar + s.bars};
-        console.log(JSON.stringify({...entry(song, i), passage, production: song.production}, null, 2));
+        console.log(JSON.stringify({...entry(song, i), highlight: highlightFor(song, performance), passage, production: song.production}, null, 2));
       } else if (take === 'source') {
         const {generate} = await import('../compose/index.mjs');
         console.log(site + generate({...song.source, instrumental: true}));

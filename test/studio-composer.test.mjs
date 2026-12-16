@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readClip} from '../track/clips.mjs';
+import {resolveScene} from '../track/parse.mjs';
 import {generate, styleNames, surprise} from '../compose/index.mjs';
 import {composeScore, starter, styles} from '../studio/composer.mjs';
 import {clipFor, excerpt, performanceFor, replaceClip} from '../studio/core.mjs';
@@ -135,6 +137,80 @@ test('city pop sustains a pad and roots reggae separates the guitar and organ', 
       } else {
         const pan = inst => Number(parts.find(p => p.inst === inst).params.get('pan')[0]);
         assert.ok(pan('clean') * pan('organ') < 0);
+      }
+    }
+  }
+});
+
+// Check the written attacks. Performance adds timing offsets after the
+// composer has chosen which sixteenths to leave open.
+test('answers fit the rests in the lead and preserve its written notes', () => {
+  for (const [style, lead, part, seed] of [['rock', 'lead', 'answer', 4], ['latin', 'horn', 'guitar', 4],
+    ['latin', 'horn', 'guitar', 252644793], ['latin', 'horn', 'guitar', 2105375601],
+    ['folk', 'tune', 'bow', 4], ['afro', 'horn', 'pluck', 5]]) {
+    const plain = performanceFor(composeScore({style, seed})).track;
+    const {track, parts, events} = performanceFor(composeScore({style, seed, mix: true}));
+    assert.ok(events.some(e => parts[e.part].id === part), style + ' needs a reply on ' + part);
+    for (const s of track.scenes) {
+      const clip = (t, id) => resolveScene(t, s.name).get(id)?.value;
+      assert.equal(clip(track, lead), clip(plain, lead));
+      const reply = clip(track, part);
+      if (!reply || reply === '.') continue;
+      const line = clip(track, lead);
+      const notes = readClip(style === 'latin' && !line ? clip(track, 'piano') : line).bars;
+      const answer = readClip(reply).bars;
+      assert.equal(answer.length, notes.length);
+      for (const [i, bar] of answer.entries()) for (const step of bar) {
+        if (step.rest) continue;
+        const under = notes[i].filter(n => n.at < step.at + step.span && n.at + n.span > step.at);
+        assert.ok(under.length && under.every(n => n.rest), style + ' overlaps ' + s.name);
+      }
+    }
+  }
+});
+
+test('the Amapiano palette keeps the piano, sax, and sliding log drum in their registers', () => {
+  const {track, parts, events} = performanceFor(composeScore({style: 'afro', seed: 5, mix: true}));
+  assert.deepEqual(track.swing, {grid: 16, amount: 56});
+  const played = inst => events.filter(e => parts[e.part].inst === inst);
+  assert.ok(played('logdrum').some(e => e.glideFrom && e.pitch < 55));
+  assert.ok(played('epiano').length && played('sax').length && played('strings').length);
+  for (const seed of [0, 4]) {
+    const band = performanceFor(composeScore({style: 'afro', seed, mix: true}));
+    assert.ok(band.parts.some(p => ['pickbass', 'fingerbass'].includes(p.inst)));
+    assert.equal(band.track.swing.amount, 50);
+  }
+});
+
+test('a reel trades a single tune between fiddle and flute without changing the hornpipe swing', () => {
+  for (const seed of [0, 4]) {
+    const input = {style: 'celtic', seed};
+    const {track, parts, events} = performanceFor(composeScore({...input, mix: true}));
+    const original = performanceFor(composeScore(input));
+    assert.deepEqual(track.swing, original.track.swing);
+    const players = ['violin', 'flute', 'cello'];
+    for (const voice of players) assert.ok(events.some(e => parts[e.part].inst === voice), voice);
+    const index = original.sections.findIndex(s => s.name === 'A2');
+    const strain = events.filter(e => e.section === index && players.slice(0, 2).includes(parts[e.part].inst));
+    assert.equal(new Set(strain.map(e => e.part)).size, 2);
+    const tune = original.events.filter(e => e.section === index && original.parts[e.part].id === 'fiddle');
+    assert.equal(strain.length, tune.length);
+  }
+});
+
+test('the second guitar wall and the high strings enter after the opening', () => {
+  for (const seed of [0, 4, 7]) {
+    for (const [style, layer] of [['shoegaze', 'halo'], ['cinematic', 'violins'], ['folk', 'viola'],
+      ['rock', 'pick'], ['bossa', 'thumb']]) {
+      const score = composeScore({style, seed, mix: true});
+      const {parts, events, sections} = performanceFor(score);
+      const notes = events.filter(e => parts[e.part].id === layer);
+      assert.ok(notes.length, style + ' needs ' + layer);
+      assert.ok(notes.every(e => e.section !== 0 && e.section < sections.length - 1), layer);
+      if (style === 'shoegaze') {
+        const second = parts.find(p => p.id === 'haze');
+        assert.ok(Number(second.params.get('swell')[0]) > 50);
+        assert.ok(Number(second.params.get('pan')[0]) * Number(parts.find(p => p.id === 'wall').params.get('pan')[0]) < 0);
       }
     }
   }

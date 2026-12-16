@@ -31,7 +31,8 @@ const LN2_OVER_1200 = Math.LN2 / 1200;
 const INV_2P31 = 1 / 2147483648;
 
 function table(p, hz, rate, tilt, formants) {
-  const key = (p.id ?? '') + '|' + Math.round(hz * 100) + '|' + rate + '|' + tilt + '|' + p.slope + '|' + p.odd + '|'
+  const body = p.bow && !p.vowels;
+  const key = (body ? 'bow|' : '') + (p.id ?? '') + '|' + Math.round(hz * 100) + '|' + rate + '|' + tilt + '|' + p.slope + '|' + p.odd + '|'
     + (p.drawbars ? JSON.stringify(p.drawbars) : '') + '|' + JSON.stringify(formants);
   const hit = wavetableCache.get(key);
   if (hit) { wavetableCache.delete(key); wavetableCache.set(key, hit); return hit; }
@@ -46,13 +47,18 @@ function table(p, hz, rate, tilt, formants) {
       if (p.odd && h % 2 === 0) gainDb -= p.odd * 24;
     }
     const f = h * hz;
+    let phase = 0;
     for (const [center, gain, q] of formants) {
       const x = (f - center) / (center / q);
       gainDb += gain / (1 + x * x);
+      // Across a body resonance the upper partials lag the lower ones.
+      // Derive the phase of the peak filter once, at table construction.
+      if (body) phase += Math.atan2(x, 10 ** (gain / 20)) - Math.atan(x);
     }
     const amp = 10 ** (gainDb / 20);
     if (amp < 1e-4) continue;
-    for (let i = 0; i <= size; i++) data[i] += amp * sinTable[(h * i) & sizeMask];
+    const shift = Math.round(phase * size / tau);
+    for (let i = 0; i <= size; i++) data[i] += amp * sinTable[(h * i + shift) & sizeMask];
   }
   let peak = 1e-9;
   for (let i = 0; i <= size; i++) peak = Math.max(peak, Math.abs(data[i]));
@@ -61,6 +67,59 @@ function table(p, hz, rate, tilt, formants) {
   wavetableCache.set(key, data);
   if (wavetableCache.size > 512) wavetableCache.delete(wavetableCache.keys().next().value);
   return data;
+}
+
+// Each player takes a separate bow. Update the speed, pressure, and
+// intonation together every four milliseconds, then interpolate between
+// those points. A section shares the room but not the same bow changes.
+function bowStroke(p, note, rate, dark, light, left, right, voices) {
+  const random = noiseSource(note.seed);
+  const block = Math.max(1, Math.round(rate * .004)), scale = (1 - p.velAmp + p.velAmp * note.vel) / Math.sqrt(voices);
+  const from = note.glideFrom ? 440 * 2 ** ((note.glideFrom - 69) / 12) : note.hz;
+  for (let v = 0; v < voices; v++) {
+    const position = voices > 1 ? 2 * v / (voices - 1) - 1 : 0;
+    const angle = (1 + p.spread * position) * Math.PI / 4;
+    const gl = right ? Math.cos(angle) : 1, gr = Math.sin(angle);
+    const cents = position * p.detune + (voices > 1 ? random() * 2 : 0);
+    const start = voices > 1 ? Math.floor(.012 * rate * (1 + random())) : 0;
+    const attack = p.env.a * (1 - .4 * (note.vel - .7) + .13 * random());
+    const envelope = adsr({...p.env, a: attack}, Math.max(0, note.dur - start / rate));
+    const vibrato = p.vibRate * (1 + .09 * random());
+    const delay = p.vibDelay * (1 + .4 * random());
+    const bowRate = .58 + .19 * random(), offset = random(), turn = random();
+    const pressure = .53 + p.velBright * (note.vel - .65) + .055 * random();
+    let phase = (random() + 1) * size / 2, vibratoPhase = random(), wander = 0;
+    let step = from * size / rate, gain = 0, colour = 0;
+    for (let i = start; i < left.length; i += block) {
+      const end = Math.min(i + block, left.length), n = end - i, t = (end - start) / rate;
+      const stroke = sine(offset + t * bowRate) + .34 * sine(turn + t * 1.63);
+      const level = envelope(t);
+      const tremolo = p.trem ? 1 - p.trem * (.5 + .5 * sine(p.tremRate * t + offset)) : 1;
+      const nextGain = level * scale * tremolo * (1 + .09 * stroke);
+      const bite = .2 * Math.exp(-t / .055);
+      const nextColour = clamp(pressure + .15 * stroke + bite, 0, 1) * (.46 + .54 * level);
+      wander += .09 * (random() - wander);
+      vibratoPhase += vibrato * (1 + .05 * stroke) * n / rate;
+      const depth = p.vib * clamp((t - delay) / .32, 0, 1) * (.85 + .15 * stroke);
+      const bend = cents + p.drift * 3 * wander + depth * sine(vibratoPhase) - 12 * Math.exp(-t / .04);
+      const hz = note.hz + (from - note.hz) * Math.exp(-t * 3 / .07);
+      const nextStep = hz * 2 ** (bend / 1200) * size / rate;
+      const ds = (nextStep - step) / n, dg = (nextGain - gain) / n, dc = (nextColour - colour) / n;
+      for (let j = i; j < end; j++) {
+        const k = phase | 0, f = phase - k;
+        const soft = dark[k] + f * (dark[k + 1] - dark[k]);
+        const firm = light[k] + f * (light[k + 1] - light[k]);
+        const x = gain * (soft + (firm - soft) * colour);
+        left[j] += x * gl;
+        if (right) right[j] += x * gr;
+        phase += step;
+        if (phase >= size) phase -= size * Math.floor(phase / size);
+        step += ds;
+        gain += dg;
+        colour += dc;
+      }
+    }
+  }
 }
 
 export function render(patch, note, rate) {
@@ -110,7 +169,9 @@ export function render(patch, note, rate) {
   let decayExp = peakSample < heldSample ? Math.exp(((peakSample + 1) * invRate - peakAt) * invDecay) / decayStepMul : 0;
   let relExp = heldSample < count ? Math.exp((heldSample * invRate - held) * invRel) / relStepMul : 0;
 
-  if (!multiVowel && voices === 1) {
+  if (p.bow && !multiVowel) {
+    bowStroke(p, note, rate, dark[0], light[0], left, right, voices);
+  } else if (!multiVowel && voices === 1) {
     const d0 = dark[0], l0 = light[0], baseRatio0 = pBaseRatio[0], vibStep0 = pVibStep[0];
     const monoGain = (pGl[0] + pGr[0]) * .707 * velScale;
     let phase = pPhase[0], vibPhase = pVibPhase[0], wander = 0;
