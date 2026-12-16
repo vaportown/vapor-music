@@ -80,8 +80,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The sample CLI and mixer tests passed. A fresh install loaded the Node adapters and kept the pack reader out of the browser entry. The CLI pinned a four-second synthetic WAV, played a second part from slices, and rejected a tempo edit and a replaced WAV. Both documented adapters ran.",
-    "fingerprint": "f1d5addf379637e050fe0495cd0f154df1454bf318a729c61434d7036e3aa690"
+    "evidence": "Tree a9a7be09. Ran node --test test/sample-cli.test.mjs test/sample-mixer.test.mjs. The aligned take and chopped part rendered, changes to notes and source bytes invalidated the pack. Installed npm pack offline, loaded the Node sample adapter and the browser entry separately, and wrote MIDI and a RIFF WAV from the packaged CLI. The new commands leave the sample workflow unchanged.",
+    "fingerprint": "b561543ffc01689deda530e35c81826f9a72b6891d187ef2728e0ec45e3660f0"
   },
   "score.duration": {
     "assessment": "supported",
@@ -100,6 +100,12 @@
     "date": "2026-12-15",
     "evidence": "At 01d35e5, the First Light test and fresh and repeat installs of the 2.10.1 release tarball matched the full README report, including 8.1 s, 146 notes, and 118 bpm. The same score with a 164-note report failed. A heading edit passed.",
     "fingerprint": "38dc54953539fb8872015750b05446117c80ef59d830003c071b6011b2e5b991"
+  },
+  "session.takes": {
+    "assessment": "supported",
+    "date": "2026-12-16",
+    "evidence": "Tree a9a7be09. All four session-takes tests passed. The selected project retained its score and credits, excluded the second draft and produced a RIFF WAV. Repeating keep reused a renamed tab even in a full panel. A concurrent edit left both file IDs available. An isolated CLI round trip confirmed recovery after a lost receipt and a score-only web link.",
+    "fingerprint": "119314ff440dfa96ebad7df7a5143ee148027fa4121a862eca43c857d3e0e39e"
   },
   "studio.desktop": {
     "assessment": "supported",

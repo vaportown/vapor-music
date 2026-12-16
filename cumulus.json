@@ -2,6 +2,37 @@
   "version": 1,
   "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/samples.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md", "desktop/README.md"],
   "claims": {
+    "session.takes": {
+      "statement": "The host keeps one selected project and its WAV. A session tab carries the two file IDs. Export includes the credits and the web URL carries the score.",
+      "review": "Exercise keep with a second draft, a repeated save and a concurrent tab edit. Reopen the saved project, compare its credits, verify the WAV header, and inspect the score used in the web URL.",
+      "maxAgeDays": 120,
+      "sources": [
+        {
+          "path": "bin/session-takes.mjs"
+        },
+        {
+          "path": "bin/vapor-music.mjs",
+          "range": {
+            "start": "else if (['keep', 'project', 'link'].includes(command)) {",
+            "end": "else if (command === 'pack') {"
+          }
+        }
+      ],
+      "targets": [
+        {
+          "path": "README.md",
+          "quote": "inside a Vapor session with Files"
+        },
+        {
+          "path": "README.md",
+          "quote": "with the project ID to edit"
+        },
+        {
+          "path": "README.md",
+          "quote": "to print a web player URL for the selected score."
+        }
+      ]
+    },
     "review.commands": {
       "statement": "The guide uses Cumulus 0.13.0 or later to find passages and write proposed reviews to a separate file. Its review and test commands match CI.",
       "review": "Check the install command against the Homebrew formula. Run the guide commands with the minimum release and compare both checks with CI. Direct record output to a temporary file. Verify that only the intended review changes and the input stays intact. In a disposable checkout, change each command and the minimum version separately. Expect only review.commands to reopen. Keep the adjacent budget edit as a control.",
