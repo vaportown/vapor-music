@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
-import {perform, performWords, transitionWords} from './track/perform.mjs';
+import {perform, performWords, readTiming, transitionWords} from './track/perform.mjs';
 import {instrument, lane} from './track/catalog.mjs';
 import {insertOrder, spaces, busWords, divisionBeats} from './audio/fx.mjs';
 import {hasTake, sampleBindings} from './audio/sources.mjs';
@@ -97,6 +97,11 @@ export function lint(track, options, performance) {
       }
       if (!ids.has(field.target)) continue;                       // perform already reports a part with no seat
       if (kits.has(field.target) && lane(field.sub)) continue;
+      if (field.sub === 'timing') {
+        if (field.value !== '.' && !readTiming(field.value.split('_'), kits.has(field.target)))
+          warn('Invalid timing marks (' + scene.name + ', ' + field.target + ')', {field});
+        continue;
+      }
       const seat = instrument(track.parts.find(part => part.id === field.target).inst);
       if (field.sub === 'words' && field.value !== '.') checkWords(seat, [field.value], {field});
       if (seat && shapers[field.sub] && field.value !== '.' && !shaperChanges(seat.id, field.sub)) warn(`Scene ${scene.name}: ${field.target}.${field.sub} does not change a ${seat.id}` + instead(field.sub), {field});

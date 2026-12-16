@@ -159,6 +159,56 @@ test('one node per take, including a late B and finishing both renders while loo
   assert.equal(starts[3].node.buffer, b);
 });
 
+test('Keep, Undo, and a second reply keep the playing loop on the same audio clock', async (t) => {
+  const {audio, requests, starts, tick} = fixture(t);
+  audio.render(['a', 'b'], null, 1.5);
+  audio.start = audio.offset = 0.5;
+  while (requests.length) tick();
+  await audio.play();
+  audio.ctx.currentTime = 27.4;
+  audio.choose(1);
+  const first = audio.time,
+    origin = audio.origin,
+    b = audio.nodes[1];
+  audio.render(['b'], null, 1.5, {preserve: true, remember: true});
+  assert.ok(audio.playing);
+  assert.equal(audio.nodes[0], b);
+  assert.equal(audio.origin, origin);
+  assert.equal(audio.time, first);
+  audio.ctx.currentTime += 0.125;
+  audio.render(['a', 'b'], null, 1.5, {preserve: true});
+  assert.ok(audio.playing);
+  assert.equal(audio.origin, origin);
+  assert.ok(Math.abs(audio.time - first - 0.125) < 1e-6);
+  assert.equal(audio.nodes[1], b);
+  audio.render(['a', 'b', 'c'], null, 1.5, {preserve: true});
+  assert.equal(audio.nodes[1], b);
+  while (requests.length) tick();
+  assert.equal(starts.length, 3);
+  assert.ok(starts.every((x) => !x.node.stopped));
+  assert.equal(audio.origin, origin);
+  audio.pause();
+  assert.ok(starts.every((x) => x.node.stopped));
+});
+
+test('an in-flight edit can replace a playing loop without muting it while the new loop renders', async (t) => {
+  const {audio, requests, tick, starts} = fixture(t);
+  audio.render(['a'], null, 1.5);
+  while (requests.length) tick();
+  await audio.play();
+  audio.ctx.currentTime = 2;
+  const when = audio.time;
+  audio.render(['b'], null, 1.5, {preserve: true});
+  tick();
+  assert.equal(audio.time, when);
+  assert.ok(audio.playing && !starts[0].node.stopped);
+  tick();
+  assert.equal(starts.length, 2);
+  assert.ok(starts[0].node.stopped);
+  assert.ok(Math.abs(starts[1].offset - when - 0.025) < 1e-6);
+  audio.pause();
+});
+
 test('a changed range waits for every required frame and a pending play can be interrupted', async (t) => {
   const {audio, tick, starts} = fixture(t);
   audio.render(['a'], null, 0.75);
@@ -263,9 +313,11 @@ test('a preview stopped before the context resumes cannot start a render', async
   assert.equal(starts.length, 0);
 });
 
-function chunk({worker, data}) {
+function chunk({worker, data}, delta = 0) {
   const left = new Float32Array(11025);
-  worker.onmessage({data: {id: data.id, type: 'chunk', at: data.from, left, right: left, levels: []}});
+  worker.onmessage({
+    data: {id: data.id, type: 'chunk', at: data.from + delta, left, right: left, levels: []},
+  });
 }
 
 test('a deep seek starts at the cue, preserves the loop range, and ignores late playback', async (t) => {
@@ -296,16 +348,53 @@ test('a deep seek starts at the cue, preserves the loop range, and ignores late 
   assert.equal(audio.time, 120.5);
   await audio.choose(1);
   const other = requests.find(({data}) => data.type === 'load' && data.text === 'b');
-  assert.equal(other.data.from, 120.5);
-  assert.ok(second.worker.closed);
-  chunk(other);
-  assert.equal(starts.length, 2);
+  assert.ok(other);
+  assert.notEqual(second.worker, other.worker);
+  assert.equal(audio.time, 120.5);
+  assert.equal(starts.length, 1);
   assert.equal(audio.take, 1);
+  assert.ok(audio.switching);
+  // The new renderer needs more than a second. Let it catch the running
+  // clock before retiring A. Replaying an early slice would repeat a beat.
+  audio.ctx.currentTime += 1.1;
+  for (let i = 0; i < 5; i++) chunk(other, i * 0.25);
+  assert.equal(starts.length, 1);
+  assert.ok(!second.worker.closed && !starts[0].node.stopped);
+  chunk(other, 1.25);
+  assert.equal(starts.length, 3);
+  assert.ok(Math.abs(audio.time - 121.6) < 1e-5);
+  assert.equal(audio.switching, false);
+  assert.ok(starts[1].when > audio.ctx.currentTime);
+  assert.ok(Math.abs(starts[1].node.buffer.length / 44100 + starts[1].when - starts[2].when) < 1e-6);
   assert.equal(audio.start, 4);
   assert.equal(audio.end, 12);
   audio.pause();
   assert.ok(other.worker.closed);
   assert.ok(starts.every(({node}) => node.stopped));
+});
+
+test('a canceled comparison cannot restart a stream after the listener goes back or stops', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 1);
+  await audio.seek(0.5);
+  await audio.play();
+  const a = requests.find((x) => x.data.type === 'load');
+  chunk(a);
+  audio.choose(1);
+  const b = requests.find((x) => x.data.type === 'load' && x.data.text === 'b');
+  audio.choose(0);
+  assert.ok(b.worker.closed);
+  chunk(b);
+  assert.equal(starts.length, 1);
+  assert.ok(!a.worker.closed);
+  audio.choose(1);
+  const c = requests.findLast((x) => x.data.type === 'load');
+  assert.notEqual(c.worker, b.worker);
+  audio.pause();
+  chunk(c);
+  assert.equal(starts.length, 1);
+  assert.ok(c.worker.closed && a.worker.closed);
 });
 
 test('completing the WAV never duplicates a playing stream, and later seeks reuse the WAV', async (t) => {
@@ -343,4 +432,23 @@ test('a stopped seek cannot resume after its context wakes or after a stream err
   assert.equal(errors.length, 1);
   chunk(live);
   assert.equal(starts.length, 0);
+});
+
+test('a switch before the first streamed sample starts the prepared take on the same future downbeat', async (t) => {
+  const {audio, requests, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 1);
+  await audio.seek(0);
+  tick(1000);
+  audio.choose(1);
+  await audio.play();
+  const b = requests.find((x) => x.data.type === 'load');
+  chunk(b);
+  audio.ctx.currentTime = 0.01;
+  audio.choose(0);
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1].offset, 0);
+  assert.equal(starts[1].when, starts[0].when);
+  assert.equal(audio.time, 0);
+  assert.ok(audio.playing);
 });

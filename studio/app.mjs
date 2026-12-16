@@ -3,12 +3,17 @@
 import {endSession, startSession, sessionRunning} from './session.mjs';
 import {demos} from './demos.mjs';
 import {composeScore, starter, styles} from './composer.mjs';
-import {custom, library, openingPart, sessionKey} from './library.mjs';
-import {excerpt, clipFor, replaceClip, performanceFor} from './core.mjs';
+import {library, openingPart} from './library.mjs';
+import {lanes} from '../track/catalog.mjs';
+import {shelf, documentFor, addTake, commit, draftFor, editDraft, sameScope} from './workspace.mjs';
+import {barLabel, pieces, cueFor, gainFor, adjustGain, monitor, nearby} from './decisions.mjs';
+import {excerpt, selectedClip, replaceClip, performanceFor} from './core.mjs';
 import {createBrief, propose, revise, openProject} from './project.mjs';
 import {Transport, timeline} from './transport.mjs';
 import {createMinimap, timestamp} from './minimap.mjs';
-import {drawBoard, highlight, drawDetail, changeNote} from './arrangement.mjs';
+import {drawBoard, highlight} from './arrangement.mjs';
+import {drawDetail} from './inspector.mjs';
+import {editorPerformance} from './roll.mjs';
 import {encodeWav} from '../audio/wav.mjs';
 import {trackMidi} from '../track/midi.mjs';
 
@@ -54,87 +59,122 @@ const minimap = createMinimap({
   },
 });
 let projectId,
-  versions = [],
+  book,
   takes = [],
   pair = [],
   grid,
   start,
   end,
   part,
+  drum = 'k',
   isolated = false,
-  proposal,
-  queued,
+  solo = null,
+  queued = 0,
   request,
-  shared;
-const working = () => versions.at(-1);
+  shared,
+  clipBinding;
+const muted = new Set();
+const page = () => book.history.at(-1);
+const working = () => page().project;
 const scene = () => pair[0].sections.findLast((s) => s.startBar <= start);
-const target = () => ({section: scene().index, part});
+const seat = () => pair[0].parts.find((v) => v.id === part && !v.hidden);
+const target = () => ({section: scene().index, part, start, end, ...(seat().kind === 'kit' && {lane: drum})});
 const selected = () => takes[audio.take];
-const {slots, initial, restore, published, renameSaved} = library(demos, read);
-function read(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
+const takeName = (n = audio.take) => (!n ? 'A' : takes.length > 2 ? 'B' + n : 'B');
+const option = (n = audio.take || queued || 1) => page().takes[n - 1];
+const files = shelf(() => localStorage);
+const {slots, initial, published, renameSaved, create} = library(demos, files.read, files.ids());
 function persist() {
-  try {
-    localStorage.setItem(sessionKey + '.' + projectId, JSON.stringify(versions));
-    localStorage.setItem(sessionKey, projectId);
-    put('storage', 'Saved locally');
-  } catch {
-    put('storage', 'Use Save project to keep A');
-  }
+  book.view = {
+    start,
+    end,
+    part,
+    drum,
+    isolated,
+    take: audio.take,
+    loop: audio.loop,
+    queued,
+    clip: !el('textEdit').hidden,
+  };
+  const saved = files.save(projectId, book);
+  put('storage', saved ? 'Saved locally' : 'Session only · Save a project file');
+  el('storage').classList.toggle('warning', !saved);
+  el('savedDrafts').hidden = !book.drafts.length;
+  put('savedDrafts', 'Clip drafts (' + book.drafts.length + ')');
 }
 function demoTitle(demo, title) {
   return demos.indexOf(demo) + 1 + '. ' + title;
 }
-function load(id, history = restore(id), resume = true) {
+function load(id, history) {
   const {demo} = slots.get(id);
-  versions = history ?? [openProject(demo?.a ?? starter)];
+  const old = history === undefined && files.load(id);
+  book = old || documentFor(history || [openProject(demo?.a ?? starter)]);
   projectId = id;
-  let view;
-  if (history && resume) {
-    try {
-      view = JSON.parse(read(sessionKey + '.view.' + id));
-    } catch {}
-  }
   el('tracks').value = id;
   el('prevDemo').hidden = el('nextDemo').hidden = el('reset').hidden = !demo;
   isolated = false;
-  const example =
-    demo && versions.length === 1 && working().score === demo.a && view?.showExample !== false;
-  el('ask').value = example ? demo.request : '';
-  el('textEdit').hidden = true;
-  el('syntax').setAttribute('aria-expanded', false);
-  const alternative = example ? openProject(demo.b) : null;
-  const scope = example ? {part: demo.part, section: demo.section} : null;
-  if (example) alternative.credits = [{...scope, model: 'Codex', source: 'self-reported'}];
-  render(alternative, scope, {reset: true, view});
-  persist();
+  solo = null;
+  muted.clear();
+  clipBinding = null;
+  put('error', '');
+  const example = demo && book.history.length === 1 && working().score === demo.a;
+  if (example && !page().takes.length && (!old || old.view?.showExample === true || !old.view)) {
+    const s = performanceFor(demo.a).sections[demo.section];
+    const scope = {part: demo.part, section: demo.section, start: s.startBar, end: s.startBar + s.bars};
+    const alternative = openProject(demo.b);
+    alternative.credits = [{part: demo.part, section: demo.section, model: 'Codex', source: 'self-reported'}];
+    addTake(book, {project: alternative, scope});
+  }
+  el('ask').value = book.prompt ?? (example ? demo.request : '');
+  el('textEdit').hidden = !book.view?.clip;
+  el('syntax').setAttribute('aria-expanded', !el('textEdit').hidden);
+  queued = option(book.view?.queued || -1) ? book.view.queued : 0;
+  render({reset: true, view: book.view, take: book.view?.take});
 }
-function commit(next, reuse) {
-  versions = [...versions.slice(-11), next];
-  render(null, null, {reuse});
-  persist();
+function accept(next, {alternatives = [], take = 0, reset = false} = {}) {
+  commit(book, next);
+  page().takes = alternatives;
+  queued = 0;
+  render({remember: !reset, reset, take});
 }
-function render(other, scope, {reset = false, reuse, listen = false, view, live = false} = {}) {
+function menuLabels() {
+  for (const item of el('tracks').options) {
+    const saved = slots.get(item.value);
+    if (saved.savedName) item.textContent = saved.title;
+  }
+}
+function render({
+  reset = false,
+  remember = false,
+  take = 0,
+  view,
+  live = false,
+  reveal = false,
+  background = false,
+} = {}) {
   if (!live) cancelRequest();
-  queued = null;
-  const current = working();
-  takes = other ? [current, other] : [current];
-  pair = takes.map((t) => performanceFor(t.score));
-  proposal = scope;
+  const oldGrid = grid;
+  const prior = new Map(takes.map((t, i) => [t.score, pair[i]]));
+  takes = [working(), ...page().takes.map((t) => t.project)];
+  pair = takes.map((t) => prior.get(t.score) ?? editorPerformance(t.score));
+  if (!Number.isInteger(take) || !takes[take]) take = 0;
   const p = pair[0];
   grid = timeline(p);
-  if (reset || !p.parts.some((v) => !v.hidden && v.id === part) || end > grid.bars) {
+  const compatible =
+    !reset &&
+    oldGrid &&
+    oldGrid.starts.length === grid.starts.length &&
+    grid.starts.every((x, i) => Math.abs(x - oldGrid.starts[i]) < 1e-6);
+  if (!compatible || !seat() || end > grid.bars) {
+    const scope = option(take || 1)?.scope;
     part = scope?.part ?? openingPart(p);
-    const s = p.sections[scope?.section ?? 0];
-    start = s.startBar;
-    end = start + s.bars;
-    audio.loop = !reset;
+    start = scope?.start ?? 0;
+    end = scope?.end ?? p.sections[0].bars;
+    drum = scope?.lane ?? 'k';
+    audio.loop = false;
     isolated = !!scope;
+    muted.clear();
+    solo = null;
   }
   if (
     Number.isInteger(view?.start) &&
@@ -147,32 +187,40 @@ function render(other, scope, {reset = false, reuse, listen = false, view, live 
     start = view.start;
     end = view.end;
     part = view.part;
+    drum = Object.hasOwn(lanes, view.drum) ? view.drum : 'k';
     isolated = !!view.isolated;
+    audio.loop = !!view.loop;
   }
   const entry = slots.get(projectId);
   const title = p.track.title || 'My project';
-  if (renameSaved(projectId, title)) {
-    for (const option of el('tracks').options) {
-      const saved = slots.get(option.value);
-      if (saved.savedName) option.textContent = saved.title;
-    }
-  }
+  if (renameSaved(projectId, title)) menuLabels();
   const heading = entry.demo ? demoTitle(entry.demo, title) : entry.savedName ? entry.title : title;
   put('trackTitle', heading);
   el('tracks').selectedOptions[0].textContent = heading + (entry.demo ? ' · ' + entry.demo.style : '');
+  const preserve = compatible && audio.start === grid.starts[start] && audio.end === grid.starts[end];
   audio.render(
-    takes.map((t) => t.score),
-    reuse,
+    takes.map((t, i) => monitor(t.score, pair[i], muted, solo)),
+    null,
     grid.starts[end],
+    {preserve, take, remember},
   );
   audio.start = grid.starts[start];
-  audio.end = grid.starts[end];
-  audio.offset = audio.loop ? audio.start : 0;
-  if (listen) audio.choose(1);
+  if (!preserve) audio.offset = audio.loop ? audio.start : 0;
+  if (reveal && take && !audio.playing && !audio.pending) audio.offset = cue(take);
+  // A live reply may arrive while a pointer owns a note or the user is
+  // composing text. Keep the current controls and focus until audition.
+  if (background) {
+    persist();
+    refresh();
+    return;
+  }
   paint();
   if (reset && !view) showPosition();
-  else if (reset || scope) showSelection();
+  else if (reset || reveal) showSelection();
   refresh();
+}
+function cue(n) {
+  return cueFor(pair[0], pair[n], option(n).scope);
 }
 // An edit can be far outside the first screen of a long score. Move only
 // the arrangement scroller, keeping the transport and inspector in place.
@@ -199,30 +247,51 @@ function seek(seconds, gesture) {
 }
 function refresh() {
   if (!pair.length) return;
+  if (!audio.previewing)
+    for (const button of el('alternatives').querySelectorAll('[aria-pressed="true"]')) {
+      button.textContent = 'Preview';
+      button.removeAttribute('aria-pressed');
+    }
   const a = audio.canPlay(0);
-  const b = !!proposal && audio.canPlay(1);
+  const alt = option();
+  put('context', alt ? takeName(audio.take || queued || 1) + ' · ' + scopeLabel(alt.scope) : '');
   const full = !!audio.buffers[audio.take];
-  el('play').disabled = !(audio.playing || audio.pending || audio.canPlay(audio.take));
+  const monitoring = !!solo || muted.size > 0;
+  el('play').disabled = !(
+    audio.playing ||
+    audio.pending ||
+    (audio.jobs[audio.take] && !audio.jobs[audio.take].error)
+  );
   put('play', audio.playing ? 'Pause' : audio.pending ? 'Cancel' : 'Play');
   el('play').toggleAttribute('data-playing', audio.playing);
   el('play').toggleAttribute('data-busy', audio.pending);
   el('a').disabled = !a;
-  el('b').disabled = !b && !queued;
-  el('b').classList.toggle('incoming', !!queued);
-  el('b').querySelector('span').textContent = queued ? ' Hear new take' : ' Proposal';
-  el('keep').disabled = !b || !!queued;
-  el('discard').disabled = !proposal && !queued;
-  el('undo').disabled = versions.length < 2;
-  el('wav').disabled = !full;
+  el('c').hidden = !takes[2];
+  for (const [i, id] of ['a', 'b', 'c'].entries()) {
+    el(id).disabled = !takes[i] || !!audio.jobs[i]?.error;
+    el(id).classList.toggle('incoming', !!queued && queued === i);
+    pressed(id, audio.take === i);
+  }
+  put('bName', takeName(1));
+  el('b').querySelector('span').textContent = takes[2] ? '' : queued ? ' Hear take' : ' Proposal';
+  el('keep').disabled = !audio.take || audio.switching || !audio.canPlay(audio.take);
+  put('keep', 'Keep ' + takeName(audio.take || 1));
+  el('discard').disabled = el('difference').disabled = !takes[1];
+  el('discard').title = 'Discard ' + takeName(audio.take || queued || 1);
+  el('undo').disabled = book.history.length < 2;
+  el('wav').disabled = !full || monitoring;
+  put('wav', monitoring ? 'Reset monitor for WAV' : 'Export WAV · ' + takeName());
+  put('midi', 'Export MIDI · ' + takeName());
+  put('saveLabel', 'Save project ' + takeName() + '…');
+  put('share', 'Share ' + takeName());
+  put('send', 'Share selection · ' + takeName());
   el('preview').textContent = audio.previewing ? 'Stop preview' : 'Preview link';
   pressed('loop', audio.loop);
-  pressed('a', !audio.take);
-  pressed('b', !!audio.take);
   let status = '';
-  if (queued) status = 'New take · Press 2';
-  else if (audio.pending) status = 'Preparing playback…';
+  if (audio.pending || audio.switching) status = 'Preparing ' + takeName() + '…';
+  else if (queued) status = takeName(queued) + ' ready';
   else if (!a) status = 'Rendering A…';
-  else if (proposal && !b) status = 'Rendering B…';
+  else if (monitoring) status = solo ? 'Solo · ' + solo : 'Muted · ' + [...muted].join(', ');
   else if (!full) status = 'Rendering WAV…';
   put('status', status);
 }
@@ -286,22 +355,11 @@ function paint() {
   update();
 }
 function update() {
-  try {
-    localStorage.setItem(
-      sessionKey + '.view.' + projectId,
-      JSON.stringify({
-        start,
-        end,
-        part,
-        isolated,
-        showExample: !!takes[1] && takes[1].score === slots.get(projectId).demo?.b,
-      }),
-    );
-  } catch {}
   const p = pair[audio.take],
     s = scene(),
-    seat = p.parts.find((v) => !v.hidden && v.id === part);
-  const kit = seat.kind === 'kit';
+    instrument = seat();
+  const kit = instrument.kind === 'kit',
+    crossed = end > s.startBar + s.bars;
   const original = demos.find((d) => d.a === working().score);
   const cue = original?.cue ?? '';
   put('cue', cue);
@@ -311,12 +369,7 @@ function update() {
   document
     .querySelectorAll('[data-part]')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.part === part));
-  put(
-    'range',
-    (end === start + 1 ? 'Bar ' + end : 'Bars ' + (start + 1) + '–' + end) +
-      ' · ' +
-      (isolated ? part : 'All parts'),
-  );
+  put('range', barLabel({start, end}) + ' · ' + (isolated ? part : 'All parts'));
   el('mix').disabled = !isolated;
   put(
     'meta',
@@ -331,82 +384,234 @@ function update() {
       .filter(Boolean)
       .join(' · '),
   );
-  put('which', part + ' · ' + seat.name);
-  put('where', 'Bars ' + (s.startBar + 1) + '–' + (s.startBar + s.bars));
+  put('which', part + ' · ' + instrument.name);
+  put('where', barLabel({start, end}));
   el('meta').title = el('meta').textContent;
   el('range').title = el('range').textContent;
-  put('askScope', part + ' · ' + el('where').textContent);
-  el('syntax').hidden = kit;
-  if (kit) {
-    el('textEdit').hidden = true;
-    el('syntax').setAttribute('aria-expanded', false);
+  const scope = target();
+  put('askScope', scopeLabel(scope));
+  el('syntax').disabled = crossed;
+  if (crossed) showClip(false);
+  el('drum').hidden = !kit;
+  el('drum').value = drum;
+  el('ask').disabled = crossed;
+  el('split').hidden = !crossed;
+  el('split').replaceChildren();
+  if (crossed) {
+    el('split').append('Edit one scene at a time. ');
+    for (const choice of pieces(p, start, end)) {
+      const button = document.createElement('button');
+      button.textContent = barLabel(choice);
+      button.onclick = () => range(choice.start, choice.end, part);
+      el('split').append(button);
+    }
   }
-  el('ask').disabled = kit;
   const demo = slots.get(projectId).demo;
-  if (demo && el('ask').value === demo.request && (part !== demo.part || s.index !== demo.section))
+  if (
+    demo &&
+    el('ask').value === demo.request &&
+    (part !== demo.part || s.index !== demo.section || start !== s.startBar || end !== s.startBar + s.bars)
+  )
     el('ask').value = '';
-  put(
-    'context',
-    audio.take
-      ? 'Outlines show A'
-      : proposal
-        ? 'B · ' + proposal.part + ' · scene ' + (proposal.section + 1)
-        : '',
+  const text = crossed ? '' : selectedClip(p, scope);
+  clipBinding = crossed ? null : {scope, source: text};
+  const draft = !crossed && draftFor(book, scope, text);
+  el('clip').defaultValue = text;
+  if (el('clip').value !== (draft?.text ?? text)) el('clip').value = draft?.text ?? text;
+  el('clearDraft').hidden = !draft;
+  el('clip').disabled = el('stage').disabled = crossed;
+  el('request').disabled = crossed || !!request?.id;
+  const credits = selected().credits.filter(
+    (c) =>
+      c.part === part &&
+      c.section === s.index &&
+      c.lane === scope.lane &&
+      (c.start === undefined || (c.start < end && c.end > start)),
   );
-  const text = kit ? '' : clipFor(selected().score, target());
-  el('clip').defaultValue = el('clip').value = text;
-  el('clip').disabled = el('stage').disabled = kit;
-  el('request').disabled = kit || !!request?.id;
-  const credit = selected().credits.find((c) => c.part === part && c.section === s.index);
-  put('credit', credit ? credit.model + ' · self-reported' : '');
-  const direct = drawDetail(pair, audio.take, s, part, text, change);
+  const labels = credits.map((c) => c.model + (c.start === undefined ? '' : ' · ' + barLabel(c)));
+  put('credit', labels.length ? labels.join(', ') + ' · self-reported' : '');
+  el('credit').title = el('credit').textContent;
+  put('gain', gainFor(p, part) + ' dB');
+  pressed('mute', muted.has(part));
+  pressed('solo', solo === part);
+  el('unmute').hidden = !solo && !muted.size;
+  const direct = drawDetail(pair, audio.take, {...scope, crossed}, text, {
+    refresh: update,
+    lane: (id) => {
+      drum = id;
+      update();
+    },
+    edit: editNote,
+  });
   put(
     'note',
     kit
-      ? 'Edit kit lanes in Score.'
+      ? 'Each x plays a hit. Use X for accents, o for ghosts, and . for silence.'
       : direct
-        ? 'Click a note to raise it one semitone. Shift-click to lower it.'
+        ? 'Edit this occurrence. Keep the take to update A.'
         : 'Use commas between bars, a dot for a rest, and a dash to hold.',
   );
   put(
     'caption',
-    kit
-      ? 'Choose a pitched part. Edit drums in the score.'
-      : start !== s.startBar || end !== s.startBar + s.bars
-        ? 'Edits the whole scene containing bar ' + (start + 1) + '.'
-        : 'Audition the reply as B before saving.',
+    crossed
+      ? 'Choose bars within one scene to request a take.'
+      : 'Edits ' + scopeLabel(scope) + ' in A. Review the request before sending.',
   );
+  persist();
   refresh();
   clock();
 }
-function change(token, pitch, i) {
+function showClip(visible) {
+  el('textEdit').hidden = !visible;
+  el('syntax').setAttribute('aria-expanded', visible);
+}
+function rememberClip() {
+  if (!clipBinding) return;
+  const {scope, source} = clipBinding;
+  editDraft(book, scope, source, el('clip').value);
+  el('clearDraft').hidden = source === el('clip').value;
+  persist();
+}
+el('clip').oninput = rememberClip;
+el('ask').oninput = () => {
+  book.prompt = el('ask').value;
+  persist();
+};
+click('clearDraft', () => {
+  el('clip').value = el('clip').defaultValue;
+  rememberClip();
+});
+click('savedDrafts', () => {
+  const rows = el('draftRows');
+  rows.replaceChildren();
+  for (const draft of book.drafts.toReversed()) {
+    const row = document.createElement('div');
+    const text = document.createElement('textarea');
+    text.readOnly = true;
+    text.value = draft.text;
+    text.setAttribute('aria-label', scopeLabel(draft.scope));
+    const remove = document.createElement('button');
+    remove.textContent = 'Delete draft';
+    remove.onclick = () => {
+      if (!confirm('Delete this clip draft?')) return;
+      book.drafts.splice(book.drafts.indexOf(draft), 1);
+      row.remove();
+      update();
+      if (!book.drafts.length) el('draftList').close();
+    };
+    row.append(scopeLabel(draft.scope), text, remove);
+    rows.append(row);
+  }
+  el('draftList').showModal();
+});
+for (const [id, lane] of Object.entries(lanes)) el('drum').add(new Option(lane.name, id));
+el('drum').onchange = () => {
+  drum = el('drum').value;
+  update();
+};
+function monitorChange() {
+  render({take: audio.take, live: true});
+}
+click('solo', () => {
+  solo = solo === part ? null : part;
+  monitorChange();
+});
+click('mute', () => {
+  if (solo === part) solo = null;
+  if (muted.has(part)) muted.delete(part);
+  else muted.add(part);
+  monitorChange();
+});
+click('unmute', () => {
+  muted.clear();
+  solo = null;
+  monitorChange();
+});
+function gain(delta) {
+  const move = (project) =>
+    openProject(JSON.stringify({...project, score: adjustGain(project.score, part, delta)}));
+  const next = move(working());
+  const alternatives = page().takes.map((t) => ({...t, project: move(t.project)}));
+  if (!leaveSession()) return;
+  accept(next, {alternatives, take: audio.take});
+}
+click('lower', () => gain(-1));
+click('raise', () => gain(1));
+function editNote(make, scope, finish) {
   put('error', '');
   try {
+    const clip = make();
     if (!leaveSession()) return;
-    stage(changeNote(clipFor(selected().score, target()), token, pitch));
-    el('detail').querySelectorAll('button')[i]?.focus({preventScroll: true});
-  } catch (e) {
-    report(e);
+    stage(clip, scope);
+    finish?.();
+  } catch (error) {
+    report(error);
   }
 }
-function stage(clip) {
-  const scope = target();
-  if (clip === clipFor(working().score, scope)) throw new Error('Change a note in A to try a new take.');
-  offer({score: replaceClip(working().score, {...scope, clip})}, scope);
+function stage(clip, scope = target()) {
+  if (audio.take && !sameScope(scope, option(audio.take).scope)) {
+    throw new Error('Keep ' + takeName() + ' or return to A before editing a different selection.');
+  }
+  if (clip === selectedClip(pair[0], scope)) {
+    if (option(audio.take)?.manual) {
+      if (clipBinding && sameScope(clipBinding.scope, scope) && el('clip').value.trim() === clip)
+        editDraft(book, scope, clipBinding.source, clipBinding.source);
+      discard();
+      return;
+    }
+    throw new Error('Change a note in A to try a new take.');
+  }
+  const score = replaceClip(working().score, {...scope, clip});
+  if (clipBinding && sameScope(scope, clipBinding.scope) && clip.trim() === el('clip').value.trim())
+    editDraft(book, scope, clipBinding.source, clipBinding.source);
+  offer({score}, scope);
 }
-function offer(result, scope, live = false) {
-  const next = revise(working(), result, scope);
-  const s = pair[0].sections[scope.section];
-  start = s.startBar;
-  end = start + s.bars;
-  part = scope.part;
-  audio.loop = true;
-  render(next, scope, {reuse: audio.buffers[0], listen: true, live});
+function offer(result, scope, job) {
+  const project = revise(working(), result, scope);
+  const demo = slots.get(projectId).demo;
+  if (
+    demo &&
+    !audio.take &&
+    page().takes.length === 1 &&
+    option(1).project.score === demo.b &&
+    !sameScope(option(1).scope, scope)
+  )
+    page().takes.pop();
+  const n = addTake(book, {project, scope, ...(!job && {manual: true})}, audio.take);
+  const waiting = job?.id;
+  if (waiting) job.take = n;
+  queued = waiting && n !== audio.take ? n : 0;
+  if (!waiting && !sameScope(target(), scope)) {
+    start = scope.start;
+    end = scope.end;
+    part = scope.part;
+    drum = scope.lane ?? 'k';
+  }
+  if (!waiting && !audio.playing && !audio.pending) audio.loop = true;
+  render({take: waiting ? audio.take : n, live: !!waiting, reveal: !waiting, background: !!waiting});
 }
-async function choose(take) {
-  if (!audio.canPlay(take)) return;
+async function choose(take, jump = false) {
+  if (!takes[take]) return;
+  if (take && !replaceDraft()) return;
+  const scope = option(take)?.scope;
+  const paused = !audio.playing && !audio.pending;
+  if (take === queued) queued = 0;
+  const moved = scope && !sameScope(scope, target());
+  const changedLoop = moved && audio.loop && (scope.start !== start || scope.end !== end);
+  if (scope && (jump || paused || moved)) {
+    if (jump || changedLoop) audio.pause();
+    start = scope.start;
+    end = scope.end;
+    part = scope.part;
+    drum = scope.lane ?? 'k';
+    if (moved) isolated = true;
+    audio.start = grid.starts[start];
+    audio.end = grid.starts[end];
+    if (jump || paused || changedLoop) audio.offset = cue(take);
+  }
   audio.choose(take);
   paint();
+  if (moved || jump) showSelection();
   if (!audio.playing && !audio.pending) await audio.play();
 }
 click('play', () => (audio.playing || audio.pending ? audio.pause() : audio.play()));
@@ -419,6 +624,7 @@ click('loop', () => {
     showSelection();
     clock();
   }
+  persist();
   refresh();
   if (active) audio.play();
 });
@@ -442,7 +648,7 @@ click('copyCue', async () => {
   const link = publishedLink(selected().score);
   const stamp = [
     demo ? demoTitle(demo, title) : title,
-    'Take ' + (audio.take ? 'B' : 'A'),
+    'Take ' + takeName(),
     timestamp(audio.time),
     'Bar ' + Math.min(grid.bars, Math.floor(grid.barAt(audio.time)) + 1),
   ].join(' · ');
@@ -462,16 +668,30 @@ click('mix', () => {
 });
 click('stage', () => stage(el('clip').value.trim()));
 click('a', () => choose(0));
-click('b', () => (queued ? hearQueued() : choose(1)));
-click('keep', () => commit(takes[1], audio.buffers[1]));
-click('discard', () => render(null, null, {reuse: audio.buffers[0]}));
-click('undo', () => {
-  versions.pop();
+click('b', () => choose(1));
+click('c', () => choose(2));
+click('difference', () => choose(audio.take || queued || 1, true));
+click('keep', () => {
+  const scope = option(audio.take).scope;
+  if (!sameScope(scope, target()) && !confirm('Keep changes to ' + scopeLabel(scope) + '?')) return;
+  accept(selected());
+});
+function discard() {
+  const n = audio.take || queued || 1;
+  page().takes.splice(n - 1, 1);
+  queued = 0;
   render();
-  persist();
+}
+click('discard', discard);
+click('undo', () => {
+  if (book.history.length <= 1) return;
+  book.history.pop();
+  queued = 0;
+  render();
 });
 click('reset', () => {
-  if (confirm('Replace this demo and its undo history with the original takes?')) load(projectId, null);
+  if (confirm('Restore the original takes and delete this demo’s drafts and undo history?'))
+    load(projectId, null);
 });
 
 function cancelRequest() {
@@ -482,58 +702,34 @@ async function receive(job, raw) {
   if (request !== job) return;
   const result = await propose(working().score, job.brief, raw);
   if (request !== job) return;
-  // The session can reply during a drag, playback, or a local clip edit.
-  // Keep the latest validated reply separate until the musician auditions it.
-  if (job.id) {
-    queued = {result, scope: job.scope};
-    refresh();
-  } else {
-    if (!replaceDraft()) return;
-    offer(result, job.scope);
-  }
+  if (!job.id && !replaceDraft()) return;
+  if (!job.id && book.prompt === job.brief.instruction) delete book.prompt;
+  offer(result, job.scope, job);
   el('brief').close();
+  if (job.take) return {take: takeName(job.take), other: takes[2] && takeName(3 - job.take)};
 }
 function replaceDraft() {
-  return (
-    el('clip').value === el('clip').defaultValue ||
-    confirm('Replace your unsubmitted clip edit with the agent take?')
-  );
+  if (el('clip').value === el('clip').defaultValue) return true;
+  if (!confirm('Keep this draft locally and hear the proposal?')) return false;
+  rememberClip();
+  return true;
 }
-function hearQueued() {
-  if (!replaceDraft()) return;
-  offer(queued.result, queued.scope, !!request?.id);
-  return audio.play();
+function hear(job, other) {
+  if (job !== request || !job.take) return;
+  return choose(other ? 3 - job.take : job.take);
 }
-function hear(job) {
-  if (job !== request) return;
-  if (queued) return hearQueued();
-  if (!replaceDraft()) return;
-  const s = pair[0].sections[job.scope.section];
-  range(s.startBar, s.startBar + s.bars, job.scope.part);
-  showSelection();
-  audio.choose(1);
-  paint();
-  return audio.play();
-}
-function scopeLabel(s, seat) {
-  return seat.name + ' · bars ' + (s.startBar + 1) + '–' + (s.startBar + s.bars);
+function scopeLabel(scope) {
+  return [scope.part, lanes[scope.lane]?.name, barLabel(scope)].filter(Boolean).join(' · ');
 }
 click('request', async () => {
   const agent = el('provider').selectedOptions[0];
   const job = (request = {scope: target(), provider: agent.value, client: agent.text});
-  job.label =
-    part +
-    ' · ' +
-    scopeLabel(
-      scene(),
-      pair[0].parts.find((v) => v.id === part),
-    );
+  job.label = seat().name + ' · ' + scopeLabel(job.scope);
   job.brief = await createBrief(working().score, job.scope, el('ask').value);
   const installed = native && (await native.availability()).vapor;
   if (job !== request) return;
   if (
-    job.scope.part !== part ||
-    job.scope.section !== scene().index ||
+    !sameScope(job.scope, target()) ||
     job.provider !== el('provider').value ||
     job.brief.instruction !== el('ask').value
   ) {
@@ -568,6 +764,8 @@ click(
       }
       if (!response.ok) throw new Error(response.message);
       job.id = response.id;
+      delete book.prompt;
+      persist();
       try {
         startSession({
           native,
@@ -575,7 +773,7 @@ click(
           label: job.client,
           scope: job.label,
           receive: (raw) => receive(job, raw),
-          hear: handle(() => hear(job)),
+          hear: handle((other) => hear(job, other)),
           close: () => {
             cancelRequest();
             el('request').disabled = el('ask').disabled;
@@ -623,7 +821,58 @@ async function copy(id, message) {
 }
 function share(full) {
   const score = selected().score;
-  shared = full ? score : excerpt(score, {start, end, part: isolated ? part : ''});
+  const selection = {start, end, part: isolated ? part : ''};
+  if (full) return showLink(score);
+  try {
+    showLink(excerpt(score, selection), selection);
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    const options = nearby(score, selection);
+    const rows = el('alternatives');
+    rows.replaceChildren();
+    put('reason', barLabel(selection) + ' · ' + (selection.part || 'All parts') + '. ' + e.message + '.');
+    put(
+      'recoverHint',
+      options.length
+        ? 'Preview each cut. Choose one to review its link. The song selection stays in place.'
+        : 'Try different boundaries in the timeline or select one instrument.',
+    );
+    for (const choice of options) {
+      const row = document.createElement('div');
+      row.className = 'line';
+      const listen = document.createElement('button');
+      const use = document.createElement('button');
+      const label = barLabel(choice) + ' · ' + (choice.part || 'All parts');
+      listen.textContent = 'Preview';
+      listen.setAttribute('aria-label', 'Preview ' + label);
+      listen.onclick = () => {
+        if (audio.previewing && listen.getAttribute('aria-pressed') === 'true') {
+          audio.stopPreview();
+          return;
+        }
+        audio.pause();
+        audio.listen(choice.score);
+        listen.setAttribute('aria-pressed', 'true');
+        listen.textContent = 'Stop';
+      };
+      use.textContent = 'Use cut';
+      use.setAttribute('aria-label', 'Use ' + label);
+      use.onclick = () => {
+        el('recover').close();
+        showLink(choice.score, choice);
+      };
+      row.append(label, listen, use);
+      rows.append(row);
+    }
+    el('recover').showModal();
+  }
+}
+el('recover').onclose = () => {
+  if (!el('dialog').open) audio.stopPreview();
+};
+function showLink(score, selection) {
+  shared = score;
+  const full = !selection;
   audio.pause();
   audio.stopPreview();
   const short = full && publishedLink(shared);
@@ -642,9 +891,12 @@ function share(full) {
     'scope',
     (full
       ? 'Includes the title, byline, and any lyrics'
-      : el('range').textContent + ' · Title, byline, and lyrics removed') +
+      : barLabel(selection) +
+        ' · ' +
+        (selection.part || 'All parts') +
+        ' · Title, byline, and lyrics removed') +
       ' · Take ' +
-      (audio.take ? 'B' : 'A'),
+      takeName(),
   );
   el('dialog').showModal();
 }
@@ -656,15 +908,35 @@ click('save', () => save(shared, 'Music.v19'), 'message');
 click('copy', () => copy('url', 'message'), 'message');
 click('copyBrief', () => copy('payload', 'briefError'), 'briefError');
 click('saveProject', async () => {
-  if (await save(JSON.stringify(working()), 'Music.vmusic')) put('storage', 'Saved working project');
+  const snapshot = selected(),
+    name = takeName();
+  if ((await save(JSON.stringify(snapshot), 'Music.vmusic')) && selected() === snapshot)
+    put(
+      'storage',
+      'Saved project ' + name + (el('storage').classList.contains('warning') ? ' · Drafts in memory' : ''),
+    );
 });
 click('midi', () => download(trackMidi(pair[audio.take]), 'Music.mid'));
 click('wav', () => {
   const buf = audio.buffers[audio.take];
   download(encodeWav(buf.getChannelData(0), buf.getChannelData(1), buf.sampleRate), 'Music.wav');
 });
+function workingText() {
+  return working().score.split('/').join('\n');
+}
+el('score').oninput = () => {
+  if (el('score').value === workingText()) delete book.scoreDraft;
+  else book.scoreDraft = el('score').value;
+  el('revertScore').hidden = book.scoreDraft === undefined;
+  persist();
+};
+click('revertScore', () => {
+  el('score').value = workingText();
+  el('score').oninput();
+});
 click('source', () => {
-  el('score').value = working().score.split('/').join('\n');
+  el('score').value = book.scoreDraft ?? workingText();
+  el('revertScore').hidden = book.scoreDraft === undefined;
   put('scoreError', '');
   el('editor').showModal();
 });
@@ -673,15 +945,19 @@ click(
   () => {
     const next = openProject(el('score').value);
     el('editor').close();
-    commit(next);
+    delete book.scoreDraft;
+    accept(next, {reset: true});
   },
   'scoreError',
 );
 function open(raw) {
   const next = openProject(raw);
   if (!leaveSession()) return;
-  const previous = projectId === custom ? versions : (restore(custom) ?? []);
-  load(custom, [...previous.slice(-11), next], false);
+  const id = create(performanceFor(next.score).track.title);
+  if (![...el('tracks').options].some((v) => v.value === id))
+    el('tracks').add(new Option(slots.get(id).title, id));
+  menuLabels();
+  load(id, [next]);
 }
 const groups = new Map();
 for (const {id, name} of styles) {
@@ -761,10 +1037,9 @@ el('commands').addEventListener('click', (event) => {
 });
 click('help', () => el('shortcuts').showModal());
 click('syntax', () => {
-  const panel = el('textEdit');
-  panel.hidden = !panel.hidden;
-  el('syntax').setAttribute('aria-expanded', !panel.hidden);
-  if (!panel.hidden) el('clip').focus();
+  showClip(el('textEdit').hidden);
+  persist();
+  if (!el('textEdit').hidden) el('clip').focus();
 });
 const steps = [0, 16, 24, 31, 48, 72, 108, 162, 243, 365];
 let zoom = 3;
@@ -821,6 +1096,9 @@ document.onkeydown = (event) => {
   const actions = {
     1: 'a',
     2: 'b',
+    3: 'c',
+    f: 'difference',
+    s: 'solo',
     l: 'loop',
     h: 'playCue',
     '[': 'prevDemo',

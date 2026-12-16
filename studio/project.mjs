@@ -3,7 +3,7 @@
 import {listeningSet} from '../examples/listening.mjs';
 import {parseTrack} from '../track/parse.mjs';
 import {documentPath} from '../track/source.mjs';
-import {clipFor, replaceClip, performanceFor} from './core.mjs';
+import {clipFor, selectedClip, replaceClip, performanceFor} from './core.mjs';
 export {performanceFor};
 
 async function hash(score) {
@@ -24,20 +24,31 @@ function mixReference(track) {
   return {style, production};
 }
 
-export async function createBrief(score, {section, part}, instruction) {
+export async function createBrief(score, scope, instruction) {
   if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > 2000)
     throw new RangeError('Describe the edit in 1 to 2,000 characters');
-  const clip = clipFor(score, {section, part});
   const p = performanceFor(score);
+  const clip = selectedClip(p, scope);
+  const {section, part, lane} = scope;
   const s = p.sections[section];
+  const start = scope.start ?? s.startBar;
+  const bars = scope.end === undefined ? s.bars : scope.end - start;
+  const firstBar = start + 1;
+  const left = (start - s.startBar) * s.beatsPerBar;
+  const right = left + bars * s.beatsPerBar;
+  const beat = time => (time - s.start) * s.tempo / 60;
+  const chords = s.chords.filter(c => beat(c.end) > left + 1e-6 && beat(c.start) < right - 1e-6)
+    .map(c => ({symbol:c.symbol, beat:Math.max(0, Math.round((beat(c.start) - left)*1000)/1000)}));
+  const range = scope.start === undefined && !lane ? {} : {firstBar, bars, ...(lane && {lane})};
+  const notes = lane ? 'Edit only the named drum lane. Use x for a hit, X for an accent, o for a ghost, and . for a rest.' :
+    'Use . for rest and - for hold. Absolute notes include Eb4 and Fs5. Keep the pitch frame at the start. K makes digits scale degrees in the key. Prefix u raises a degree an octave, d lowers it, a accents it.';
   return {
     instruction,
     mixReference: mixReference(p.track),
-    instrument: p.parts.find(v => v.id === part).inst,
-    bars: s.bars, firstBar: s.startBar + 1, tempo: s.tempo, meter: p.track.meter, key: s.keyLabel,
-    chords: s.chords.map(c => ({symbol:c.symbol, beat: Math.round((c.start - s.start)*s.tempo/60*1000)/1000})),
-    format: 'Return only the example JSON object. Replace clip with one changed v19 clip and set model to your model ID if known, or omit model. Keep all other fields. Commas separate bars. Steps divide a bar evenly. Use . for rest and - for hold. Absolute notes include Eb4 and Fs5. A single K at the start makes digits scale degrees in the key. Prefix u raises a degree an octave, d lowers it, a accents it. No score separators.',
-    example:{version:1, request:crypto.randomUUID(), base:await hash(score), section, part, clip, model:''}
+    instrument: p.parts.find(v => v.id === part && !v.hidden).inst,
+    bars, firstBar, tempo: s.tempo, meter: p.track.meter, key: s.keyLabel, chords,
+    format: 'Return only the example JSON object. Replace clip with one changed v19 clip and set model to your model ID if known, or omit model. Keep all other fields. Write exactly ' + bars + ' bar(s) separated by commas. Steps divide a bar evenly. ' + notes + ' No score separators.',
+    example:{version:range.bars ? 2 : 1, request:crypto.randomUUID(), base:await hash(score), section, part, ...range, clip, model:''}
   };
 }
 
@@ -54,22 +65,53 @@ export async function propose(score, brief, raw) {
     throw new RangeError('Return one JSON object up to 8 KiB');
   const take = JSON.parse(raw);
   const expected = brief?.example;
-  if (!expected || expected.version !== 1 || typeof expected.request !== 'string' || !expected.request ||
+  const fields = ['version','base','request','section','part'];
+  const scoped = expected?.version === 2;
+  if (scoped) fields.push('firstBar', 'bars');
+  if (scoped && 'lane' in expected) fields.push('lane');
+  if (!expected || (!scoped && expected.version !== 1) ||
+      typeof expected.request !== 'string' || !expected.request ||
       !take || typeof take !== 'object' ||
-      Object.keys(take).some(k => !['version','base','request','section','part','clip','model'].includes(k)) ||
-      ['version','base','request','section','part'].some(k => take[k] !== expected[k]) ||
-      expected.base !== await hash(score)) throw new RangeError('Take does not match this request, score, and part');
+      Object.keys(take).some(k => ![...fields,'clip','model'].includes(k)) ||
+      fields.some(k => take[k] !== expected[k]) ||
+      expected.base !== await hash(score)) throw new RangeError('Take does not match this request, score, part, and bar range');
   const {section, part, clip} = take;
+  const scope = {section, part};
+  if (scoped) {
+    if (!Number.isInteger(take.firstBar) || !Number.isInteger(take.bars) ||
+        take.firstBar !== brief.firstBar || take.bars !== brief.bars)
+      throw new RangeError('Take does not match the requested bars');
+    scope.start = take.firstBar - 1;
+    scope.end = scope.start + take.bars;
+    if ('lane' in take) scope.lane = take.lane;
+  }
   const model = modelName(take.model);
-  const current = clipFor(score, take);
+  const current = clipFor(score, scope);
   if (current !== expected.clip || typeof clip !== 'string' || clip === current || clip.length > 4096)
     throw new RangeError('Return a changed clip up to 4,096 characters for the requested part');
-  const next = replaceClip(score, {section, part, clip});
-  return {score: next, credit: model ? {section, part, model, source:'self-reported'} : null};
+  const next = replaceClip(score, {...scope, clip});
+  if (scoped && clipFor(next,scope) === current)
+    throw new RangeError('Return a changed clip for the requested bars');
+  return {score: next, credit: model ? {...scope, model, source:'self-reported'} : null};
 }
 
 export function revise(project, result, target) {
-  const credits = project.credits.filter(c => c.part !== target.part || c.section !== target.section);
+  const credits = [];
+  let scene;
+  for (const c of project.credits) {
+    if (c.part !== target.part || c.section !== target.section || c.lane !== target.lane) {
+      credits.push(c);
+      continue;
+    }
+    if (target.start === undefined) continue;
+    scene ??= performanceFor(project.score).sections[target.section];
+    const start = c.start ?? scene.startBar, end = c.end ?? scene.startBar + scene.bars;
+    if (target.end <= start || target.start >= end) credits.push(c);
+    else {
+      if (start < target.start) credits.push({...c, start, end:target.start});
+      if (target.end < end) credits.push({...c, start:target.end, end});
+    }
+  }
   if (result.credit) credits.push(result.credit);
   return openProject(JSON.stringify({version:1, score:result.score, credits}));
 }
@@ -85,7 +127,14 @@ export function openProject(raw) {
     if (!c || typeof c !== 'object' || !Number.isInteger(c.section) || !p.sections[c.section] || !p.parts.some(v => v.id === c.part)
         || c.source !== 'self-reported' || !modelName(c.model))
       throw new RangeError('Invalid clip credit');
-    return {section:c.section, part:c.part, model:modelName(c.model), source:c.source};
+    const {section, part, start, end, lane} = c;
+    const credit = {section, part, model:modelName(c.model), source:c.source};
+    if ('start' in c || 'end' in c || 'lane' in c) {
+      if (!Number.isInteger(start) || !Number.isInteger(end)) throw new RangeError('Invalid clip credit');
+      Object.assign(credit, {start, end, ...(lane !== undefined && {lane})});
+      try { selectedClip(p,credit); } catch { throw new RangeError('Invalid clip credit'); }
+    }
+    return credit;
   });
   const clean = {version:1, score:project.score, credits};
   if (new TextEncoder().encode(JSON.stringify(clean)).length > 131072)

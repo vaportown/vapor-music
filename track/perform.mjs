@@ -23,8 +23,12 @@ function hash(...keys) {
   return state;
 }
 function random(...keys) {
-  let state = hash(...keys);
-  return () => {
+  const seed = hash(...keys);
+  let state = seed;
+  return after => {
+    // Each attack consumes two draws, one for timing and one for touch.
+    // Seek directly so a large count never causes a loop.
+    if (after !== undefined) state = (seed + Math.imul(2 * after, 0x6d2b79f5)) >>> 0;
     let t = (state = (state + 0x6d2b79f5) >>> 0);
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -44,6 +48,23 @@ const voicingDefaults = {
  * address, however it was written, can hold a browser for minutes or exhaust its memory.
  */
 export const limits = Object.freeze({seconds: 1800, notes: 120000, held: 96, scenes: 1000});
+
+// A timing mark names a one-based bar in an occurrence and the number of
+// preceding attacks in the original clip. Drum lanes have independent streams.
+export function readTiming(values, kit) {
+  const marks = new Map();
+  for (const value of values) {
+    const parsed = /^(?:([a-z]+)\.)?([1-9]\d{0,2})\.(0|[1-9]\d{0,5})$/.exec(value);
+    if (!parsed) return null;
+    const lane = parsed[1], bar = Number(parsed[2]), after = Number(parsed[3]);
+    if ((kit ? !lane || laneId(lane) !== lane : lane) || bar < 2 || bar > 256 || after > limits.notes) return null;
+    if (!marks.has(lane)) marks.set(lane, []);
+    const list = marks.get(lane);
+    if (list.at(-1)?.bar >= bar) return null;
+    list.push({bar, after});
+  }
+  return marks;
+}
 
 function paramMap(params) {
   const map = new Map();
@@ -264,8 +285,17 @@ export function perform(track, options) {
       const level = clamp(number('vel', 100) / 100, .1, 1.5) * energy;
       const lag = number('lag', 0) / 1000;
       const loose = clamp(number('human', track.human), 0, 100) / 100;
+      const marks = seat.params.has('timing') && readTiming(seat.params.get('timing'), part.entry.kind === 'kit');
+      if (marks === null) warn('Invalid timing marks (' + section.name + ', ' + part.id + ')');
+      if (marks) for (const list of marks.values()) list.reverse();
       const push = (event, r, tight = 1) => {
-        const jitter = (r() - .5) * .022 * loose * tight;
+        let after;
+        if (marks) {
+          const list = marks.get(event.lane);
+          const bar = 1 + (event.beat - section.startBeat) / bq;
+          while (list?.length && list.at(-1).bar <= bar + 1e-9) after = list.pop().after;
+        }
+        const jitter = (r(after) - .5) * .022 * loose * tight;
         event.t = Math.max(0, event.t + lag + jitter);
         event.vel = clamp(event.vel * level * (1 + (r() - .5) * .16 * loose), .02, 1);
         event.part = part.index; event.section = s;
@@ -352,6 +382,7 @@ export function perform(track, options) {
         if (note.strum < 0) vel *= .88;
         const event = {t: t + delay, d: 0, beat: section.startBeat + at, pitch: clamp(Math.round(pitch), 0, 127), vel,
           end: at + step.span * bq, span, note, ring: gate === 0, short: note.short};
+        if (options?.onAttack) event.order = order;
         if (words) event.word = currentWord;
         if (note.glide && last) { event.glideFrom = last.pitch; last.legato = true; }
         return event;
@@ -365,6 +396,9 @@ export function perform(track, options) {
           if (event.word !== undefined) sounding.word = event.word;
           if (event.glideFrom !== undefined) sounding.glideFrom = event.glideFrom;
           push(sounding, r, part.entry.role === 'bass' ? .4 : 1);
+          // Preserve strike order and the written end for the editor. Timing,
+          // strum, and gate can move both edges of the audible note.
+          options?.onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end));
         }
       };
       for (let bar = 0; bar < section.bars && !full; bar++) for (const step of clip.bars[bar % clip.bars.length]) {

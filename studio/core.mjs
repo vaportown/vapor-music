@@ -6,52 +6,168 @@ import {formatTrack, resolveScene} from '../track/parse.mjs';
 import {instrument, lane} from '../track/catalog.mjs';
 import {readClip, splitBars} from '../track/clips.mjs';
 import {expandIdiom, idiomFrame} from '../track/idioms.mjs';
-import {perform} from '../track/perform.mjs';
+import {perform, readTiming} from '../track/perform.mjs';
 
-export function performanceFor(score) {
+export function performanceFor(score, onAttack) {
   if (typeof score !== 'string' || score.length > 65536 || !/^v19[./]/.test(score) || /[%?#\s]/.test(score))
     throw new RangeError('Open a compact v19 score up to 64 KiB');
-  const {performance: p, warnings} = check(score);
+  const {performance: p, warnings} = check(score, typeof onAttack === 'function' ? {onAttack} : undefined);
   if (warnings.length) throw new RangeError(warnings[0]);
   if (!p.events.length || p.seconds > 240 || p.events.length > 20000 || p.sections.length > 128)
     throw new RangeError('Use a score with music, up to four minutes, 128 scenes, and 20,000 notes');
   return p;
 }
 
-function target(track, section, part) {
-  if (!Number.isInteger(section) || !track.form[section]) throw new RangeError('Choose a scene in the arrangement');
-  const seat = track.parts.find(p => p.id === part);
-  if (!seat || instrument(seat.inst).kind === 'kit') throw new RangeError('Choose a part other than a drum kit');
-  return track.form[section];
+// The CLI can name an entire occurrence. A drag in Studio always supplies
+// both bar edges. Keep an invalid drag from falling back to a whole scene.
+function selection(p, scope) {
+  const {section, part, start, end} = scope;
+  const scene = p.sections[section];
+  if (!Number.isInteger(section) || !scene) throw new RangeError('Choose a scene in the arrangement');
+  const seat = p.parts.find(v => v.id === part && !v.hidden);
+  if (!seat) throw new RangeError('Choose a part in the arrangement');
+  const kit = seat.kind === 'kit';
+  if (kit ? !scope.lane || lane(scope.lane) !== scope.lane : scope.lane !== undefined)
+    throw new RangeError('Choose a drum lane for a kit and a part for pitched notes');
+  const bounded = 'start' in scope || 'end' in scope;
+  if (bounded && (!Number.isInteger(start) || !Number.isInteger(end) || start < scene.startBar
+      || start >= end || end > scene.startBar + scene.bars))
+    throw new RangeError('Choose whole bars within one scene to edit');
+  const from = bounded ? start - scene.startBar : 0;
+  const length = bounded ? end - start : scene.bars;
+  const fields = resolveScene(p.track, scene.name);
+  let value = fields.get(part)?.value ?? '';
+  const sub = scope.lane ?? null;
+  if (bounded || kit) {
+    if (value.startsWith('~')) value = expandIdiom(value.slice(1), idiomFrame(instrument(seat.inst)));
+    if (kit) {
+      value = typeof value === 'string' ? (sub === 'k' ? value : '') : value[sub] ?? '';
+      for (const f of fields.values())
+        if (f.target === part && lane(f.sub) === sub) value = f.value;
+    }
+  }
+  // Drum lanes always use a version 2 brief. Expand a whole lane just as
+  // an explicit selection of every bar so the reply sees the same clip.
+  return {scene, seat, sub, bounded: bounded || kit, from, length, value};
 }
 
-/** Read an effective clip at a zero-based occurrence, including its pitch frame. */
-export function clipFor(text, {section, part}) {
-  const performance = performanceFor(text), {track} = performance;
-  const name = target(track, section, part);
-  if (!performance.events.some(e => e.section === section && performance.parts[e.part].id === part)) return '';
-  return resolveScene(track, name).get(part)?.value ?? '';
+const pitchFrame = value => /^[KRV]/.test(value) ? value[0] : '';
+
+/** Read a clip from an already compiled score. Bar ranges include rests and expand repeats. */
+export function selectedClip(p, scope) {
+  const {scene, seat, bounded, from, length, value} = selection(p, scope);
+  if (!bounded) return p.events.some(e => e.section === scene.index && e.part === seat.index) ? value : '';
+  const frame = pitchFrame(value);
+  // An empty group is one rest in readClip. Give it a written step so the
+  // piano roll and drum grid can address that same position.
+  return frame + sliceBars(value.slice(frame.length) || '.', from, length)
+    .map(bar => bar.split('_').map(group => group || '.').join('_')).join(',');
+}
+
+export function clipFor(text, scope) {
+  return selectedClip(performanceFor(text), scope);
 }
 
 const field = (target, value, sub = null) => ({target, sub, value});
 const near = (a, b) => Math.abs(a - b) < 1e-6;
-function sameNotes(before, after, seconds = 0, beats = 0) {
-  return before.length === after.length && before.every((a, i) => {
-    const b = after[i];
-    return near(a.t - seconds, b.t) && near(a.beat - beats, b.beat) && near(a.d, b.d)
-      && near(a.vel, b.vel) && a.pitch === b.pitch && a.lane === b.lane
-      && a.glideFrom === b.glideFrom && a.ring === b.ring;
-  });
+function sameNote(a, b, seconds = 0, beats = 0) {
+  return near(a.t - seconds, b.t) && near(a.beat - beats, b.beat) && near(a.d, b.d)
+    && near(a.vel, b.vel) && a.pitch === b.pitch && a.lane === b.lane
+    && a.glideFrom === b.glideFrom && a.ring === b.ring;
+}
+
+function sameNotes(before, after, seconds, beats) {
+  return before.length === after.length && before.every((a, i) => sameNote(a, after[i], seconds, beats));
+}
+
+function spliceClip({scene, value, bounded, from, length}, clip) {
+  if (typeof clip !== 'string' || !clip || /[^a-zA-Z0-9+_.~,*-]/.test(clip))
+    throw new RangeError('Supply one clip without score separators');
+  if (!bounded) {
+    if (splitBars(clip).length > scene.bars) throw new RangeError('The clip is longer than this scene');
+    return clip;
+  }
+  const frame = pitchFrame(clip);
+  const bars = splitBars(clip.slice(frame.length));
+  if (bars.length !== length || bars.some(b => !b || b.includes('~')))
+    throw new RangeError('Write exactly ' + length + (length === 1 ? ' bar' : ' bars') + ' of notes or rests');
+  if (length === scene.bars) return clip;
+  const prior = pitchFrame(value);
+  if (frame !== prior && /[^.,_-]/.test(value.slice(prior.length)))
+    throw new RangeError('Keep the same pitch frame for a partial edit');
+  const all = sliceBars(value.slice(prior.length) || '.', 0, scene.bars);
+  all.splice(from, length, ...bars);
+  return frame + all.join(',');
+}
+
+// Use the written beat for membership. Human timing can put an attack just
+// before the bar, and a held note or a glide can change across either edge.
+function checkOutside(p, next, {scene, seat, sub, from, length}, writtenEnd) {
+  const left = scene.startBeat + from * scene.beatsPerBar;
+  const right = left + length * scene.beatsPerBar;
+  const held = e => e && e.section === scene.index && e.part === seat.index && !sub
+    && e.beat >= left - 1e-6 && e.beat < right - 1e-6 && writtenEnd.get(e) > right + 1e-6;
+  const outside = e => e.section !== scene.index || e.part !== seat.index || (sub && e.lane !== sub)
+    || e.beat < left - 1e-6 || e.beat >= right - 1e-6 || held(e);
+  const before = p.events.filter(outside), after = next.events.filter(outside);
+  if (!near(p.seconds, next.seconds) || p.beats !== next.beats)
+    throw new RangeError('This change affects the length of the arrangement');
+  for (let i = 0; i < Math.max(before.length, after.length); i++) {
+    const a = before[i], b = after[i];
+    if (a && b && a.part === b.part && a.section === b.section && a.word === b.word && a.beat === b.beat
+        && a.t === b.t && a.vel === b.vel && a.d === b.d && a.pitch === b.pitch && a.lane === b.lane
+        && a.glideFrom === b.glideFrom && a.ring === b.ring
+        && writtenEnd.get(a) === writtenEnd.get(b)) continue;
+    if (held(a) || held(b)) {
+      const bar = scene.startBar + from + length + 1;
+      throw new RangeError('This edit changes a held note outside the selection in bar ' + bar +
+        '. Include that bar or try another phrase');
+    }
+    const note = a ?? b;
+    const bar = Math.floor((note.beat + 1e-6) / scene.beatsPerBar) + 1;
+    const reason = a?.glideFrom !== b?.glideFrom ? 'a glide' :
+      a && b && !near(a.d, b.d) ? 'a held note' : 'notes or timing';
+    throw new RangeError('This edit changes ' + reason + ' outside the selection in bar ' + bar +
+      '. Include that bar or try another phrase');
+  }
+}
+
+// Add a mark only when the number of attacks before the right edge
+// changed. Resolve earlier marks first, including overlapping edits.
+function resumeTiming(scene, p, next, {scene: s, seat, sub, from, length, bounded}) {
+  const bar = from + length + 1;
+  if (!bounded || bar > s.bars) return false;
+  const prior = s.params[seat.id]?.timing ?? [];
+  const marks = readTiming(prior, seat.kind === 'kit');
+  const lane = sub ?? undefined;
+  const points = marks.get(lane) ?? [];
+  if (points.some(point => point.bar === bar)) return false;
+  const origin = points.findLast(point => point.bar < bar) ?? {bar:1, after:0};
+  const left = s.startBeat + (origin.bar - 1) * s.beatsPerBar;
+  const right = s.startBeat + (bar - 1) * s.beatsPerBar;
+  const count = perf => origin.after + perf.events.filter(e => e.section === s.index && e.part === seat.index
+    && e.lane === lane && e.beat >= left - 1e-6 && e.beat < right - 1e-6).length;
+  const after = count(p);
+  if (after === count(next)) return false;
+  points.push({bar, after});
+  marks.set(lane, points.sort((a,b) => a.bar-b.bar));
+  const value = [...marks].flatMap(([id, group]) => group.map(point =>
+    (id ? id + '.' : '') + point.bar + '.' + point.after)).join('_');
+  const old = scene.fields.findLast(f => f.target === seat.id && f.sub === 'timing');
+  if (old) old.value = value;
+  else scene.fields.push(field(seat.id, value, 'timing'));
+  return true;
 }
 
 /** Change one occurrence, even when its scene is a base or repeats in the form. */
-export function replaceClip(text, {section, part, clip}) {
-  const performance = performanceFor(text), {track} = performance;
-  const name = target(track, section, part);
-  if (typeof clip !== 'string' || !clip || /[^a-zA-Z0-9+_.~,*-]/.test(clip))
-    throw new RangeError('Supply one clip without score separators');
-  if (splitBars(clip).length > performance.sections[section].bars)
-    throw new RangeError('The clip is longer than this scene');
+export function replaceClip(text, scope) {
+  const writtenEnd = new WeakMap();
+  const compile = score => performanceFor(score, (event, order, end) => writtenEnd.set(event, end));
+  const performance = compile(text), {track} = performance;
+  const target = selection(performance, scope);
+  const {section, part} = scope;
+  const {name} = target.scene;
+  const clip = spliceClip(target, scope.clip);
   let scene = track.scenes.find(s => s.name === name);
   if (track.form.indexOf(name) !== track.form.lastIndexOf(name) || track.scenes.some(s => s.base === name)) {
     const names = new Set(track.scenes.map(s => s.name));
@@ -61,16 +177,20 @@ export function replaceClip(text, {section, part, clip}) {
     track.scenes.push(scene);
     track.form[section] = scene.name;
   }
-  const old = scene.fields.findLast(f => f.target === part && f.sub === null);
+  const old = scene.fields.findLast(f => f.target === part &&
+    (target.sub ? lane(f.sub) === target.sub : f.sub === null));
   if (old) old.value = clip;
-  else scene.fields.push(field(part, clip));
-  const changed = formatTrack(track);
-  const next = performanceFor(changed);
-  const outside = p => p.events.filter(e => e.section !== section || p.parts[e.part].id !== part);
-  const before = outside(performance), after = outside(next);
-  if (!near(performance.seconds, next.seconds) || !sameNotes(before, after)
-      || before.some((e, i) => e.part !== after[i].part || e.section !== after[i].section || e.word !== after[i].word))
-    throw new RangeError('This change affects notes or timing outside the chosen clip');
+  else scene.fields.push(field(part, clip, target.sub));
+  let changed = formatTrack(track);
+  const next = compile(changed);
+  try {
+    checkOutside(performance, next, target, writtenEnd);
+  } catch (error) {
+    if (!resumeTiming(scene, performance, next, target)) throw error;
+    changed = formatTrack(track);
+    // Never let a timing correction hide a changed tie, glide, or voicing.
+    checkOutside(performance, compile(changed), target, writtenEnd);
+  }
   return changed;
 }
 
@@ -133,7 +253,9 @@ function sliceScene(track, section, from, length, parts) {
       for (const [sub, notes] of Object.entries(typeof value === 'string' ? {k: value} : value)) clips.set(sub, notes);
     } else if (value) clips.set(null, value);
     for (const f of source.values()) {
-      if (f.target !== id || !f.sub || f.sub === 'words') continue;
+      // Excerpts start a new form and regenerate their own human timing.
+      // Original attack counts would disclose material before the cut.
+      if (f.target !== id || !f.sub || f.sub === 'words' || f.sub === 'timing') continue;
       if (kit && lane(f.sub)) clips.set(lane(f.sub), f.value);
       else fields.push(f);
     }

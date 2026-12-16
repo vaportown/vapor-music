@@ -662,35 +662,198 @@ body.hasSession #composer {
   color: var(--muted);
   font-size: 12px;
 }
-#detail {
-  position: relative;
-  overflow: hidden;
-  flex: 1 0 clamp(65px, 10vh, 155px);
-  background-color: var(--footer);
-  background-image:
-    linear-gradient(90deg, #ffffff17 1px, transparent 1px),
-    linear-gradient(90deg, #ffffff07 1px, transparent 1px);
+#mixer,
+#noteTools,
+#noteActions {
+  gap: 4px;
+  font-size: 12px;
 }
-#detail button,
-#detail i {
+#mixer {
+  flex-wrap: wrap;
+}
+#mixer :is(button, select),
+#noteActions button {
+  padding: 3px 7px;
+  min-width: 23px;
+  background: var(--field);
+}
+#gain {
+  text-align: center;
+  min-width: 54px;
+}
+#mixer button[aria-pressed='true'],
+#mixer select {
+  background: var(--selected);
+  color: var(--hi);
+}
+#beatBar {
+  margin-left: auto;
+}
+#noteTools {
+  min-height: 23px;
+  color: var(--muted);
+}
+#tip {
+  font-size: 11px;
+  line-height: 1.3;
+}
+#noteActions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+#split {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: auto;
+  max-height: 100px;
+}
+#split button,
+#alternatives button:last-child {
+  color: var(--hi);
+}
+#detail {
+  display: flex;
+  position: relative;
+  background: var(--footer);
+  flex: 1 0 clamp(102px, 14vh, 174px);
+  overflow: hidden;
+}
+.pianoKeys {
+  display: flex;
+  flex-direction: column;
+  width: 29px;
+  border-right: 1px solid var(--line);
+}
+.pianoKeys span {
+  flex: 1 1 0;
+  min-height: 0;
+  color: var(--muted);
+  font-size: 9px;
+  text-align: center;
+  background: #2b2b2b;
+  line-height: 1;
+}
+.pianoKeys .black {
+  background: var(--footer);
+}
+.piano {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  background-image:
+    linear-gradient(90deg, #ffffff19 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff09 1px, transparent 1px), linear-gradient(#ffffff09 1px, transparent 1px);
+  background-size:
+    var(--measure) 100%,
+    var(--beat) 100%,
+    100% var(--row);
+}
+.piano button,
+.piano i {
   position: absolute;
   min-width: 3px;
   padding: 0;
   border: none;
   background: var(--hi);
-  border-radius: 1px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  touch-action: none;
 }
-#detail .unchanged {
+.piano .unchanged {
   background: #91a5b0;
 }
-#detail .ghost {
+.piano .ghost {
   background: transparent;
   border: 1px dashed #c7c7c7;
   pointer-events: none;
 }
-#detail button:hover,
-#detail button:focus-visible {
+.piano button:hover:enabled,
+.piano button[aria-pressed='true'],
+.piano button:focus-visible {
   background: #fff;
+  z-index: 1;
+  cursor: grab;
+}
+.piano button:active:enabled {
+  cursor: grabbing;
+}
+.piano .fixed {
+  background: #837668;
+}
+#detail.kitGrid {
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  overflow: auto;
+}
+.hits,
+.cells {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  flex: 1 0 auto;
+}
+.cells {
+  flex: 1 0 0;
+}
+.cells button {
+  min-width: 10px;
+  padding: 0;
+  flex-basis: 0;
+  background: var(--field);
+  color: var(--footer);
+  border-radius: 3px;
+  touch-action: none;
+}
+.hits .laneName {
+  padding: 0;
+  width: 58px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-size: 12px;
+  color: var(--muted);
+}
+.laneName[aria-pressed='true'] {
+  color: var(--ink);
+}
+.cells .beat {
+  background: #313131;
+}
+.cells button[aria-pressed='true'] {
+  background: var(--hi);
+}
+.cells button.changed {
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+.cells button:hover:enabled,
+.cells button:focus-visible {
+  background: #f2f2f0;
+  color: #000;
+}
+#draftRows > div,
+#alternatives .line {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+#draftRows textarea {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+}
+#alternatives button:first-child {
+  margin-left: auto;
+}
+#recoverHint {
+  font-size: 12px;
+  color: var(--muted);
+}
+#alternatives .line {
+  flex-wrap: wrap;
+}
+#storage.warning {
+  display: inline;
+  color: var(--bad);
 }
 #clip {
   flex: 1;
@@ -979,6 +1142,10 @@ dd {
   margin-left: auto;
   color: var(--ink);
 }
+.sessionBottom .line {
+  flex-wrap: wrap;
+}
+#otherTake,
 #inspectTake {
   color: var(--hi);
   background: var(--field);
@@ -1102,6 +1269,70 @@ body.expanded #grip {
   #range {
     margin: 0;
   }
+  #transport {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  #transport button {
+    padding: 5px 6px;
+  }
+  #which {
+    white-space: nowrap;
+  }
+  #where {
+    flex: none;
+  }
+  #mixer {
+    gap: 3px;
+  }
+  .pianoKeys {
+    width: 23px;
+  }
+  #noteTools {
+    font-size: 11px;
+  }
+  #noteActions {
+    gap: 2px;
+  }
+  #noteActions button {
+    padding: 3px 4px;
+  }
+  .cells {
+    gap: 2px;
+  }
+  .hits .laneName {
+    width: 43px;
+  }
+}
+@container (width < 400px) {
+  .strip {
+    flex-wrap: wrap;
+  }
+  .strip #range {
+    flex: 1 1 auto;
+    min-width: 105px;
+  }
+  .strip .zoom {
+    margin-left: auto;
+  }
+  #review > section {
+    padding-inline: 8px;
+  }
+  #transport .choices {
+    margin: 0;
+  }
+  #desk #transport button {
+    padding-inline: 4px;
+  }
+  #mixer :is(button, select) {
+    padding-inline: 4px;
+  }
+  #unmute {
+    order: 2;
+  }
+  #beatBar {
+    margin-left: 0;
+  }
 }
 @media (max-height: 645px) {
   #review > section {
@@ -1109,7 +1340,7 @@ body.expanded #grip {
     gap: 5px;
   }
   #detail {
-    flex-basis: 49px;
+    flex-basis: 85px;
   }
   #ask {
     padding-bottom: 0;
@@ -1133,7 +1364,7 @@ body.expanded #grip {
     min-height: 85px;
   }
   #review {
-    max-height: 39vh;
+    max-height: 50vh;
     overflow: auto;
   }
   .strip {
@@ -1148,10 +1379,12 @@ body.expanded #grip {
   color: transparent;
 }
 
+#c.incoming,
 #b.incoming,
 #install a {
   color: var(--hi);
 }
+#c.incoming::before,
 #b.incoming::before {
   content: '• ';
 }

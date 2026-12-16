@@ -148,3 +148,28 @@ test('seeking past the end finishes cleanly, and resuming a grown score waits fo
   assert.equal(playback.time, 6, 'the clock waits at the seam instead of jumping by wall time');
   playback.dispose();
 });
+
+test('preparing a second take can skip late slices and join an exact clock without cumulative rounding',async t=>{
+  const {context, worker, chunk}=stage();
+  const listeners=new Set();
+  context.addEventListener=(_,fn)=>listeners.add(fn);
+  context.removeEventListener=(_,fn)=>listeners.delete(fn);
+  const deck=createPlayback({worker,context});
+  t.after(()=>deck.dispose());
+  deck.load('b',10);
+  const {id}=worker.sent[0];
+  chunk(id,10);
+  await assert.rejects(deck.play(1,10.3),/requested audio/);
+  assert.equal(context.started.length,0);
+  chunk(id,10.25);
+  chunk(id,10.50);
+  const target=10.375;
+  await deck.play(1,target);
+  assert.equal(context.started.length,2);
+  assert.ok(Math.abs(deck.contextTime(target)-1)<1e-9);
+  assert.ok(Math.abs(context.started[1].when-1.125)<1e-9);
+  assert.equal(context.started[0].source.buffer.length,5512);
+  assert.equal(listeners.size,1);
+  deck.dispose();
+  assert.equal(listeners.size,0);
+});

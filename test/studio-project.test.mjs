@@ -6,7 +6,7 @@ import {demos} from '../studio/demos.mjs';
 import {openProject, createBrief, propose, revise, performanceFor} from '../studio/project.mjs';
 import {clipFor} from '../studio/core.mjs';
 import {timeline} from '../studio/transport.mjs';
-import {changeNote, noteTokens} from '../studio/arrangement.mjs';
+import {editorPerformance, roll, stepEdit} from '../studio/roll.mjs';
 
 const {a, b, part} = demos[0],
   scope = {part, section: 1};
@@ -38,15 +38,19 @@ test('a proposal stays separate, saves its model only after Keep, and loses that
 
 test('a matching mix sends its style guidance with the edit and leaves other clips out', async () => {
   const {composeScore} = await import('../studio/composer.mjs');
-  const trap = demos.find(d => d.source.style === 'trap');
-  const fresh = composeScore({style:'trap', seed:7, mix:true});
+  const trap = demos.find((d) => d.source.style === 'trap');
+  const fresh = composeScore({style: 'trap', seed: 7, mix: true});
   for (const score of [trap.a, trap.b, fresh]) {
-    const brief = await createBrief(score, {part:'lead', section:2}, 'Leave a breath.');
+    const brief = await createBrief(score, {part: 'lead', section: 2}, 'Leave a breath.');
     assert.deepEqual(brief.mixReference, {style: trap.style, production: trap.production});
     assert.ok(!('mixReference' in brief.example));
     assert.ok(!JSON.stringify(brief).includes('boot:kimpact'));
   }
-  const custom = await createBrief('v19.Test/lead:tri/A=chords:C;lead:K3', {part:'lead', section:0}, 'Rest.');
+  const custom = await createBrief(
+    'v19.Test/lead:tri/A=chords:C;lead:K3',
+    {part: 'lead', section: 0},
+    'Rest.',
+  );
   assert.ok(!JSON.stringify(custom).includes('mixReference'));
 });
 
@@ -69,17 +73,12 @@ test('the ruler uses performed time across tempo changes and counts tail seconds
   assert.deepEqual([0, 1, 2, 4, 6, 8, 10].map(t.barAt), [0, 0.5, 1, 2, 2.5, 3, 3]);
 });
 
-test('one click keeps articulation and changes one attack without rewriting the surrounding notes', () => {
-  const clip = 'K1-u2-,ap3--Fs4',
-    tokens = noteTokens(
-      clip,
-      Array.from({length: 4}, (_, beat) => ({beat})),
-      2,
-    );
-  assert.equal(changeNote(clip, tokens[2], 63), 'K1-u2-,apEb4--Fs4');
-  assert.equal(changeNote(clip, tokens[3], 67), 'K1-u2-,ap3--G4');
-  for (const text of ['x---', '1+3', '~arp', '1*3', 'U--', 'D--']) assert.deepEqual(noteTokens(text, [{}], 1), []);
-  assert.deepEqual(noteTokens('1---', [{}], 4), []);
+test('pitch edits keep articulation and change one attack without rewriting the surrounding notes', () => {
+  const clip = 'K1-u2-,ap3--Fs4';
+  const p = editorPerformance('v19/p:piano/A=chords:C,D;p:' + clip);
+  const notes = roll(p, {section: 0, part: 'p', start: 0, end: 2});
+  assert.equal(stepEdit(clip, notes[2], 'pitch', 63), 'K1-u2-,apEb4--Fs4');
+  assert.equal(stepEdit(clip, notes[3], 'pitch', 67), 'K1-u2-,ap3--G4');
 });
 
 test('only the exact published bytes of a demo get its short link', async () => {
@@ -89,9 +88,10 @@ test('only the exact published bytes of a demo get its short link', async () => 
 
 test('note edits address written attacks even when lag moves two notes to the same frame', () => {
   const clip = 'G4C4..............';
-  const p = performanceFor('v19.Tick/tempo=240/human=0/p:piano.lag-100/A=chords:C;p:' + clip);
+  const p = editorPerformance('v19.Tick/tempo=240/human=0/p:piano.lag-100/A=chords:C;p:' + clip);
   assert.equal(p.events[0].pitch, 60);
-  assert.equal(changeNote(clip, noteTokens(clip, p.events, 1)[0], 61), 'G4Cs4..............');
+  const note = roll(p, {section: 0, part: 'p', start: 0, end: 1}).find((n) => n.event === p.events[0]);
+  assert.equal(stepEdit(clip, note, 'pitch', 61), 'G4Cs4..............');
 });
 
 test('six eighth notes occupy the six ruler divisions of a 6/8 measure', () => {

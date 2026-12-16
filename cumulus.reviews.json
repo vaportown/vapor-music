@@ -13,9 +13,9 @@
   },
   "audio.playback": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At aa65127, the open-play test clock recorded zero source starts after load and two after play. The open-audio stream kept its ID and contiguous chunks across an early extension. A late extension produced a rewind.",
-    "fingerprint": "a5ffee2abe15ab8b321a1047d595edba09a6e70aa7b9cb71d5f7e22b9666bd94"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.11.0 on c88dde3. The open-play and open-audio tests exercised silent loading, early and late extensions, seek, and an incoming take 1.1 seconds behind the playing clock. The muted editor played through five switches, Keep, and Undo without a silent block in 302 blocks.",
+    "fingerprint": "4c7d9c57aae8b15c2e253d9e032a1d5272531a28d40771330f51a950a15873d0"
   },
   "audio.stems": {
     "assessment": "supported",
@@ -49,9 +49,9 @@
   },
   "release.links": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "Packed 2.10.1 from 8aa212a with the player composer changes and installed it offline. The skill matched the package. The new seed 4 example rendered Blue Atlas and passed check. Both the website build and its pinned package point to the same 2.10.1 tarball. Verified the vocal heading and the offline sample and vocal paths. The open-docs tests passed.",
-    "fingerprint": "436ec4ac7bdd9316b04a57cfb15a0ed3bfd2ced39866c1ab71fe13e2c41f86c8"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.11.0 on c88dde3. The nine open-docs cases passed. The packed CLI installed offline, checked the seed 4 URL, and rendered a 154-second WAV. The release URLs, package files, and vocal heading matched. Both copies of the skill in a web build from the archive matched the source.",
+    "fingerprint": "2e21b99fe672abde9f469c1478c1460d31079368e2a0e9052300ba1734bf8ef6"
   },
   "review.commands": {
     "assessment": "supported",
@@ -73,9 +73,9 @@
   },
   "samples.playback": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "With 2.10.1 installed offline, packed a generated WAV and chopped the second part of Flash. The printed check and render commands produced three 44.1 kHz stems and a mix. The JavaScript adapter gave three stems at 48 kHz. A tempo change failed the hash check. The CLI tests also rejected a replaced WAV and kept the mix on retry. The browser module omitted the sample adapter. Checked both adapter imports and the shipped pack and stem helpers.",
-    "fingerprint": "08990f4f4ed90d222da864eb4d3b1cda1b58de37ebc5c98897a289ff1b1251d5"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.11.0 on c88dde3. The installed CLI pinned a four-second synthetic WAV, chopped bits from lead, and rendered Flash. The documented adapters returned lead, bits, and d, and 282,240 frames. Changing the tempo or replacing the WAV stopped the render. The browser entry omitted the local sample loader.",
+    "fingerprint": "e49a6ec2d5c52f5568358dff869968b64bf4a263a7bf5b8497edf616dd86fab3"
   },
   "score.duration": {
     "assessment": "supported",
@@ -95,6 +95,12 @@
     "evidence": "At 01d35e5, the First Light test and fresh and repeat installs of the 2.10.1 release tarball matched the full README report, including 8.1 s, 146 notes, and 118 bpm. The same score with a 164-note report failed. A heading edit passed.",
     "fingerprint": "38dc54953539fb8872015750b05446117c80ef59d830003c071b6011b2e5b991"
   },
+  "studio.desktop": {
+    "assessment": "supported",
+    "date": "2026-12-16",
+    "evidence": "Vapor Music desktop 0.2.0 on c88dde3. The workspace and transport tests exercised 12 revisions, separate histories, and two alternatives after reload. In the muted Studio renderer a failed reply left the draft intact, Keep and Undo stayed on beat, saving B named its own score, and a nearby cut required a choice.",
+    "fingerprint": "08fdc136df447d1ae192496d8aaf1cd9fd7bde106b99733da338906924ba5a07"
+  },
   "studio.listening": {
     "assessment": "supported",
     "date": "2026-12-15",
@@ -103,14 +109,20 @@
   },
   "studio.selection": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "On 01d35e53 plus the library changes, the studio CLI, core, composer, project, and library suites passed. Multiline input, silent selections, interrupted and stale proposals, and voicing changes are covered. Compared guidance on A, B, and a fresh trap seed with an unrelated tri score. Packed CLI brief returned matching notes for trap, minimal, and Celtic.",
-    "fingerprint": "8f226c21df2226445412aa077fa0d616914ef4ce8a53638ca89323a6a442895d"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.11.0 review of dbb92c4. All 130 Studio tests passed. The CLI accepted a whole snare occurrence with four repeated bars. Blue Atlas bars 9 through 12 preserved 3,181 outside events. Tests rejected an edit that changed, created, or removed a note held into the next bar, plus a change to a glide in bar 12.",
+    "fingerprint": "ab72a215fc369ac12476089b47b2ed5da0e35b4242e986504829ba16e3e450c3"
+  },
+  "studio.timing": {
+    "assessment": "supported",
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.11.0 review of dbb92c4. The timing and range tests passed for overlapping edits, held notes, mark order and count limits, kit lanes, MIDI, and audio. All 68 original performances matched. The web player built from the packed release reproduced all 3,192 events of the edited Blue Atlas score URL.",
+    "fingerprint": "4d556885a1cb2fb1c12d7200cb1641d993cfe2120a7b6735caa2cded95e6f8e9"
   },
   "voice.guide": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "On 8aa212a with the revised skill, the instrumental and Emma tests passed for browser and Node.js exports, offline syllables, sine guide playback, MIDI attacks, and formants. The installed checker accepted a 24-letter label and warned on 25. The generated reference and palette passed tools/reference.mjs --check.",
-    "fingerprint": "56583f187fe9e7beffe93f7cf14a4431efcc307e69a1986104972d6c36b0ba12"
+    "date": "2026-12-16",
+    "evidence": "Vapor Music 2.11.0 on c88dde3. The installed Node entry exported createVoiceBank and the browser entry omitted it. An Emma label with 24 lowercase letters passed and 25 produced a warning. The instrumental and Emma tests covered the guide, matched and missing bank labels, and MIDI words. The generated reference matched.",
+    "fingerprint": "590abe123c8b243e33bdf36219580145e37306699af00b31f38357c4e27d3f0b"
   }
 }

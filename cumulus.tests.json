@@ -1,6 +1,18 @@
 {
   "version": 1,
   "cases": {
+    "studio-protect-hold": {"path": "track/perform.mjs", "before": "onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end))", "after": "onAttack?.(sounding, event.order, sounding.beat)", "expect": ["studio.selection"], "expectBroken": ["studio.selection"]},
+    "studio-range-version": {"path": "studio/project.mjs", "before": "version:range.bars ? 2 : 1", "after": "version:1", "expect": ["studio.selection"], "expectBroken": ["studio.selection"]},
+    "studio-range-passage": {"kind": "document", "path": "skill/SKILL.md", "before": "to edit only those four bars", "after": "to edit all eight bars", "expect": ["studio.selection"]},
+    "studio-timing-source": {"path": "track/perform.mjs", "before": "bar > 256", "after": "bar > 128", "expect": ["studio.timing"]},
+    "studio-timing-count": {"path": "track/perform.mjs", "before": "Math.imul(2 * after,", "after": "Math.imul(3 * after,", "expect": ["studio.timing"], "expectBroken": ["studio.timing"]},
+    "studio-timing-passage": {"kind": "document", "path": "docs/language.md", "before": "from 2 through 256", "after": "from 1 through 256", "expect": ["studio.timing"]},
+    "studio-timing-control": {"kind": "document", "path": "docs/language.md", "before": "before the next bar. A scene field", "after": "before a bar. A scene field", "expect": ["studio.timing"]},
+    "studio-history-limit": {"path": "studio/workspace.mjs", "before": "book.history.slice(-11)", "after": "book.history.slice(-10)", "expect": ["studio.desktop"]},
+    "studio-two-replies": {"path": "studio/workspace.mjs", "before": "takes.length === 2", "after": "takes.length === 3", "expect": ["studio.desktop"]},
+    "studio-history-passage": {"kind": "document", "path": "desktop/README.md", "before": "up to 12 revisions", "after": "up to 24 revisions", "expect": ["studio.desktop"]},
+    "studio-history-control": {"kind": "document", "path": "desktop/README.md", "before": "Choose your platform", "after": "Choose a platform", "expect": []},
+    "studio-range-control": {"kind": "document", "path": "desktop/README.md", "before": "Give the held note", "after": "Give this note", "expect": []},
     "studio-produce-mix": {"path": "compose/production.mjs", "before": "mix = parseTrack(song.a)", "after": "mix = track", "expect": ["studio.listening"]},
     "studio-produce-skill": {"kind": "document", "path": "skill/SKILL.md", "before": "for a new instrumental with that style’s mix", "after": "for a copy of the reference", "expect": ["studio.listening"]},
     "setup.prompt": {"kind": "document", "path": "README.md", "before": "duration, note count, and tempo", "after": "duration only", "expect": ["score.quickstart"]},

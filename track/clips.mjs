@@ -34,7 +34,7 @@ function readNote(text, at) {
   return [null, i + 1];
 }
 
-function pitchedSteps(text, warn) {
+function pitchedSteps(text, warn, written) {
   const steps = [];
   let i = 0;
   while (i < text.length) {
@@ -44,6 +44,7 @@ function pitchedSteps(text, warn) {
     const notes = [];
     for (;;) {
       const [note, next] = readNote(text, i);
+      if (note && written) note.written = text.slice(i,next);
       i = next;
       if (note) notes.push(note);
       else { warn?.('Skipped “' + text[next - 1] + '” in a clip'); break; }
@@ -89,7 +90,7 @@ export function splitBars(text) {
  * Tokenise a clip. Each returned bar is a list of {at, span, ...step} where
  * `at` and `span` are fractions of the bar.
  */
-export function readClip(text, kind = 'pitched', warn) {
+export function readClip(text, kind = 'pitched', warn, written = false) {
   let frame = null, body = text;
   if (kind === 'pitched' && /^[KRV]/.test(body)) { frame = body[0]; body = body.slice(1); }
   const read = kind === 'drum' ? drumSteps : pitchedSteps;
@@ -97,7 +98,7 @@ export function readClip(text, kind = 'pitched', warn) {
     const groups = barText.split('_');
     const placed = [];
     groups.forEach((group, g) => {
-      const steps = read(group, warn);
+      const steps = read(group, warn, written);
       const count = Math.max(1, steps.length);
       if (!steps.length) steps.push({rest: true});
       steps.forEach((step, s) => placed.push({...step, at: (g + s / count) / groups.length, span: 1 / count / groups.length}));

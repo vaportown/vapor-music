@@ -71,6 +71,24 @@ test('section and bar numbers are one-based, and bad options cannot broaden a se
   }
 });
 
+test('brief constrains an exact bar range and drum lane, including malformed edges', () => {
+  const text='v19/p:tri/d:k909/A=chords:C,F,G,C;p:K1,3;d:~house/form=A.A';
+  const args=['brief','-','--section','2','--part','p','--instruction','Hold the last note'];
+  const range=['--start','6','--end','7'];
+  const req=run(text,[...args,...range]);
+  assert.equal(req.status,0,req.stderr);
+  const {example}=JSON.parse(req.stdout);
+  assert.deepEqual([example.firstBar,example.bars,example.clip],[6,2,'K3,1']);
+  const kit=args.with(5,'d');
+  const hits=run(text,[...kit,...range,'--lane','s']);
+  assert.equal(hits.status,0,hits.stderr);
+  assert.equal(JSON.parse(hits.stdout).example.lane,'s');
+  for (const invalid of [[...args,'--start','6'],[...args,'--end','7'],[...kit,'--lane','vol'],
+    [...args,...range,'--lane','s'],[...args,'--start','4','--end','6'],[...args,...range,...range]]) {
+    assert.equal(run(text,invalid).status,1);
+  }
+});
+
 test('demo lists the listening cues and prints the sketch, published score, or one-clip edit', async () => {
   const {demos: songs} = await import('../studio/demos.mjs');
   const {generate} = await import('../compose/index.mjs');
@@ -129,4 +147,20 @@ test('a style ID retrieves its listening notes, the matching passage, and a fres
     assert.notEqual(invalid.status, 0);
     assert.equal(invalid.stdout, '');
   }
+});
+
+test('a whole snare lane includes every repetition and accepts its full-length reply', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'drum-edit-'));
+  t.after(() => rmSync(cwd, {force: true, recursive: true}));
+  const score = 'v19/d:k909/A=bars:4;d:~rock/form=A.A';
+  const request = run(score, ['brief','-','--section','2','--part','d','--lane','s','--instruction','Less snare'], cwd);
+  assert.equal(request.status, 0, request.stderr);
+  const {example} = JSON.parse(request.stdout);
+  assert.deepEqual([example.version,example.firstBar,example.bars,example.clip.split(',').length],[2,5,4,4]);
+  writeFileSync(join(cwd, 'request.json'), request.stdout);
+  writeFileSync(join(cwd, 'take.json'), JSON.stringify({...example,clip:'x,x,x,x'}));
+  const reply = run(score, propose, cwd);
+  assert.equal(reply.status, 0, reply.stderr);
+  const snare = {part:'d',section:1,lane:'s'};
+  assert.equal(clipFor(reply.stdout.trim().slice('https://vapor.town/music/'.length),snare),'x,x,x,x');
 });
