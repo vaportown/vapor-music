@@ -5,6 +5,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {librarySlot} from '../compose/set.mjs';
 import {deckSlider,entryControls} from '../studio/dj-entry.mjs';
+import {grooveFor} from '../compose/groove.mjs';
+import {markHere, withMark} from '../studio/dj-feedback.mjs';
 import {setPlayer} from '../studio/dj-player.mjs';
 
 test('a parked Studio deck renders a short window and grows it only for a mix', async t => {
@@ -847,6 +849,12 @@ test('Auto fill keeps a lift entrance through a deck change and yields to a manu
   const {desk}=fixture();
   t.after(()=>desk.dispose());
   desk.direct('lift');
+  // The seed decides whether techno or garage leads the run from club.
+  // Ask again until techno leads, so garage follows a deck change.
+  for (let i=0; desk.queue[0].style!=='techno' && i<8; i++) {
+    desk.direct('keep');
+    desk.direct('lift');
+  }
   desk.mix();
   assert.equal(desk.current.style,'techno');
   assert.equal(desk.queue[0].style,'garage');
@@ -858,4 +866,73 @@ test('Auto fill keeps a lift entrance through a deck change and yields to a manu
   desk.mix();
   assert.equal(desk.current.style,'garage');
   assert.equal(desk.time,0);
+});
+
+async function overlap(t, from, to, settings) {
+  const stage = fixture(librarySlot(from).score);
+  const {desk, player, events} = stage;
+  t.after(() => desk.dispose());
+  desk.auto(false);
+  desk.pin(to);
+  if (settings) desk.setCue(settings);
+  await desk.toggle();
+  const plan = desk.cue;
+  player.time = plan.at - 2;
+  events.onTick(player.time);
+  // The faders can start before the scheduled marker reaches JavaScript.
+  player.transitionState.phase = 'scheduled';
+  function press(progress, incoming=false) {
+    player.time = plan.at + plan.duration * progress;
+    player.transitionProgress = {phase:'mixing', startsIn:0, progress,
+      duration:plan.duration, strategy:plan.strategy};
+    if (incoming) player.transitionProgress.incomingMarkTime = plan.incomingAt + plan.duration * progress;
+    return markHere(desk,'more');
+  }
+  return {...stage, plan, press};
+}
+
+test('feedback follows the dry faders and keeps the outgoing clock through the handoff', async t => {
+  for (const [from,to,settings,mix,first,second,bar] of [
+    ['garage','footwork',{bar:5},'echo',.01,.15,5],
+    ['afro','synthwave',null,'blend',.45,.90,2],
+    ['club','techno',{mix:'cut'},'cut',.10,.90,1],
+    ['club','disco',null,'pickup',.10,.99,null],
+  ]) {
+    const {desk, player, plan, press, advance} = await overlap(t,from,to,settings);
+    assert.equal(plan.strategy,mix);
+    assert.equal(press(first).style,from);
+    const mark = press(second,mix!=='pickup');
+    assert.equal(desk.snapshot(0).playing,from);
+    if (mix==='pickup') {
+      // A pickup quotes the drummer before the new arrangement begins.
+      assert.equal(mark.style,from);
+      continue;
+    }
+    assert.deepEqual(mark,{track:2,bar,style:to,preference:'more',groove:grooveFor(desk.candidate,bar)});
+    desk.replace([librarySlot('folk','agent')]);
+    player.time = plan.incomingAt + plan.duration;
+    player.transitionProgress = null;
+    await advance(0);
+    assert.equal(desk.clockState().track,mark.track);
+    assert.equal(desk.current.style,mark.style);
+    assert.equal(desk.queue[0].style,'folk');
+  }
+});
+
+test('an interrupted incoming mark cannot overwrite the next track at the same bar', async t => {
+  const {desk, player, events, press} = await overlap(t,'club','techno');
+  const before = press(.8,true);
+  player.transitionProgress = null;
+  player.playing = false;
+  events.onInterrupt('interrupted');
+  assert.equal(desk.current.style,'club');
+  assert.equal(desk.clockState().track,1);
+  desk.pin('jazz');
+  desk.setCue({bar:1});
+  desk.mix();
+  const after = markHere(desk,'less');
+  assert.equal(before.bar,after.bar);
+  assert.equal(before.style,'techno');
+  assert.equal(after.style,'jazz');
+  assert.equal(withMark([before],after).length,2);
 });

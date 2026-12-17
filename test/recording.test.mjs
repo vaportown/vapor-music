@@ -34,7 +34,8 @@ test('a host can refill its buffers while MIDI and stems are being computed', as
   const take = transcribeRecording(audio,options);
   const layers = splitRecording(audio,options);
   audio.left.fill(0);
-  const {notes,score,tempo,midi} = await take;
+  const {duration,notes,score,tempo,midi} = await take;
+  assert.equal(duration,1);
   assert.equal(tempo.source,'given');
   assert.deepEqual(notes.map(n=>n.pitch),[59,62]);
   assert.ok(notes[0].start < .025);

@@ -89,14 +89,18 @@ export function recordingGrid({beats, meter, grid = 4}) {
   return {beats:count, meter:[...meter], grid};
 }
 
-function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony) {
+function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony, duration) {
   const width = beats * grid;
   const slots = [], declarations = [], assignments = [], sections = [];
   function unavailable(reason) {
     warnings.push('Skipped the score. ' + reason + ' Use --from and --to for a shorter phrase.');
     return null;
   }
-  let end = 0, merged = 0, clipped = false;
+  // A reply can start in a bar where the source player waited. Count
+  // whole bars of silence too. Allow a frame at the lowest sample rate
+  // for rounding the selection edges, including offsets between tracks.
+  const fullBars = Math.floor((duration + 1 / 8000) * bpm / (60 * beats));
+  let end = fullBars * width, merged = 0, clipped = false;
   for (const {id,notes,kind,patch} of tracks) {
     const kit = kind === 'drums', voices = [];
     if (kit) declarations.push('drums:' + patch);
@@ -143,6 +147,8 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
   }
   if (merged) warnings.push('Several drum hits share a score step. MIDI preserves each hit.');
   if (clipped) warnings.push('The score limits timing shifts to 99 ms. Use a finer --grid or import the MIDI.');
+  if (fullBars && end > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
+    warnings.push('Rounding adds a bar to the score. Use the MIDI to loop the selection.');
   const lines = ['v' + version + '.Take', 'tempo=' + bpm, 'meter=' + meter.join('.'), 'human=0', 'auto=off', ...declarations];
   // Choose a cut between phrases. Cutting through a held note would
   // rearticulate it in the next scene or lose its tail.
@@ -202,9 +208,9 @@ function tempoFor(events,{bpm,beats,grid,meter}) {
   return {tempo,warnings};
 }
 
-function notation(chosen,tempo,played) {
+function notation(chosen,tempo,played,duration) {
   const {bpm,grid}=tempo;
-  return chosen.map(({pitch, velocity, start, end, confidence, lane, cents}) => {
+  const notes = chosen.map(({pitch, velocity, start, end, confidence, lane, cents}) => {
     const beat = start * bpm / 60, step = Math.round(beat * grid);
     // A timing mark moves both edges, so round the duration separately.
     const steps = played ? Math.round((end - start) * bpm / 60 * grid)
@@ -214,6 +220,23 @@ function notation(chosen,tempo,played) {
       step, steps: Math.max(1, steps), confidence: round(confidence),
       ...(lane && {lane}), ...(Number.isFinite(cents) && {cents})};
   });
+  // A late attack can round onto the downbeat beyond a selected loop.
+  // A positive timing mark on the last free step keeps the same attack
+  // inside the loop. Leave a shared cell or an unrepresentable shift alone.
+  const cut = notes.at(-1).step;
+  const spacing = 60 / (bpm * grid);
+  if (!played || !cut || cut % (tempo.beats * grid) || Math.abs(cut * spacing - duration) > 1 / 8000)
+    return notes;
+  const group = notes.filter(n => n.step === cut);
+  const voices = new Set(group.map(n => n.lane));
+  if (notes.some(n => n.step < cut && voices.has(n.lane) && n.step + (n.lane ? 1 : n.steps) >= cut))
+    return notes;
+  for (const note of group) {
+    const shift = Math.round(1000 * (note.start - (cut - 1) * 60 / (bpm * grid)));
+    if (note.end > duration + 1e-6 || shift > 99 || shift >= 1000 * spacing) return notes;
+  }
+  for (const note of group) note.step--;
+  return notes;
 }
 
 export function transcribe(events, {kind, patch = patches.get(kind), bpm, grid, beats, meter, minimum, duration, timing = 'grid', harmony}) {
@@ -223,13 +246,13 @@ export function transcribe(events, {kind, patch = patches.get(kind), bpm, grid, 
   if (timing !== 'grid' && timing !== 'played') throw new RangeError('Choose --timing grid or played');
   const played = timing === 'played';
   const {tempo,warnings} = tempoFor(chosen,{bpm,beats,grid,meter});
-  const notes = notation(chosen,tempo,played);
+  const notes = notation(chosen,tempo,played,duration);
   const midi = encodeMidi({
     parts: [{id: 'take', name: kind, index: 0, inst: patch, kind: kind === 'drums' ? 'kit' : 'pitched'}],
     events: chosen.map(n => ({part: 0, pitch: n.pitch, vel: n.velocity / 127, t: n.start, d: n.end - n.start})),
-  }, tempo.bpm, ...(meter ?? [beats,4]));
-  const score = scoreFor([{notes,kind,patch}],tempo,warnings,played,harmony);
-  return {tempo, notes, warnings, midi, score, ...(harmony && {harmony})};
+  }, tempo.bpm, ...(meter ?? [beats,4]), duration);
+  const score = scoreFor([{notes,kind,patch}],tempo,warnings,played,harmony,duration);
+  return {tempo, duration, notes, warnings, midi, score, ...(harmony && {harmony})};
 }
 
 /** Reconstruct the ensemble from measured attacks, never from a part's
@@ -245,6 +268,7 @@ export function arrangeTranscriptions(inputs, options={}) {
   const grid=recordingGrid(options);
   const harmony=recordingHarmony(options);
   const parts=[], events=[], counts=new Map();
+  let duration = 0;
   const tracks=Array.from(inputs,(input,index)=>{
     if (!input || !patches.has(input.kind) || !Array.isArray(input.notes) || !input.notes.length)
       throw new RangeError('Use a transcription with an instrument and at least one note');
@@ -255,7 +279,12 @@ export function arrangeTranscriptions(inputs, options={}) {
     if (!Number.isFinite(offset) || offset<0 || offset>=600)
       throw new RangeError('Keep all parts within ten minutes of the start');
     if (events.length+notes.length>50000) throw new RangeError('Select at most 50,000 notes in total');
-    validate(notes,kind,600-offset);
+    if (input.duration !== undefined) {
+      if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration + offset > 600 + 1e-6)
+        throw new RangeError('Keep each selection within ten minutes of the start');
+      duration = Math.max(duration, offset + input.duration);
+    }
+    validate(notes,kind,Math.min(600-offset, input.duration ?? 600));
     const ordinal=(counts.get(kind) ?? 0)+1;
     counts.set(kind,ordinal);
     if (kit && ordinal>1) throw new RangeError('Use one drum transcription on MIDI channel 10');
@@ -272,9 +301,9 @@ export function arrangeTranscriptions(inputs, options={}) {
   const {tempo,warnings}=tempoFor(events,{...grid,bpm});
   const midi=encodeMidi({parts,events:events.map(n=>({
     part:n.part, pitch:n.pitch, vel:n.velocity/127, t:n.start, d:n.end-n.start
-  }))},tempo.bpm,...(tempo.meter ?? [tempo.beats,4]));
+  }))},tempo.bpm,...(tempo.meter ?? [tempo.beats,4]),duration);
   const played=timing==='played';
-  for (const track of tracks) track.notes=notation(track.notes,tempo,played);
-  const score=scoreFor(tracks,tempo,warnings,played,harmony);
+  for (const track of tracks) track.notes=notation(track.notes,tempo,played,duration);
+  const score=scoreFor(tracks,tempo,warnings,played,harmony,duration);
   return {tempo,tracks,warnings,midi,score,...(harmony && {harmony})};
 }

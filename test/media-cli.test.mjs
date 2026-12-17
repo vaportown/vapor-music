@@ -278,3 +278,25 @@ test('an agent receives the chart for the selected bar of a take or a combined r
   assert.doesNotMatch(bad.stderr,/Funky/);
   assert.ok(!readdirSync(cwd).includes('broken'));
 });
+
+test('an agent can answer a recording in its last silent bar', t => {
+  const {cwd, run, input, wav} = fixture(t);
+  const {rate, left} = decodeWav(wav);
+  const phrase = new Float32Array(rate * 6);
+  phrase.set(left);
+  writeFileSync(join(cwd, input), encodeFloatWav({rate, left:phrase}));
+  const opts = ['--meter','6/8','--bpm','120','--grid','6','--chords','Cmaj7,Dm9,G7,C6'];
+  const take = run('notes',input,'--kind','bass','--to','3','--out','a',...opts);
+  assert.equal(take.status,0,take.stderr);
+  const answer = run('notes',input,'--from','.5','--out','b',...opts);
+  assert.equal(answer.status,0,answer.stderr);
+  const band = run('arrange','a/notes.json','b/notes.json','--out','band',...opts);
+  assert.equal(band.status,0,band.stderr);
+  const score = readFileSync(join(cwd,'band','score.txt'),'utf8');
+  const request = spawnSync(process.execPath,[cli,'brief','-','--section','1','--part','bass',
+    '--start','4','--end','4','--instruction','Answer the first phrase.'],{cwd,encoding:'utf8',input:score});
+  assert.equal(request.status,0,request.stderr);
+  const brief = JSON.parse(request.stdout);
+  assert.deepEqual(brief.chords,[{symbol:'C6',beat:0}]);
+  assert.equal(brief.example.clip,'.');
+});

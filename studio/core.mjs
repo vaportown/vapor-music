@@ -96,7 +96,7 @@ function spliceClip({scene, value, bounded, from, length}, clip) {
 
 // Use the written beat for membership. Human timing can put an attack just
 // before the bar, and a held note or a glide can change across either edge.
-function checkOutside(p, next, targets, writtenEnd) {
+function checkOutside(p, next, targets, writtenEnd, proposed) {
   const windows = new Map();
   for (const {scene, seat, sub, from, length} of targets) {
     const left = scene.startBeat + from * scene.beatsPerBar;
@@ -140,8 +140,59 @@ function checkOutside(p, next, targets, writtenEnd) {
     const bar = Math.floor(barAtBeat(p.sections[note.section], note.beat + 1e-6)) + 1;
     const reason = a?.glideFrom !== b?.glideFrom ? 'a glide' :
       a && b && !near(a.d, b.d) ? 'a held note' : 'notes or timing';
+    if (proposed)
+      throw new RangeError(where + 'This combination changes ' + reason + ' in bar ' + bar +
+        ' outside your picks. Try taking the phrase from one side.');
     throw new RangeError(where + 'This edit changes ' + reason + ' outside the selection in bar ' + bar +
       '. Include that bar or try another phrase');
+  }
+  if (proposed) {
+    const picked = proposed.events.filter(membership), result = next.events.filter(membership);
+    if (!sameNotes(picked,result) || picked.some((e,i) => e.part !== result[i].part || e.word !== result[i].word))
+      throw new RangeError('These bars depend on earlier notes. Include the preceding change or choose the whole take.');
+  }
+}
+
+// Keep the human timing of each chosen take. A voice has a private
+// stream of timing and velocity draws, indexed by the number of attacks.
+// A rest consumes none. A chord consumes one pair per finger.
+function alignTakes(scene, p, proposed, targets) {
+  const parts = new Map();
+  for (const {scene:s,seat,sub,from,length} of targets) {
+    const params = s.params[seat.id];
+    if (Number(params?.human?.[0] ?? seat.params.get('human')?.[0] ?? p.track.human) === 0) continue;
+    if (!parts.has(seat)) parts.set(seat,new Map());
+    const lanes = parts.get(seat), lane = sub ?? undefined;
+    if (!lanes.has(lane)) lanes.set(lane,new Uint8Array(s.bars));
+    lanes.get(lane).fill(1,from,from+length);
+  }
+  const s = targets[0].scene;
+  for (const [seat,lanes] of parts) {
+    const marks = performance => readTiming(performance.sections[s.index].params[seat.id]?.timing ?? [],seat.kind === 'kit');
+    const left = marks(p), right = marks(proposed);
+    for (const [lane,take] of lanes) {
+      const counts = performance => {
+        const hits = new Uint32Array(s.bars);
+        for (const e of performance.events)
+          if (e.section === s.index && e.part === seat.index && e.lane === lane)
+            hits[Math.floor((e.beat - s.startBeat + 1e-6) / s.beatsPerBar)]++;
+        return hits;
+      };
+      const anchors = side => new Map(side.get(lane)?.map(({bar,after})=>[bar,after]));
+      const reset = [anchors(left),anchors(right)], hits = [counts(p),counts(proposed)];
+      const cursor = [0,0], points = [];
+      let total = 0;
+      for (let i = 0; i < s.bars; i++) {
+        const bar = i+1, side = take[i];
+        for (let j = 0; j < 2; j++) cursor[j] = reset[j].get(bar) ?? cursor[j];
+        if (total !== cursor[side] || reset[0].has(bar) || reset[side].has(bar))
+          points.push({bar, after:cursor[side]});
+        for (let j = 0; j < 2; j++) cursor[j] += hits[j][i];
+        total = cursor[side];
+      }
+      left.set(lane,points);
+    }
+    if ([...left.values()].some(points => points.length)) writeTiming(scene,seat,left);
   }
 }
 
@@ -165,12 +216,16 @@ function resumeTiming(scene, p, next, {scene: s, seat, sub, from, length, bounde
   points.push({bar, after});
   marks.set(lane, points.sort((a,b) => a.bar-b.bar));
   corrections.set(seat,marks);
+  writeTiming(scene,seat,marks);
+  return true;
+}
+
+function writeTiming(scene,seat,marks) {
   const value = [...marks].flatMap(([id, group]) => group.map(point =>
     (id ? id + '.' : '') + point.bar + '.' + point.after)).join('_');
   const old = scene.fields.findLast(f => f.target === seat.id && f.sub === 'timing');
   if (old) old.value = value;
   else scene.fields.push(field(seat.id, value, 'timing'));
-  return true;
 }
 
 // Share the base material when changing one occurrence of a repeated scene.
@@ -228,7 +283,7 @@ export function replaceClip(text, scope) {
 
 // All players enter on the same edit. Validating an intermediate score
 // could reject a handoff that briefly leaves every instrument silent.
-export function replaceClips(text, scopes) {
+export function replaceClips(text, scopes, proposed) {
   if (!scopes.length || scopes.some(row => row.section !== scopes[0].section))
     throw new RangeError('Choose edits within one scene.');
   const writtenEnd = new WeakMap();
@@ -254,11 +309,13 @@ export function replaceClips(text, scopes) {
     if (old) old.value = clip;
     else scene.fields.push(field(part, clip, target.sub));
   }
+  if (proposed) alignTakes(scene,performance,proposed,targets);
   let score = formatTrack(track);
   let next = compile(score);
   try {
-    checkOutside(performance, next, targets, writtenEnd);
+    checkOutside(performance, next, targets, writtenEnd, proposed);
   } catch (error) {
+    if (proposed) throw error;
     const corrections = new Map();
     for (const target of targets) resumeTiming(scene, performance, next, target, corrections);
     if (!corrections.size) throw error;

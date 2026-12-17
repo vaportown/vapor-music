@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {lanes} from '../track/catalog.mjs';
+import {readClip} from '../track/clips.mjs';
 import {clipFor, performanceFor, replaceClip, replaceClips, selectedClip} from './core.mjs';
 import {propose, reviseTogether} from './project.mjs';
 import {rebuildSound, reviewSound, selectSound} from './sound-take.mjs';
@@ -95,10 +96,10 @@ function apply(project, source, current, clip, conflicts) {
 
 // Several independent voices can answer the same request. Resolve each
 // against the latest score. Keep a single take and a single Undo step.
-function combine(project, steps, verified) {
+function combine(project, steps, verified, proposed) {
   if (!steps.length) return null;
   const score = verified?.base === project.score
-    ? verified.score : replaceClips(project.score,steps.flatMap(s=>s.writes)).score;
+    ? verified.score : replaceClips(project.score,steps.flatMap(s=>s.writes),proposed).score;
   const next = reviseTogether(project,score,steps);
   const union = lists => [...new Set(lists.flat())].sort((a,b)=>a-b);
   const conflicts = union(steps.map(step => step.conflicts));
@@ -187,73 +188,112 @@ function merge(p, source) {
   return plan(source,current,a.frame + bars.join(','),conflicts);
 }
 
+// A tie belongs to the attack that started it. A glide can reach back
+// across a rest for its pitch, or move the end of the preceding note.
+// Cut only where both performances can be separated. A range never
+// crosses the reviewed scope. replaceClips checks the performed result.
+function linkedBars(a, b, scope) {
+  const cuts = new Array(a.bars.length + 1).fill(true);
+  if (!scope.lane) for (const side of [a,b]) {
+    let attack = -1, open = false;
+    const {bars} = readClip(side.frame + side.bars.join(','));
+    for (let i = 0; i < bars.length; i++) for (const step of bars[i]) {
+      if (step.rest) open = false;
+      else if (step.hold) {
+        if (open && attack < i) cuts[i] = false;
+      } else {
+        if (attack >= 0 && attack < i && step.notes.some(note => note.glide) &&
+            (open || a.bars[attack] !== b.bars[attack])) cuts.fill(false,attack + 1,i + 1);
+        attack = i;
+        open = true;
+      }
+    }
+  }
+  const groups = [];
+  for (let i = 0; i < a.bars.length;) {
+    let j = i + 1;
+    while (!cuts[j]) j++;
+    const left = a.bars.slice(i,j).join(','), right = b.bars.slice(i,j).join(',');
+    if (left !== right) groups.push({start:scope.start+i, end:scope.start+j, a:left, b:right});
+    i = j;
+  }
+  return groups;
+}
+
+// Single-part proposals and saved takes use the same expanded clips
+// as an ensemble. Never infer bar numbers from a compressed repeat.
+export function barChoices(left, right, scope) {
+  if (scope.start == null || scope.end <= scope.start + 1) return [];
+  const a = split(selectedClip(left,scope)), b = split(selectedClip(right,scope));
+  return a.frame === b.frame ? linkedBars(a,b,scope) : [];
+}
+
 // Use distinct row identifiers when two instruments change the same
 // beat. A changed pitch frame remains one indivisible choice.
-function choices(project, option) {
-  const left = performanceFor(project.score), right = performanceFor(option.project.score);
-  return option.edits.map(({scope,conflicts}, i) => {
+function choices(option, left, right) {
+  return (option.edits ?? [option]).map(({scope,conflicts}, i) => {
     const label = scope.part + (scope.lane ? '.' + scope.lane : '');
     const name = scope.lane ? lanes[scope.lane].name : left.parts.find(p => p.id === scope.part).name;
     const before = selectedClip(left, scope), after = selectedClip(right, scope);
     const a = split(before), b = split(after);
-    const row = (start,end,old,clip,conflict) =>
-      ({label, name, key:i + '/' + start, start, end, a:old, b:clip, conflict});
-    const bars = a.frame !== b.frame
-      ? [row(scope.start,scope.end,before,after,!!conflicts)]
-      : b.bars.flatMap((bar,index) => {
-          const start = scope.start + index;
-          return bar === a.bars[index] ? [] : [row(start,start+1,a.bars[index],bar,!!conflicts?.includes(start))];
-        });
+    const groups = a.frame !== b.frame
+      ? [{start:scope.start,end:scope.end,a:before,b:after,frame:true}]
+      : linkedBars(a,b,scope);
+    const bars = groups.map(group => ({
+      ...group, key:i + '/' + group.start, ...(option.edits && {label,name}),
+      conflict:!!conflicts?.some(at => at >= group.start && at < group.end),
+    }));
     return {scope, a, b, before, after, bars};
   });
 }
 
-function selectVoices(project, option, useB) {
-  const voices = choices(project,option);
+function selectVoices(project, option, proposed, voices, useB) {
   if (voices.every(v => v.bars.every(bar => useB.has(bar.key)))) return option;
   const steps = [];
   for (const {scope, a, b, before, after, bars} of voices) {
     const kept = bars.filter(bar => useB.has(bar.key));
     if (!kept.length) continue;
-    for (const {start,b:notes} of kept) a.bars[start-scope.start] = notes;
-    const clip = a.frame !== b.frame ? after : a.frame + a.bars.join(',');
+    const approved = [], selected = a.bars.slice();
+    for (const {start,end} of kept) for (let i = start; i < end; i++) {
+      selected[i-scope.start] = b.bars[i-scope.start];
+      approved.push(i);
+    }
+    const clip = a.frame !== b.frame ? after : a.frame + selected.join(',');
     const step = plan({scope,prior:option.project,priorClip:after},before,clip,[]);
-    if (step) steps.push(step);
+    if (!step) continue;
+    // Validate the entire chosen gesture, including unchanged notation
+    // such as the destination of a slide. Credit only changed notation.
+    if (a.frame === b.frame) step.writes = spans(scope,approved).map(range => ({
+      ...range, clip:b.frame + b.bars.slice(range.start-scope.start,range.end-scope.start).join(','),
+    }));
+    steps.push(step);
   }
-  return combine(project,steps);
+  return combine(project,steps,null,proposed);
 }
 
-export function reviewBars(project, option) {
-  if (option.sound) return reviewSound(project,option);
-  if (option.edits) return choices(project,option).flatMap(v => v.bars);
-  const {scope, conflicts} = option;
-  const left = clipFor(project.score, scope),
-    right = clipFor(option.project.score, scope);
-  const a = split(left),
-    b = split(right);
-  if (a.frame !== b.frame) return [{start: scope.start, end: scope.end, a: left, b: right}];
-  return conflicts.map((start) => {
-    const i = start - scope.start;
-    return {start, end: start + 1, a: a.bars[i], b: b.bars[i]};
-  });
+// Open once against the performances already on the roll. Selections
+// do not mutate either take, even when another reply joins the queue.
+export function prepareReview(project, option, left, right) {
+  if (option.sound) return {
+    rows:reviewSound(project,option),
+    choose:keys => selectSound(project,option,keys),
+  };
+  const proposed = right ?? performanceFor(option.project.score);
+  const voices = choices(option,left ?? performanceFor(project.score),proposed);
+  const rows = voices.flatMap(v => v.bars);
+  const choose = keys => selectVoices(project,option,proposed,voices,keys);
+  if (!option.edits && option.conflicts) {
+    // Preserve all uncontested changes. Only ask about shared phrases.
+    return {
+      rows:rows.filter(r=>r.conflict).map(({start,end,a,b})=>({start,end,a,b})),
+      choose:selected => choose(new Set(rows.filter(r=>!r.conflict || selected.has(r.start)).map(r=>r.key))),
+    };
+  }
+  return {rows,choose};
 }
 
-export function resolve(project, option, useB) {
-  if (option.sound) return selectSound(project,option,useB);
-  if (option.edits) return selectVoices(project,option,useB);
-  const {scope, conflicts} = option;
-  if (conflicts.every((index) => useB.has(index))) return option;
-  const current = clipFor(project.score, scope);
-  const proposed = clipFor(option.project.score, scope);
-  const a = split(current),
-    b = split(proposed);
-  if (a.frame !== b.frame) return null;
-  for (const index of conflicts) {
-    if (!useB.has(index)) b.bars[index - scope.start] = a.bars[index - scope.start];
-  }
-  const clip = a.frame + b.bars.join(',');
-  return apply(project, {scope, prior: option.project}, current, clip, []);
-}
+export const reviewBars = (project, option) => prepareReview(project,option).rows;
+export const resolve = (project, option, useB) => prepareReview(project,option).choose(useB);
 
 // A shared control gesture may erase part or all of a sound proposal.
 // Keep slot identity across a collapse and retire the same settings on

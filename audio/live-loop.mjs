@@ -9,6 +9,7 @@ import {createFader} from './live-fader.mjs';
 import {rate, overlap, joinLoop} from './live-clock.mjs';
 
 const fade = overlap(rate);
+const movingAhead = .12;
 
 // Include the direct return and estimate how long the feedback needs to
 // fall by 24 dB. Use the slowest tempo in the cue's eight-second window.
@@ -69,7 +70,7 @@ function readSong(p, cache, at, fader) {
 
 // Read the whole arrangement at the playhead. Cutting out a new score
 // here would reset timing, omit ringing notes, or alter the mix balance.
-export function readLoop(p, cache, [start, end], from, fader) {
+export function readLoop(p, cache, [start, end], from, fader, buffered) {
   const first = Math.round(start * rate),
     last = Math.round(end * rate),
     length = last - first;
@@ -92,7 +93,7 @@ export function readLoop(p, cache, [start, end], from, fader) {
     warming,
     target,
     ready;
-  const pickup = Math.max(0, first - fade);
+  const pickup = Math.max(0, first - fade), historyEnd = pickup - rate * .08;
   // Use gaps between fader blocks to rebuild the next room. Save the
   // final 80 ms for the latest value, including its ramp and the join.
   // The sends, feedback, and compressor remember the previous trim.
@@ -104,13 +105,41 @@ export function readLoop(p, cache, [start, end], from, fader) {
     invalidate();
     if (!warming) {
       target = fader.target;
-      warming = warmRenderer(p, cache, pickup, fader.fork(), pickup - rate * .08, 2048);
+      warming = warmRenderer(p, cache, pickup, fader.fork(), historyEnd, 2048);
     }
     const step = warming.next();
     if (step.done) {
       ready = step.value;
       warming = null;
     }
+  }
+  function* coldJoin() {
+    if (!renderer || !fader) return yield* warmRenderer(p, cache, pickup, fader);
+    const begin = () => warmRenderer(p, cache, pickup, fader.fork(), historyEnd);
+    if (historyEnd <= 0) return yield* begin();
+
+    // Coalesce moves between slices into one replay. Keep the first
+    // pass 80 ms short so it can finish the latest ramp if a second
+    // pass loses its lead or the fader keeps moving.
+    const before = buffered?.();
+    let changed = false;
+    function* attempt(fallback) {
+      const level = fader.target, pass = begin();
+      let step;
+      do {
+        step = pass.next();
+        yield;
+        if (fallback && (level !== fader.target || buffered?.() <= movingAhead)) return fallback;
+        changed ||= level !== fader.target;
+      } while (!step.done);
+      return step.value;
+    }
+    const firstPass = yield* attempt();
+    // Allow the time the first pass took on the deck clock, plus
+    // the usual moving queue. Skip the replay if the deck needs audio.
+    const left = buffered?.();
+    if (!changed || (buffered && left <= before - left + movingAhead)) return firstPass;
+    return yield* attempt(firstPass);
   }
   function* prepare() {
     // Use the sound just before the selection for the join. Repeating the
@@ -123,7 +152,7 @@ export function readLoop(p, cache, [start, end], from, fader) {
       yield;
       invalidate();
     }
-    head = ready ?? (yield* warmRenderer(p, cache, pickup, renderer && fader ? fader.fork() : fader));
+    head = ready ?? (yield* coldJoin());
     ready = null;
     if (head.position < pickup) head.render(pickup - head.position);
     lead = first ? head.render(Math.min(fade, first)) : null;
@@ -176,8 +205,9 @@ export function loopStream(post, {compile, cache, defer = (fn) => setTimeout(fn,
     const moving = job.fader && !job.settled;
     // Keep the longer safety margin on a cold start beside the join.
     const cold = job.read?.remaining?.() < 0.8 && !job.read.loopReady();
-    const ahead = job.prime ? 0.02 : moving ? (cold ? 0.55 : 0.12) : 2;
-    const idle = () => job.at / rate - job.heard > ahead;
+    const ahead = job.prime ? 0.02 : moving ? (cold ? 0.55 : movingAhead) : 2;
+    const buffered = () => job.at / rate - job.heard;
+    const idle = () => buffered() > ahead;
     // Let the current mix follow every drag. Speculative history only
     // starts once the target has held for two short blocks. The join
     // itself never waits for the gesture to end.
@@ -196,7 +226,7 @@ export function loopStream(post, {compile, cache, defer = (fn) => setTimeout(fn,
         if (!job.read) {
           const p = compile(job.text);
           job.read = job.loop
-            ? readLoop(p, cache, job.loop, job.from, job.fader)
+            ? readLoop(p, cache, job.loop, job.from, job.fader, buffered)
             : readSong(p, cache, job.at, job.fader);
         }
         const block = job.read(job.fader && !job.settled ? rate / 25 : rate / 4, true);

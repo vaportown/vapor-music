@@ -36,14 +36,16 @@ export const studies = {
   },
   dnb: {
     writing:
-      "At 172 bpm a listener can follow the backbeat at half speed. The first three bars of Drop teach its location. In bar four the second main snare arrives two sixteenths late, while the lighter break puts two ghost notes before it.",
+      "At 172 bpm a listener can follow the backbeat at half speed. The first three bars of Drop teach its location. Two ghost notes lead into the late snare in bar four. In Flip, sing C, A flat, E flat, F. Each kick takes a turn playing that rhythm.",
     sound:
-      "Split the bass by function. A steady low voice carries the pitch. Three filtered saw waves beat against one another above it. Keep the second kit softer than the main snare. Its last little cluster should pull into the downbeat without moving it.",
+      "Three filtered saw waves beat against one another above the sub. Take them out with the main kit in bar five of Flip. The sub traces the acoustic kick. Bring the saws back with the electronic kick in bar six.",
     tryIt:
-      "Solo the kits. Move the late hit back to four and compare the arrival of bar five. Restore the delay, then mute the ghost notes. Which change loses more forward motion?",
+      "Loop bars five and six of Flip. Mute both kits. Follow the first two notes in echoes and the next two in pulse. Bring back breaks, then drums, and follow the phrase across the two kicks.",
     sources: [
       {title: "Native Instruments on breakbeats and drum and bass",
         url: "https://www.native-instruments.com/blogs/blog/drum-patterns"},
+      {title: "Danny Byrd on editing a repeating bass line and spacing a drop",
+        url: "https://www.musicradar.com/news/the-breakdown-danny-byrd-talks-us-through-his-process-inspiration-to-mixdown"},
       {title: "Native Instruments on detuning and filtering a Reese bass",
         url: "https://www.native-instruments.com/blogs/blog/reese-bass"},
     ],
@@ -158,14 +160,16 @@ export const studies = {
   },
   techno: {
     writing:
-      "Tap four while the high figure starts on different sixteenths in Drop2. One line moves against the grid while another supplies a reference. In Break, attacks in the acid part crowd closer together until the acid line leaves the last two beats to the pad.",
+      "Start the rim on the third sixteenth of Drop. Strike it every five steps. Sixteen hits carry you through five bars. The same pattern opens both halves of Drop2 on a closed hat.",
     sound:
-      "Keep the kick and low pitch steady as the moving line brightens. An opening filter can make an accent sound nearer before the notes change. Reserve the metallic layer for the frequency range where the kick has little sustain.",
+      "In bar four of Drop, cut the main hats after one beat. Leave the high F over the kick and bass. Let the acid part slide from B flat to C before the downbeat.",
     tryIt:
-      "Freeze the cutoff through Break and listen to the spacing alone. Restore the sweep and move it one bar earlier. Choose the version that makes the end of the gap in the acid line easiest to feel.",
+      "Loop bars three through five of Drop. Compare the four high notes in bar four of A with one longer F in B. Mute tin and follow the accent into bar five. Put tin back and count across the bar line.",
     sources: [
       {title: "Robert Hood on the human element in Detroit techno",
         url: "https://www.attackmagazine.com/features/interview/robert-hood/"},
+      {title: "Robert Hood on hearing rhythms within rhythms on Minimal Nation",
+        url: "https://daily.redbullmusicacademy.com/2014/03/robert-hood-interview/"},
       {title: "Roland on filter cutoff and accents in the TB-03",
         url: "https://static.roland.com/assets/media/pdf/TB-03_e02_W.pdf#page=1"},
     ],
@@ -220,11 +224,11 @@ export const studies = {
   },
   reggae: {
     writing:
-      "The kick and rim meet on the third beat in Verse. The low line keeps changing how it enters the space before them. At Corner the trumpet takes bars one and three. The flute comes in late in bars two and four. In Return, the trumpet enters under the saxophone. On the last chord the trumpet holds A and the saxophone settles on B, the ninth.",
+      "The kick and rim meet on three in Verse. In take A, count four starting points for the bass before that accent. In take B, it always starts on beat two. In Sun, the tenor leaves bars three and four to the trumpet and flute. They borrow its first four notes from Verse. At Corner, the trumpet drops to A below middle C in bar three.",
     sound:
-      "The guitar is short enough to leave a gap after each upstroke. Keep the organ near it in time but apart in the stereo image. The open reflections should give the offbeat depth without turning the guitar into a sustained chord.",
+      "Keep the organ and guitar on opposite sides. In the last bar of Sun, listen for the tenor sliding from G to G sharp against D on the trumpet. The bass plays E below both notes. Let the next downbeat pass before the trumpet starts again.",
     tryIt:
-      "Loop four bars and mute the bass. Start each imaginary bass phrase on a different subdivision before three. Write back the one that makes the drum accent feel largest with the fewest notes.",
+      "Loop bars two to four of Sun. Double the trumpet with the tenor in bar three. Take the tenor out again. Which version makes the flute sound like an echo?",
     sources: [
       {title: "MusicRadar’s breakdown of the one-drop rhythm and its fills",
         url: "https://www.musicradar.com/how-to/how-to-program-a-typical-one-drop-reggae-beat-and-add-fills"},
@@ -232,20 +236,24 @@ export const studies = {
         url: "https://wayneandwax.com/org/lessons/roots-riddim-tutorial.html"},
       {title: "Aston Barrett on writing a bass line against the drums and voice",
         url: "https://www.thewailers.com/guitar-world-an-interview-with-aston-family-man-barrett/"},
+      {title: "Bobby Ellis on writing horn lines around a singer",
+        url: "https://www.reggae-vibes.com/articles/interview/2017/11/bobby-ellis-interview/"},
     ],
   },
   citypop: {
     writing:
-      "In Bend, G major ninth turns to G minor ninth. Name the two notes that move down a semitone. Carry that change of light into Skyline, where D, B, A on the guitar sets up the pulse synth’s lead four bars later.",
+      "In Bend, G major ninth turns to G minor ninth. Name the two notes that move down a semitone. Listen for D, B, A on the guitar in Skyline. The bass fits those notes into the last beat and a half of Lights. The synth stretches them over three beats.",
     sound:
-      "Place a small, clean guitar attack beside the rounded pulse sound. Let the first two replies overlap the guitar. The chorus on the electric piano softens its sustain. A singing fretless bass can glide below those chords if the low notes in the keys stay light. Keep the wide strings behind the tune.",
+      "Give the guitar the first four bars of Skyline. Let the pulse synth answer it twice before taking over. In Overpass, listen for the alto to bring back E, F sharp, G sharp, A from Lake while the choir drops out.",
     tryIt:
-      "Keep D on top of the change in Bend. Move B and F sharp down together, then try moving only one of them. Which version leaves room for the bass to lead into the chorus?",
+      "Listen to the bass against the kick in bars one and five of Overpass. Both bass phrases end on D, B, A. In bar five, move the two later kicks to match bar one. Which version makes the last A sound like a pickup?",
     sources: [
       {title: "Vice on the musicians, arrangements, and recordings of city pop",
         url: "https://www.vice.com/en/article/city-pop-guide-history-interview/"},
       {title: "Red Bull Music Academy on Tatsuro Yamashita’s production",
         url: "https://daily.redbullmusicacademy.com/2014/12/tatsuro-yamashita-feature/"},
+      {title: "Koki Ito on recording bass and drums with Jun Aoyama",
+        url: "https://bassmagazine.jp/player/interveiw-itokoki202204/2/"},
     ],
   },
   rock: {

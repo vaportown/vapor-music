@@ -1838,6 +1838,16 @@ dd {
   color: var(--hi);
   margin-bottom: 8px;
 }
+#overlap[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 94vw);
+}
+#overlap > :not(#reviewBars) { flex: none; }
+#overlap p:empty { display: none; }
+#overlapHint { margin-top: 0; }
+#reviewTitle { margin-right: auto; }
+#reviewText[aria-pressed='true'] { background: var(--selected); color: var(--hi); }
 #overlapScope {
   margin-right: auto;
 }
@@ -1848,6 +1858,7 @@ dd {
   text-overflow: ellipsis;
 }
 #reviewBars {
+  min-height: 60px;
   margin: 12px 0;
   overflow: auto;
   max-height: 42dvh;
@@ -1855,14 +1866,11 @@ dd {
 }
 #reviewBars > div {
   display: grid;
-  grid-template-columns: 8ch minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 14ch minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   padding: 6px 0;
   border-top: 1px solid var(--line);
-}
-@media (min-width: 581px) {
-  #reviewBars.arrangement > div { grid-template-columns: 14ch minmax(0, 1fr) minmax(0, 1fr); }
 }
 #reviewBars.arrangement b { overflow-wrap: anywhere; font-size: 11px; font-weight: 400; }
 #reviewBars.arrangement b span { display: block; font-weight: 650; font-size: 12px; }
@@ -1876,13 +1884,32 @@ dd {
 }
 #reviewBars button {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   text-align: left;
   gap: 1ch;
   padding: 8px;
   min-height: 34px;
   background: var(--field);
   color: var(--muted);
+}
+#reviewBars .hearBar {
+  align-items: center;
+  gap: 5px;
+  padding: 4px 2px;
+  white-space: normal;
+  background: transparent;
+  color: var(--ink);
+}
+#reviewBars .hearBar::before {
+  content: '';
+  flex: none;
+  border: 4px solid transparent;
+  border-left: 6px solid var(--muted);
+  border-right: 0;
+}
+#reviewBars .hearBar:hover, #reviewBars .hearBar:focus-visible { background: var(--field); }
+#reviewBars .hearBar:hover::before, #reviewBars [aria-current='true'] .hearBar::before {
+  border-left-color: var(--hi);
 }
 #reviewBars button[aria-pressed='true'] {
   background: #3b251c;
@@ -1895,6 +1922,26 @@ dd {
   color: var(--ink);
   min-width: 0;
 }
+#reviewBars .reviewRoll {
+  display: flex;
+  flex: 1;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: inherit;
+  background: linear-gradient(to right, #ffffff17 1px, transparent 1px) 0 0 / calc(100% / var(--length)) 100%;
+}
+#reviewBars .reviewRoll svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#reviewBars:not(.scoreText) .reviewNotation,
+#reviewBars.scoreText .reviewRoll {
+  display: none;
+}
+#reviewBars .reviewNotation { font-variant-ligatures: none; }
 #reviewListen {
   gap: 4px;
   padding: 10px 0;
@@ -1915,6 +1962,7 @@ dd {
 #reviewPlay {
   margin-left: auto;
 }
+#restorePicks { align-self: flex-start; color: var(--hi); }
 #overlapError {
   color: var(--bad);
 }
@@ -2064,12 +2112,15 @@ body.expanded #grip {
   #reviewBars > div {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
+  #reviewBars .hearBar,
   #reviewBars b {
     grid-column: span 2;
   }
   #reviewBars.arrangement b span { display: inline; margin-right: 1ch; }
   #overlap { padding: 14px 12px; }
-  #overlap .allBars button { padding-inline: 6px; }
+  #overlap .allBars button, #overlap .dialog-title button { padding-inline: 6px; }
+  #overlap .dialog-title { gap: 4px; }
+  #overlap .dialog-title h2 { font-size: 13px; }
   #overlapScope { font-size: 12px; }
   #overlap .dialog-title { margin-bottom: 8px; }
   #overlapHint { margin: 8px 0; }
@@ -2091,6 +2142,18 @@ body.expanded #grip {
   #meta {
     font-size: 11px;
   }
+}
+@media (max-height: 550px) {
+  #overlap { max-height: 98dvh; padding: 8px 12px; }
+  #overlap .dialog-title { margin-bottom: 4px; padding-bottom: 4px; }
+  #overlap p, #reviewBars { margin: 4px 0; }
+  #reviewBars > div { gap: 3px; padding: 3px 0; }
+  #reviewBars .hearBar { min-height: 26px; }
+  #reviewListen { padding: 4px 0; }
+}
+@container (width < 640px) {
+  #pickBars:not([hidden]) ~ #context,
+  #pickBars:not([hidden]) ~ #credit { display: none; }
 }
 @container (width < 520px) {
   #board,
@@ -2186,6 +2249,8 @@ body.expanded #grip {
   #review > section {
     padding-inline: 8px;
   }
+  #transport:has(#pickBars:not([hidden])) #difference { text-transform: capitalize; }
+  #transport:has(#pickBars:not([hidden])) #difference span { display: none; }
   #transport .choices {
     margin: 0;
   }

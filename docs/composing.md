@@ -34,7 +34,7 @@ vapor-music propose - --context request.json --response take.json < original.url
 vapor-music excerpt - --start 45 --end 52 < take.url
 ```
 
-Count the bell strokes through the new entrance. Compare the end of bar 52 with the start of the next section in the full score. If the source has changed, create another brief from that version. To try this while playing, use the [Studio editor](https://github.com/vaportown/vapor-music/blob/v2.14.0/desktop/README.md#ask-for-a-take).
+Count the bell strokes through the new entrance. Compare the end of bar 52 with the start of the next section in the full score. If the source has changed, create another brief from that version. To try this while playing, use the [Studio editor](https://github.com/vaportown/vapor-music/blob/v2.15.0/desktop/README.md#ask-for-a-take).
 
 For a dense transcription, select the bars you want to change. On this score, add `--start 45 --end 48` to the brief command to send the first four bars of Pass. The CLI and Studio check that the example fits before you ask for a reply. Keep the request within 128 KiB. The agent can change up to 4,096 characters per clip, with 8 KiB for the entire reply.
 

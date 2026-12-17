@@ -68,6 +68,8 @@ export interface Transcription {
   engine: 'yin' | 'drums';
   kind: RecordingPart;
   patch: string;
+  /** Seconds in the selected audio, including rests. */
+  duration: number;
   candidateCount: number;
   /** Present when the caller provided a key or chord chart. */
   harmony?: {key: string; chords?: string};
@@ -93,6 +95,8 @@ export interface TranscriptionPart {
   kind: RecordingPart;
   patch?: string;
   offset?: number;
+  /** Seconds from this part's start through its final rest. */
+  duration?: number;
   notes: readonly Pick<DetectedNote,'pitch'|'velocity'|'start'|'end'|'confidence'|'lane'|'cents'>[];
 }
 

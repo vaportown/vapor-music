@@ -129,6 +129,17 @@ export function setPlayer({score,create,notify,change,clock}) {
     return (cue ?? plan(candidate,true,false)).incomingAt;
   }
 
+  // A marked incoming track has already sounded. If an interruption
+  // cancels its cue, a different track needs a different mark number.
+  let numbered, count = trackNumber;
+  function incomingNumber() {
+    if (numbered !== next.score) {
+      numbered = next.score;
+      count++;
+    }
+    return count;
+  }
+
   function advance(load) {
     const [entry,...remaining]=queue;
     if (!entry || entry!==next) throw new Error('The next track changed.');
@@ -142,7 +153,8 @@ export function setPlayer({score,create,notify,change,clock}) {
     heard=!load;
     performance=candidate;
     current=entry;
-    trackNumber++;
+    trackNumber = incomingNumber();
+    numbered = undefined;
     cue=next=candidate=undefined;
     blocked=false;
     if (load) out.load(entry.score,at);
@@ -313,7 +325,7 @@ export function setPlayer({score,create,notify,change,clock}) {
       return makeBrief({setId,style:current.style,energy:current.energy,tempo,key,meter},
         instruction,protectedQueue(),{arc,skipped:skipped(),feedback});
     },
-    clockState,
+    clockState, incomingNumber,
     snapshot(revision) {
       const pinned=protectedQueue().filter(t=>t.source==='manual').map(t=>t.style);
       return {playing:current.style,revision,queue:queue.map(t=>t.style),pinned,arc,

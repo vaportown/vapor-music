@@ -527,6 +527,14 @@ export function createSpace(rate, settings = {}) {
   const eAt6 = earlyAt[6], eAt7 = earlyAt[7], eAt8 = earlyAt[8], eAt9 = earlyAt[9], eAt10 = earlyAt[10], eAt11 = earlyAt[11];
   const eG0 = earlyGain[0], eG1 = earlyGain[1], eG2 = earlyGain[2], eG3 = earlyGain[3], eG4 = earlyGain[4], eG5 = earlyGain[5];
   const eG6 = earlyGain[6], eG7 = earlyGain[7], eG8 = earlyGain[8], eG9 = earlyGain[9], eG10 = earlyGain[10], eG11 = earlyGain[11];
+  // A floor or ceiling image keeps the source's horizontal position,
+  // as do the front and back walls. Start from the mean of both inputs
+  // and carry 80% of their difference at the weaker microphone's gain.
+  // Both microphones then receive a panned source. Center sends stay put.
+  const axial = !!image?.tap;
+  const along = (a, b) => .5 * a + .4 * Math.min(a, b);
+  const f4 = along(eG4, eG5), f5 = along(eG5, eG4), f6 = along(eG6, eG7), f7 = along(eG7, eG6);
+  const f8 = along(eG8, eG9), f9 = along(eG9, eG8), f10 = along(eG10, eG11), f11 = along(eG11, eG10);
   const dt0 = diffTap[0], dt1 = diffTap[1], dt2 = diffTap[2], dt3 = diffTap[3], dt4 = diffTap[4], dt5 = diffTap[5], dt6 = diffTap[6], dt7 = diffTap[7];
   const dg0 = diffGain[0], dg2 = diffGain[2], dg4 = diffGain[4], dg6 = diffGain[6];
   const T2 = 2 * T, T3 = 3 * T, T4 = 4 * T, T5 = 5 * T, T6 = 6 * T, T7 = 7 * T;
@@ -576,11 +584,21 @@ export function createSpace(rate, settings = {}) {
         const pw = lw & pMask;
         preL[pw] = ltopL + lupL * shimGain; preR[pw] = ltopR + lupR * shimGain;
         let l = preL[(lw - preDelay) & pMask], r = preR[(lw - preDelay) & pMask];
-        const el = preR[(lw - eAt0) & pMask] * eG0 + preR[(lw - eAt2) & pMask] * eG2 + preR[(lw - eAt4) & pMask] * eG4
+        let el = preR[(lw - eAt0) & pMask] * eG0 + preR[(lw - eAt2) & pMask] * eG2 + preR[(lw - eAt4) & pMask] * eG4
           + preR[(lw - eAt6) & pMask] * eG6 + preR[(lw - eAt8) & pMask] * eG8 + preR[(lw - eAt10) & pMask] * eG10;
-        const er = preL[(lw - eAt1) & pMask] * eG1 + preL[(lw - eAt3) & pMask] * eG3 + preL[(lw - eAt5) & pMask] * eG5
+        let er = preL[(lw - eAt1) & pMask] * eG1 + preL[(lw - eAt3) & pMask] * eG3 + preL[(lw - eAt5) & pMask] * eG5
           + preL[(lw - eAt7) & pMask] * eG7 + preL[(lw - eAt9) & pMask] * eG9 + preL[(lw - eAt11) & pMask] * eG11;
         l += el * .7; r += er * .7;
+        // Keep the diffuse field and lateral wall paths. Add the
+        // same-side contribution only to the direct image taps.
+        if (axial) {
+          const i4 = (lw - eAt4) & pMask, i5 = (lw - eAt5) & pMask, i6 = (lw - eAt6) & pMask, i7 = (lw - eAt7) & pMask;
+          const i8 = (lw - eAt8) & pMask, i9 = (lw - eAt9) & pMask, i10 = (lw - eAt10) & pMask, i11 = (lw - eAt11) & pMask;
+          el += (preL[i4] - preR[i4]) * f4 + (preL[i6] - preR[i6]) * f6
+            + (preL[i8] - preR[i8]) * f8 + (preL[i10] - preR[i10]) * f10;
+          er += (preR[i5] - preL[i5]) * f5 + (preR[i7] - preL[i7]) * f7
+            + (preR[i9] - preL[i9]) * f9 + (preR[i11] - preL[i11]) * f11;
+        }
         const dw = lw & dMask;
         let yd = diff[(lw - dt0) & dMask], vd = l + dg0 * yd; diff[dw] = vd; l = yd - dg0 * vd;
         yd = diff[D + ((lw - dt1) & dMask)]; vd = r + dg0 * yd; diff[D + dw] = vd; r = yd - dg0 * vd;

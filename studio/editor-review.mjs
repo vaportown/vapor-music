@@ -1,19 +1,45 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {barAtBeat} from '../track/pulse.mjs';
+import {drawNotes, noteScale} from './arrangement.mjs';
 import {barLabel} from './decisions.mjs';
-import {resolve, reviewBars} from './live-revision.mjs';
+import {prepareReview} from './live-revision.mjs';
 
 const el = (id) => document.getElementById(id);
 
+// Choose the row by the written bar. Draw by sounding time, including
+// groove and player timing. The two buttons always share a pitch scale.
+function reviewNotes(performance) {
+  const parts = new Map();
+  for (const note of performance.events) {
+    const id = performance.parts[note.part].id + (note.lane ? '.' + note.lane : '');
+    const bar = Math.floor(barAtBeat(performance.sections[note.section], note.beat + 1e-6));
+    if (!parts.has(id)) parts.set(id, []);
+    (parts.get(id)[bar] ??= []).push(note);
+  }
+  return (id, bar) => parts.get(id)?.slice(bar.start, bar.end).flat() ?? [];
+}
+
 // No edits to the workspace until the player chooses Keep. Keep the
 // proposal object, not its shortcut, while another reply may arrive.
-export function reviewOverlap(project, option, name, {commit, listen, cancel}) {
-  const choices = reviewBars(project, option);
+export function reviewOverlap(project, option, name, {commit, listen, cancel, grid, left, right}) {
+  const {rows:choices,choose} = prepareReview(project,option,left,right);
+  const partial = !option.edits && !option.sound && !option.conflicts;
+  const grouped = choices.some(c => c.end > c.start + 1);
   const selected = new Set(choices.filter(c => c.key && !c.conflict).map(c => c.key));
   const list = el('reviewBars');
   const dialog = el('overlap');
+  const text = el('reviewText');
+  text.hidden = !!option.sound;
+  text.setAttribute('aria-pressed', false);
+  list.classList.remove('scoreText');
+  text.onclick = () => text.setAttribute('aria-pressed', list.classList.toggle('scoreText'));
+  const notesA = !option.sound && reviewNotes(left);
+  const notesB = !option.sound && reviewNotes(right);
   const error = el('overlapError');
+  const restore = el('restorePicks');
+  restore.hidden = true;
   const rows = [];
   const filter = el('reviewVoice');
   el('overlapScope').hidden = !!option.edits;
@@ -28,42 +54,61 @@ export function reviewOverlap(project, option, name, {commit, listen, cancel}) {
   const visible = () => rows.filter(r=>!r.row.hidden);
   list.replaceChildren();
   list.classList.toggle('arrangement', !!(option.edits || option.sound));
-  el('reviewTitle').textContent = option.sound ? 'Choose sound' : option.edits ? 'Choose parts' : 'Choose shared bars';
+  el('reviewTitle').textContent = option.sound ? 'Choose sound' : option.edits ? 'Choose parts' : partial ? 'Pick bars' : 'Choose shared bars';
   error.textContent = '';
   el('reviewIncoming').hidden = true;
   el('overlapScope').textContent =
     (option.edits ? option.edits.length + ' parts' : option.scope.part) + (option.sound && option.scope.lane ? ' · Entire kit' : '') + ' · ' + barLabel(option.scope);
-  el('overlapHint').textContent = option.sound
+  el('overlapHint').textContent = partial
+    ? 'Pick A or ' + name + ' for each row. Hear Selection to play your choices.' +
+      (grouped ? ' Ties and glides stay together.' : '')
+    : option.sound
     ? 'Choose A or ' + name + ' for each control. Hear Selection to try the mix.' +
       (choices.some(c => c.conflict) ? ' Where both sides changed, A starts selected.' : '')
     : option.edits
     ? 'Choose A or ' + name + ' for each change. Hear Selection to check them together.' +
       (option.conflicts ? ' Where both sides changed, A starts selected.' : '')
-    : choices.length === 1 && choices[0].end - choices[0].start > 1
-      ? 'These takes use different pitch frames. Choose one version for the whole clip.'
+    : grouped
+      ? 'Choose one version of each linked phrase. Ties, glides, and pitch frames stay together.'
       : 'Both takes changed these bars. Choose the notes to keep. The other bars already include edits from both sides.';
   el('useAllB').textContent = 'All ' + name;
   el('listenB').textContent = name;
   el('listenB').setAttribute('aria-label', 'Hear ' + name);
   const modes = ['listenA', 'listenB', 'listenSelection'];
-  let mode = 'listenB';
-  function highlight() {
-    for (const id of modes) el(id).setAttribute('aria-pressed', id === mode);
+  let mode = 'listenB', blend, lastPicks;
+  const selection = () => blend === undefined ? (blend = choose(selected)) : blend;
+  function highlight(valid = true) {
+    for (const id of modes) el(id).setAttribute('aria-pressed', valid && id === mode);
   }
-  function hear(id, play) {
+  function failed(failure) {
+    const stale = mode === 'listenSelection' && lastPicks && (
+      lastPicks.size !== selected.size || [...selected].some(key => !lastPicks.has(key))
+    );
+    if (stale) highlight(false);
+    restore.hidden = !stale;
+    error.textContent = failure.message.replace(/([^.?!])$/, '$1.') +
+      (stale ? ' The previous mix stays loaded.' : '');
+  }
+  function hear(id, play, from) {
     try {
       const mix =
         id === 'listenA'
           ? project
           : id === 'listenB'
             ? option.project
-            : (resolve(project, option, selected)?.project ?? project);
-      listen(mix, Math.min(...visible().map(r=>r.bar.start)), play);
+            : (selection()?.project ?? project);
+      const shown = visible();
+      const first = id === 'listenSelection' && shown.find(r => selected.has(r.start));
+      listen(mix, from ?? (first || shown[0]).bar.start, play, from !== undefined);
       mode = id;
+      if (id === 'listenSelection') lastPicks = new Set(selected);
+      restore.hidden = true;
       highlight();
       error.textContent = '';
     } catch (failure) {
-      error.textContent = failure.message;
+      // Leave the draft available for another pick. Never light up a
+      // rejected combination as if it had replaced the sounding mix.
+      failed(failure);
     }
   }
   for (const id of modes) el(id).onclick = () => hear(id, true);
@@ -89,17 +134,29 @@ export function reviewOverlap(project, option, name, {commit, listen, cancel}) {
     el('useAllA').disabled = shown.every(r=>!selected.has(r.start));
     el('useAllB').disabled = shown.every(r=>selected.has(r.start));
     for (const side of ['A','B']) el('useAll' + side).title =
-      'Use ' + (side === 'B' ? name : side) + ' for ' + (option.sound ? 'all controls' : filter.value || 'all parts');
+      'Use ' + (side === 'B' ? name : side) + ' for ' + (option.sound ? 'all controls' : option.edits ? filter.value || 'all parts' : 'all rows');
     if (!changed) return;
+    blend = undefined;
     error.textContent = '';
     if (mode === 'listenSelection') hear(mode, false);
   }
-  function cell(row, key, clip, bar, useB) {
+  function cell(row, key, clip, bar, useB, preview) {
     const button = document.createElement('button');
     const notes = document.createElement('span');
     button.type = 'button';
     button.append(key, notes);
     notes.textContent = clip;
+    if (preview) {
+      const roll = document.createElement('span');
+      button.title = key + ' · ' + clip;
+      notes.className = 'reviewNotation';
+      roll.className = 'reviewRoll';
+      roll.setAttribute('aria-hidden', true);
+      const events = useB ? preview.b : preview.a;
+      if (!events.length) roll.textContent = 'Rest';
+      else drawNotes(roll, events, preview, 'currentColor', preview.scale);
+      button.append(roll);
+    }
     button.setAttribute('aria-label', [bar.name, bar.label, barLabel(bar), key, clip].filter(Boolean).join(', '));
     button.onclick = () => pick(bar.key ?? bar.start, useB);
     row.append(button);
@@ -119,9 +176,30 @@ export function reviewOverlap(project, option, name, {commit, listen, cancel}) {
     }
     if (!option.sound) label.append(barLabel(bar));
     if (bar.conflict) label.append(option.sound ? 'Both changed' : ' · both');
-    row.append(label);
-    const a = cell(row, 'A', bar.a, bar, false);
-    const b = cell(row, name, bar.b, bar, true);
+    if (option.sound) row.append(label);
+    else {
+      const cue = document.createElement('button');
+      cue.type = 'button';
+      cue.className = 'hearBar';
+      cue.title = 'Play from ' + barLabel(bar).toLowerCase();
+      cue.setAttribute('aria-label', [cue.title, bar.name, bar.label, bar.conflict && 'both changed'].filter(Boolean).join(', '));
+      cue.onclick = () => hear(mode, true, bar.start);
+      cue.append(label);
+      row.append(cue);
+    }
+    let preview;
+    if (!option.sound) {
+      const id = bar.label ?? option.scope.part + (option.scope.lane ? '.' + option.scope.lane : '');
+      const a = notesA(id,bar), b = notesB(id,bar);
+      const bars = bar.end - bar.start;
+      row.style.setProperty('--length', bars);
+      preview = {
+        a, b, bars, scale:noteScale([...a,...b]),
+        barAt:t => Math.max(0, Math.min(bars, grid.barAt(t) - bar.start)),
+      };
+    }
+    const a = cell(row, 'A', bar.a, bar, false, preview);
+    const b = cell(row, name, bar.b, bar, true, preview);
     rows.push({row,bar,start: bar.key ?? bar.start, a, b});
     list.append(row);
   }
@@ -137,9 +215,16 @@ export function reviewOverlap(project, option, name, {commit, listen, cancel}) {
     for (const {start} of visible()) selected.add(start);
     update();
   };
+  restore.onclick = () => {
+    if (!lastPicks) return;
+    selected.clear();
+    for (const key of lastPicks) selected.add(key);
+    update();
+    el('listenSelection').focus();
+  };
   el('mergeTake').onclick = () => {
     try {
-      const choice = resolve(project, option, selected);
+      const choice = selection();
       if (!choice) {
         error.textContent = option.sound
           ? 'This selection matches A. Choose a different setting or cancel to keep comparing.'
@@ -149,13 +234,13 @@ export function reviewOverlap(project, option, name, {commit, listen, cancel}) {
       commit(choice.project);
       dialog.close();
     } catch (failure) {
-      error.textContent = failure.message;
+      failed(failure);
     }
   };
   dialog.onclose = () => {
     cancel();
     for (const id of modes) el(id).onclick = null;
-    filter.onchange = dialog.onkeydown = null;
+    filter.onchange = dialog.onkeydown = text.onclick = restore.onclick = null;
     list.replaceChildren();
     el('useAllA').onclick = el('useAllB').onclick = el('mergeTake').onclick = dialog.onclose = null;
   };

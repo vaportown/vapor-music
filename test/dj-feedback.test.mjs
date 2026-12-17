@@ -8,7 +8,7 @@ import {grooveFor, grooveDistance} from '../compose/groove.mjs';
 import {cards, chooseSet, librarySlot, makeBrief} from '../compose/set.mjs';
 import {grooves} from '../compose/library-grooves.mjs';
 import {performanceFor} from '../studio/core.mjs';
-import {markHere, withMark, deckWriter} from '../studio/dj-feedback.mjs';
+import {markHere, markPress, withMark, deckWriter} from '../studio/dj-feedback.mjs';
 
 test('a preference follows the pressed bar across a deck change, without its title', () => {
   let track=1;
@@ -176,4 +176,27 @@ test('a request for more of an intro keeps that intro in a lift', () => {
   const feedback=[{track:2,style:'garage',bar:1,preference:'more'}];
   const [track]=chooseSet(librarySlot('techno'),{arc:'lift',count:1,avoid,feedback});
   assert.deepEqual(track,{style:'garage'});
+});
+
+test('Space and the pointer mark the pressed bar, including across a handoff', () => {
+  let track = 1;
+  const desk = {current:{style:null},clockState:()=>({track,bar:3})};
+  const button = {};
+  const click = markPress(button,desk,'less');
+  button.onkeydown({key:' '});
+  track++;
+  button.onkeydown({key:' ',repeat:true});
+  assert.equal(click({detail:0}).track,1);
+  assert.equal(click({detail:0}).track,2);
+  button.onpointerdown({isPrimary:true,button:0});
+  track++;
+  assert.equal(click({detail:1}).track,2);
+  button.onkeydown({key:' '});
+  button.onblur();
+  track++;
+  assert.equal(click({detail:0}).track,4);
+  button.onpointerdown({isPrimary:true,button:0});
+  button.onpointercancel();
+  track++;
+  assert.equal(click({detail:1}).track,5);
 });
