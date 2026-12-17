@@ -74,6 +74,9 @@ export function render(patch, note, rate) {
   const id = patch.voice, {held, release, count} = envelope(patch, note, rate);
   const firm = note.vel >= .62, f = note.hz;
   if (id === 'bellkeys') return electricKeys(patch, note, rate, held, release);
+  // The oscillators wrap once per sample. A fundamental outside the
+  // output band would run past the wrap and drive an unbounded saw.
+  if (!(f > 0 && f <= rate * .44)) return new Float32Array(count);
   let output;
   if (id === 'celestial') output = celestial(f, count, firm, rate);
   else {
@@ -164,7 +167,8 @@ export function render(patch, note, rate) {
       default: throw new RangeError('Unknown house voice ' + id);
     }
     // A glide note slides its three oscillators together from the previous pitch.
-    const bendFrom = note.glideFrom !== undefined ? 2 ** ((note.glideFrom - tunedPitch(patch, note.pitch)) / 12) : 1;
+    const ratio = note.glideFrom !== undefined ? 2 ** ((note.glideFrom - tunedPitch(patch, note.pitch)) / 12) : 1;
+    const bendFrom = ratio > 0 && step * ratio <= .44 ? ratio : 1;
     const bendTime = (patch.glide ?? .09) * rate;
     for (let start = 0; start < count; start += 32) {
       const block = Math.min(32, count - start);

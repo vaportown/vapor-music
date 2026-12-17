@@ -272,3 +272,28 @@ test('vowel formants follow the edited body control on a warm wavetable cache', 
   assert.deepEqual(voice(0), dry);
   assert.deepEqual(voice(100), resonant);
 });
+
+test('a vowel or organ above the output bandwidth cannot poison the rest of a low-rate mix', () => {
+  for (const id of ['church','chop','vocoder','choirpad']) {
+    const above = play(id, 8000, {pitch:127});
+    assert.ok(above.every(sample => sample === 0), id);
+    const descending = play(id, 8000, {pitch:69, glideFrom:127});
+    assert.ok(descending.every(Number.isFinite), id);
+    assert.ok(descending.subarray(1600).some(sample => Math.abs(sample) > .001), id);
+  }
+  const {left, right} = render('v19.C/tempo=120/a:church/p:piano/A=chords:C,C;a:KG9,.;p:x,x', {rate:8000});
+  for (const channel of [left, right])
+    assert.ok(channel.subarray(16000, 32000).some(sample => Math.abs(sample) > .01));
+});
+
+test('out-of-band glides cannot drive a saw or pulse phase outside its cycle', () => {
+  for (const id of ['contour','glide','poly']) for (const rate of [8000,11025,16000]) {
+    const above = play(id, rate, {pitch:127});
+    assert.ok(above.every(v => v === 0), id + ' above bandwidth at ' + rate);
+    const audible = play(id, rate, {pitch:64, glideFrom:127});
+    assert.deepEqual(audible, play(id, rate, {pitch:64}), id + ' from above at ' + rate);
+    assert.ok(audible.some(v => Math.abs(v) > .03));
+    assert.ok(audible.every(v => Math.abs(v) < 2));
+    assert.notDeepEqual(audible, play(id, rate, {pitch:64, glideFrom:52}));
+  }
+});

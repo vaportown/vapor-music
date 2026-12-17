@@ -654,3 +654,50 @@ test('printing successive echo taps does not step the gain on a nonzero sample',
   s.context.advance(1.7);
   assert.equal((await done).status, 'complete');
 });
+
+for (const failure of ['start', 'clock', 'first marker', 'second marker']) {
+  test('a failed incoming ' + failure + ' never announces or retains a scheduled handoff', async () => {
+    const s = stage(), p = s.playback, ctx = s.context;
+    try {
+      await s.start(4);
+      const change = p.transition(next, plan('blend'));
+      const worker = s.workers[1];
+      const create = ctx.createBufferSource.bind(ctx);
+      const post = worker.postMessage.bind(worker);
+      let markers = 0;
+      ctx.createBufferSource = () => {
+        const node = create(), start = node.start.bind(node);
+        node.start = (...args) => {
+          if (node.buffer.length === 1) {
+            if (++markers === (failure === 'first marker' ? 1 : failure === 'second marker' ? 2 : 0))
+              throw new Error(failure);
+          } else if (failure === 'start') throw new Error(failure);
+          start(...args);
+        };
+        return node;
+      };
+      worker.postMessage = message => {
+        if (failure === 'clock' && message.type === 'clock') throw new Error(failure);
+        post(message);
+      };
+      worker.chunk(incoming, .25, 2);
+      const result = await change;
+      assert.equal(result.status, 'failed');
+      assert.equal(result.message, failure);
+      assert.deepEqual(s.events.map(e => e.phase), ['preparing','failed']);
+      assert.ok(!ctx.sources.some(v => v.onended && !v.stopped));
+      assert.ok(worker.terminated);
+      ctx.advance(1.9);
+      assert.equal(p.transitionState, null);
+      assert.equal(p.text, source);
+      assert.ok(p.playing);
+      // The outgoing voice survives, including the next cue.
+      ctx.createBufferSource = create;
+      const retry = p.transition(next, plan('cut', {at:2.5}));
+      s.workers[2].chunk(incoming, .25, 2);
+      ctx.advance(3.5);
+      assert.equal((await retry).status, 'complete');
+      assert.equal(p.text, next);
+    } finally { p.dispose(); }
+  });
+}

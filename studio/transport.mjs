@@ -439,6 +439,10 @@ export class Transport {
             worker.postMessage({type: 'clock', time: this.destination(this.unwrapped)});
             return;
           }
+          // Starting the buffered sources and sending the first clock can
+          // fail synchronously. Keep the sounding take until both succeed.
+          live.play(when, at).catch(failed);
+          if (this.incoming !== live) return;
           this.incoming = null;
           this.offset = this.moveTo ? at : this.unwrapped;
           this.moveTo = null;
@@ -461,7 +465,6 @@ export class Transport {
           this.pending = false;
           this.playing = true;
           fade(output.gain, 1, when + wait, 0);
-          live.play(when, at).catch(failed);
           if (!cover) this.cut(when, when - at, this.heard.view);
           if (restore && this.tone) this.syncPlayback();
           this.refresh();
@@ -638,6 +641,10 @@ export class Transport {
         this.startStream(this.playing);
       return;
     }
+    // The audio clock can pass both ends before either event reaches the
+    // editor. Do not revive an expired take while switching or reordering it.
+    if (this.playing && !this.loop && !this.moveTo && !this.live && this.unwrapped >= buf.duration)
+      return this.sourceEnded(buf.duration);
     // Copy every needed loop before reading the cut clock. One copy can
     // take longer than the entire lead time on a busy main thread.
     const prepared = this.jobs.map((_, i) => {
@@ -695,6 +702,11 @@ export class Transport {
     fade(g.gain, i === this.take ? playbackGain : 0, when, 0);
     if (!src.loop) src.onended = () => {
       if (src === this.currentNode?.[0]) this.sourceEnded(src.buffer.duration);
+      else {
+        // An edit may have moved this take to a different slot.
+        const slot = this.nodes.findIndex(node => node?.[0] === src);
+        if (slot !== -1) this.nodes[slot] = undefined;
+      }
     };
     src.start(when, time);
     return [src, g];

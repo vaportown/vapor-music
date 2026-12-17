@@ -2050,3 +2050,59 @@ test('a cached song returns to the start without a drawing callback', async t =>
   assert.equal(audio.playing, true);
   assert.equal(starts.length, 2);
 });
+
+for (const method of ['choose', 'edit', 'reorder']) {
+  test('a muted take that ended first cannot restart the clock on ' + method, async t => {
+    const {audio, starts, tick} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['a','b'], null, 1, {take:1});
+    for (let i = 0; i < 8; i++) tick();
+    await audio.play();
+    const [muted, heard] = starts.map(x => x.node.onended);
+    audio.ctx.currentTime = 4.1;
+    muted();
+    if (method === 'choose') audio.choose(0);
+    else if (method === 'edit') audio.render(['a','b'], null, 1, {preserve:true});
+    else audio.render(['b','a'], null, 1, {take:1, preserve:true});
+    heard();
+    assert.equal(audio.playing, false);
+    assert.equal(audio.pending, false);
+    assert.equal(audio.time, 0);
+    assert.equal(starts.length, 2);
+    await audio.play();
+    muted();
+    heard();
+    assert.ok(audio.playing);
+    assert.equal(starts.length, 4);
+    assert.equal(starts[2].offset, 0);
+  });
+}
+
+for (const cached of [false, true]) {
+  test('an incoming source that cannot start leaves the ' + (cached ? 'cached' : 'streamed') + ' song audible', async t => {
+    const {audio, requests, tick, starts, errors} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['old'], null, 1);
+    if (cached) for (let i = 0; i < 4; i++) tick();
+    await audio.play();
+    if (!cached) chunk(requests.find(({data}) => data.type === 'load'));
+    const sounding = audio.heard;
+    const start = starts[0];
+    audio.ctx.currentTime = start.when + (cached ? 3.8 : .1);
+    audio.render(['next'], null, 12, {audition: {prior:{start:0, end:1, loop:false}, from:3}});
+    const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
+    const create = audio.ctx.createBufferSource.bind(audio.ctx);
+    const failure = new Error('The incoming source could not start');
+    audio.ctx.createBufferSource = () => ({...create(), start() { throw failure; }});
+    chunk(cue);
+    await Promise.resolve();
+    assert.deepEqual(errors, [failure]);
+    assert.ok(audio.switchFailed);
+    assert.equal(audio.heard, sounding);
+    assert.ok(audio.playing);
+    assert.equal(start.node.stopped, undefined);
+    assert.equal(audio.incoming, null);
+  });
+}

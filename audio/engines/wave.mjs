@@ -348,7 +348,7 @@ export function render(patch, note, rate) {
   const reed = isFreeReed(p.reed), lip = p.reed === 'lip';
   const invalidStroke = (p.bow || reed || lip)
     && (!(held > 0) || !Number.isFinite(rate / Math.min(note.hz, sourceHz)) || (lip && !count));
-  if (physical && (invalidStroke || !(note.hz > 0 && sourceHz > 0 && highest <= rate * .44))) {
+  if ((physical && invalidStroke) || !(note.hz > 0 && sourceHz > 0 && highest <= rate * .44)) {
     return stereo ? [left, right] : left;
   }
   const dark = shapes.map(f => table(p, note.hz, rate, p.bright, f, false, highest));
@@ -391,7 +391,9 @@ export function render(patch, note, rate) {
   const targetHz = note.hz;
   const from = note.glideFrom == null ? targetHz : midiHz(note.glideFrom);
   const glide = Math.exp(-1 / (.07 * rate / 3));
-  let hz = from;
+  // A glide can arrive from a pitch this output rate cannot represent.
+  // Start on the new note instead of reading beyond the wavetable.
+  let hz = from > 0 && from <= rate * .44 ? from : targetHz;
   const scale = 1 / Math.sqrt(voices), velScale = velGain * scale;
   const glideSamples = Math.max(1, p.vowelGlide * Math.min(note.dur, 1.2) * rate);
   const invGlideSamples = 1 / glideSamples;

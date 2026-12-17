@@ -182,13 +182,14 @@ export function createDJPlayback(options, createDeck, rate) {
     j.state = {phase, plan: j.plan, text: j.text, origin: j.deckOrigin, ...(message ? {message} : {}), ...extra};
     options.onTransition?.(j.state);
   }
-  function marker(when, callback) {
+  function marker(j, when) {
     const source = ctx.createBufferSource();
+    // The second allocation or start can fail after the first marker is live.
+    j.markers.push(source);
     source.buffer = ctx.createBuffer(1, 1, rate);
     source.connect(master);
-    source.onended = () => { source.disconnect(); callback(); };
+    source.onended = () => { source.disconnect(); if (job === j) advance(); };
     source.start(when);
-    return source;
   }
   function clearGuard(j) {
     if (!j.guard) return;
@@ -262,7 +263,11 @@ export function createDJPlayback(options, createDeck, rate) {
     if (!j) return;
     job = successor;
     clearInterval(j.timer);
-    for (const source of j.markers) stop(source);
+    for (const source of j.markers) {
+      source.onended = null;
+      stop(source);
+      source.disconnect();
+    }
     if (j.echo) { stop(j.echo); j.echo.disconnect(); }
     const old = current;
     if (status === 'complete') {
@@ -308,6 +313,14 @@ export function createDJPlayback(options, createDeck, rate) {
       if (job === j && now >= j.end) finish('complete');
       return;
     }
+    try {
+      prepare(j, now);
+    } catch (error) {
+      if (job !== j) throw error;
+      finish('failed', error.message);
+    }
+  }
+  function prepare(j, now) {
     const out = current.deck, incoming = j.incoming.deck;
     const origin = out.contextTime(0);
     if (origin != null && !(j.guard && j.guard.when <= now)) j.origin = origin;
@@ -377,7 +390,11 @@ export function createDJPlayback(options, createDeck, rate) {
     }
     fadePair(current, next, j.plan, when);
     next.deck.play(when).catch(error => { if (job === j) finish('failed', error.message); });
-    j.markers = [marker(when, advance), marker(j.end, advance)];
+    // Draining queued PCM or sending the first clock can fail synchronously.
+    // The error callback already retired this transition in that case.
+    if (job !== j) return;
+    marker(j, when);
+    marker(j, j.end);
     emit(j, 'scheduled');
     trace(j.guard && !out.ended ? 'ScheduleUnderGuard' : 'ScheduleCrossfade');
   }
