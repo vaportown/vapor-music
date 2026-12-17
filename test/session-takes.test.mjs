@@ -38,6 +38,7 @@ function fixture() {
   return {run, files, current: () => current};
 }
 
+// spec[verify app.music.project]
 test('one selected project and its rendered WAV open in the session without sharing drafts', async () => {
   const {run, files, current} = fixture();
   const saved = await keep(input, run);
