@@ -54,9 +54,15 @@ self.onmessage = ({data}) => {
   }
   if (data.type === 'recording') return readRecording(data);
   if (data.type) {
-    if (data.type === 'load') channels.set(data.id, loopStream(post, {cache: notes(64), compile, defer}));
-    channels.get(data.id)?.(data);
-    if (data.type === 'stop') channels.delete(data.id);
+    const {id, type} = data;
+    if (!Number.isSafeInteger(id) || id < 1) return;
+    let channel = channels.get(id);
+    if (type === 'load' && !channel) {
+      channel = {send: loopStream(post, {cache: notes(64), compile, defer})};
+      channels.set(id, channel);
+    }
+    channel?.send(data);
+    if (type === 'stop') channels.delete(id);
     return;
   }
   const {id, text, discard} = data;

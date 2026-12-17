@@ -945,7 +945,7 @@ async function checkSaveRecovery(win, run) {
 async function checkEditor(win) {
   const contents = win.webContents;
   contents.setBackgroundThrottling(false);
-  const run = (fn) => contents.executeJavaScript('(' + fn.toString() + ')()', true);
+  const run = (fn, ...args) => contents.executeJavaScript('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')', true);
   assert.equal(contents.getURL(), 'studio://local/index.html');
   assert.equal(win.getTitle(), 'Vapor Music');
   const weights = await run(async () => {
@@ -1046,13 +1046,20 @@ async function checkEditor(win) {
   assert.deepEqual(saved, ['Vapor Music.v19', 'Vapor Music.vmusic']);
   assert.equal(state.score, 'v19.A');
   assert.equal(state.project, '{"version":1}');
-  for (const width of [1200, 420]) {
+  // Wide and compact layouts remember their own visibility. Close the wide
+  // panel, use the compact layout, then return and reopen it for the session.
+  for (const [width, initiallyOpen] of [[1200, true], [420, false], [1200, false]]) {
     win.setContentSize(width, 720);
-    const sidebar = await run(async () => {
+    const sidebar = await run(async (target) => {
       const el = (id) => document.getElementById(id);
       const rect = (id) => el(id).getBoundingClientRect();
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
+      const desk = el('desk');
+      const limit = performance.now() + 5000;
+      while (innerWidth !== target || desk.classList.contains('scoreDocked') !== (target === 1200)) {
+        if (performance.now() > limit)
+          throw new Error('Waiting for ' + target + 'px, got ' + [innerWidth, desk.clientWidth, desk.className].join(' '));
+        await new Promise(requestAnimationFrame);
+      }
       const toggle = el('liveToggle');
       const open = toggle.getAttribute('aria-expanded') === 'true';
       if (!open) toggle.click();
@@ -1062,9 +1069,11 @@ async function checkEditor(win) {
       for (let i = 0; i < 3; i++)
         map.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true}));
       const score = rect('liveScore');
+      const inspector = rect('inspector');
       const result = {
         open,
-        beside: score.right <= rect('inspector').left + 1,
+        beside: score.right <= inspector.left + 1 && Math.abs(score.top - inspector.top) < 1,
+        stacked: score.bottom <= inspector.top + 1 && score.width >= el('review').clientWidth - 1,
         below: score.top >= rect('scroll').bottom && score.height > 0,
         aligned: Math.abs(score.right - document.querySelector('.track').getBoundingClientRect().right) < 1,
         scene: el('liveScene').textContent,
@@ -1072,19 +1081,20 @@ async function checkEditor(win) {
         cursor: !!el('liveLines').querySelector('mark')?.textContent,
         overflow: document.documentElement.scrollWidth - innerWidth,
       };
-      toggle.click();
+      if (open || target === 420) toggle.click();
       return {...result, closed: el('liveScore').hidden, preserved: el('range').textContent === range};
-    });
+    }, width);
     assert.deepEqual(sidebar, {
-      open: width === 1200,
+      open: initiallyOpen,
       beside: width === 1200,
+      stacked: width === 420,
       below: true,
       aligned: width === 1200,
       scene: 'Pre',
       chord: 'i7 → Dm7',
       cursor: true,
       overflow: 0,
-      closed: true,
+      closed: initiallyOpen || width === 420,
       preserved: true,
     });
   }

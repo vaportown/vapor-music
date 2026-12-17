@@ -152,8 +152,8 @@
   "studio.listening": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In the 2.13.0 pack on 0569597, demo returned all 52 SHA-256 addresses. Number and style queries matched. Dim Pool bars 5 to 12 gave 319 attacks in the source and 242 and 241 in A and B. The cue matched Studio, and produce with bossa seed 7 matched the editor. The studio-cli, studio-composer, and studio-project tests passed.",
-    "fingerprint": "7ea6d1f323f2f099c42223235a97e9b42a44869f6056a4f5aaa9085f9f831119"
+    "evidence": "The 2.13.0 package on 0569597 returned 52 demo URLs matching the SHA-256 of A. Dim Pool by number and style agreed on bar 5 and the verse through bar 12. The sketch, A, and B contained 319, 242, and 241 attacks. All 416 style and seed pairs matched the editor and the previous pack, including bossa 7 through the CLI. The studio-cli, studio-composer, and studio-project suites passed 89 tests.",
+    "fingerprint": "6e0ac1dfde29659c7e46a4928326da14ab553867b0fc52d56c8cf9792cd9cfa5"
   },
   "studio.selection": {
     "assessment": "supported",

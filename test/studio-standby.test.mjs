@@ -142,3 +142,19 @@ test('a sound preview can give the original renderer to a new port at the exact 
   port.terminate();
   assert.deepEqual(messages.filter(m => m.type === 'stop'), [{type:'stop', id}]);
 });
+
+test('the render worker accepts only the numeric channel IDs issued by the monitor pool', async t => {
+  const prior = globalThis.self;
+  t.after(() => prior === undefined ? delete globalThis.self : (globalThis.self = prior));
+  const replies = [];
+  globalThis.self = {postMessage: data => replies.push(data)};
+  await import('../studio/worker.mjs');
+  // A bad playhead on a valid port reports an error before creating an audio renderer.
+  const load = id => self.onmessage({data:{type:'load', id, from:-1}});
+  for (const id of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '1', '__proto__', {}, null]) load(id);
+  assert.deepEqual(replies, []);
+  load(1);
+  load(77);
+  assert.deepEqual(replies.map(({id, type}) => [id, type]), [[1, 'error'], [77, 'error']]);
+  for (const id of [1, 77]) self.onmessage({data:{type:'stop', id}});
+});

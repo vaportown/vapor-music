@@ -3,7 +3,7 @@
 
 import {styles, styleNames} from './styles.mjs';
 import {dna} from './dna.mjs';
-import {writers} from './ensembles/index.mjs';
+import {ensembles} from './ensembles/index.mjs';
 import {salsaFor} from './ensembles/salsa.mjs';
 import {performEnsemble} from './ensembles/parts.mjs';
 import {interpret, mergeIntent} from './prompt.mjs';
@@ -59,10 +59,9 @@ const pairedArps = style => style === 'hyperpop' || style === 'industrial';
 
 /** Choose the styles of a piece from an intent, or by seed when it names none. */
 function chooseBlend(intent, r, style, cross) {
-  if (style && styles[style]) {
-    const out = [{style, weight: cross && styles[cross] ? .6 : 1}];
-    if (cross && styles[cross] && cross !== style) out.push({style: cross, weight: .4});
-    return out;
+  if (styleNames.includes(style)) {
+    if (cross !== style && styleNames.includes(cross)) return [{style, weight: .6}, {style: cross, weight: .4}];
+    return [{style, weight: 1}];
   }
   if (intent.blend.length) return intent.blend;
   // Nothing named: any style, sometimes crossed with a neighbour.
@@ -170,7 +169,7 @@ export function plan(options = {}) {
       const want = m.valence > .25 ? bright : m.valence < -.25 ? dark : null;
       const fitting = want ? modes.filter(x => want.includes(x)) : modes;
       mode = r.pick(fitting.length ? fitting : modes);
-      if (want && !fitting.length && !writers[colourName]) mode = m.valence > 0 ? 'maj' : 'min';
+      if (want && !fitting.length && !ensembles[colourName]) mode = m.valence > 0 ? 'maj' : 'min';
     }
     keyText = r.pick(colour.tonics) + (mode === 'maj' ? '' : mode === 'min' ? 'm' : '.' + mode);
   }
@@ -178,7 +177,7 @@ export function plan(options = {}) {
   const key = parseKey(keyText);
   if (salsaFeel && feel === salsaFeel && ['maj', 'min'].includes(key.scale)) {
     rhythm = colour = {...rhythm, ...salsa.style};
-    rd = cd = {...rd, roles: salsa.roles, write: salsa.write};
+    rd = cd = {...rd, roles: salsa.roles, ensemble: salsa};
   }
   // The band: the rhythm section from the rhythm style, everything else from the colour style.
   // The two alternating lines form a single rhythm. Keep them together in blends.
@@ -215,7 +214,7 @@ export function plan(options = {}) {
   // Instruments the listener named take over the seat of their role, or join.
   for (const name of intent.include) {
     // Preserve the timing and placement of an instrument already in the band.
-    const match = band.find(s => (pairedArps(s.from) || writers[s.from] || rd.write) && s.inst.split('.')[0] === name);
+    const match = band.find(s => (pairedArps(s.from) || ensembles[s.from] || rd.ensemble) && s.inst.split('.')[0] === name);
     if (match) { match.named = true; continue; }
     const entry = instrument(name), role = roleForInstrument(entry);
     if (!role) continue;
@@ -504,7 +503,7 @@ export function compose(options = {}) {
 
 function draft(options) {
   const p = plan(options);
-  const performance = performEnsemble(p, p.rd.write ?? writers[p.rhythmName]);
+  const performance = performEnsemble(p, p.rd.ensemble ?? ensembles[p.rhythmName]);
   if (performance) return {text: performance.text, plan: describe(p, performance.sections)};
   const {r, band, key} = p;
   const kitParts = band.filter(s => instrument(s.inst.split('.')[0])?.kind === 'kit');

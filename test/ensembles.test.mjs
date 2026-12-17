@@ -105,3 +105,13 @@ test('a mood or tonic leaves the ensemble mode in place unless the writer asks f
   assert.equal(interpret('solo gamelan').only,true);
   assert.equal(compose({prompt:'bluegrass mandolin',seed:1}).plan.form.includes('Banjo'),true);
 });
+
+test('only registered style names can select a band or a guest ensemble', () => {
+  const options = {seed: 23, prompt: 'bluegrass', instrumental: true};
+  const bluegrass = generate(options);
+  for (const style of ['constructor', '__proto__', 'write', ['tango'], {toString: 'tango'}]) {
+    assert.equal(generate({...options, style}), bluegrass);
+    assert.equal(generate({...options, style: 'bluegrass', with: style}), bluegrass);
+    assert.equal(generate({...options, intent: {blend: [{style, weight: 1}]}}), bluegrass);
+  }
+});

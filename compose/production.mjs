@@ -7,7 +7,7 @@ import {readClip, splitBars} from '../track/clips.mjs';
 import {mod, parseChord} from '../track/theory.mjs';
 import {formatParams, formatTrack, parseParams, parseTrack, resolveScene} from '../track/parse.mjs';
 import {baseOf, pitchToken} from './counterpoint.mjs';
-import {writers} from './ensembles/index.mjs';
+import {ensembles} from './ensembles/index.mjs';
 import {fitPlayers} from './register.mjs';
 import {generate} from './generate.mjs';
 
@@ -354,6 +354,6 @@ export function produce({style, seed = 1} = {}) {
       seat(part, {inst: 'sinepluck', params: parseParams('lp3500.rev28.gate73.vol-3')});
   }
   arrange(track, style, mix);
-  if (!writers[style] && style !== 'latin') fitPlayers(track, style);
+  if (!ensembles[style] && style !== 'latin') fitPlayers(track, style);
   return formatTrack(track);
 }

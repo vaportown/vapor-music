@@ -38,17 +38,17 @@ export const pair = (r, ...options) => r.pick(options);
 
 export function repertory(entries) {
   const project = key => table(Object.fromEntries(Object.entries(entries).map(([name, value]) => [name, value[key]])));
-  return {palettes: project('style'), parts: project('dna'), writers: project('write')};
+  return {palettes: project('style'), parts: project('dna'), ensembles: table(entries)};
 }
 
 // Use the general composer for requested changes of ensemble, meter or form.
 // A longer performance can revisit a whole phrase. Never cut a cadence in half.
-export function performEnsemble(p, write) {
-  if (!write || p.planned || p.blend.length !== 1 || p.formHint
+export function performEnsemble(p, group) {
+  if (!group || p.planned || p.blend.length !== 1 || p.formHint
     || p.band.some(s => s.named && !p.rhythm.seats.some(v => v.id === s.id && v.inst.includes(s.inst)))
     || p.meter.join('/') !== p.rhythm.meter.join('/') || p.band.length !== p.rhythm.seats.length)
     return null;
-  const all = write(p.r.fork(983), p);
+  const all = group.write(p.r.fork(983), p);
   const n = all.length;
   const sections = p.length < .85
     ? [...all.slice(0, Math.max(2, Math.floor((n - 1) * p.length))), all.at(-1)]

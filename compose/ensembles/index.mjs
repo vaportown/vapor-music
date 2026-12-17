@@ -10,7 +10,7 @@ import {metal, garage, footwork} from './clubs.mjs';
 import {gamelan} from './bronze.mjs';
 import {afro, highlife, amapiano} from './guitars.mjs';
 
-export const {palettes, parts, writers} = repertory({
+export const {palettes, parts, ensembles} = repertory({
   bluegrass, mande, yaman, sizhu, samai, kopanitsa, klezmer, tango,
   huayno, flamenco, gospel, blues, secondline, metal, garage, footwork, afro, highlife, amapiano, gamelan
 });
