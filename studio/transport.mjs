@@ -13,6 +13,25 @@ const playbackGain = 0.9;
 // played. Keep short comparisons in memory and stream longer ones.
 const cacheFrames = 64 * 1024 * 1024 / (2 * Float32Array.BYTES_PER_ELEMENT);
 
+function cacheBlock(job, {offset, left, right, rate, length}) {
+  const invalid = () => new RangeError('Studio could not read the audio block. Choose the take again to retry.');
+  if (offset !== job.frames || !Number.isSafeInteger(rate) || rate < 1 ||
+      !Number.isSafeInteger(length) || !(left instanceof Float32Array) || !(right instanceof Float32Array) ||
+      !left.length || left.length !== Math.min(rate, length - offset) || right.length !== left.length ||
+      (job.buf && (job.buf.length !== length || job.buf.sampleRate !== rate))) throw invalid();
+  // A share preview can arrive without a timeline. Switch long cuts to
+  // streaming before reserving space for the whole song.
+  if (length > cacheFrames) return false;
+  for (let i = 0; i < left.length; i++)
+    if (!Number.isFinite(left[i]) || !Number.isFinite(right[i])) throw invalid();
+  job.buf ??= new AudioBuffer({length, numberOfChannels: 2, sampleRate: rate});
+  job.buf.copyToChannel(left, 0, offset);
+  job.buf.copyToChannel(right, 1, offset);
+  job.frames += left.length;
+  job.done = job.frames === length;
+  return true;
+}
+
 export function makeWorker() {
   return audioWorker();
 }
@@ -233,6 +252,7 @@ export class Transport {
     this.incoming?.dispose();
     this.incoming = null;
     this.monitors.close();
+    this.step = null;
     this.heard = this.currentNode = this.failedSwitch = this.mixing = this.tone = null;
     this.pending = false;
     this.releaseNodes();
@@ -312,7 +332,19 @@ export class Transport {
     if (this.mixing || this.incoming) return;
     this.startStream(true, {...control, delta: 0, prime: true});
   }
+  // A gain button has exactly one possible next value. The spare can
+  // prepare the written take without connecting a node or editing a job.
+  primeStep(text) {
+    if (!this.playing || !this.live || this.live.fader || this.switching || this.mixing || this.tone ||
+        this.incoming || this.failedSwitch || this.live.bufferedTo - this.unwrapped < 0.75) return;
+    this.step = {text};
+    this.monitors.prepare(text, this.unwrapped, this.loop ? [this.start, this.end] : undefined);
+  }
   cancelPrime() {
+    if (this.step) {
+      this.step = null;
+      this.monitors.discard();
+    }
     if (!this.mixing?.prime) return;
     this.mixing = null;
     this.incoming?.dispose();
@@ -403,11 +435,11 @@ export class Transport {
         // to the selected score. Wait for headroom before advancing it.
         if (this.tone?.job.text === live.text) return;
         const other = this.tone ? this.take : this.take ? 0 : 1;
-        const next = other < this.takeCount && this.jobs[other];
+        const next = this.step || (other < this.takeCount && this.jobs[other]);
         const lead = live.bufferedTo - time;
         if (this.tone && lead < 0.75) return;
         if (
-          !next || next.error || this.buffer(other) || this.switching || this.mixing ||
+          !next || next.error || (!this.step && this.buffer(other)) || this.switching || this.mixing ||
           this.failedSwitch || live.fader || lead < 0.4
         ) return this.monitors.discard();
         // Protect the sounding stream on a slow device or a cold start.
@@ -422,10 +454,10 @@ export class Transport {
           // on the last delivered frame, even if B arrives before A.
           const at = this.pending ? this.offset : this.destination(this.live ? this.live.timeAt(when) : when - origin);
           // A fader can catch the old clock just before the loop ends.
-          // The last slice includes room warm-up for the next downbeat.
-          // Keep the original deck until that slice has arrived.
+          // Keep the original deck until the worker has prepared the
+          // next room or delivered the last slice of this loop.
           const wrap = this.loop ? this.end - loopTime(at, this.start, this.end) : Infinity;
-          const guard = Math.max(control ? 0.06 : 0.15, wrap < 0.45 ? wrap - 2 / rate : 0);
+          const guard = Math.max(control ? 0.06 : 0.15, wrap < 0.45 && !worker.loopReady ? wrap - 2 / rate : 0);
           // A finite cue may end inside the guard. A released loop may
           // even pass the end while the room is warming.
           if (at >= live.endAt - 0.5 / rate) {
@@ -596,6 +628,8 @@ export class Transport {
     if (!this.playing && !(this.pending && this.resumed)) return;
     const job = this.jobs[this.take];
     if (this.tone && (this.tone.job !== job || this.moveTo || this.mixing)) this.tone = null;
+    // connect() consumes only an exact text, loop, and clock match.
+    if (this.step && (this.heard !== job || this.moveTo || this.tone)) this.step = null;
     const text = this.tone?.text ?? job.text;
     const buf = this.tone ? null : this.buffer(this.take);
     if (this.mixing && !this.moveTo && this.heard === job) return;
@@ -645,48 +679,42 @@ export class Transport {
     // editor. Do not revive an expired take while switching or reordering it.
     if (this.playing && !this.loop && !this.moveTo && !this.live && this.unwrapped >= buf.duration)
       return this.sourceEnded(buf.duration);
-    // Copy every needed loop before reading the cut clock. One copy can
-    // take longer than the entire lead time on a busy main thread.
-    const prepared = this.jobs.map((_, i) => {
-      if (i >= this.takeCount || (!this.moveTo && this.nodes[i])) return;
-      const ready = this.buffer(i);
-      if (!ready) return;
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.loop ? repeatBuffer(this.ctx, ready, this.start, this.end) : ready;
-      src.loop = this.loop;
-      const g = this.ctx.createGain();
-      src.connect(g);
-      g.connect(this.ctx.destination);
-      return [src, g];
-    });
-    // The first streamed slice can be scheduled ahead of this switch.
-    // Keep its future downbeat instead of starting PCM at a negative offset.
-    if (this.live) this.origin = this.live.contextTime(0);
-    const when = Math.max(this.ctx.currentTime + 0.025, this.playing ? this.origin + this.unwrapped : 0);
-    if (this.live) {
-      this.offset = this.unwrapped;
-      this.origin = when - this.live.timeAt(when);
-      this.retire(when);
+    if (this.failedSwitch === job) return;
+    const prepared = [];
+    let clock;
+    try {
+      clock = this.prepareCached(buf, prepared);
+    } catch (error) {
+      // Keep the scheduled gains and display clocks until every source
+      // starts. A failed cut can be retried with the same PCM.
+      prepared.forEach(([src, g]) => {
+        src.onended = null;
+        g.disconnect();
+        try { src.stop(); } catch { /* Web Audio rejects stop before start. */ }
+      });
+      if (this.pending) this.pause();
+      else if (this.switching) this.failedSwitch = job;
+      this.refresh();
+      this.fail(error);
+      return;
     }
+    const {when, origin, offset} = clock;
+    if (this.live) this.retire(when);
     if (this.moveTo) {
       this.nodes.forEach((node) => node && this.stopNode(node, when));
       this.nodes = [];
-      this.offset = this.destination(when - this.origin);
-      this.origin = when - this.offset;
       this.moveTo = null;
     }
-    if (!this.playing) {
-      if (this.offset >= buf.duration) this.offset = 0;
-      this.origin = when - this.offset;
-      this.pending = false;
-      this.playing = true;
-    }
+    this.offset = offset;
+    this.origin = origin;
+    this.pending = false;
+    this.playing = true;
     if (this.waitingNode) {
       this.stopNode(this.waitingNode, when);
       this.waitingNode = null;
     }
     this.jobs.forEach((_, i) => {
-      if (prepared[i]) this.nodes[i] = this.attach(prepared[i], i, when);
+      if (prepared[i]) this.nodes[i] = prepared[i];
       else if (this.nodes[i]) {
         const {gain} = this.nodes[i][1];
         fade(gain, i === this.take ? playbackGain : 0, when);
@@ -696,8 +724,40 @@ export class Transport {
     this.heard = job;
     this.cut(when, this.origin, job.view);
   }
-  attach([src, g], i, when) {
-    let time = when - this.origin;
+  prepareCached(buf, prepared) {
+    // Copy every needed loop before reading the cut clock. One copy can
+    // take longer than the entire lead time on a busy main thread.
+    this.jobs.forEach((_, i) => {
+      if (i >= this.takeCount || (!this.moveTo && this.nodes[i])) return;
+      const ready = this.buffer(i);
+      if (!ready) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.loop ? repeatBuffer(this.ctx, ready, this.start, this.end) : ready;
+      src.loop = this.loop;
+      const g = this.ctx.createGain();
+      src.connect(g);
+      prepared[i] = [src, g];
+    });
+    // The first streamed slice can be scheduled ahead of this switch.
+    // Keep its future downbeat instead of starting PCM at a negative offset.
+    let origin = this.live ? this.live.contextTime(0) : this.origin;
+    let offset = this.live ? this.unwrapped : this.offset;
+    const when = Math.max(this.ctx.currentTime + 0.025, this.playing ? origin + this.unwrapped : 0);
+    if (this.live) origin = when - this.live.timeAt(when);
+    if (this.moveTo) {
+      offset = this.destination(when - origin);
+      origin = when - offset;
+    }
+    if (!this.playing) {
+      if (offset >= buf.duration) offset = 0;
+      origin = when - offset;
+    }
+    prepared.forEach((node, i) => this.attach(node, i, when, origin));
+    prepared.forEach(([, g]) => g.connect(this.ctx.destination));
+    return {when, origin, offset};
+  }
+  attach([src, g], i, when, origin) {
+    let time = when - origin;
     if (this.loop) time = (time - this.start + src.buffer.duration) % src.buffer.duration;
     fade(g.gain, i === this.take ? playbackGain : 0, when, 0);
     if (!src.loop) src.onended = () => {
@@ -709,7 +769,6 @@ export class Transport {
       }
     };
     src.start(when, time);
-    return [src, g];
   }
   choose(take) {
     if (!this.jobs[take]) return;
@@ -767,6 +826,9 @@ export class Transport {
     // finished PCM, but each needs its own gain, render progress, and view.
     const available = new Set(previous.filter(job => !job.error));
     this.jobs = texts.map((text, i) => {
+      // A background reply can fill the other slot while the listener
+      // decides whether to retry this take. Keep its failure in place.
+      if (keepPreview && previous[i]?.error && previous[i].text === text) return previous[i];
       const match = previous.find(job => available.has(job) && job.text === text);
       if (match) {
         available.delete(match);
@@ -824,7 +886,7 @@ export class Transport {
     if (!job) return;
     if (!this.worker) {
       const w = (this.worker = makeWorker());
-      w.onerror = () => {
+      w.onerror = w.onmessageerror = () => {
         if (w !== this.worker) return;
         w.terminate();
         this.worker = this.running = null;
@@ -837,29 +899,43 @@ export class Transport {
         this.fail('Audio rendering stopped. Choose the take again to retry.');
       };
       w.onmessage = ({data}) => {
-        if (w !== this.worker || this.running?.id !== data.id) return;
         const render = this.running;
+        if (w !== this.worker || !render || render.id !== data?.id) return;
+        // A duplicate cannot consume the next outstanding pull.
+        if (Number.isSafeInteger(data.offset) && data.offset >= 0 && data.offset < render.frames &&
+            data.offset % render.buf.sampleRate === 0) return;
         this.running = null;
         if (render === this.previewJob || this.jobs.includes(render)) this.receive(render, data);
         this.pull();
       };
     }
     this.running = job;
-    this.worker.postMessage(job.frames ? {id: job.id} : {id: job.id, text: job.text});
+    this.worker.postMessage(job.frames ? {id: job.id, offset: job.frames} : {id: job.id, text: job.text});
   }
-  receive(job, {error, left, right, rate, length}) {
-    if (error) {
-      if (job === this.jobs[this.take]) this.releaseCue?.();
-      job.error = true;
-      if (job === this.previewJob) this.stopPreview();
-      if (this.pending && this.jobs[this.take] === job && !this.live) this.pause();
-      else this.refresh();
-      this.fail(error);
-      return;
+  rejectRender(job, error) {
+    if (job === this.jobs[this.take]) this.releaseCue?.();
+    job.error = true;
+    job.buf = undefined;
+    job.frames = 0;
+    if (job === this.previewJob) this.stopPreview();
+    if (this.pending && this.jobs[this.take] === job && !this.live) this.pause();
+    else this.refresh();
+    this.fail(error);
+  }
+  receive(job, data) {
+    if (typeof data.error === 'string' && data.error) return this.rejectRender(job, data.error);
+    const i = this.jobs.indexOf(job);
+    const ready = this.buffer(i);
+    let cached;
+    try {
+      cached = cacheBlock(job, data);
+    } catch (error) {
+      // The worker has already advanced. Even one failed channel copy
+      // requires a fresh renderer and a fresh buffer on retry.
+      if (i >= 0) this.worker?.postMessage({id: job.id, discard: true});
+      return this.rejectRender(job, error);
     }
-    // A cut opened from Share may have no view. Check the worker's
-    // actual frame count before asking Web Audio for any memory.
-    if (length > cacheFrames) {
+    if (!cached) {
       job.stream = true;
       this.worker?.postMessage({id: job.id, discard: true});
       if (job === this.previewJob) this.streamPreview();
@@ -867,13 +943,6 @@ export class Transport {
       this.refresh();
       return;
     }
-    const i = this.jobs.indexOf(job);
-    const ready = this.buffer(i);
-    job.buf ??= new AudioBuffer({length, numberOfChannels: 2, sampleRate: rate});
-    job.buf.copyToChannel(left, 0, job.frames);
-    job.buf.copyToChannel(right, 1, job.frames);
-    job.frames += left.length;
-    job.done = job.frames === length;
     if (job.done && job === this.previewJob) this.playPreview();
     // Refresh controls at loop readiness and completion, not on every block.
     if (i < 0 || (!job.done && (ready || !this.buffer(i)))) return;
@@ -929,14 +998,23 @@ export class Transport {
     }
   }
   playPreview() {
-    const src = (this.preview = this.ctx.createBufferSource());
-    src.buffer = this.previewJob.buf;
+    const buffer = this.previewJob.buf;
     this.previewJob = null;
-    src.connect(this.ctx.destination);
-    src.onended = () => {
-      if (src === this.preview) this.stopPreview();
-    };
-    src.start();
+    let src;
+    try {
+      src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(this.ctx.destination);
+      src.onended = () => {
+        if (src === this.preview) this.stopPreview();
+      };
+      src.start();
+      this.preview = src;
+    } catch (error) {
+      src?.disconnect?.();
+      this.stopPreview();
+      this.fail(error);
+    }
   }
   stopPreview() {
     this.previewId++;

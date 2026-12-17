@@ -119,11 +119,16 @@ test('switching windows while holding a sound slider leaves no edit on release',
     style = {setProperty() {}};
     get valueAsNumber() { return Number(this.value); }
     append(node) { this.lastChild = node; }
-    setAttribute() {}
+    attributes = new Map();
+    setAttribute(key, value) { this.attributes.set(key, value); }
+    toggleAttribute(key, on) {
+      if (on) this.attributes.set(key, '');
+      else this.attributes.delete(key);
+    }
     replaceChildren() { this.lastChild = null; }
   }
   const document = {
-    getElementById: id => nodes[id] ??= new Element(),
+    getElementById: id => nodes[id] ??= Object.assign(new Element(), {id}),
     createElement: () => new Element(),
     hasFocus: () => focused,
     addEventListener() {},
@@ -176,4 +181,75 @@ test('switching windows while holding a sound slider leaves no edit on release',
   input.onchange();
   input.onkeyup(arrow);
   assert.equal(edits.length,2);
+
+  const {soundWord, soundFromValue} = nodes;
+  editor.show(performanceFor('v19/p:choir.vowel=mo.port34.melisma100/A=chords:C;p:KC4-pE4-'), {part:'p',section:0});
+  soundWord.value = 'melisma';
+  soundWord.onchange();
+  assert.equal(soundFromValue.textContent, '100 · o');
+  assert.equal(input.attributes.get('aria-valuetext'), '100 percent, o');
+  assert.ok(soundFromValue.attributes.has('data-vowel'));
+  input.onpointerdown();
+  drag(50);
+  assert.equal(input.attributes.get('aria-valuetext'), '50 percent, m toward o');
+  focused = false;
+  input.onblur();
+  focused = true;
+  input.onpointerup();
+  input.onchange();
+  assert.equal(input.value, 100);
+  assert.equal(soundFromValue.textContent, '100 · o');
+  assert.equal(edits.length, 2);
+  soundWord.value = 'rev';
+  soundWord.onchange();
+  assert.ok(!soundFromValue.attributes.has('data-vowel'));
+});
+
+test('gain buttons prepare only a sustained mouse hover, and never commit an edit', t => {
+  const level = {style:{setProperty() {}}, setAttribute() {}, matches: () => true};
+  const nodes = {level, balance:{...level}, gain:{}, pan:{}, raise:{matches:()=>true}, lower:{matches:()=>true}};
+  const timers = new Map();
+  const handlers = new Map();
+  let sequence = 0;
+  for (const [name, value] of Object.entries({
+    document: {getElementById: id => nodes[id], addEventListener() {}},
+    window: {addEventListener(type, handler) { handlers.set(type, handler); }},
+    setTimeout(fn, ms) { timers.set(++sequence, {fn,ms}); return sequence; },
+    clearTimeout(id) { timers.delete(id); },
+  })) {
+    const prior = globalThis[name];
+    globalThis[name] = value;
+    t.after(() => prior === undefined ? delete globalThis[name] : (globalThis[name] = prior));
+  }
+  function advance() {
+    assert.equal(timers.size,1);
+    const [id,{fn,ms}] = timers.entries().next().value;
+    timers.delete(id);
+    fn();
+    return ms;
+  }
+  let prepared;
+  const audio = {playing:true, primeStep(text) { prepared = text; }, cancelPrime() { prepared = null; }};
+  const show = installFaders(audio, assert.fail, assert.fail, delta => String(delta));
+  const song = performanceFor('v19/p:tri/A=chords:C;p:C4');
+  show(song,song.parts[0]);
+  const {lower, raise} = nodes;
+  const mouse = {pointerType:'mouse'};
+  lower.onpointerenter({pointerType:'touch'});
+  assert.equal(timers.size,0);
+  lower.onpointerenter(mouse);
+  lower.onpointerleave();
+  assert.equal(timers.size,0);
+  lower.onpointerenter(mouse);
+  assert.ok(advance() > 0);
+  assert.equal(prepared,'-1');
+  assert.ok(advance() <= 1800);
+  assert.equal(prepared,null);
+  raise.onpointerenter(mouse);
+  advance();
+  assert.equal(prepared,'1');
+  handlers.get('blur')();
+  assert.equal(prepared,null);
+  assert.equal(timers.size,0);
+  assert.equal(nodes.gain.textContent,'0 dB');
 });

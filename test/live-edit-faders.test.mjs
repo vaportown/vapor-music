@@ -132,3 +132,94 @@ test('warming a loop head cannot finish a fader ramp in the outgoing audio', () 
     assert.equal(b.findIndex((sample, i) => sample !== a[i]), -1);
   }
 });
+
+test('a held fader can reverse before the bar wraps without rendering the downbeat late', () => {
+  const queue = [];
+  const blocks = [];
+  const send = loopStream(data => { assert.equal(data.type, 'chunk'); blocks.push(data); },
+    {cache, compile: () => p, defer: fn => queue.push(fn)});
+  const flush = () => {
+    let turns = 0;
+    while (queue.length) {
+      assert.ok(++turns < 80);
+      queue.shift()();
+    }
+  };
+  send({type:'load', id:4, text:score, from:1.8, loop:[1.8,4.1], control:{part:0, word:'vol', delta:-30}});
+  for (let tick = 0; tick <= 42; tick++) {
+    send({type:'clock', id:4, time:1.8 + tick / 25});
+    flush();
+  }
+  const heard = 1.8 + 42 / 25;
+  const queued = blocks.at(-1);
+  assert.ok(queued.at + queued.left.length / rate <= heard + 0.161, 'the old level is queued through the last beat');
+  send({type:'fader', id:4, delta:0});
+  for (let tick = 43; tick <= 64; tick++) {
+    send({type:'clock', id:4, time:1.8 + tick / 25});
+    flush();
+  }
+  const raised = blocks.find(block => block.at > heard + .18);
+  assert.ok(power(raised.left) > 20 * power(queued.left));
+  let frame = Math.round(rate * 1.8);
+  for (const block of blocks) {
+    assert.equal(Math.round(block.at * rate),frame);
+    frame += block.left.length;
+  }
+  assert.ok(frame > 4.1 * rate);
+  send({type:'stop', id:4});
+});
+
+test('building a mix from an active performance preserves the original and binds roll edits to the committed project', async () => {
+  const {mixDraft} = await import('../studio/decisions.mjs');
+  const {editorPerformance, readEditorProject, roll, stepEdit} = await import('../studio/roll.mjs');
+  const text = 'v19/human=0/p:piano.vol-6~-2.pan-5~12/A=chords:C,F;p:x-..,x-../B=A;p.vol:-8~10;p.pan:-60~-20';
+  const prior = editorPerformance(text);
+  const scope = {section:0,part:'p',start:0,end:2};
+  for (const [word,delta] of [['vol',8],['pan',-40]]) {
+    const moved = mixDraft(prior, 'p', word, delta);
+    assert.equal(moved, adjustMix(text, 'p', word, delta));
+    const {project,performance} = readEditorProject(JSON.stringify({version:1,score:moved,credits:[]}));
+    assert.equal(project.score,moved);
+    const notes = roll(performance,scope);
+    assert.ok(notes.every(n=>n.step));
+    const note = notes[1];
+    assert.ok(stepEdit('x-..,x-..',note,'pitch',note.event.pitch+1));
+    assert.deepEqual(prior.track,editorPerformance(text).track);
+    assert.deepEqual(prior.events,editorPerformance(text).events);
+  }
+  assert.throws(()=>mixDraft(prior, 'p', 'pan', -41),/pan/);
+  assert.throws(()=>readEditorProject(JSON.stringify({version:1,score:text,credits:[{}]})),/credit/);
+});
+
+test('stopping with the next room in flight drops its remaining turns and a late fader move', () => {
+  const queue = [], blocks = [];
+  const send = loopStream(data => blocks.push(data), {
+    cache, compile: () => p, defer: fn => queue.push(fn),
+  });
+  send({type:'load', id:3, text:score, from:2.2, loop:[2.2,3.8], control:{part:0, word:'vol', delta:0}});
+  for (let i = 0; i < 50 && (!blocks.length || blocks.at(-1).at < 2.3); i++) queue.shift()();
+  assert.equal(queue.length,1);
+  const n = blocks.length;
+  queue.shift()();
+  assert.equal(queue.length,1);
+  assert.equal(blocks.length,n);
+  send({type:'stop', id:3});
+  send({type:'fader', id:3, delta:-15});
+  queue.shift()();
+  assert.equal(queue.length,0);
+  assert.equal(blocks.length,n);
+});
+
+test('sliced preparation and synchronous preparation produce the same steady stereo loop', () => {
+  const song = performanceFor('v19/tempo=120/human=0/auto=off/p:tri.pan14.rev26.dly12.gate100/A=chords:C*4;p:C4---------------');
+  const make = () => readLoop(song, cache, [.28, .58], .28, createFader({part: 0, word: 'pan', delta: -27}, rate));
+  const normal = make(), warm = make();
+  assert.deepEqual(warm(1764), normal(1764));
+  let turns = 0;
+  while (warm.canWarm()) {
+    assert.ok(++turns < 10);
+    warm.warm();
+  }
+  assert.ok(turns > 1 && warm.loopReady());
+  for (let i = 0; i < 8; i++) assert.deepEqual(warm(1764), normal(1764));
+});

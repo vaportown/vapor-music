@@ -64,6 +64,62 @@ test('clarinet even harmonics emerge near the cutoff of the open tone holes', ()
   assert.ok(low < .01 && high > .01 && high > low * 8, low + ' to ' + high);
 });
 
+test('the low clarinet gains a third and fifth as it plays louder', () => {
+  for (const pitch of [52, 57, 60, 64]) {
+    const quiet = play('clarinet', pitch, {breath: 0, chiff: 0}, {vel: .32, dur: 2});
+    const strong = play('clarinet', pitch, {breath: 0, chiff: 0}, {vel: .82, dur: 2});
+    const hz = midiHz(pitch);
+    const overtone = (x, h) => power(x, h * hz, .72, .072);
+    assert.ok(overtone(quiet, 1) > .9 && overtone(strong, 3) > 4 * overtone(quiet, 3), 'third on ' + pitch);
+    assert.ok(overtone(strong, 5) > 10 * overtone(quiet, 5), 'fifth on ' + pitch);
+  }
+});
+
+test('a sustained clarinet note gains energy as its third harmonic grows', () => {
+  for (const pitch of [52, 57, 60, 64]) {
+    const x = play('clarinet', pitch, {breath: 0, chiff: 0}, {vel: .56, dur: 2});
+    const hz = midiHz(pitch);
+    // Follow the third relative to the fundamental, avoiding the tongue
+    // and release. Peak normalization can reverse a written swell.
+    const frames = [];
+    for (let i = 4; i <= 26; i++) {
+      const t = i / 16, n = rate / 16;
+      let energy = 0;
+      for (let j = 0; j < n; j++) energy += x[i * n + j] ** 2;
+      const third = power(x, 3 * hz, t + 1 / 32, 1 / 16) / power(x, hz, t + 1 / 32, 1 / 16);
+      frames.push({energy, third});
+    }
+    frames.sort((a, b) => a.third - b.third);
+    const sum = xs => xs.reduce((s, e) => s + e.energy, 0);
+    const gain = sum(frames.slice(-5)) / sum(frames.slice(0, 5));
+    assert.ok(gain > 1.04 && gain < 2, pitch + ' power ratio ' + gain);
+  }
+});
+
+test('the clarinet gains a second harmonic across the register break', () => {
+  for (const vel of [.32, .74, .95]) {
+    const second = pitch => power(play('clarinet', pitch, {}, {vel}), 2 * midiHz(pitch));
+    const below = second(68), above = second(69);
+    assert.ok(above > 5 * below && above < 16 * below, below + ' to ' + above);
+  }
+});
+
+test('the quiet clarinet keeps its air to tone balance at different output rates', () => {
+  const air = rate => {
+    const playAt = breath => renderNote({...patches.clarinet, breath, chiff: 0},
+      {...note(60), vel: .32, dur: 1.1}, rate);
+    const x = playAt(patches.clarinet.breath), y = playAt(0);
+    let noise = 0, tone = 0;
+    for (let i = rate / 4; i < rate * .8; i++) {
+      noise += (x[i] - y[i]) ** 2;
+      tone += y[i] ** 2;
+    }
+    return noise / tone;
+  };
+  const low = air(16000), high = air(48000);
+  assert.ok(high > .55 * low && high < 1.8 * low, low + ' to ' + high);
+});
+
 test('a held flute changes jet angle and intensity through a slow breath', () => {
   const sound = play('flute', 67, {breath: 0, chiff: 0, vib: 12}, {dur: 1.9});
   const hz = midiHz(67), partial = [], level = [];
@@ -143,21 +199,30 @@ test('the third harmonic overtakes the second lower on tenor than on alto', () =
   assert.ok(ratio('altosax', 74) > 1.5);
 });
 
-test('soft alto attacks take time on held notes and speak promptly under a slur', () => {
-  // Time to half amplitude in five-millisecond windows.
-  function onset(vel, dur, glideFrom) {
-    const x = play('altosax', 67, {breath: 0, chiff: 0}, {vel, dur, glideFrom});
-    const powers = [], n = rate / 200;
-    for (let i = 0; i + n <= x.length; i += n) {
-      let sum = 0;
-      for (let j = i; j < i + n; j++) sum += x[j] ** 2;
-      powers.push(sum);
-    }
-    const threshold = .25 * Math.max(...powers);
-    const start = powers.findIndex(p => p > threshold);
-    assert.ok(start >= 0);
-    return 5 * start;
+// Time to half amplitude in five-millisecond windows.
+function onsetMs(x) {
+  const powers = [], n = rate / 200;
+  for (let i = 0; i + n <= x.length; i += n) {
+    let sum = 0;
+    for (let j = i; j < i + n; j++) sum += x[j] ** 2;
+    powers.push(sum);
   }
+  const threshold = .25 * Math.max(...powers);
+  const start = powers.findIndex(p => p > threshold);
+  assert.ok(start >= 0);
+  return 5 * start;
+}
+
+test('short clarinet notes speak promptly with or without a slur', () => {
+  for (const pitch of [52, 60, 69]) {
+    const onset = (vel, dur, glideFrom) => onsetMs(play('clarinet', pitch, {breath: 0, chiff: 0}, {vel, dur, glideFrom}));
+    assert.ok(onset(.32, .17) < 25 && onset(.82, .085) < 20, 'tongued at ' + pitch);
+    assert.ok(onset(.43, .17, pitch - 2) < 15, 'slur to ' + pitch);
+  }
+});
+
+test('soft alto attacks take time on held notes and speak promptly under a slur', () => {
+  const onset = (vel, dur, glideFrom) => onsetMs(play('altosax', 67, {breath: 0, chiff: 0}, {vel, dur, glideFrom}));
   const soft = onset(.3, 1.4), firm = onset(.9, 1.4);
   assert.ok(soft > 2 * firm && soft < 140 && firm > 10, soft + ' ms and ' + firm + ' ms');
   assert.ok(onset(.3, .18) < 25 && onset(.3, 1.4, 65) < 25);

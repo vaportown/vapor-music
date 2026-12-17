@@ -76,13 +76,15 @@ grip.ondblclick = () => pane.style.removeProperty('--sessionWidth');
 export function endSession() {
   cancel?.();
 }
-export function updateSession({take, other, changed, message, bars=[], conflicts=[], waiting}) {
+export function updateSession({take, other, changed, message, issue, bars=[], conflicts=[], waiting=0}) {
   if (!terminal) return;
   el('sessionSource').hidden = !changed;
   el('currentClip').hidden = true;
   el('inspectTake').hidden = !take;
   el('otherTake').hidden = !other;
   el('retryTake').hidden = el('skipReply').hidden = !waiting;
+  el('retryTake').textContent = waiting > 1 ? 'Try oldest of ' + waiting : 'Try waiting take';
+  el('skipReply').textContent = waiting > 1 ? 'Skip oldest' : 'Skip reply';
   if (take) el('inspectTake').textContent = 'Hear ' + take;
   if (other) el('otherTake').textContent = 'Hear ' + other;
   el('sessionChanges').hidden = !bars.length;
@@ -108,7 +110,7 @@ export function updateSession({take, other, changed, message, bars=[], conflicts
     }
   }
   // Local takes can be heard, kept, and undone after the terminal exits.
-  if (message) status(exitMessage ? exitMessage(waiting) : message);
+  if (message) status(exitMessage ? exitMessage(waiting, (waiting || issue) && message) : message);
 }
 
 export function startSession({native, id, label, scope, receive, hear, retry, skip, close}) {
@@ -128,12 +130,10 @@ export function startSession({native, id, label, scope, receive, hear, retry, sk
       // A valid reply gets its version only when it occupies a take slot.
       const waiting = !el('retryTake').hidden;
       const received = version || waiting;
-      const done = rejected ??
-        (received ? 'Close the session to start another request.' : 'No take received. Close to try again.');
-      exitMessage = pending => reason + ' ' + (pending
-        ? 'A reply is waiting. Try it when a take slot opens. Closing the session discards it.'
-        : done);
-      status(exitMessage(waiting));
+      const done = received ? 'Close the session to start another request.' : 'No take received. Close to try again.';
+      exitMessage = (pending, issue) => [reason, issue,
+        pending ? 'Closing the session discards waiting replies.' : done].filter(Boolean).join(' ');
+      status(exitMessage(waiting, rejected));
       if (pane.hidden) {
         el('liveDot').hidden = false;
         toggle.toggleAttribute('data-update',true);

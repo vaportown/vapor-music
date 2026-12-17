@@ -67,9 +67,11 @@ For a performance with quick releases, try `--timing played --grid 8`. The finer
 
 The built-in [YIN pitch detector](https://pubmed.ncbi.nlm.nih.gov/12002874/) follows one note at a time. For overlapping pitches on one instrument, use Basic Pitch.
 
-For a bass line, use `--kind bass`. It looks for a steady pitch inside short, isolated notes. A lower tone at the attack can put a note an octave too low, so the tracker also checks the pitch as the note dies away. On a short bend it checks the last cycles for a stable landing. A synth’s suboscillator can sound a second pitch an octave below the part. If an octave sounds wrong, solo that bar and compare it with the bass recording.
+For a bass line, use `--kind bass`. It looks for a steady pitch inside short, isolated notes. A lower tone at the attack can put a note an octave too low, so the tracker also checks the pitch as the note dies away. On a short bend it checks the last cycles for a stable landing. To find a soft attack, it looks back from the steady pitch for earlier cycles of the same note. A synth’s suboscillator can sound a second pitch an octave below the part. If an octave sounds wrong, solo that bar and compare it with the bass recording.
 
-For isolated drums, `--kind drums` estimates kick, snare, and hi-hat from changes in spectral energy. It compares the rattle under a hat with stronger snare strokes in the same recording. Include a few accented hits. A hat starts on the closed lane (`h`). When its tone matches the short strokes and a later strike cuts off the ring, the tracker can mark it open (`o`, MIDI 46) and extend it to the closing stroke. Listen for missed ghost notes and open hats. Toms, cymbals, and simultaneous hits can confuse it.
+For isolated drums, `--kind drums` estimates kick, snare, and hi-hat from changes in spectral energy. Include at least eight similar snare accents so the tracker can learn the sound of the head and wires. Listen for soft strokes between them. Start with the dry track when you can. Delay can register as extra hits. If eight different accents each return with the same delay and gain, the tracker can mistake deliberate copies for echoes.
+
+A hat starts on the closed lane (`h`). When its tone matches the short strokes and a later strike or a quick pedal closure cuts off the ring, the tracker can mark it open (`o`, MIDI 46) and extend it to the closure. Check for missed ghost notes and open hats. Toms, cymbals, and simultaneous hits can confuse it.
 
 ## Read a take as an agent
 

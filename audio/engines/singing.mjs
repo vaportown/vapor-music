@@ -82,6 +82,9 @@ function singer(p, note, rate, samples, pulse, slide, position, rank, seed) {
   const {a: attack = .005, d: decay = .2, r: release = .2} = p.env;
   const lag = Math.min(.056, dur * .19, attack * .32) * (.5 + .5 * rand()) * spread;
   const slur = note.glideFrom != null && p.glide !== 0;
+  // A slur can continue a syllable. A fresh attack always starts at
+  // the beginning, including the closed lips of an initial m.
+  const carry = slur ? p.melisma ?? 0 : 0;
   const rise = Math.max(.0001, attack * (1 - .18 * spread + .125 * rand()) * (slur ? .58 : 1));
   const env = adsr({...p.env, a: rise}, dur - lag);
   const offset = Math.round(lag * rate), end = samples.length;
@@ -158,7 +161,7 @@ function singer(p, note, rate, samples, pulse, slide, position, rank, seed) {
       1.9 * solo + 4.3 * finish) + 2.6 * lead;
     const nextTilt = 1 - Math.exp(-tau * dt * cutoff);
 
-    const vowel = Math.min(1, t / span) * (sequence.length - 1);
+    const vowel = (carry + (1 - carry) * Math.min(1, t / span)) * (sequence.length - 1);
     const i = Math.floor(vowel), from = shape(sequence[i]);
     const to = i + 1 < sequence.length ? shape(sequence[i + 1]) : from;
     const u = vowel - i, blend = u * u * (3 - 2 * u);

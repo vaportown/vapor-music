@@ -39,20 +39,29 @@ export function installSound(changeAllTakes, repaint, showClip, report, listen) 
     const percent = x => (x - Number(min)) / (Number(max) - Number(min)) * 100 + '%';
     input.style.setProperty('--from',percent(Math.max(Number(min),Math.min(0,n))));
     input.style.setProperty('--to',percent(Math.max(0,n)));
-    const {word,unit,override} = target.control;
+    const {word,unit,override,vowels} = target.control;
     let label = unit ? n + ' ' + unit : String(n);
     if (word === 'space.decay') label = (n / 10).toFixed(1) + ' s';
     if (word === 'echo.ping' && n === 1) label = 'Same side';
     if (word === 'master.recover' && initial && !override) label = 'Auto';
-    input.setAttribute('aria-valuetext',label);
-    el(input.id+'Value').textContent = label;
+    const output = el(input.id+'Value');
+    output.toggleAttribute('data-vowel', !!vowels);
+    let spoken = label;
+    if (vowels) {
+      const position = n * (vowels.length - 1) / 100;
+      const a = vowels[Math.floor(position)], b = vowels[Math.ceil(position)];
+      label += ' · ' + (a === b ? a : a + '→' + b);
+      spoken = n + ' percent, ' + (a === b ? a : a + ' toward ' + b);
+    }
+    input.setAttribute('aria-valuetext',spoken);
+    output.textContent = label;
   }
   function ramp(on) {
     el('endFader').hidden = !on;
     sweep.setAttribute('aria-pressed',String(on));
     const {unit} = target.control;
     const label = unit === 'ms' || unit === 's' ? 'Time' : unit === 'Hz' ? 'Cut' : unit === 'st' ? 'Pitch' : 'Level';
-    el('amountLabel').textContent = on ? 'Start' : label;
+    el('amountLabel').textContent = on || target.control.vowels ? 'Start' : label;
     from.setAttribute('aria-label', target.control.label + (on ? ' start' : ''));
     to.setAttribute('aria-label', target.control.label + ' end');
   }

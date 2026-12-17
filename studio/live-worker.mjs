@@ -173,6 +173,7 @@ export function liveWorker(makeWorker) {
           if (kept.length >= maxSlices) kept.shift();
           kept.push(data);
         }
+        port.loopReady = !!data.loopReady;
         port.onmessage({data: {...data, id}});
       },
       terminate() {

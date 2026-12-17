@@ -21,7 +21,7 @@ export const shaperGroups = [
   ["sub b808 logdrum reese acid filament saw sine tri supersaw sync warm sweep shimmer stab blip","tune cut res env atk dec sus rel det uni sub nz vib port warp bend"],
   ["fuse moog shard square pulse chip prism stringpad drone pluck","tune cut res env atk dec sus rel det uni sub nz vib port pw warp bend"],
   ["fmbass fmlead glass bell","tune atk dec sus rel fmx"],
-  ["choir oohs voice hum","tune atk dec sus rel det uni nz vib port bright vowel"],
+  ["choir oohs voice hum","tune atk dec sus rel det uni nz vib port bright melisma vowel"],
   ["emma","tune vib port formant flip bend"],
   ["chop vocoder choirpad","tune atk dec sus rel det uni nz vib bright vowel"],
   ["celestial","tune atk rel"],

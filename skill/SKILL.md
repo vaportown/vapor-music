@@ -17,7 +17,7 @@ vapor-music render - --out song.wav < song.txt
 Can you sing the hook over the bass across a section change? Say if you only read the score. Fix warnings.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.13.2/vapor-music-2.13.2.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.14.0/vapor-music-2.14.0.tgz check "<link>"
 ```
 
 In these examples, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
@@ -45,7 +45,7 @@ The proposal URL contains the whole score. Share the excerpt for bars 5 through 
 
 ## Use local vocals and samples
 
-For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.13.2/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
+For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.14.0/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
 
 ```sh
 vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
@@ -53,9 +53,9 @@ vapor-music check - --samples pack.json < song.txt
 vapor-music render - --samples pack.json --stems mix < song.txt
 ```
 
-Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.13.2/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
+Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.14.0/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
 
-Split with `vapor-music media stems mix.wav --out layers`. Run `vapor-music media notes bass.wav --out a`. Compare `a/notes.mid` with the recording. Combine parts with `vapor-music media arrange a/notes.json b/notes.json --out band`. Supply `--key Dm --chords 'Dm,Gm,A7,Dm'` or treat C as a placeholder. See [models](https://github.com/vaportown/vapor-music/blob/v2.13.2/docs/media.md).
+Split with `vapor-music media stems mix.wav --out layers`. Run `vapor-music media notes bass.wav --out a`. Compare `a/notes.mid` with the recording. Combine parts with `vapor-music media arrange a/notes.json b/notes.json --out band`. Supply `--key Dm --chords 'Dm,Gm,A7,Dm'` or treat C as a placeholder. See [models](https://github.com/vaportown/vapor-music/blob/v2.14.0/docs/media.md).
 
 ## Continue a listening session
 
@@ -113,7 +113,7 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 
 **Effects on a part** (number after the word): `hp` `lp` `lo` `mid` `hi` `tone` `ring` `swell` `tape` `drive` `fold` `crush` `disp` `comp` `lift` `double` `cho` `pha` `fla` `rotary` `wow` `trem` `stut` `apan` `duck` `wide` `pan` `vol` `rev` `dly` `grain`. The common ones: `lp`/`hp` filter Hz, `drive`, `crush`, `cho` chorus, `pha` phaser, `trem`, `duck` (pump with the kick), `pan` -100..100, `vol` dB, and the sends `rev` (room), `dly` (echo), `grain` (cloud).
 
-**Sound design** (varies by instrument) `tune` `pick` `action` `palm` `pressure` `body` `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `bright` `fmx` `warp` `formant` `flip` `bend` `vowel`
+**Sound design** (varies by instrument) `tune` `pick` `action` `palm` `pressure` `body` `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `bright` `fmx` `warp` `formant` `flip` `bend` `melisma` `vowel`
 
 **Playing** `words` `pedal` `human` `vel` `oct` `reg` `gate` `vo` `n` `strum` `lag` `frame` (`oct1` up an octave, `vo=` close open shell rootless quartal power triad full cluster guitar).
 

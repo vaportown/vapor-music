@@ -74,7 +74,7 @@ Begin a part name with a lowercase letter and follow it with letters and digits.
 Words after the instrument are separated by dots. A word is a name with a number (`cho30`, `vol-3`), with two numbers joined by `_` (`lp800_40`: cutoff, then resonance), or with a value after `=` (`vowel=ai`). There are three kinds, and the reference lists each:
 
 - **Effects** (`lp hp drive crush cho pha trem duck pan rev dly grain` …) process the part's sound. They are applied in one fixed order, so the order they are written in does not matter. `rev`, `dly`, and `grain` are sends to the shared room, echo, and cloud.
-- **Sound design** (`cut res atk dec sus rel det uni sub vib port bend formant flip vowel`) reshapes the instrument. The [reference](reference.md#sound-design-on-a-part) lists which controls work on each instrument.
+- **Sound design** (`cut res atk dec sus rel det uni sub vib port bend formant flip vowel melisma`) reshapes the instrument. The [reference](reference.md#sound-design-on-a-part) lists which controls work on each instrument.
 - **Performance** (`vel oct reg gate vo n strum lag frame human words`) changes how the part plays.
 
 Balance is automatic. Each part is set to a level that suits its role (drums, bass, melody, chords, arpeggio, texture), however many notes it plays, and the whole mix is brought to one playback loudness. Move a part with `vol` (decibels) only when you want it out of its usual place.
@@ -88,6 +88,14 @@ Set `human=0` for exact timing across the score. Set `drums:kimpact.human0` or `
 An edit can change how many notes play before the next bar. A scene field such as `lead.timing:5.4` resumes the original timing and touch at bar 5 of that scene, after four attacks. A kit uses a separate count for each lane, as in `drums.timing:k.3.8_s.3.4`. List marks in increasing bar order within each lane. The first number is a bar from 2 through 256. The second counts attacks from 0 through 120,000. The editor writes these marks when a shorter or longer phrase would move later notes.
 
 Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch. `port85` sets the glide time in milliseconds. On analog synth patches such as `fuse`, `shard`, `filament`, and `prism`, `bend-2` drops the pitch two semitones over the second half of each note. `warp55` adds phase modulation that fades as the note rings.
+
+### Sing a syllable across several notes
+
+```text
+v19.Melisma/key=D/tempo=76/bassus:choir.vowel=mo.port34.melisma100/A=chords:D;bassus:KD3-pE3-pFs3---
+```
+
+Listen for one **m** on D, then **o** through E and F sharp. Set `melisma0` to repeat **mo** at each pitch. A value from 0 to 100 chooses how far into the vowel sequence to begin a slur. A fresh attack starts from the first vowel. Choose `voice`, `choir`, `oohs`, or `hum` and leave `port` above zero.
 
 ### Tune an interval by ear
 
@@ -293,7 +301,7 @@ A language model can read the same request into the same shape. Give it `intentI
 
 `drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
-The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.13.2/README.md).
+The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.14.0/README.md).
 
 ### Editors and agent authors
 

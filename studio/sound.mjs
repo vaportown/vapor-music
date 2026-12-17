@@ -3,7 +3,7 @@
 
 import {describeBuses, describeSound} from '../audio/describe.mjs';
 import {spaces} from '../audio/fx.mjs';
-import {patches, shaperChanges} from '../audio/patches.mjs';
+import {patches, sectionPatch, shaperChanges} from '../audio/patches.mjs';
 import {formatTrack, kitSend, parseTrack} from '../track/parse.mjs';
 import {editableScene, performanceFor} from './core.mjs';
 
@@ -47,7 +47,7 @@ export function sceneSound(p, scope) {
   const room = describeBuses(p.track).space.type;
   const custom = p.track.space.some(param => param.args.length && param.name !== 'type');
   const controls = [];
-  function add(group, [word, label, min = 0, fallback]) {
+  function add(group, [word, label, min = 0, fallback], vowels) {
     const sweep = fallback === undefined;
     if (!sweep && !shaperChanges(seat.inst, word)) return;
     const max = word === 'pick' ? 50 : 100;
@@ -55,10 +55,17 @@ export function sceneSound(p, scope) {
     const amount = value == null ? fallback * 100 : Number(String(value).split('~')[0]);
     const steps = sweep ? (fx[word] ?? [0, 0]) : [amount];
     const [start, end = start] = steps.map(n => Math.round(Math.max(min,Math.min(max,Number.isFinite(n) ? n : 0))));
-    controls.push({word,label,group,start,end,min,max,sweep,override:Object.hasOwn(own,word)});
+    const control = {word,label,group,start,end,min,max,sweep,override:Object.hasOwn(own,word)};
+    if (vowels) control.vowels = vowels;
+    controls.push(control);
   }
   for (const row of sends) add('Sends',row);
   for (const row of physical(patches[seat.inst])) add('Instrument',row);
+  if (patches[seat.inst]?.singing) {
+    const voice = sectionPatch(seat, scene);
+    if (voice.vowels.length > 1 && voice.glide !== 0)
+      add('Instrument', ['melisma', 'Vowel on slurs', 0, 0], voice.vowels);
+  }
   for (const row of effects) add('Effects',row);
   return {room,custom,controls};
 }

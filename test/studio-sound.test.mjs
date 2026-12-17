@@ -46,6 +46,21 @@ test('inheriting a part setting again leaves the base scene and reverse cymbal l
   assert.deepEqual(sends,performanceFor(applySound(wetter,kit,'tone',[-15])).sections.map(s => s.params.d.rev));
 });
 
+test('a melisma in one scene carries the selected vowel through a slur', () => {
+  const choir = 'v19/tempo=76/p:choir.port34/A=chords:D;p:KD3-pE3-pFs3---/B=A;p.vowel:mo/form=A.B.B';
+  assert.equal(control(choir, {...keys, section:0}, 'melisma'), undefined);
+  const slur = control(choir, keys, 'melisma');
+  assert.equal(slur.start, 0);
+  assert.equal(slur.label, 'Vowel on slurs');
+  assert.deepEqual(slur.vowels, ['m', 'o']);
+  assert.equal(control(choir.replace('port34', 'port0'), keys, 'melisma'), undefined);
+  const changed = applySound(choir, keys, 'melisma', [100]);
+  const p = performanceFor(changed);
+  assert.deepEqual(p.sections.map(scene => sectionPatch(p.parts[0], scene).melisma ?? 0), [0, 1, 0]);
+  assert.equal(control(changed, keys, 'melisma').start, 100);
+  assert.equal(control(applySound(changed, keys, 'melisma', null), keys, 'melisma').start, 0);
+});
+
 test('instrument controls vary with the synthesis model and only shape the requested occurrence', () => {
   for (const [inst,word] of [['violin','pressure'],['flute','pressure'],['fretless','palm'],['nylon','pick'],
     ['piano','action'],['steel','body'],['saw','warp'],['wurli','fmx']]) {

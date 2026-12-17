@@ -1093,6 +1093,9 @@ body.hasSession #composer {
   text-align: right;
   color: var(--hi);
 }
+#movement output[data-vowel] {
+  min-width: 8ch;
+}
 #roomRow {
   border-top: 1px solid var(--line);
   padding-top: 9px;

@@ -206,7 +206,7 @@ export function soundboard(p, note, rate, out, slur) {
   if (p.quill && !note.ring) jack(note,rate,out,noise);
   if (p.harp) section(biquad('highpass',189,rate,.85)).block(out);
   section(biquad('highpass',board.air,rate,.62)).block(out);
-  if (!mix) return;
+  if (!mix || board.membrane) return;
   const force = out.slice();
   const base = 1 + (board.direct-1)*Math.min(1,mix);
   for (let i=0;i<out.length;i++) out[i] *= base;

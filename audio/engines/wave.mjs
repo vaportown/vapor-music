@@ -70,6 +70,10 @@ function table(p, hz, rate, tilt, formants, firm, highest, forte = false) {
   const phases = !firm && (reed || sax) ? contact(kind, true, hz).phase : source?.phase;
   if (kind === 'bow') tilt += bowTilt(p.radiator, hz);
   if (kind === 'boehm') tilt -= 2.15 * clamp(Math.log2(523 / hz), 0, 1);
+  // The B-flat clarinet opens its register key at written B4 (concert
+  // A4). Blend across the preceding semitone for intermediate tunings.
+  const clarinet = kind === 'cylinder';
+  const vent = clarinet ? clamp((hz - 415) / 25, 0, 1) : 0;
   // Kergomard et al., Formants in Saxophone Sounds, fig. 2. Approximate
   // the beating time by a round trip through the cone's missing apex.
   // A fixed time moves the spectral dips between harmonics as pitch rises.
@@ -127,11 +131,18 @@ function table(p, hz, rate, tilt, formants, firm, highest, forte = false) {
       // Derive the phase of the peak filter once, at table construction.
       if (source) phase += Math.atan2(x, 10 ** (gain / 20)) - Math.atan(x);
     }
-    if (kind === 'cylinder' && h % 2 === 0) {
-      // Above the tone-hole lattice cutoff the impedance minima no
-      // longer track the even harmonics. Ease out of the closed-pipe
-      // cancellation into a declining reed spectrum across the break.
-      magnitude += (firm ? 1 : .6) / (h * (1 + (1380 / f) ** 5));
+    if (clarinet) {
+      // The third has strong support below the tone-hole cutoff. Even
+      // harmonics return above it, and the second gains across the break.
+      const open = 1 / (1 + (1500 / f) ** 5);
+      if (h === 3) gainDb += 3 * (1 - open - vent);
+      if (h % 2 === 0) {
+        const leak = h === 2 ? .16 * vent : 0;
+        magnitude += .55 * (open + leak * (1 - open)) / h;
+      }
+      // Worman's rule near threshold. Relative to the fundamental,
+      // attenuate partial n by the excitation raised to n - 1.
+      if (!firm) magnitude *= .46 ** (h - 1);
     }
     const amp = 10 ** (gainDb / 20) * magnitude;
     if (amp < 1e-4) continue;
@@ -139,16 +150,17 @@ function table(p, hz, rate, tilt, formants, firm, highest, forte = false) {
     const step = compact ? 2 * h : h;
     for (let i = 0; i <= length; i++) data[i] += amp * sinTable[(step * i + shift) & sizeMask];
   }
-  // Equalize energy across pressure changes. A sharp bow slip or
-  // tongue crossing can give the firm pressure a high crest factor.
-  const match = kind === 'bow' || reed || lip || sax;
+  // A bright reed can have a much higher crest factor. Matching only
+  // peaks would make its tone fade as the player blows harder.
+  const match = kind === 'bow' || reed || lip || sax || clarinet;
   let peak = 1e-9, energy = 0;
   for (let i = 0; i < length; i++) {
     peak = Math.max(peak, Math.abs(data[i]));
     if (match) energy += data[i] ** 2;
   }
-  const rms = lip ? tone.rms : sax ? .385 : .33;
-  const scale = match ? Math.min((sax ? 1 : 1.3) / peak, rms * Math.sqrt(length / energy)) : 1 / peak;
+  const rms = lip ? tone.rms : sax ? .385 : clarinet ? .38 : .33;
+  const limit = sax ? 1 : clarinet ? .95 : 1.3;
+  const scale = match ? Math.min(limit / peak, rms * Math.sqrt(length / energy)) : 1 / peak;
   for (let i = 0; i <= length; i++) data[i] *= scale;
   wavetableCache.set(key, data);
   if (wavetableCache.size > 512) wavetableCache.delete(wavetableCache.keys().next().value);
@@ -173,8 +185,17 @@ function stroke(p, note, rate, dark, light, left, right, voices) {
   // entrance for quick figures and the heavier low register.
   const upper = concert ? clamp((note.hz - 600) / 260, 0, 1) * clamp((note.dur - .4) / .65, 0, 1) : 0;
   const accent = concert && !slur ? .14 * (1 - upper) : 0;
-  const wind = jet || p.reed === 'cone' || p.reed === 'cylinder' || p.reed === 'double';
-  const movement = jet ? .41 : p.reed === 'cylinder' ? .13 : .24;
+  const clarinet = p.reed === 'cylinder', quiet = 1 - note.vel;
+  const wind = jet || p.reed === 'cone' || clarinet || p.reed === 'double';
+  const movement = jet ? .41 : clarinet ? .10 + .17 * quiet : .24;
+  // At low pressure, air through the reed stands out against the tone.
+  // White noise puts less energy into a fixed bandwidth at higher rates.
+  let breathLevel = p.breath;
+  if (clarinet) {
+    const air = (1.5 + 2 * quiet * quiet) * Math.sqrt(clamp(rate / 24000, .5, 4));
+    // Keep both ends of the noise control fixed (nz100 gives 1/3).
+    breathLevel *= air / (1 + 3 * breathLevel * (air - 1));
+  }
   // A tongue transient dies away in the first quarter second. Only
   // instruments with sustained air need a full-length noise buffer.
   const airLength = p.breath ? left.length : Math.min(left.length, Math.ceil(rate * .25));
@@ -191,7 +212,9 @@ function stroke(p, note, rate, dark, light, left, right, voices) {
     // A soft alto entrance takes longer to speak. Keep the fast
     // attack for passing notes and changes under one breath.
     const airy = alto && !slur ? clamp((.54 - note.vel) * 4.1, 0, 1) * clamp((length - .23) * 1.6, 0, 1) : 0;
-    const attack = p.env.a * attackTime * (1 + 1.65 * airy)
+    // The quiet reed starts closer to a sine. Start it promptly so
+    // the new overtones speak on the attack of a short note.
+    const attack = p.env.a * attackTime * (clarinet ? .82 : 1 + 1.65 * airy)
       * (1 - .4 * (note.vel - .7) + .13 * random()) * (slur ? .37 : 1);
     const envelope = adsr({...p.env, a: attack}, Math.max(0, note.dur - start / rate));
     const vibrato = p.vibRate * (1 + .09 * random());
@@ -242,7 +265,8 @@ function stroke(p, note, rate, dark, light, left, right, voices) {
         const rise = Math.min(1, t / (.009 + (jet ? 1.45 : .83) * attack));
         const tongue = slur ? 0 : rise * Math.exp(1 - t / (.018 + attack));
         const voiced = slur ? 1 : .2 + .8 * rise * rise * (3 - 2 * rise);
-        const push = concert ? .47 * (breath + .32 * pulse) : (jet ? .28 : .23) * breath;
+        const push = concert ? .47 * (breath + .32 * pulse)
+          : clarinet ? .08 * (breath + wander) : (jet ? .28 : .23) * breath;
         const drive = pressure + p.swell * level + push + (jet ? .05 : .16) * tongue;
         if (sax) {
           const close = damp * tail * tail;
@@ -252,7 +276,15 @@ function stroke(p, note, rate, dark, light, left, right, voices) {
           bend += p.drift * quick * (1.5 * turn * (1 - tail) + 1.1 * tail);
           bend += p.drift * (breath - .44 * pulse + .85 * fade);
         } else {
-          nextColour = clamp(drive, 0, 1) * voiced * (.28 + .72 * level) * (1 - .4 * fade);
+          let opening = clamp(drive, 0, 1);
+          if (clarinet) {
+            // Bring in the overtones as the reed starts beating. Keep
+            // pressure audible on either side of the transition.
+            const x = clamp((opening - .24) / .42, 0, 1);
+            opening = .05 * opening + (.60 + .35 * opening) * x * x * (3 - 2 * x);
+            nextGain *= 1 + .22 * quiet;
+          }
+          nextColour = opening * voiced * (.28 + .72 * level) * (1 - .4 * fade);
           bend += p.drift * (breath - 2 * (1 - level) - 4 * fade);
         }
         if (jet) {
@@ -263,7 +295,7 @@ function stroke(p, note, rate, dark, light, left, right, voices) {
         }
         if (air && v === 0 && i < air.length) {
           const chiff = p.chiff * (slur ? .12 : 1) * Math.exp(-t / .024 - Math.max(0, t - length) / .008);
-          const nextAir = scale * (p.breath * level * force + chiff);
+          const nextAir = scale * (breathLevel * level * force + chiff);
           const da = (nextAir - airLevel) / n;
           const stop = Math.min(end, air.length);
           for (let j = i; j < stop; j++) { air[j] = turbulence() * airLevel; airLevel += da; }

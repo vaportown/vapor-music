@@ -283,19 +283,28 @@ export function sessionTakes(page, job) {
     .sort((a, b) => page.takes[b - 1][reply].order - page.takes[a - 1][reply].order);
 }
 
-// A player can have a manual take on one side and the previous reply
-// playing on the other. Leave the new reply waiting for a free slot.
-export function offerReply(book, job, source, selected, reviewing = 0, outgoing = 0) {
+// A reply can match the latest A or a local edit before a slot opens.
+export function replyCandidate(book, job, source) {
   const {project, takes} = book.history.at(-1);
   const candidate = reconcile(project, source);
   if (!candidate) {
     // A local change can finish a pending request. Retire that exact
     // reply on retry, leaving it in place if a different reply fails.
-    if (job.waiting === source) job.waiting = null;
+    if (job.waiting === source) {
+      job.waiting = null;
+      throw new RangeError('The oldest reply matches A. Studio removed it from the queue.');
+    }
     throw new RangeError('The reply matches A. Ask for another change.');
   }
   if (takes.some((t) => t.manual && t.project.score === candidate.project.score))
     throw new RangeError('The reply matches your own take.');
+  return candidate;
+}
+
+// A player can have a manual take on one side and the previous reply
+// playing on the other. Leave the new reply waiting for a free slot.
+export function offerReply(book, job, source, selected, reviewing = 0, outgoing = 0) {
+  const candidate = replyCandidate(book, job, source);
   const slot = addTake(book, candidate, selected, [reviewing, outgoing]);
   job.waiting = slot ? null : source;
   if (slot) candidate[reply] = {tag: job.tag, order: ++job.version, source};

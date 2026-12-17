@@ -3,6 +3,7 @@
 
 import {fft} from '../audio/analyze.mjs';
 import {lanes} from '../track/catalog.mjs';
+import {bands, quietSnares} from './media-snare.mjs';
 
 // The CLI needs to catch interrupts during analysis. In a browser this
 // also lets a worker see a cancel message before it starts the next batch.
@@ -350,12 +351,27 @@ export async function melody(audio, kind, signal) {
       near = at;
     }
   }
+  // Compare the waveform with itself one target period later.
+  // Silence and runs shorter than two cycles give no answer.
+  function periodicity(pitch, first, end) {
+    const period = Math.round(rate / (440 * 2 ** ((pitch - 69) / 12)));
+    if (end - first < 2 * period) return;
+    let cross = 0, power = 0;
+    for (let n = first + period; n < end; ++n) {
+      const a = samples[n], b = samples[n - period];
+      cross += a * b;
+      power += a * a + b * b;
+    }
+    if (power > 0) return 2 * cross / power;
+  }
   // A bent bass attack can precede a stable period by more than 100 ms.
   // Limit both searches to 160 ms and stop at a rest or a pitch jump.
   const search = 16;
-  function attack(start, strength, pitch, previous) {
+  function attack(start, last, strength, pitch, previous) {
     const estimated = Math.max(0, (start - .5) * hop / rate);
     const lower = Math.max(start - search, previous ? Math.floor(previous.end * rate / hop) : 0);
+    const sustained = kind === 'bass' && previous && last - start >= search &&
+      previous.end - previous.start >= search * hop / rate;
     let quiet = start - 1;
     while (quiet >= lower && envelope[quiet] > .08 * strength) quiet--;
     if (quiet < lower && lower > 0) {
@@ -369,6 +385,14 @@ export async function melody(audio, kind, signal) {
             if (envelope[j] > Math.max(3 * tail, .8 * strength) &&
                 envelope[j + 1] > Math.max(1.5 * tail, .45 * strength)) return (j - .5) * hop / rate;
           }
+          // Split a continuous sound if the new period emerges
+          // across the gap. A noisy rest may stay loud throughout.
+          if (sustained) {
+            for (let j = lower; j <= start; ++j) if (envelope[j] < .25 * strength) return estimated;
+            const mid = Math.round((lower + start) * hop / 2);
+            if (periodicity(pitch, mid, start * hop) > .5 &&
+                periodicity(pitch, lower * hop, mid) < .5) return mid / rate;
+          }
         }
         return estimated;
       }
@@ -376,11 +400,27 @@ export async function melody(audio, kind, signal) {
       // a semitone, the old pitch can mask the start of the transition.
       let boundary = (estimated + previous.end) / 2;
       if (Math.abs(pitch - previous.pitch) === 1) {
+        const earliest = start - 5;
         let j = start - 1;
-        while (j >= start - 5 && rows[j] && Math.abs(rows[j].midi - pitch) < .8) j--;
+        while (j >= earliest && rows[j] && Math.abs(rows[j].midi - pitch) < .8) j--;
+        // If the earliest frame agrees with a sustained
+        // first note, wait for the nearest semitone to change.
+        if (sustained && j < earliest &&
+            Math.abs(rows[earliest].midi - previous.pitch - previous.cents / 100) < .2) {
+          while (j < start - 1 && Math.abs(rows[j + 1].midi - pitch) > .5) ++j;
+        }
         if (j < start - 2) boundary = Math.max(previous.start + .04, (j + .5) * hop / rate);
       }
       return boundary;
+    }
+    // Near the noise floor, a scrape can start well before the note.
+    // Keep a soft attack if the waveform already carries its period.
+    if (kind === 'bass' && quiet > lower && start - quiet > 5 &&
+        Math.min(envelope[quiet - 1], envelope[quiet]) > .04 * strength) {
+      let rise = quiet + 1;
+      while (rise < start && !rows[rise] &&
+          (envelope[rise] < .25 * strength || envelope[rise + 1] < .25 * strength)) ++rise;
+      if (periodicity(pitch, (quiet + 1) * hop, rise * hop) < .1) quiet = rise - 1;
     }
     // Locate the rise within the hop after a quiet frame.
     let sample = Math.max(0, quiet * hop);
@@ -441,7 +481,7 @@ export async function melody(audio, kind, signal) {
       if (level >= strength * .5) break;
       if (prior >= strength * .2 && level < prior * .4) release = j - 2;
     }
-    const onset = attack(start, strength, pitch, previous);
+    const onset = attack(start, last, strength, pitch, previous);
     if (previous) previous.end = Math.min(previous.end, onset);
     notes.push({
       pitch, start: onset,
@@ -462,6 +502,7 @@ export async function drums(audio, signal) {
   const upper = Math.min(6400, (3200 + rate / 2) / 2);
   const halfWindow = Math.ceil(n / (2 * hop));
   const frames = [], hits = [], peaks = [0, 0, 0];
+  const profile = new Float64Array(Math.ceil(samples.length / hop) * bands);
   for (let i = 0; i < samples.length; i += hop) {
     if (!(frames.length % 64)) await yieldTurn(signal);
     for (let j = 0; j < n; j++) re[j] = (samples[i + j - n / 2] ?? 0) * window[j];
@@ -470,17 +511,24 @@ export async function drums(audio, signal) {
     // Additional power bands isolate a snare head (145 to 800 Hz) and
     // the upper frequencies of a cymbal.
     const flux = [0, 0, 0], power = [0, 0, 0, 0, 0];
+    let head = 0;
     for (let k = 1; k < n / 2; k++) {
       const f = rate * k / n, band = f < 145 ? 0 : f < 3200 ? 1 : 2;
       const magnitude = Math.sqrt(re[k] ** 2 + im[k] ** 2) / n;
-      flux[band] += Math.max(0, magnitude - prev[k]) ** 2;
+      const change = Math.max(0, magnitude - prev[k]) ** 2;
+      flux[band] += change;
       prev[k] = magnitude;
       power[band] += magnitude ** 2;
-      if (band === 1 && f < 800) power[3] += magnitude ** 2;
+      if (band === 1 && f < 800) {
+        power[3] += magnitude ** 2;
+        head += change;
+        // Group nearby FFT bins in 80 Hz bands up to 800 Hz.
+        profile[frames.length * bands + Math.max(0, Math.floor(f / 80) - 2)] += change;
+      }
       if (f >= upper) power[4] += magnitude ** 2;
     }
     for (let j = 0; j < 3; j++) peaks[j] = Math.max(peaks[j], flux[j]);
-    frames.push({flux, power});
+    frames.push({flux, power, head});
   }
   // Classify the attack and its following body together. A swept kick can
   // begin above the snare band, and its decay can overlap several hats.
@@ -496,6 +544,7 @@ export async function drums(audio, signal) {
     for (let j = frame - 1; j <= end; j++) peak = Math.max(peak, frames[j]?.flux[band] ?? 0);
     return peak;
   }
+  const velocity = (strength, band) => Math.max(1, Math.round(120 * (strength / (peaks[band] + 1e-12)) ** .25));
   const last = [-100, -100, -100], previous = [];
   const energy = ([low, mid, high]) => low + mid + high;
   // The low band spans few bins and needs more averaging. The treble
@@ -600,7 +649,7 @@ export async function drums(audio, signal) {
       hits.push({
         pitch: lanes[lane].gm, lane, start, end: Math.min(audio.left.length / rate, start + .075),
         confidence: ghost && band === 1 ? ratio / (1 + ratio) : power[band] / (low + mid + high),
-        velocity: Math.max(1, Math.round(120 * (strength / (peaks[band] + 1e-12)) ** .25)),
+        velocity: velocity(strength, band),
       });
       if (band === 2) cymbals.push({note: hits.at(-1), i, snare: snare || ghost, mid, high,
         space: (attacks[j + 1]?.i ?? frames.length) - i});
@@ -608,8 +657,29 @@ export async function drums(audio, signal) {
       last[band] = i;
     }
   }
+  // Preserve louder hits, including the snare wires detected under a hat.
+  const anchors = attacks.filter(a => a.snare && !a.kick && a.power[1] > a.power[2]).map(a => a.i);
+  const known = hits.filter(h => h.lane === 's').map(h => Math.round(h.start * rate / hop));
+  const soft = quietSnares({samples, frames, profile, anchors, known, rise, median, hop, size: n, rate});
+  if (soft.length) {
+    for (const {i, confidence} of soft) {
+      const start = i * hop / rate;
+      // Follow the head alone. A simultaneous hat can dominate the
+      // upper part of the snare band and reverse two stroke levels.
+      let peak = 0;
+      for (let j = i - 1; j <= i + 5; ++j) peak = Math.max(peak, frames[j].head);
+      hits.push({pitch: lanes.s.gm, lane: 's', start, end: Math.min(audio.left.length / rate, start + .075),
+        velocity: velocity(peak, 1), confidence});
+    }
+    hits.sort((a, b) => a.start - b.start);
+    let pending;
+    for (const h of hits) if (h.lane === 's') {
+      if (pending) pending.end = Math.min(pending.end, h.start);
+      pending = h;
+    }
+  }
   // A long ring can also be a ride. Learn the tone of short hats
-  // first, then listen for a second strike damping the open pair.
+  // first, then listen for the plates to come together.
   const closed = [], ringing = [];
   for (const [j, cymbal] of cymbals.entries()) {
     const {note, i, snare, mid, high, space} = cymbal;
@@ -621,31 +691,46 @@ export async function drums(audio, signal) {
     if (tail < .04 * start) closed.push(air);
     // Measure how much energy remains 50 ms after the initial burst.
     // An amplitude decay time under 100 ms fits a shorter stroke.
-    const fade = (late - prior) / (rise(i, 5, 10, 2) - prior);
-    if (mid < high && tail > .1 * start && tail < start && fade > Math.exp(-1) && fade < 1 &&
-        Math.abs(air - rise(i, 15, 20, 4) / late) < .2)
-      ringing.push({note, i, air, start, fade, next: cymbals[j + 1]?.i ?? frames.length});
+    const body = rise(i, 5, 10, 2), fade = (late - prior) / (body - prior);
+    // A beater can mask the treble of a simultaneous hat for the first 25 ms.
+    const brightAttack = mid < high;
+    if ((brightAttack || rise(i, 5, 10, 1) < body) && tail > .1 * start && tail < start &&
+        fade > Math.exp(-1) && fade < 1 && Math.abs(air - rise(i, 15, 20, 4) / late) < .2)
+      ringing.push({note, i, air, start, fade, brightAttack, next: cymbals[j + 1]?.i ?? frames.length});
   }
   if (closed.length < 3) return hits;
   const closedAir = median(closed);
-  for (const {note, i, air, start, fade, next} of ringing) {
+  for (const {note, i, air, start, fade, brightAttack, next} of ringing) {
     if (Math.abs(air - closedAir) >= .2) continue;
+    // Without a second strike, distinguish a muted ride by its 800 to
+    // 3200 Hz resonance. Allow at most 3 dB more than a typical hat.
+    const wire = rise(i, 5, 15, 1) - rise(i, 5, 15, 3);
+    const similar = hatRatio < 1 && wire <= 2 * hatRatio * rise(i, 5, 15, 2);
     // A soft closing stroke can be hidden by the ring. Compare power
     // 25 ms before and 110 ms after that stroke. Require at least 6 dB
     // more loss than the earlier decay predicts over these 135 ms.
     const limit = Math.min(i + 90, next + 3, frames.length - 25 - halfWindow);
+    let contact;
     for (let j = i + 20; j <= limit; j++) {
+      const before = rise(j, -8, -1, 2), earlier = rise(j, -18, -11, 2);
+      if (before <= .025 * start || before >= earlier) continue;
       const flux = frames[j].flux[2];
       // Center the seven-frame treble peak search on this strike.
-      if (flux < attack(j - 2, 2)) continue;
-      const before = rise(j, -8, -1, 2);
-      if (before > .025 * start && before < rise(j, -18, -11, 2) && flux > .25 * before &&
+      if (brightAttack && flux >= attack(j - 2, 2) && flux > .25 * before &&
           rise(j, 20, 25, 2) < before * .25 * fade ** 2.7) {
-        note.lane = 'o';
-        note.pitch = lanes.o.gm;
-        note.end = Math.min(next, j) * hop / rate;
+        contact = j;
         break;
       }
+      // A soft pedal closure may have no strike. Require two consecutive
+      // 50 ms drops at least 6 dB steeper than the preceding ring.
+      if (!similar || contact || j + 19 + halfWindow > next || before <= earlier * Math.exp(-1)) continue;
+      const muted = rise(j, 2, 9, 2), after = rise(j, 12, 19, 2);
+      if (muted < before * .25 * fade && after > 0 && after < muted * .25 * fade) contact = j;
+    }
+    if (contact) {
+      note.lane = 'o';
+      note.pitch = lanes.o.gm;
+      note.end = Math.min(next, contact) * hop / rate;
     }
   }
   return hits;
