@@ -32,6 +32,18 @@ test('a LAME gapless tag trims the last MP3 frame on the same clock as a WAV', a
   const {input} = await recording(join(dir,'line.mp3'),dir,signal,0);
   assert.equal(input.frames,left.length);
   assert.deepEqual((await readdir(dir)).sort(), ['line.mp3','line.wav']);
+  // Raw MPEG-1, MPEG-2, and MPEG-2.5 Layer III, without an ID3 header.
+  for (const hz of [44100,22050,11025]) {
+    const name = hz + '.mp3';
+    const raw = run('-i','line.wav','-ar',String(hz),'-map_metadata','-1',
+      '-id3v2_version','0','-write_id3v1','0','-c:a','libmp3lame',name);
+    assert.equal(raw.status,0,raw.stderr);
+    const file = join(dir,name);
+    assert.equal((await readFile(file))[0],0xff);
+    const {input: decoded} = await recording(file,dir,signal,0);
+    assert.equal(decoded.format,'mp3');
+    assert.equal(decoded.frames,left.length);
+  }
 });
 
 test('local recordings reject remote paths, links, directories, excess bytes, and malformed samples', async t => {

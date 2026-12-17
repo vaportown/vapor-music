@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {check} from '../index.mjs';
+import {sceneTime, writtenBar} from '../track/pulse.mjs';
 import {excerpt, performanceFor, replaceClip} from '../studio/core.mjs';
 import {createBrief} from '../studio/project.mjs';
 import {writtenPosition} from '../studio/live-score.mjs';
@@ -74,5 +75,24 @@ test('beats stay ordered and the playhead follows them with extreme swing and co
       const position = writtenPosition(p, note.t);
       close(position.bar + position.phase, i / (2 * count));
     }
+  }
+});
+
+test('a final unpaired subdivision meets the next meter without reversing the last attack', () => {
+  for (const grid of ['swing', 'shuffle']) for (const bars of [1, 2, 3, 4]) {
+    const score = 'v19.S/tempo=120/' + grid + '=80/human=0/p:piano/A=chords:C;bars.meter:7.16;bars:' + bars
+      + ';p:C4D4E4F4G4A4B4/B=chords:G;p:G3';
+    const {performance: p, warnings} = check(score);
+    assert.deepEqual(warnings, []);
+    const [a, b] = p.sections;
+    close(sceneTime(a.beatsPerBar * bars, a, p.track), b.start);
+    assert.equal(p.events.at(-1).pitch, 55);
+    for (const [i, note] of p.events.slice(0, -1).entries()) {
+      assert.ok(note.t < b.start);
+      const position = writtenBar(note.t, a, p.track);
+      close(position.bar + position.phase, i / 7);
+    }
+    // Preserve the continuous pair across the interior bar line.
+    if (grid === 'swing' && bars > 1) close(sceneTime(1.75, a, p.track), .95);
   }
 });

@@ -3,6 +3,7 @@
 
 import type {Performance} from '../track/index.mjs';
 
+export function trackUrl(track: {text: string}): string;
 export const tracks: readonly {name: string; about: string; text: string}[];
 export interface Arrangement {
   title: string;

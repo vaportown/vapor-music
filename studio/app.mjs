@@ -423,10 +423,6 @@ const liveScore = createLiveScore(() => {
 });
 let displayedTime, displayedBar, displayedPlaying;
 function clock() {
-  if (!audio.loop && audio.playing && !audio.switching && audio.time >= audio.buffers[audio.take]?.duration) {
-    audio.pause();
-    audio.offset = 0;
-  }
   const {time, view} = audio.display;
   // The score follows the speakers. The new editor stays at its own
   // selection until a different project reaches the output device.

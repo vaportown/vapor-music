@@ -9,6 +9,7 @@ interface PlaybackOptions {
   /** Playback takes ownership of the initial synthesis worker. */
   worker: Worker;
   context?: AudioContext;
+  /** Pass a node on the playback context. Without context, playback borrows the node's clock. */
   destination?: AudioNode;
   onEnd?: () => void;
   onError?: (error: Error) => void;

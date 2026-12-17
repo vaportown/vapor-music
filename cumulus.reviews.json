@@ -20,14 +20,14 @@
   "audio.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, test/open-play.test.mjs and test/open-audio.test.mjs verified load without playback, scheduling from play, a continuous early extension, and both stream and transport rewind at a late join. The README worker URL resolved from the installed package. The two-deck consumer and the single worker example passed strict TypeScript checks.",
-    "fingerprint": "e8485fe79cd55571994fda5b29706748d63bba9a3751ef589eab6358f27f89ec"
+    "evidence": "Against 4272ae8 test/open-play.test.mjs and test/open-audio.test.mjs passed for load, play, early extension, and rewind on late extension. Both single and DJ playback reused a supplied destination clock. A failed connection could retry and a failed second allocation stopped the first buffer. The packaged worker resolved. TypeScript consumers passed and the embedded example edited bar 3 in Chromium.",
+    "fingerprint": "3c090188096f31456fab4e569abe07ed988e7ec24b8d156ec3de8aa504bec9be"
   },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, 84 media and recording tests and 5 Python decoder tests passed. The installed guide wrote bass (8), drums (16), played and grid scores with identical MIDI, and an editable two-part Studio score. Occupied output stopped. All three pinned models loaded. The guide produced 4 and 6 stem WAVs, 6 piano notes, and 26 matching guitar attacks without a tail note. Checked media-bench, high vibrato at 8 and 44.1 kHz, gapless MP3 lengths, hashes, and offline paths.",
-    "fingerprint": "549ea07168f50030baefcdda62f516f3295fa5d30e79342bbabe64fa928dd279"
+    "evidence": "Against 4272ae8, the media suites, five Python tests, and media-bench passed. The quartet gave 64 timed events. The guide combined bass (8) and drums (16) with matching MIDI on both grids. The installed package verified all three model hashes, split four and six WAVs, transcribed six piano notes, and matched 26 guitar attacks within 50 ms. Tests covered occupied outputs, high vibrato, and gapless lengths including untagged MP3 at 11.025, 22.05, and 44.1 kHz. The desktop file tests read the exported scores.",
+    "fingerprint": "8fa7d65b307721d45e791538d860e7347b21ba23ceeacc41d6c936821b59dfb1"
   },
   "audio.stems": {
     "assessment": "supported",
@@ -104,8 +104,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "With the 2.13.0 package on 0569597, sample-cli and sample-mixer tests passed. The installed Flash example bound a take and two word slices to separate stems. Changing the tempo or WAV failed validation. The decoded adapter rendered 282,240 frames at 44.1 kHz. Only the Node.js condition exports the local pack reader.",
-    "fingerprint": "10df53bda97e7eb705d122ae365f8457f36d72b098f372035f045832686b3234"
+    "evidence": "Against 4272ae8 the installed 2.13.0 package preserved 630 take-v1 hashes from 2.12.1, covering 126 instruments, mix changes, and explicit and inherited vibrato. The sample tests accepted the original pinned violin take and rejected a changed melody. The Flash example rendered a lead take and two slices to separate stems, rejected changed tempo and WAV data, and rendered 282,240 frames through the Node adapter.",
+    "fingerprint": "75cb37ff45aedb2c414ac34a7efe336b95aaa564d974bba4f6a378783ebfbc9b"
   },
   "score.duration": {
     "assessment": "supported",
@@ -116,14 +116,14 @@
   "score.limits": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, test/open-score.test.mjs and node tools/reference.mjs --check passed. The installed package cut 1,001 scenes to 1,000 and a long pad to 96 seconds. The 20 bpm gate0 piano gave 36 seconds without a transition and 285 for stop and drop. Only drop added an impact at second 288.",
-    "fingerprint": "3605090f443a2cb7d5405f85665effe61dc64d6e6f808df02aac7df59af1ac3f"
+    "evidence": "Against 4272ae8, node tools/reference.mjs --check and test/open-score.test.mjs passed. The installed 2.13.0 package stopped a 1,001-scene score at 1,000 and a long hold at 96 seconds. In the 20 bpm example a 36-second piano event lasted 285 seconds with stop or drop. The downbeat impact occurred only on drop.",
+    "fingerprint": "9245fa645ad593fd4f67e1ab4e5a4655be71570355944c4d071b4eda48e08e6f"
   },
   "score.pulse": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, the Half Step case in test/open-docs.test.mjs placed the piano and hi-hat at 1.224 seconds, all parts at 1.800, and six eighths in B. The MIDI file contained 3/4 and 6/8. The pulse and section-meter tests covered shared attacks at a tempo change, partial bars, inherited offsets, and invalid rows.",
-    "fingerprint": "82bd87bac23d3e891d7812124b66cd0f426813b58bc9027c845be37c0be01ead"
+    "evidence": "Against 4272ae8 the Half Step, pulse, and section-meter tests passed. The two players met at 1.224 and 1.800 seconds and B used six eighths. MIDI kept the changes to 3/4 and 6/8. In 7/16 both swing grids placed the last note before the next downbeat. The inverse clock recovered each attack through four bars, including a pair spanning the interior bar line. Invalid rows and resets kept their expected grids.",
+    "fingerprint": "b65f51713930229c7a08eb7b3374e9fdb837a01c70edd2581fd98073bd4b9e1e"
   },
   "score.quickstart": {
     "assessment": "supported",

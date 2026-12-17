@@ -75,3 +75,14 @@ test('genre words reach the new styles and their feels', () => {
   assert.equal(piece.plan.styles[0], 'latin');
   assert.equal(piece.plan.feel, 'cumbia');
 });
+
+test('a requested dizi can answer a busy lead over open fifths', () => {
+  const {text} = compose({style:'sizhu', prompt:'with dizi and drums', seed:38});
+  const {warnings, performance:p} = check(text);
+  assert.deepEqual(warnings, []);
+  const flute = p.parts.find(part => part.inst === 'dizi');
+  assert.ok(flute);
+  const line = p.events.filter(event => event.part === flute.index);
+  assert.ok(line.length > 2, 'dizi needs a sounding part');
+  assert.ok(new Set(line.map(note => note.pitch)).size > 1);
+});

@@ -168,7 +168,7 @@ async function decode(bytes, stage, signal) {
   const magic = bytes.toString('latin1', 0, 4);
   if (magic === 'RIFF') return {audio: decodeWav(bytes), format: 'wav'};
   const format = magic === 'fLaC' ? 'flac' : magic === 'FORM' ? 'aiff' :
-    magic === 'OggS' ? 'ogg' : magic.startsWith('ID3') || (bytes[0] === 255 && (bytes[1] & 254) === 250) ? 'mp3' : null;
+    magic === 'OggS' ? 'ogg' : magic.startsWith('ID3') || (bytes[0] === 0xff && [0xe2, 0xf2, 0xfa].includes(bytes[1] & 0xfe)) ? 'mp3' : null;
   if (!format) throw new RangeError('Use WAV, MP3, FLAC, AIFF, or Ogg audio');
   // Select the demuxer explicitly. Playlist readers cannot request files or
   // network streams. Reject a recording that decodes past the sample limit.

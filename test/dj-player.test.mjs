@@ -769,31 +769,38 @@ test('a completed transition never publishes the new playhead under the outgoing
   desk.dispose();
 });
 
-test('a pause that delivers a delayed handoff marker keeps the new track and advances history once', async (t) => {
-  const {desk, player, events, transfers} = fixture();
-  t.after(() => desk.dispose());
-  desk.pin('jazz');
-  await desk.toggle();
-  desk.mix();
-  const first = transfers[0];
-  player.pause = () => {
-    player.playing = false;
-    player.transitionState = null;
-    player.text = first.text;
-    player.time = .75;
-    events.onTransition({phase: 'complete', text: first.text, plan: first.plan});
-    first.resolve({status: 'complete', plan: first.plan});
-  };
-  await desk.toggle();
-  assert.equal(desk.current.style, 'jazz');
-  assert.deepEqual(desk.history.map(item => item.style), ['club']);
-  assert.equal(desk.playing, false);
-  assert.equal(desk.time, .75);
-  await desk.toggle();
-  assert.equal(desk.current.style, 'jazz');
-  assert.equal(desk.history.length, 1);
-  assert.equal(desk.playing, true);
-});
+for (const action of ['pause', 'interruption']) {
+  test('a delayed handoff before ' + action + ' keeps the new track and advances history once', async (t) => {
+    const {desk, player, events, transfers} = fixture();
+    t.after(() => desk.dispose());
+    desk.pin('jazz');
+    await desk.toggle();
+    desk.mix();
+    const first = transfers[0];
+    player.pause = () => {
+      player.playing = false;
+      player.transitionState = null;
+      player.text = first.text;
+      player.time = .75;
+      events.onTransition({phase: 'complete', text: first.text, plan: first.plan});
+      first.resolve({status: 'complete', plan: first.plan});
+    };
+    if (action === 'pause') await desk.toggle();
+    else {
+      player.pause();
+      events.onInterrupt('interrupted');
+      await first.promise;
+    }
+    assert.equal(desk.current.style, 'jazz');
+    assert.deepEqual(desk.history.map(item => item.style), ['club']);
+    assert.equal(desk.playing, false);
+    assert.equal(desk.time, .75);
+    await desk.toggle();
+    assert.equal(desk.current.style, 'jazz');
+    assert.equal(desk.history.length, 1);
+    assert.equal(desk.playing, true);
+  });
+}
 
 test('a mark guides future fills and the reviewed example without changing the active queue', async()=>{
   const {desk,player,transfers}=fixture();

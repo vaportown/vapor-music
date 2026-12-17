@@ -43,7 +43,7 @@ export function setPlayer({score,create,notify,change,clock}) {
     onInterrupt(){
       if (disposed) return;
       cancelStart();
-      invalidate();
+      stopCue();
       notify('Audio interrupted. Press Play to resume.');
       change();
     },
@@ -73,6 +73,14 @@ export function setPlayer({score,create,notify,change,clock}) {
     if (out.transitionState) out.cancelTransition();
     armed=undefined;
     blocked=false;
+  }
+
+  // An interruption or Pause can observe a completed mix before the
+  // transition promise runs. Retire the request and advance exactly once.
+  function stopCue() {
+    const completed=armed?.completed;
+    invalidate();
+    if (completed) advance(false);
   }
 
   function fill(items,direction,skips) {
@@ -334,9 +342,7 @@ export function setPlayer({score,create,notify,change,clock}) {
       // Pause reads the guard clock before canceling the transition.
       // Retire the cue before its promise can publish a late result.
       const paused=out.pause();
-      const completed=armed?.completed;
-      invalidate();
-      if (completed) advance(false);
+      stopCue();
       await paused;
       if (!disposed) refresh();
     },

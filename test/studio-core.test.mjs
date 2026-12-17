@@ -132,3 +132,8 @@ test('a cut follows the written bar, keeps pushes and delays, and refuses a tie 
     assert.throws(() => excerpt(held, {start: 1, end: 2}), /surrounding/);
   }
 });
+
+test('a package consumer can open a published track by URL', async () => {
+  const {tracks, trackUrl} = await import('vapor-music/examples');
+  assert.equal(trackUrl(tracks[0]), 'https://vapor.town/music/' + tracks[0].text);
+});

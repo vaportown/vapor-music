@@ -469,6 +469,9 @@
     "recording-kind": {"path": "bin/media-io.mjs", "before": "args.push('guitar');", "after": "args.push('bass');", "expect": ["audio.recordings"]},
     "recording-guitar-example": {"kind": "document", "path": "docs/media.md", "before": "--part gtr --start 5 --end 8", "after": "--part gtr --start 6 --end 8", "expect": ["audio.recordings"]},
     "set-different-clock": {"path": "compose/set.mjs", "before": "current.tempo===base.tempo && ", "after": "", "expect": ["dj.set"]},
-    "blend-color": {"path": "track/dj.mjs", "before": "chord.name === closing.name", "after": "chord.root === closing.root", "expect": ["dj.blend"]}
+    "blend-color": {"path": "track/dj.mjs", "before": "chord.name === closing.name", "after": "chord.root === closing.root", "expect": ["dj.blend"]},
+    "pulse-unpaired-tail": {"path": "track/pulse.mjs", "before": "(pair + 1) * unit > length + 1e-9", "after": "(pair + 1) * unit > length + 1", "expect": ["score.pulse"]},
+    "pulse-unpaired-inverse": {"path": "track/pulse.mjs", "before": "unit > bars * meter[0]", "after": "unit > 2 * bars * meter[0]", "expect": ["score.pulse"]},
+    "take-implicit-vibrato": {"path": "samples/index.mjs", "before": "violin: 22, viola: 20", "after": "violin: 19, viola: 20", "expect": ["samples.playback"]}
   }
 }

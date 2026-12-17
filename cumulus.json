@@ -138,7 +138,7 @@
         {"path": "track/perform.mjs", "line": "transitions(track, sections, parts, events, warn);"},
         {"path": "track/perform.mjs", "range": {"start": "event.part = part.index; event.section = s;", "end": "if (events.length >= limits.notes) full = true; else events.push(event);"}},
         {"path": "tools/reference.mjs", "range": {"start": "out.push('## Limits', '', [", "end": "].join(' '), '');"}},
-        {"path": "track/pulse.mjs", "range": {"start": "export function playedBeat(at, swing, meter, tempo, curve) {", "end": "return section.start + played * (60 / section.tempo);"}}
+        {"path": "track/pulse.mjs", "range": {"start": "export function playedBeat(at, swing, meter, tempo, curve, bars = Infinity) {", "end": "return section.start + played * (60 / section.tempo);"}}
       ],
       "targets": [
         {"path": "README.md", "quote": "**Score limits.**", "context": "line"},
@@ -623,7 +623,7 @@
         {"path": "bin/vapor-music.mjs", "line": "const render = destination ? renderStems : renderAll;"},
         {"path": "bin/vapor-music.mjs", "contains": ", voiceBank, samples}), r = report(mix.left, mix.right, mix.rate);"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "const samples = values.samples === undefined ? undefined :", "end": "const {track, performance, warnings} = check(input, {voiceBank, samples});"}},
-        {"path": "samples/index.mjs", "range": {"start": "export function takeHash(performance, partId) {", "end": "return hash.digest('hex');"}},
+        {"path": "samples/index.mjs", "range": {"start": "const takeVibrato = {", "end": "return hash.digest('hex');"}},
         {"path": "samples/index.mjs", "range": {"start": "export function createSamplePack(manifest, files) {", "end": "return registerSamples(attach(layout, recordings));"}},
         {"path": "samples/index.mjs", "range": {"start": "export async function readSamplePack(manifestPath) {", "end": "return {version: 1, parts, sha256};"}},
         {"path": "audio/sources.mjs", "range": {"start": "function sliceFor(binding, part, event) {", "end": "return bindings;"}},
@@ -962,7 +962,7 @@
         {"path": "track/parse.mjs", "range": {"start": "function readMeter(value) {", "end": "return [Number(match[1]), Number(match[2])];"}},
         {"path": "track/parse.mjs", "range": {"start": "export function sceneMeter(track, fields) {", "end": "return value === undefined || value === '.' ? track.meter : readMeter(value);"}},
         {"path": "track/pulse.mjs", "range": {"start": "export function readRubato(text, [count, unit], tempo) {", "end": "result.push([0, ...row.map(Number)]);"}},
-        {"path": "track/pulse.mjs", "range": {"start": "export function playedBeat(at, swing, meter, tempo, curve) {", "end": "return bar * length + swingAt(local, swing, meter, length) + offset * tempo / 60000;"}},
+        {"path": "track/pulse.mjs", "range": {"start": "function swingAt(beat, swing, meter, length) {", "end": "return {bar: Math.floor(bars), phase: bars % 1};"}},
         {"path": "track/perform.mjs", "range": {"start": "try { meter = sceneMeter(track, fields); }", "end": "warn('Scene ' + name + ': tempo.rubato needs a millisecond offset for every beat after the downbeat, up to 120 ms or one sixth of a beat', {field: fields.get('tempo.rubato')});"}},
         {"path": "track/midi.mjs", "range": {"start": "const meter = s.meter ?? track.meter, micros = Math.round(60e6 / s.tempo);", "end": "if (signature !== meter.join('/')) add(signatureEvent(meter));"}}
       ],

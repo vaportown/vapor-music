@@ -13,7 +13,7 @@ import {writeBass, writeComp, writeArp, writePad} from './parts.mjs';
 import {writeEnding} from './transitions.mjs';
 import {critique} from './critic.mjs';
 import {editLimits, perform} from '../track/perform.mjs';
-import {makeMotif, writeMelody, harmonise, guideTones} from './motif.mjs';
+import {makeMotif, writeMelody, harmonise, guideTones, shadowTune} from './motif.mjs';
 import {rng, clamp, joinBars} from './write.mjs';
 import {writeScenes} from './scenes.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
@@ -531,13 +531,18 @@ function draft(options) {
     let inst = seat.inst;
     const words = inst.split('.');
     const has = word => words.some(w => w === word || w.startsWith(word + '=') || new RegExp('^' + word + '-?\\d').test(w));
-    // Only the foundation (the pad, or the first chord part) holds the root; upper chord parts play rootless.
-    const foundation = chordReaders.find(s => s.role === 'pad') ?? chordReaders[0];
-    if (chordReaders.length > 1 && !has('vo') && seat !== foundation && chordReaders.includes(seat)) {
-      inst += seat.role === 'pad2' ? '.vo=rootless.n3.oct1' : '.vo=rootless.n3';
+    const kind = baseRole(seat.role), entry = instrument(words[0]);
+    // The pulse and the band can come from different scores. A guitar
+    // still needs a fretboard, and a single bow carries one chord tone.
+    if (chordReaders.includes(seat) && !has('vo')) {
+      const foundation = chordReaders.find(s => s.role === 'pad') ?? chordReaders[0];
+      if (['nylon','steel','jazzgtr','clean','muted','crunch'].includes(words[0]))
+        inst += '.vo=guitar' + (has('n') ? '' : seat === foundation ? '.n5' : '.n3');
+      else if (kind === 'comp' && ['violin','viola','cello','erhu'].includes(words[0]))
+        inst += '.vo=close' + (has('n') ? '' : '.n1');
+      else if (seat !== foundation) inst += seat.role === 'pad2' ? '.vo=rootless.n3.oct1' : '.vo=rootless.n3';
     }
     // Width: pads and beds spread wide; in spacious pieces an arpeggio drifts slowly across the field.
-    const kind = baseRole(seat.role), entry = instrument(inst.split('.')[0]);
     if ((kind === 'pad' || kind === 'texture') && !has('wide') && !has('pan')) inst += kind === 'pad' ? '.wide140' : '.wide160';
     if (kind === 'arp' && p.mood.space > .2 && !has('apan') && !has('pan') && entry?.kind !== 'field') inst += '.apan35_4';
     seat.inst = inst;
@@ -661,7 +666,7 @@ function draft(options) {
         const kinds = p.cd.arp ?? ['up'];
         const kind = kinds[(Math.floor(r.fork(29)() * kinds.length) + variation + (seat.role === 'arp2' ? 1 : 0)) % kinds.length];
         const rate = p.cd.arpRate ?? (section.type === 'intro' || energy < .4 || (entry?.family === 'plucked' && p.tempo > 110) ? 8 : 16);
-        fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9, twoMallets: seat.from === 'minimal', meter}));
+        fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9, twoMallets: seat.from === 'minimal' || entry?.family === 'mallets' || entry?.id === 'celesta', meter}));
         continue;
       }
       if (role === 'pad') {
@@ -713,12 +718,17 @@ function draft(options) {
       const [low, high] = ranges(seat);
       const mode = section.counter ?? 'answer';
       const leadBusy = leadNotes && leadNotes.length > chords.length * 5;
-      if (mode === 'harmony' && leadNotes && !leadBusy) fields.set(seat.id, harmonise(leadNotes, {key, chords, interval: r() < .7 ? -2 : -5, bars: chords.length, meter}));
-      else if (leadBusy) {
-        // Against a busy tune, the second voice holds guide tones: thirds and sevenths that move by step.
-        fields.set(seat.id, guideTones({key, chords, low, high: Math.min(high, low + 9), meter}));
+      if (p.colourName === 'sizhu' && leadNotes?.length) {
+        fields.set(seat.id, shadowTune(leadNotes, {key, bars:chords.length, meter}));
+      } else if (mode === 'harmony' && leadNotes && !leadBusy) fields.set(seat.id, harmonise(leadNotes, {key, chords, interval: r() < .7 ? -2 : -5, bars: chords.length, meter}));
+      else {
+        const reply = leadBusy ? null : writeMelody({motif: counterMotif, key, chords, r: rs.fork(47), form: 'free',
+          low, high, colourful: .6, against: leadNotes ?? lastLead?.notes ?? null});
+        // A few long notes can occupy every space in the answer. Sustain
+        // guide tones when no entry fits, as we do against a running tune.
+        fields.set(seat.id, reply?.notes.length ? reply.text :
+          guideTones({key, chords, low, high: Math.min(high, low + 9), meter}));
       }
-      else fields.set(seat.id, writeMelody({motif: counterMotif, key, chords, r: rs.fork(47), form: 'free', low, high, colourful: .6, against: leadNotes ?? lastLead?.notes ?? null}).text);
     }
     // The voices a device owns are written now, against the tune.
     if (devices) for (const [id, text] of devices.write({leadNotes})) fields.set(id, text);
@@ -787,7 +797,7 @@ function draft(options) {
   bandLines.push(...writeScenes(scenes, [], kitParts.map(s => s.id)));
   bandLines.push('form=' + scenes.map(s => s.name).join('.'));
   const track = parseTrack(bandLines.join('/'));
-  if (p.blend.length === 1) fitPlayers(track, p.rhythmName);
+  fitPlayers(track, p.colourName);
   const text = formatTrack(track);
   return {text, plan: describe(p, sections)};
 }

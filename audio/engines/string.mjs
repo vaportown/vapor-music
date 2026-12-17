@@ -417,7 +417,8 @@ export function render(patch, note, rate) {
     const crossing = p.risha ? p.risha * (1 + .46 * noiseSource(note.seed + 542)()) : .17;
     const late = Math.round(rate * Math.min(.0024, crossing / note.hz));
     for (let i = 0; i < out.length; i++) {
-      const other = i >= late ? second[i - late] : 0;
+      // Each pitch has its own decay time. A shorter mate falls silent first.
+      const other = i >= late && i - late < second.length ? second[i - late] : 0;
       out[i] = (out[i] + other * (octave ? .55 : .78)) * (octave ? .83 : .68);
     }
   }

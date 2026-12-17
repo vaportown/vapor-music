@@ -195,3 +195,17 @@ test('intonation moves with the tonic and leaves a requested mode alone', () => 
     assert.ok(band(style,5,'Am').parts.every(p=>!p.params.has('tune')));
   }
 });
+
+test('the metal bass uses its low B string to stay an octave below the guitar', () => {
+  for (const key of ['Em', 'Ebm', 'Dm', 'Fm']) {
+    const {read} = band('metal', 1, key);
+    const downbeats = name => read('Open', name).filter(e => e.at % 4 === 0);
+    const bass = downbeats('bass'), guitar = downbeats('left');
+    assert.equal(bass.length, 8);
+    assert.ok(bass.every(e => e.pitch >= 23 && e.pitch <= 43));
+    for (const note of bass) {
+      const root = guitar.find(e => e.at === note.at);
+      assert.equal(root.pitch, note.pitch + 12, key + ' beat ' + note.at);
+    }
+  }
+});

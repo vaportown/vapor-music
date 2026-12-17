@@ -25,19 +25,20 @@ export function beatOffsets(offsets, from, bars) {
   return Array.from({length: bars}, (_, i) => offsets[(from + i) % offsets.length]);
 }
 
-function swingAt(beat, swing, meter, bar) {
+function swingAt(beat, swing, meter, length) {
   if (swing.amount === 50 || meter[1] === 8) return beat;
   const unit = swing.grid === 8 ? 1 : .5;
   const pair = Math.floor(beat / unit + 1e-9), f = beat / unit - pair, a = swing.amount / 100;
-  if (bar !== undefined && (pair + 1) * unit > bar + 1e-9) return beat;
+  if ((pair + 1) * unit > length + 1e-9) return beat;
   return (pair + (f < .5 - 1e-9 ? f * a / .5 : a + (f - .5) * (1 - a) / .5)) * unit;
 }
 
 // Return quarter-note beats, relative to this occurrence. Scores without
-// a curve keep their continuous swing pairs, including pairs across bars.
-export function playedBeat(at, swing, meter, tempo, curve) {
-  if (!curve) return swingAt(at, swing, meter);
+// a curve keep pairs across bars. The unpaired end of a scene stays
+// straight so the next downbeat is shared by both clocks.
+export function playedBeat(at, swing, meter, tempo, curve, bars = Infinity) {
   const scale = meter[1] / 4, length = meter[0] / scale;
+  if (!curve) return swingAt(at, swing, meter, bars * length);
   const bar = Math.floor(at / length), local = at - bar * length;
   const pulse = local * scale, i = Math.floor(pulse);
   const row = curve[bar % curve.length];
@@ -47,12 +48,12 @@ export function playedBeat(at, swing, meter, tempo, curve) {
 
 /** Playback time in seconds for a quarter-note position relative to the scene. */
 export function sceneTime(beat, section, track) {
-  const played = playedBeat(beat, track.swing, section.meter ?? track.meter, section.tempo, section.rubato);
+  const played = playedBeat(beat, track.swing, section.meter ?? track.meter, section.tempo, section.rubato, section.bars);
   return section.start + played * (60 / section.tempo);
 }
 
 // Invert the same mapping for the playhead. No search in the audio path.
-function writtenBeat(beat, swing, meter, tempo, curve) {
+function writtenBeat(beat, swing, meter, tempo, curve, bars) {
   if (curve) {
     const length = meter[0] * 4 / meter[1];
     let lo = Math.floor(beat / length) * length, hi = lo + length;
@@ -65,6 +66,7 @@ function writtenBeat(beat, swing, meter, tempo, curve) {
   }
   if (swing.amount === 50 || meter[1] === 8) return beat;
   const unit = swing.grid === 8 ? 1 : .5, pair = Math.floor(beat / unit);
+  if ((pair + 1) * unit > bars * meter[0] * 4 / meter[1] + 1e-9) return beat;
   const f = beat / unit - pair, a = swing.amount / 100;
   return (pair + (f < a ? f * .5 / a : .5 + (f - a) * .5 / (1 - a))) * unit;
 }
@@ -77,7 +79,7 @@ export const barAtBeat = (scene, beat) => scene.startBar + (beat - scene.startBe
 /** Zero-based bar and fractional position in the written score at a playback time in seconds. */
 export function writtenBar(now, section, track) {
   const elapsed = Math.max(0, (now - section.start) * section.tempo / 60);
-  const straight = writtenBeat(elapsed, track.swing, section.meter ?? track.meter, section.tempo, section.rubato);
+  const straight = writtenBeat(elapsed, track.swing, section.meter ?? track.meter, section.tempo, section.rubato, section.bars);
   // A downbeat can round a few nanoseconds early after the conversion.
   const bars = Math.min(section.bars - 1e-8, straight / section.beatsPerBar + 1e-9);
   return {bar: Math.floor(bars), phase: bars % 1};

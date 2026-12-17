@@ -80,15 +80,21 @@ export function createDJPlayback(options, createDeck, rate) {
   const activeIncomingWorkers = new Set();
   const ensure = () => {
     ctx ??= createAudioContext(rate);
-    if (!master) { master = ctx.createGain(); master.gain.value = volume; master.connect(options.destination ?? ctx.destination); }
+    if (!master) {
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      gain.connect(options.destination ?? ctx.destination);
+      master = gain;
+    }
     return ctx;
   };
+  const interrupted = () => ctx?.state === 'interrupted' || ctx?.state === 'closed';
   const computePlaying = () => {
-    if (ctx && (ctx.state === 'interrupted' || ctx.state === 'closed')) return false;
+    if (interrupted()) return false;
     return current.deck.playing || Boolean(job && (job.guard || job.phase === 'scheduled' || job.phase === 'mixing'));
   };
   const traceState = () => ({
-    ctxState: ctx && (ctx.state === 'interrupted' || ctx.state === 'closed') ? 'interrupted' : 'running',
+    ctxState: interrupted() ? 'interrupted' : 'running',
     outState: current.deck.ended ? 'ended' : current.deck.playing ? 'playing' : 'paused',
     outBuffered: current.deck.ended ? 'endedAtTail' : current.announcedNearEnd ? 'nearEnd' : 'ahead',
     phase: job ? job.phase : 'idle',
@@ -108,9 +114,10 @@ export function createDJPlayback(options, createDeck, rate) {
     v.audio = () => {
       ensure();
       if (!v.fader) {
-        v.input = ctx.createGain(); v.low = ctx.createBiquadFilter(); v.fader = ctx.createGain();
-        v.low.type = 'lowshelf'; v.low.frequency.value = 160;
-        v.input.connect(v.low); v.low.connect(v.fader); v.fader.connect(master);
+        const input = ctx.createGain(), low = ctx.createBiquadFilter(), fader = ctx.createGain();
+        low.type = 'lowshelf'; low.frequency.value = 160;
+        input.connect(low); low.connect(fader); fader.connect(master);
+        Object.assign(v, {input, low, fader});
       }
       return {context: ctx, destination: v.input};
     };
@@ -135,6 +142,15 @@ export function createDJPlayback(options, createDeck, rate) {
       onLevels: (...args) => { if (current === v) options.onLevels?.(...args); },
       onTick: time => { if (current === v) options.onTick?.(time); },
       onInterrupt: state => {
+        // Both decks hear the same state change. Past the end of the
+        // fade only the incoming voice owns the last frame. Let that
+        // voice freeze its offset before the desk sees the interruption.
+        if (handoffPassed()) {
+          if (job.incoming !== v) return;
+          finish('complete');
+          options.onInterrupt?.(state);
+          return;
+        }
         if (current !== v) return;
         const at = loopPosition();
         finish('cancelled', undefined, true);
@@ -276,7 +292,7 @@ export function createDJPlayback(options, createDeck, rate) {
     }
     j.resolve({status, plan: j.plan, ...(replacing ? {replaced: true} : {}), ...(message ? {message} : {})});
     emit(j, status, message, replacing ? {replaced: true} : {});
-    if (status === 'complete') trace('CompleteMix');
+    if (status === 'complete') trace(interrupted() ? 'InterruptAfterHandoff' : 'CompleteMix');
     else if (status === 'cancelled' && !replacing) trace('CancelQueuedOrMixing');
     if (!replacing && current.deck.ended) options.onEnd?.();
   }
@@ -367,9 +383,13 @@ export function createDJPlayback(options, createDeck, rate) {
   }
   // The audio thread completes a scheduled handoff even if a busy tab
   // has not yet delivered either marker to the main thread.
+  function handoffPassed() {
+    return job?.end != null && ctx.currentTime >= job.end;
+  }
   function settle(replacing = true) {
-    if (job?.end != null && ctx.state === 'running' && ctx.currentTime >= job.end) advance();
-    else finish('cancelled', undefined, replacing);
+    if (!handoffPassed()) finish('cancelled', undefined, replacing);
+    else if (ctx.state === 'running') advance();
+    else finish('complete');
   }
   function transition(score, plan, meta = {}) {
     // Scheduled gain changes can be audible before the marker's callback.

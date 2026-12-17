@@ -54,6 +54,9 @@ export function createAudioContext(sampleRate = rate) {
 }
 
 export function createPlayback(options = {}) {
+  // A Web Audio connection cannot cross contexts. Borrowing the
+  // destination's clock also leaves its lifetime with the host.
+  if (!options.context && options.destination?.context) options = {...options, context: options.destination.context};
   return options.createWorker ? createDJPlayback(options, createDeck, rate) : createDeck(options);
 }
 
@@ -87,7 +90,11 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     if (!ctx && audio) ({context: ctx, destination} = audio());
     if (!ctx) ctx = createAudioContext(rate);
     watchContext(ctx);
-    if (!out) { out = ctx.createGain(); out.connect(destination ?? ctx.destination); }
+    if (!out) {
+      const gain = ctx.createGain();
+      gain.connect(destination ?? ctx.destination);
+      out = gain;
+    }
     return ctx;
   };
   // A statechange arrives after the device has stopped. Its sample clock
@@ -314,7 +321,12 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     }
     startAt = Number.isFinite(when) ? when : null;
     playing = true;
-    for (const chunk of pending.splice(0)) place(chunk);
+    try {
+      for (const chunk of pending.splice(0)) place(chunk);
+    } catch (error) {
+      failed(error);
+      throw error;
+    }
     timer ??= setInterval(tick, clockInterval);
     tick();
   }

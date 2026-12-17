@@ -41,6 +41,7 @@ TRACES = (
     "runout-guard-recovery",
     "replace-under-guard",
     "interrupt-and-resume",
+    "interrupt-after-handoff",
     "late-room-tail",
     "pause-under-guard",
     "interrupt-under-guard",

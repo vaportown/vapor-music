@@ -66,3 +66,31 @@ test('a high player on a low voice gets a full octave and vice versa', () => {
     assert.ok(lo >= min && hi <= max && hi-lo >= 12);
   }
 });
+
+test('a change of ensemble keeps the new players in range and gives every counterline a turn', () => {
+  const errors = [];
+  for (const [style, colour, seed] of [
+    ['club','jazz',9], ['club','folk',12], ['club','bossa',10], ['ambient','cinematic',123],
+    ['industrial','gamelan',3325], ['romantic','amapiano',1552], ['gamelan',undefined,92],
+    ['club','impressionist',17], ['club','process',19], ['citypop','bluegrass',235], ['bossa','renaissance',918],
+    ['shoegaze','renaissance',1018], ['dub','samai',2039], ['chamber','samai',1239], ['industrial','samai',3339], ['mande','samai',3539],
+  ]) {
+    const score = generate({style, with:colour, seed, meter:colour ? undefined : [7,8]});
+    const result = performanceFor(score);
+    assert.deepEqual(result.warnings, []);
+    const limits = {...ranges, steel:[40,86], nylon:[40,83], celesta:[60,100], clean:[40,86]};
+    for (const part of result.parts) {
+      if (part.hidden || part.kind === 'field') continue;
+      const line = result.events.filter(e => e.part === part.index);
+      const range = limits[part.inst];
+      if (part.inst === 'violin' && colour === 'samai') {
+        const attacks = new Set(line.map(event => event.beat));
+        assert.equal(attacks.size, line.length, 'one bow takes a single line');
+      }
+      if (!line.length) errors.push([style, colour, part.id, 'silent']);
+      else if (range && line.some(e => e.pitch < range[0] || e.pitch > range[1]))
+        errors.push([style, colour, part.id, Math.min(...line.map(e=>e.pitch)), Math.max(...line.map(e=>e.pitch))]);
+    }
+  }
+  assert.deepEqual(errors, []);
+});

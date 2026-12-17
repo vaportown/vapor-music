@@ -1474,16 +1474,18 @@ test('releasing the last loop cannot leave it playing after the final frame pass
   assert.deepEqual(errors, []);
 });
 
-for (const failureFirst of [false, true]) {
-  test('a failed cue ' + (failureFirst ? 'before' : 'after') + ' the prior song ends leaves no phantom playback', async (t) => {
-    const {audio, requests, starts, errors} = fixture(t);
+for (const cached of [false, true]) for (const failureFirst of [false, true]) {
+  test('a failed cue ' + (failureFirst ? 'before' : 'after') + ' the prior ' + (cached ? 'cached' : 'streaming') + ' song ends leaves no phantom playback', async (t) => {
+    const {audio, requests, starts, errors, tick} = fixture(t);
     t.after(() => audio.pause());
+    audio.loop = false;
     audio.render(['old'], null, 1);
-    await audio.seek(20);
+    if (cached) for (let i = 0; i < 4; i++) tick();
+    else await audio.seek(20);
     await audio.play();
     const old = requests.find(({data}) => data.type === 'load');
-    chunk(old);
-    audio.ctx.currentTime = starts[0].when + .15;
+    if (!cached) chunk(old);
+    audio.ctx.currentTime = starts[0].when + (cached ? 3.9 : .15);
     const prior = {loop: false, start: 0, end: 1};
     audio.render(['new'], null, 12, {audition: {prior, from: 3}});
     const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
@@ -1494,7 +1496,8 @@ for (const failureFirst of [false, true]) {
       assert.equal(starts[0].node.stopped, undefined);
     }
     audio.ctx.currentTime += .15;
-    old.worker.onmessage({data: {id: old.data.id, type: 'end', at: 20.25}});
+    if (cached) starts[0].node.onended?.();
+    else old.worker.onmessage({data: {id: old.data.id, type: 'end', at: 20.25}});
     if (!failureFirst) {
       assert.equal(audio.playing, false);
       assert.equal(audio.pending, true);
@@ -1998,4 +2001,52 @@ test('a second slot can reuse completed PCM but cannot borrow an unfinished rend
   assert.equal(audio.buffers[1],done);
   assert.equal(audio.buffers[2],done);
   assert.equal(requests.length,0);
+});
+
+for (const early of [true, false]) {
+  test('a cached song ends ' + (early ? 'before' : 'after') + ' a successful cue without cancelling it', async t => {
+    const {audio, tick, requests, errors, starts} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['old'], null, 1);
+    for (let i = 0; i < 4; i++) tick();
+    await audio.play();
+    const finished = starts[0].node.onended;
+    audio.ctx.currentTime = 3.85;
+    audio.render(['new'], null, 12, {audition:{prior:{loop:false, start:0, end:1}, from:3}});
+    const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
+    if (early) {
+      audio.ctx.currentTime = 4.05;
+      finished();
+      assert.equal(audio.pending, true);
+      assert.equal(audio.playing, false);
+      assert.equal(audio.time, 3);
+    }
+    chunk(cue);
+    audio.ctx.currentTime = 4.1;
+    finished();
+    assert.equal(audio.pending, false);
+    assert.equal(audio.playing, true);
+    assert.equal(audio.switching, false);
+    assert.equal(audio.live.text, 'new');
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('a cached song returns to the start without a drawing callback', async t => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.loop = false;
+  audio.render(['old'], null, 1);
+  for (let i = 0; i < 4; i++) tick();
+  await audio.play();
+  const finished = starts[0].node.onended;
+  audio.ctx.currentTime = 4.1;
+  finished();
+  assert.equal(audio.playing, false);
+  assert.equal(audio.time, 0);
+  await audio.play();
+  finished();
+  assert.equal(audio.playing, true);
+  assert.equal(starts.length, 2);
 });

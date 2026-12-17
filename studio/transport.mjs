@@ -209,6 +209,7 @@ export class Transport {
     return from + (follow === null ? 0 : Math.max(0, clock - follow));
   }
   stopNode([src, g], when = this.ctx.currentTime) {
+    src.onended = null;
     if (this.ctx.state !== 'running') {
       src.stop();
       g.disconnect();
@@ -234,12 +235,33 @@ export class Transport {
     this.monitors.close();
     this.heard = this.currentNode = this.failedSwitch = this.mixing = this.tone = null;
     this.pending = false;
+    this.releaseNodes();
+    this.refresh();
+  }
+  releaseNodes() {
     this.nodes.forEach((node) => node && this.stopNode(node));
     if (this.waitingNode) this.stopNode(this.waitingNode);
-    this.waitingNode = null;
+    this.waitingNode = this.currentNode = null;
     this.nodes = [];
     this.clocks = [];
     this.playing = false;
+  }
+  sourceEnded(time) {
+    // A pending jump belongs to the next source. Finishing the old
+    // buffer or stream during warm-up must not cancel that request.
+    if (this.moveTo) {
+      const next = this.jobs[this.take];
+      if (!this.incoming && (next.error || this.failedSwitch === next)) return this.pause();
+      this.offset = this.destination(time);
+      this.origin = this.ctx.currentTime - this.offset;
+      this.live?.dispose();
+      this.moveTo = this.heard = this.live = null;
+      this.releaseNodes();
+      this.pending = true;
+    } else {
+      this.pause();
+      this.offset = 0;
+    }
     this.refresh();
   }
   buffer(i) {
@@ -463,25 +485,7 @@ export class Transport {
         if (this.live === live) this.pause();
       },
       onEnd: () => {
-        if (this.live !== live) return;
-        // A pending jump belongs to the next source. The previous
-        // song ending during warm-up must not cancel that request.
-        if (this.moveTo) {
-          const next = this.jobs[this.take];
-          if (!this.incoming && (next.error || this.failedSwitch === next)) return this.pause();
-          this.offset = this.destination(live.time);
-          this.origin = this.ctx.currentTime - this.offset;
-          this.moveTo = this.heard = this.live = null;
-          this.clocks = [];
-          this.playing = false;
-          this.pending = true;
-          live.dispose();
-          this.refresh();
-          return;
-        }
-        this.pause();
-        this.offset = 0;
-        this.refresh();
+        if (this.live === live) this.sourceEnded(live.time);
       },
     });
     worker.onerror = () => failed(new Error('Playback stopped. Press Play to retry.'));
@@ -689,6 +693,9 @@ export class Transport {
     let time = when - this.origin;
     if (this.loop) time = (time - this.start + src.buffer.duration) % src.buffer.duration;
     fade(g.gain, i === this.take ? playbackGain : 0, when, 0);
+    if (!src.loop) src.onended = () => {
+      if (src === this.currentNode?.[0]) this.sourceEnded(src.buffer.duration);
+    };
     src.start(when, time);
     return [src, g];
   }

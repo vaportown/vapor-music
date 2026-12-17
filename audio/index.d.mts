@@ -101,7 +101,7 @@ export interface MixReport {
 export const patches: Record<string, Record<string, unknown>>;
 export const engines: Record<string, {render(patch: Record<string, unknown>, note: NoteInput, rate: number): RenderedNote}>;
 export const shapers: Record<string, unknown>;
-export const insertOrder: readonly string[];
+export const insertOrder: readonly {name: string; args: string; about: string}[];
 export const spaces: Record<string, unknown>;
 export const bands: readonly (readonly [string, number, number])[];
 

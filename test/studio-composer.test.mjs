@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readClip} from '../track/clips.mjs';
 import {resolveScene} from '../track/parse.mjs';
@@ -10,10 +11,23 @@ import {clipFor, excerpt, performanceFor, replaceClip} from '../studio/core.mjs'
 import {demos} from '../studio/demos.mjs';
 import {playerDemos} from '../studio/player-demos.mjs';
 
-test('Surprise still reproduces the three original player scores', () => {
-  for (const {a, seed} of playerDemos) {
-    assert.equal(a, generate({...surprise(seed), instrumental: true}));
-    assert.equal(a, composeScore({seed}));
+test('Surprise keeps the original recipes and the player keeps the exact published scores', () => {
+  // Re-composing Violet Avenue places the bass and mallets in range and
+  // gives the guitar an answer. Gold Window picks from a fretboard grip.
+  const revisions = new Map([
+    [4, score => score],
+    [59, score => score
+      .replace('bass:fingerbass.lp800/', 'bass:fingerbass.lp800.reg43/')
+      .replace('loop:vibes.vol-2.lp5000.vo=rootless.n3/', 'loop:vibes.vol-2.lp5000.vo=rootless.n3.reg67/')
+      .replace(';gtr:K.,.,.,.,.,.,.,.', ';gtr:K5-------b4-------,b4---------------*2,5-------s5-------,5-------b4-------,b4---------------*2,5---------------')],
+    [121, score => score.replace('gtr:steel.rev35.vo=rootless.n3/', 'gtr:steel.rev35.vo=guitar.n3/')],
+  ]);
+  assert.deepEqual(playerDemos.map(d => d.seed), [...revisions.keys()]);
+  for (const {a, seed, published} of playerDemos) {
+    assert.equal(createHash('sha256').update(a).digest('hex'), published);
+    const expected = revisions.get(seed)(a);
+    assert.equal(generate({...surprise(seed), instrumental: true}), expected);
+    assert.equal(composeScore({seed}), expected);
   }
 });
 

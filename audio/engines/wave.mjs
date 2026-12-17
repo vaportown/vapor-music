@@ -48,7 +48,8 @@ function table(p, hz, rate, tilt, formants, firm, highest, forte = false) {
   const lip = kind === 'lip';
   const pressure = forte ? 1 : firm ? 0 : -1;
   const state = lip ? pressure + '|' + !!p.mute : firm;
-  const key = (kind ? kind + '|' + state + '|' + resonance + '|' + top + '|' : '')
+  // Vowels bypass the contact model but keep the body and glide-dependent cutoff.
+  const key = (kind || '') + '|' + state + '|' + resonance + '|' + top + '|'
     + (p.radiator ?? p.id ?? '') + '|' + hz + '|' + rate + '|' + tilt + '|' + p.slope + '|' + p.odd + '|'
     + (p.drawbars ? JSON.stringify(p.drawbars) : '') + '|' + JSON.stringify(formants);
   const hit = wavetableCache.get(key);

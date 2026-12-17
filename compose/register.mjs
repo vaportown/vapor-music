@@ -180,7 +180,10 @@ export function fitPlayers(track, style) {
       }
       return {scene,key,value,reg:setting('reg'),oct:setting('oct')};
     });
-    const placed = register(inst,center,frames);
+    // A chord reduced to a single bow stroke can place its one voice
+    // up to fourteen semitones below the centre of the hand.
+    const solo = entry.family === 'bowed' && param('n') === '1' && param('vo') === 'close';
+    const placed = register(inst, solo ? Math.max(center, compass[inst][0] + 14) : center, frames);
     const reg = placed - 12*octave;
     if (placed !== center) {
       const setting = params.find(p=>p.name === 'reg');

@@ -593,9 +593,9 @@ test('a cancelled partial deck never connects an unstarted source to the master'
   assert.equal(partial.target, undefined);
 });
 
-for (const action of ['cancel', 'pause', 'seek']) {
+for (const action of ['cancel', 'pause', 'seek', 'interrupt']) {
   test(action + ' after the handoff deadline cannot bring back A while markers wait', async (t) => {
-    const s = stage(), p = s.playback, ctx = s.context;
+    const s = stage(action === 'interrupt' ? 'interrupt-after-handoff' : undefined), p = s.playback, ctx = s.context;
     t.after(() => p.dispose());
     await s.start(4);
     const mix = p.transition(next, plan('blend'));
@@ -607,18 +607,30 @@ for (const action of ['cancel', 'pause', 'seek']) {
     assert.ok(Math.abs(p.transitionProgress.progress - .5) < 1e-8);
     ctx.currentTime = 1.86;
     if (action === 'pause') await p.pause();
+    else if (action === 'interrupt') ctx.setState('interrupted');
     else if (action === 'seek') p.seek(.64);
     else p.cancelTransition();
     assert.equal((await mix).status, 'complete');
     assert.equal(p.text, next);
-    assert.equal(p.playing, action !== 'pause');
+    assert.equal(p.playing, action !== 'pause' && action !== 'interrupt');
     assert.ok(Math.abs(p.time - (action === 'seek' ? .64 : 1.05)) < 1e-8);
     assert.equal(s.workers[0].terminated, true);
     assert.ok(!s.workers[1].terminated);
     ctx.advance(1.96);
     assert.equal(p.text, next);
     assert.equal(p.transitionState, null);
-    assert.deepEqual(s.events.map(e => e.phase), ['preparing', 'scheduled', 'mixing', 'complete']);
+    if (action === 'interrupt') {
+      assert.equal(s.interrupts, 1);
+      const from = s.workers[1].messages.findLast(m => m.type === 'load').from;
+      assert.ok(Math.abs(from - 1.05) < 1e-8);
+      s.workers[1].chunk(incoming, from, 2);
+      await p.play();
+      ctx.advance(2.52);
+      assert.ok(Math.abs(p.time - 1.55) < 1e-8);
+      assert.equal(p.text, next);
+      s.flushTrace();
+      assert.deepEqual(s.events.map(e => e.phase), ['preparing', 'scheduled', 'complete']);
+    } else assert.deepEqual(s.events.map(e => e.phase), ['preparing', 'scheduled', 'mixing', 'complete']);
   });
 }
 

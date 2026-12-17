@@ -293,7 +293,7 @@ export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variat
   // Turn a seven-stroke figure back through the middle of the bars.
   // On a triad, finger six can overshoot the top of a three-octave set.
   const cell = twoMallets && name === 'seven' ? ['1','3','5','2','4','3','2'] : cells[name];
-  const per = rate === 16 && !meter?.compound ? grid : grid / 2, size = grid / per;
+  const size = rate === 16 && !meter?.compound ? 1 : 2, per = Math.ceil(grid / size);
   // A rhythm mask: mostly every step, with rests placed by a Euclidean pattern for character.
   const density = Math.max(.45, Math.min(1, .55 + energy * .5));
   const hits = density > .92 || meter && !meter.common ? Array(per).fill(true) : euclid(Math.round(per * density), per, Math.floor(r() * 4) + variation);
@@ -305,8 +305,10 @@ export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variat
       if (!hits[step]) continue;
       let tok = cell[index % cell.length];
       index++;
-      if (octaveLift && step % 8 === 6) tok = tok.startsWith('u') ? tok : 'u' + tok;
-      notes.push({at: step * size, len: size, tok});
+      // A high finger may already reach into the next octave.
+      if (octaveLift && step % 8 === 6 && (!twoMallets || tok === '1' || tok === '2') && !tok.startsWith('u'))
+        tok = 'u' + tok;
+      notes.push({at: step * size, len: Math.min(size, grid - step * size), tok});
     }
     // Each new chord starts the cell again only for even cells, so odd cells keep drifting.
     if (cell.length % 2 === 0 || meter?.compound) index = 0;

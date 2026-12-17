@@ -229,3 +229,69 @@ test('resampling ends a trimmed monitor slice on the next start and never extend
   assert.deepEqual(a.source.stops, [b.when]);
   assert.deepEqual(b.source.stops, [b.when + .02]);
 });
+
+for (const mode of ['single', 'dj']) {
+  const extra = mode === 'dj' ? {createWorker:() => stage().worker} : {};
+  function routed() {
+    const s = stage(), {context} = s;
+    const destination = {context, connections:0};
+    context.createGain = () => ({
+      gain:{}, disconnect(){},
+      connect(target) {
+        if (target === destination) {
+          if (destination.reject) throw new Error('Rejected connection');
+          destination.connections++;
+        }
+      },
+    });
+    context.createBiquadFilter = () => ({...context.createGain(), frequency:{}});
+    context.close = () => { context.state = 'closed'; };
+    return {...s, destination};
+  }
+
+  test(mode + ' playback uses the destination clock and leaves it open', async () => {
+    const {context, destination, worker} = routed();
+    const p = createPlayback({worker, destination, ...extra});
+    try {
+      await p.unlock();
+      assert.equal(p.context, context);
+      assert.equal(destination.connections, 1);
+    } finally { p.dispose(); }
+    assert.equal(context.state, 'running');
+  });
+
+  test(mode + ' playback can reconnect after a failed audio route', async t => {
+    const {context, destination, worker} = routed();
+    const p = createPlayback({context, destination, worker, ...extra});
+    t.after(() => p.dispose());
+    destination.reject = true;
+    await assert.rejects(p.unlock(), /Rejected connection/);
+    destination.reject = false;
+    await p.unlock();
+    assert.equal(destination.connections, 1);
+  });
+
+  test(mode + ' playback stops partially scheduled sound if a queued buffer fails', async t => {
+    const {context, worker, chunk} = routed(), errors = [];
+    const p = createPlayback({context, worker, ...extra, onError:e => errors.push(e)});
+    t.after(() => p.dispose());
+    const allocate = context.createBuffer;
+    context.createBuffer = (...args) => {
+      if (context.started.length) throw new Error('Allocation failed');
+      return allocate(...args);
+    };
+    p.load('A');
+    chunk(worker.sent[0].id, 0); chunk(worker.sent[0].id, .25);
+    await assert.rejects(p.play(), /Allocation failed/);
+    assert.equal(p.playing, false);
+    assert.ok(context.started[0].source.stopped);
+    await assert.rejects(p.play(), /Allocation failed/);
+    assert.equal(errors.length, 1);
+    context.createBuffer = allocate;
+    p.load('B');
+    chunk(worker.sent.at(-1).id, 0);
+    await p.play();
+    assert.equal(p.playing, true);
+    assert.equal(context.started.length, 2);
+  });
+}

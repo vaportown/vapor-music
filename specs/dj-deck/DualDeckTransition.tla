@@ -274,6 +274,24 @@ PauseTransport ==
     /\ outBuffered' = IF guardActive /\ outState = "ended" THEN "nearEnd" ELSE outBuffered
     /\ UNCHANGED <<ctxState, activeGen>>
 
+\* State change delivered before either clock marker. The final frame
+\* belongs to the incoming deck, even if the outgoing player has ended.
+InterruptAfterHandoff ==
+    /\ ctxState = "running"
+    /\ phase \in {"scheduled", "mixing"}
+    /\ inBuffered = "overlap"
+    /\ ctxState' = "interrupted"
+    /\ outState' = "paused"
+    /\ outBuffered' = "ahead"
+    /\ phase' = "idle"
+    /\ deckOrigin' = "none"
+    /\ cueKind' = "none"
+    /\ inBuffered' = "empty"
+    /\ guardActive' = FALSE
+    /\ retiredGenAlive' = FALSE
+    /\ reportedPlaying' = FALSE
+    /\ UNCHANGED activeGen
+
 InterruptContext ==
     /\ ctxState = "running"
     /\ ctxState' = "interrupted"
@@ -316,6 +334,7 @@ Next ==
     \/ CancelQueuedOrMixing
     \/ PauseTransport
     \/ InterruptContext
+    \/ InterruptAfterHandoff
     \/ ResumeAfterInterrupt
 
 Spec == Init /\ [][Next]_vars

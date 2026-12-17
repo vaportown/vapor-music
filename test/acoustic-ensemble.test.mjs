@@ -9,6 +9,7 @@ import {insertOrder, spaces} from '../audio/fx.mjs';
 import {midiHz, tau} from '../audio/dsp.mjs';
 import {balance} from '../audio/meter.mjs';
 import {check} from '../check.mjs';
+import {render} from '../index.mjs';
 
 const plucked = ['mandolin', 'oud', 'kora', 'charango', 'heavy', 'pipa', 'tanpura'];
 const colors = [...plucked, 'bandoneon', 'erhu', 'bansuri', 'quena', 'dizi', 'coranglais', 'tabla', 'balafon', 'gong'];
@@ -17,6 +18,22 @@ function play(id, rate, {pitch = instrument(id).center, vel = .76, seed = 7, dur
   const out = renderNote(patch, {pitch, hz: midiHz(pitch), dur, vel, seed, lane, glideFrom}, rate);
   return Array.isArray(out) ? out[0] : out;
 }
+
+test('both strings of a ringing course finish without contaminating the next part', () => {
+  const pitches = {harpsi:65, mandolin:67, oud:57, charango:60};
+  for (const [id, pitch] of Object.entries(pitches)) {
+    for (const rate of [44100, 48000]) {
+      const note = {pitch, hz:midiHz(pitch), vel:.8, dur:1, seed:7, ring:true};
+      const out = renderNote(patches[id], note, rate);
+      assert.ok(out.every(Number.isFinite), id + ' at ' + rate);
+    }
+  }
+  const {left, rate} = render('v19.P/tempo=80/a:mandolin/b:piano/A=chords:C,C,C;a:KG4,.,.;b:x-x-,x-x-,x-x-');
+  for (const bar of [1,2]) {
+    const piano = left.subarray(bar * 3 * rate, (bar + 1) * 3 * rate);
+    assert.ok(piano.some(v => Math.abs(v) > .01), 'missing piano in bar ' + (bar + 1));
+  }
+});
 
 function projection(signal, rate, hz, center, length) {
   const n = Math.round(length * rate), first = Math.round(center * rate - n / 2);
@@ -246,4 +263,12 @@ test('a bass marimba strike moves from the bar’s high modes to a ringing tube'
     };
     assert.ok(at(.11) > at(0) * 2,rate+' Hz, tube buildup');
   }
+});
+
+test('vowel formants follow the edited body control on a warm wavetable cache', () => {
+  const voice = body => render('v19.T/a:flute.vowel=a.body' + body + '/A=chords:C;a:KC4', {rate:22050}).left;
+  const dry = voice(0), resonant = voice(100);
+  assert.ok(resonant.some((s, i) => Math.abs(dry[i] - s) > 1e-4));
+  assert.deepEqual(voice(0), dry);
+  assert.deepEqual(voice(100), resonant);
 });

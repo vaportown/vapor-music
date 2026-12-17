@@ -146,13 +146,15 @@ void element;
 // Use the same score for the streaming player, offline mix, and DJ handoff.
 import {evolve, generate, trackMidi, type Performance as PlayedScore} from 'vapor-music';
 import {perform, sceneTime, writtenBar, theory} from 'vapor-music/track';
-import {createRenderer, renderAll} from 'vapor-music/audio';
+import {createRenderer, renderAll, insertOrder} from 'vapor-music/audio';
+const firstInsert: string = insertOrder[0].name;
 import {check as checkText} from 'vapor-music/check';
 import {compose} from 'vapor-music/compose';
 import {createPlayback} from 'vapor-music/play';
-import {listeningSet, studies, highlightFor} from 'vapor-music/examples';
+import {listeningSet, studies, highlightFor, tracks, trackUrl} from 'vapor-music/examples';
 import {chooseSet, makeBrief, parseSet, applySet, librarySlot} from 'vapor-music/set';
 
+const exampleLink: string = trackUrl(tracks[0]);
 const entry = listeningSet[0];
 const {track, performance: heard, warnings} = checkText(entry.a);
 const checked: PlayedScore = check(generate({style: entry.source.style})).performance;
