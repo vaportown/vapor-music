@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import {endSession, startSession, sessionRunning, updateSession} from './session.mjs';
 import {soundControls} from './sound-take.mjs';
-import {moveTakes, replyFor, reconcile, manualTake, sessionTakes, keepWithAlternatives, changedBars} from './live-revision.mjs';
+import {moveTakes, replyFor, reconcile, manualTake, sessionTakes, keepWithAlternatives, changedBars, barChoices} from './live-revision.mjs';
 import {admitReply, skipReply, waitingCount} from './editor-replies.mjs';
 import {rememberTake, nextEdit, recall} from './history.mjs';
 import {moveRequest, reviewRequest, waitForRequest} from './editor-request.mjs';
@@ -89,6 +89,7 @@ let projectId,
   book,
   takes = [],
   pair = [],
+  pickable = [],
   grid,
   start,
   end,
@@ -242,6 +243,7 @@ function render({reset = false, remember = false, take = 0, view, reveal = false
   const prior = new Map(takes.map((t, i) => [t.score, pair[i]]));
   takes = [working(), ...page().takes.map((t) => t.project)];
   pair = takes.map((t) => prior.get(t.score) ?? compiled?.get(t.score) ?? editorPerformance(t.score));
+  pickable = [];
   if (!Number.isInteger(take) || !takes[take]) take = 0;
   const p = pair[0];
   grid = timeline(p);
@@ -390,6 +392,12 @@ function refresh() {
   el('keep').disabled = !audio.take || audio.switching || failed;
   const active = option(audio.take);
   const overlap = active?.conflicts || active?.edits || active?.sound;
+  // The generated example and a reopened take have no session metadata.
+  // Check their expanded notation once per take, outside the clock loop.
+  const offer = active && !overlap && pair[audio.take] &&
+    (pickable[audio.take] ??= barChoices(pair[0],pair[audio.take],active.scope).length > 1);
+  el('pickBars').hidden = !offer;
+  el('pickBars').disabled = !offer || el('keep').disabled;
   put('keep', (overlap ? 'Review ' : 'Keep ') + takeName(audio.take || queued || 1));
   el('keep').title = active?.sound ? 'Choose the sound controls to keep from each take' : overlap
     ? 'Choose which parts and bars to keep from each take'
@@ -870,7 +878,7 @@ function compare(slot, take, commit) {
     offset: audio.time,
     running: audio.playing || audio.pending,
   });
-  function listen(mix, bar, play) {
+  function listen(mix, bar, play, seekBar) {
     if (option(slot) !== take) throw new Error('The take changed. Review it again.');
     if (session.mix?.score !== mix.score) {
       session.performance = pair[takes.indexOf(mix)] ?? editorPerformance(mix.score);
@@ -879,7 +887,7 @@ function compare(slot, take, commit) {
     }
     if (!play) return;
     const {start: a, end: b} = take.scope;
-    if ((!audio.playing && !audio.pending) || audio.time < grid.starts[a] || audio.time >= grid.starts[b]) {
+    if (seekBar || (!audio.playing && !audio.pending) || audio.time < grid.starts[a] || audio.time >= grid.starts[b]) {
       const from = grid.starts[bar];
       audio.move({from, loop: audio.loop && audio.start <= from && from < audio.end});
     }
@@ -896,10 +904,12 @@ function compare(slot, take, commit) {
     clock();
   }
   put('reviewClock', el('clock').textContent);
-  reviewOverlap(working(), take, takeName(slot), {commit, listen, cancel});
+  reviewOverlap(working(), take, takeName(slot), {commit, listen, cancel, grid, left:pair[0], right:pair[slot]});
   clock();
 }
-click('keep', () => {
+click('keep', () => keepTake(false));
+click('pickBars', () => keepTake(true));
+function keepTake(pick) {
   const slot = audio.take;
   const take = option(slot);
   const {scope} = take;
@@ -916,10 +926,10 @@ click('keep', () => {
     refreshSession(request?.waiting ? 'Kept in A. Try or skip the oldest reply.'
       : 'Kept in A. Ask for another pass on the original clip.');
   };
-  if (take.conflicts || take.edits || take.sound) return compare(slot, take, keep);
+  if (pick || take.conflicts || take.edits || take.sound) return compare(slot, take, keep);
   if (!sameScope(scope, target()) && !confirm('Keep changes to ' + scopeLabel(scope) + '?')) return;
   keep(selected());
-});
+}
 function discard() {
   const n = audio.take || queued || 1;
   const finishEdit = option(n)?.manual && rememberTake(page(), audio.take);
@@ -1648,6 +1658,7 @@ document.onkeydown = (event) => {
     2: 'b',
     3: 'c',
     f: 'difference',
+    r: 'pickBars',
     t: 'toneToggle',
     s: 'solo',
     l: 'loop',

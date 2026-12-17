@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {openProject, createBrief, propose, revise} from '../studio/project.mjs';
-import {clipFor, replaceClip} from '../studio/core.mjs';
+import {clipFor, replaceClip, performanceFor} from '../studio/core.mjs';
 import {adjustGain} from '../studio/decisions.mjs';
 import {
   changedBars,
@@ -291,4 +291,73 @@ test('a second writer returning the same score cannot replace the credits or sco
   assert.equal(offerReply(book, bar, later, 0), 1);
   assert.deepEqual(book.history[0].takes[0].scope, bar.scope);
   assert.deepEqual(credits(book.history[0].takes[0]), [[0, 1, 'Guest']]);
+});
+
+test('keep selected bars in a single voice with credits only for the chosen differences', async () => {
+  const job = await jobFor();
+  const take = reconcile(base, await replyFor(job, raw(job, 'A4,D4,G4,F4')));
+  const rows = reviewBars(base, take);
+  assert.deepEqual(rows.map(({start,end,a,b}) => [start,end,a,b]), [[0,1,'C4','A4'],[2,3,'E4','G4']]);
+  const pick = index => resolve(base, take, new Set([rows[index].key]));
+  assert.equal(notes(pick(1)), 'C4,D4,G4,F4');
+  assert.deepEqual(credits(pick(1)), [[2,3,'Pianist']]);
+  assert.equal(notes(pick(0)), 'A4,D4,E4,F4');
+  assert.equal(resolve(base, take, new Set()), null);
+  assert.equal(resolve(base, take, new Set(rows.map(row=>row.key))), take);
+  assert.equal(notes(take), 'A4,D4,G4,F4');
+});
+
+test('choose both ends of a held note or a glide even when the following clip looks identical', async () => {
+  for (const next of ['pF4','-F4']) {
+    const song = openProject('v19/human=0/p:piano/A=chords:C,F,C,G;p:C4---,' + next + ',E4,F4');
+    const job = await jobFor(song);
+    const take = reconcile(song, await replyFor(job, raw(job, 'D4---,' + next + ',E4,A4')));
+    const rows = reviewBars(song, take);
+    assert.deepEqual(rows.map(({start,end}) => [start,end]), [[0,2],[3,4]]);
+    const mix = resolve(song,take,new Set([rows[0].key]));
+    assert.equal(notes(mix), 'D4---,' + next + ',E4,F4');
+    assert.deepEqual(credits(mix), [[0,1,'Pianist']]);
+    assert.equal(notes(resolve(song,take,new Set([rows[1].key]))), 'C4---,' + next + ',E4,A4');
+  }
+});
+
+test('never change the voicing in an unselected bar to make a combination work', async () => {
+  const song = openProject('v19/human=0/p:piano/A=chords:Cmaj7,Abmaj7,Dm7,G7;p:Vx,x,x,x');
+  const job = await jobFor(song);
+  const take = reconcile(song, await replyFor(job, raw(job, 'V.,x,x,3')));
+  const rows = reviewBars(song,take);
+  assert.deepEqual(rows.map(b => b.start), [0,3]);
+  assert.throws(() => resolve(song,take,new Set([rows[0].key])), /bar 2 outside your picks/);
+  assert.equal(resolve(song,take,new Set(rows.map(b => b.key))), take);
+  assert.equal(resolve(song,take,new Set()), null);
+});
+
+test('drum choices stay on the requested repeat and snare lane', async () => {
+  const song = openProject('v19/human=90/beat:k909/A=chords:C,F;beat.k:x...,x...;beat.s:..x.,..x./form=A.A');
+  const lane = {part:'beat', lane:'s', section:1, start:2, end:4};
+  const job = await jobFor(song, lane);
+  const take = reconcile(song, await replyFor(job, raw(job, '..X.,o.x.')));
+  const rows = reviewBars(song,take);
+  assert.deepEqual(rows.map(b=>b.start),[2,3]);
+  const mix = resolve(song,take,new Set([rows[1].key]));
+  assert.equal(notes(mix,lane),'..x.,o.x.');
+  assert.equal(notes(mix,{...lane,lane:'k'}),'x...,x...');
+  assert.equal(notes(mix,{...lane,section:0,start:0,end:2}),'..x.,..x.');
+  assert.deepEqual(credits(mix),[[3,4,'Pianist']]);
+});
+
+test('preserve the timing and touch of each chosen bar across changes in attack count', async () => {
+  const song = openProject('v19/human=88/p:piano/A=chords:C,F,C,G;p:C4,D4,E4,F4;p.timing:3.27');
+  const job = await jobFor(song);
+  const take = reconcile(song,await replyFor(job,raw(job,'F4G4,E4F4A4,C4D4,F4G4')));
+  const rows = reviewBars(song,take);
+  const a = performanceFor(song.score), b = performanceFor(take.project.score);
+  for (let mask = 1; mask < 15; mask++) {
+    const pick = i => (mask & (1 << i)) !== 0;
+    const mix = resolve(song,take,new Set(rows.filter((_,i) => pick(i)).map(row=>row.key)));
+    const result = performanceFor(mix.project.score);
+    const bar = (p,i) => p.events.filter(e => Math.floor(e.beat / 4) === i);
+    for (let i = 0; i < 4; i++)
+      assert.deepEqual(bar(result,i),bar(pick(i)?b:a,i),'mask ' + mask + ', bar ' + (i+1));
+  }
 });

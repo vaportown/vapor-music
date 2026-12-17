@@ -174,7 +174,7 @@ async function arrange(stage, signal, opts) {
         data.notes.some(note=>!note || !(note.end<=frames/rate + 1e-6)))
       throw new RangeError('Use a notes.json report from media notes');
     reports.push({reportSha256:sha256(bytes), inputSha256, start:startFrame/rate,
-      end:(startFrame+frames)/rate, kind:data.kind, patch:data.patch, notes:data.notes});
+      end:(startFrame+frames)/rate, duration:frames/rate, kind:data.kind, patch:data.patch, notes:data.notes});
   }
   const start = Math.min(...reports.map(r=>r.start));
   if (reports.some(r=>r.end-start>600+1e-6))

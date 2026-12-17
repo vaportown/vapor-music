@@ -45,17 +45,22 @@ function echoBuffer(ctx, sample, phase, beat, duration, rate) {
   return buffer;
 }
 
+// The dry sound can change decks before the last echo dies away.
+const dryFade = plan => plan.strategy === 'echo' ? .09
+  : plan.strategy === 'cut' ? Math.min(.09, plan.duration) : plan.duration;
+
 function fadePair(out, into, plan, when) {
   // Complementary gains reserve headroom for the wet taps even for identical decks.
   const rise = new Float32Array(129), fall = new Float32Array(129);
-  const duration = plan.strategy === 'cut' ? Math.min(.09, plan.duration) : plan.duration;
+  const fade = dryFade(plan);
+  const duration = plan.strategy === 'echo' ? plan.duration : fade;
   for (let i = 0; i < rise.length; i++) {
     const t = i / (rise.length - 1), seconds = duration * t;
     // Bring the new hats up under the groove. Release the outgoing
     // band over the last two beats, keeping the low end until then.
     const mix = plan.strategy === 'pickup'
       ? .32 * smooth(t / .65) + .68 * smooth((t - .75) / .25)
-      : smooth(plan.strategy === 'echo' ? seconds / .09 : t);
+      : smooth(plan.strategy === 'echo' ? seconds / fade : t);
     const dry = plan.strategy === 'echo' ? 1 - echoLevel(seconds, duration) : 1;
     rise[i] = mix * dry;
     fall[i] = (1 - mix) * dry;
@@ -475,7 +480,14 @@ export function createDJPlayback(options, createDeck, rate) {
       const progress = phase === 'mixing' && job.end > job.start
         ? Math.max(0, Math.min(1, (now - job.start) / (job.end - job.start)))
         : 0;
-      return {phase, origin: job.deckOrigin, strategy: job.plan.strategy, duration: job.plan.duration, startsIn, progress};
+      const {strategy,duration} = job.plan;
+      const state = {phase, origin: job.deckOrigin, strategy, duration, startsIn, progress};
+      // A pickup precedes the incoming score. Otherwise follow the
+      // higher dry fader, even if both marker callbacks are waiting.
+      const change = strategy === 'pickup' ? duration : Math.min(duration,dryFade(job.plan)/2);
+      if (phase === 'mixing' && now >= job.start + change)
+        state.incomingMarkTime = job.incoming.deck.timeAt(now);
+      return state;
     },
     snapshotState: traceState,
     unlock() { return current.deck.unlock(); },

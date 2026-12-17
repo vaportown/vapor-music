@@ -45,3 +45,28 @@ test('a short dark plate keeps a band between its low cut and its damping filter
     }
   }
 });
+
+test('the first room image follows a panned attack into both microphones', () => {
+  for (const type of ['booth', 'chamber', 'scoring', 'courtyard']) {
+    for (const rate of [11025, 44100]) {
+      const n = Math.ceil(rate * .12), pulse = new Float32Array(n), silent = new Float32Array(n);
+      pulse[0] = 1;
+      const energy = (samples, a, b) => samples.subarray(a, b).reduce((e, x) => e + x * x, 0);
+      for (const fromLeft of [true, false]) {
+        const input = fromLeft ? [pulse, silent] : [silent, pulse];
+        const room = createSpace(rate, {type}), left = new Float32Array(n), right = new Float32Array(n);
+        room.process(...input, left, right, n, {time: 0});
+        const pre = Math.round(rate * room.settings.pre / 1000);
+        const first = pre + Math.round(rate * .005), end = pre + Math.round(rate * .08);
+        const [near, far] = fromLeft ? [left, right] : [right, left];
+        const tag = type + ' ' + rate + (fromLeft ? ' left' : ' right');
+        // In these rooms the first axial images arrive within five
+        // milliseconds of the pre-delay. The side walls follow later.
+        assert.ok(energy(far, pre, first) > 1e-6, tag + ' missing opposite channel');
+        assert.ok(energy(near, pre, first) > 2 * energy(far, pre, first), tag + ' reversed first image');
+        const balance = 10 * Math.log10(energy(near, pre, end) / energy(far, pre, end));
+        assert.ok(Math.abs(balance) < 3, tag + ' early balance ' + balance + ' dB');
+      }
+    }
+  }
+});

@@ -62,6 +62,8 @@ export interface DjPlayback extends Playback {
   readonly transitionProgress: {
     phase: TransitionState['phase']; origin: TransitionState['origin']; strategy: DjTransition['strategy'];
     duration: number; startsIn: number; progress: number;
+    /** Score time when feedback follows the incoming deck. */
+    incomingMarkTime?: number;
   } | null;
   transition(score: string, plan: DjTransition, options?: {
     origin?: TransitionState['origin']; replace?: boolean; cueKind?: 'soon' | 'tail' | 'outro';

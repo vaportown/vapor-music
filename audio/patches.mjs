@@ -49,8 +49,8 @@ export const patches = table({
   toypiano: {engine: 'modal', modes: [[1, 1, .7], [2.9, .5, .25], [5.8, .35, .12], [9.2, .2, .06]], hard: .7, thump: .6, fx: 'rev12'},
 
   // ---------------------------------------------------------------- mallets
-  vibes: {engine: 'modal', modes: [[1, 1, 3.2], [4, .39, 1.2], [9.94, .27, .22], [13.1, .17, .06]],
-    contact: .265, tremolo: .28, tremRate: 4.6, damp: .14, pitchDecay: .3, hard: .45, fx: 'rev22'},
+  vibes: {engine: 'modal', rotor: true, modes: [[1, 1, 3.2]],
+    contact: .265, tremolo: .28, tremRate: 4.6, damp: .098, pitchDecay: .3, hard: .45, fx: 'rev22'},
   marimba: {engine: 'modal', modes: [[1, 1, .97]], tube: true,
     contact: .307, thump: .217, pitchDecay: .774, hard: .64, velHard: .67, fx: 'rev14'},
   xylo: {engine: 'modal', modes: [[1, 1, .28], [3, .46, .1], [6.08, .32, .05], [10.35, .14, .028]],

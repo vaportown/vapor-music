@@ -79,8 +79,8 @@ Both `media stems` and `media notes` print one JSON object. `input.sha256` ident
 
 - `stems.json` lists each file, its SHA-256 digest, peak, and RMS. Keep the files aligned at unity gain. Stereo float samples can exceed full scale. The estimates sum to the selected input within floating-point rounding. Demucs puts unassigned audio in `other.wav`.
 - `notes.json` holds every retained note. Standard output previews up to eight. Compare `candidateCount` with `noteCount`, inspect `warnings`, and check `tempo.source` for `given`, `estimated`, or `fallback`. Confidence measures periodicity, band dominance, or model activity. Compare it within one method.
-- Each note has a MIDI `pitch`, `name`, `velocity`, `confidence`, local `start` and `end` in seconds, and `beat` and `lengthBeats` before quantization. YIN includes a cents estimate. Drums include a lane. `notes.mid` preserves the timing to the nearest tick at 480 ticks per quarter, with drums on channel 10.
-- `score.txt` uses absolute pitches and a fixed tempo. The key and chord symbols give an agent context for later edits. `step` starts at zero and `steps` gives the rounded duration. Independent releases can occupy different parts. `scoreTiming` tells you which timing mode produced the score. Check `warnings` for shifts that exceed 99 ms. A drum lane plays once per grid cell. If several hits share a cell, the strongest wins. Use a finer grid for repeated strikes. Use a note’s `part`, one-based `section`, and global one-based `bar` to locate it for an edit.
+- Each note has a MIDI `pitch`, `name`, `velocity`, `confidence`, local `start` and `end` in seconds, and `beat` and `lengthBeats` before quantization. YIN includes a cents estimate. Drums include a lane. `notes.mid` preserves the timing to the nearest tick at 480 ticks per quarter, with drums on channel 10. The end of each track includes the final rest. A note at the cut lasts at least one tick.
+- `score.txt` uses absolute pitches and a fixed tempo. Whole bars of silence at the end of a selection stay available for editing. For a whole number of bars, `--timing played` can place a pickup on the last free step with a delay of up to 99 ms. If rounding adds a bar, use the MIDI to loop the selection. The key and chord symbols give an agent context for later edits. `step` starts at zero and `steps` gives the rounded duration. Independent releases can occupy different parts. `scoreTiming` tells you which timing mode produced the score. Check `warnings` for shifts that exceed 99 ms. A drum lane plays once per grid cell. If several hits share a cell, the strongest wins. Use a finer grid for repeated strikes. Use a note’s `part`, one-based `section`, and global one-based `bar` to locate it for an edit.
 
 Silence or a cutoff that removes every event stops the command. Select a shorter phrase for more than 50,000 candidate notes. If the score would need more than 32 independent voices or exceed a [score limit](reference.md#limits), the command preserves MIDI and JSON, reports `score: null`, and explains the omission in `warnings`.
 
@@ -104,7 +104,7 @@ if (take.score) console.log(take.score);
 
 The split returns `harmonic` and `percussive`, each with a sample rate in `rate` and two float channels in `left` and `right`. Pass either to `encodeFloatWav` to save a stereo WAV. Both analysis functions accept a time range in seconds and an `AbortSignal` in `signal`. Run them in a worker to keep the editor responsive. They use the built-in analysis. The optional models run through the CLI.
 
-To build a score in the browser or a Node.js tool, pass the measured notes and a start offset in seconds for each track. When both selections start together you can omit the offsets.
+To build a score in the browser or a Node.js tool, pass the measured notes and a start offset in seconds for each track. When both selections start together, omit the offsets. Pass each take’s `duration` in seconds to keep its final rest. The example passes the full transcriptions with their durations.
 
 ```js
 import {arrangeTranscriptions} from 'vapor-music/recording';
@@ -113,8 +113,8 @@ const drums = await transcribeRecording(decodeWav(await readFile('source/03-drum
   kind: 'drums', to: 4,
 });
 const band = arrangeTranscriptions([
-  {kind: 'bass', notes: take.notes, patch: 'ubass'},
-  {kind: 'drums', notes: drums.notes},
+  {...take, patch: 'ubass'},
+  drums,
 ], {bpm: 120, grid: 8, key: 'C', chords: 'C,F'});
 await writeFile('band.mid', band.midi, {flag: 'wx'});
 console.log(band.warnings, band.tracks.map(track => track.id));

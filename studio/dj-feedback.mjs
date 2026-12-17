@@ -2,14 +2,44 @@
 // SPDX-License-Identifier: MIT
 
 import {grooveFor} from '../compose/groove.mjs';
+import {djContext} from '../track/dj.mjs';
 
 // Store the point the listener pressed, even if a mix finishes before
 // release. Never store the displayed title or other project text.
 export function markHere(desk, preference) {
+  const time = desk.progress?.incomingMarkTime;
+  if (time !== undefined) {
+    const song = desk.queue[0];
+    const at = Math.min(desk.candidate.seconds,time);
+    const {bar} = djContext(song.score,desk.candidate,at);
+    return {track:desk.incomingNumber(),bar,style:song.style,preference,groove:grooveFor(desk.candidate,bar)};
+  }
   const {track,bar} = desk.clockState();
   const mark = {track,bar,style:desk.current.style,preference};
   if (desk.performance) mark.groove = grooveFor(desk.performance,bar);
   return mark;
+}
+
+// A button fires on Space release. As with a pointer, remember the
+// press without committing until the browser activates the button.
+export function markPress(button, desk, preference) {
+  let pointer, space;
+  const capture = () => markHere(desk,preference);
+  button.onpointerdown = event => {
+    space = undefined;
+    pointer = event.isPrimary && event.button === 0 ? capture() : undefined;
+  };
+  button.onpointercancel = () => { pointer = undefined; };
+  button.onkeydown = event => {
+    if (event.key !== ' ') space = undefined;
+    else if (!event.repeat && !event.defaultPrevented) space = capture();
+  };
+  button.onblur = () => { space = pointer = undefined; };
+  return event => {
+    const mark = event.detail ? pointer : space;
+    space = pointer = undefined;
+    return mark ?? capture();
+  };
 }
 
 export function withMark(previous, mark) {

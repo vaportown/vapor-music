@@ -4,6 +4,12 @@ Select a phrase and compare two alternatives over the same bars. Vapor Music pla
 
 Open Blue Atlas and press **2** to hear the first change. Press **1** to hear the working score, A. Use **F** to hear the change again. **Keep B** saves the proposal as A. **Undo** brings back the previous score and its alternatives. **Home** returns to the start of the song and **H** plays the demo highlight.
 
+### Keep a phrase from B
+
+In Blue Atlas, press **2**, then **R** outside the terminal or choose **Pick bars**. Try **All A**, then choose B for **Bars 11–12**. Choose **Selection** and the bar number to hear the descending answer. The slide connects the two bars. **Keep selection** saves that phrase and leaves the earlier bars in A. **Undo** restores both takes.
+
+**Pick bars** appears beside **Keep** when a single part has two or more changes you can compare separately. Ties and slides stay together. Both takes share a pitch scale in each row. Choose **Score text** to compare the written notes. If a choice would change the voicing of another bar, the previous mix stays loaded. Choose **Restore previous selection** to see those picks again.
+
 ## Install
 
 Choose your platform on [the Music page](https://vapor.town/music). You can compose, edit, and export without installing an agent.
@@ -34,7 +40,7 @@ For a change to the rhythm section, open **Edit more parts** and select the bass
 3. Choose **Hear B** to listen. Orange marks changed notes and outlines show the notes they replaced. A reply waits for you to select it. Ask for another pass, then compare B1 and B2 with **2** and **3** outside the terminal. The editor retains two proposals per revision and protects the take you are hearing when another arrives. Use the two **Hear** buttons in the session to switch between them. Choose a bar number to hear the latest take from that bar.
 4. Keep playing while you edit notes or change the mix. **Keep** makes the selected take your working score. The terminal stays open for another pass. **Undo** restores the previous score and its proposals. **End session** stops Vapor and closes the terminal. You can hear both proposals after disconnecting. Model names are self-reported.
 
-The agent works from the clip you sent. **Copy current A** copies those bars from your latest score for you to paste into a follow-up. Studio combines changes to different bars and leaves your mix in place. If both of you changed the same bar, audition the proposal and choose **Review**. Pick A or B for each shared bar. Use **Hear** to compare A, B, and your combined selection during playback. In **Selection**, each pick updates the mix. Choose **Keep selection** to commit it, or **Cancel** to return to the proposal. A pitch frame applies to a whole clip, so choose one version when the frames differ. If both slots are busy, keep or discard a take, then choose **Try waiting take**. Choose **Skip reply** to pass on it.
+The agent works from the clip you sent. **Copy current A** copies those bars from your latest score for you to paste into a follow-up. Studio combines changes to different bars and leaves your mix in place. If both of you changed the same bar, audition the proposal and choose **Review**. Pick A or B for each shared bar or linked phrase. Use **Hear** to compare A, B, and your combined selection during playback. In **Selection**, each pick updates the mix. Choose **Keep selection** to commit it, or **Cancel** to return to the proposal. A pitch frame applies to a whole clip, so choose one version when the frames differ. If both slots are busy, keep or discard a take, then choose **Try waiting take**. Choose **Skip reply** to pass on it.
 
 Studio holds up to four waiting replies in arrival order. **Try oldest** checks the first against your current A. **Skip oldest** moves to the next one. When the queue fills, Studio rejects another reply. Ask the agent to send it again after you make room. Closing the session discards waiting replies.
 

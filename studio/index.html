@@ -288,10 +288,10 @@
                 </button>
                 <button id="c" title="Hear the second proposal · 3" aria-pressed="false" hidden>B2</button>
               </div>
-              <button id="difference" title="Play from one beat before the first change · F">
-                Hear change
-              </button>
-              <button id="keep">Keep B</button><button id="discard">Discard</button>
+              <button id="difference" aria-label="Hear change" title="Play from one beat before the first change · F"><span>Hear </span>change</button>
+              <button id="keep">Keep B</button>
+              <button id="pickBars" aria-keyshortcuts="R" title="Choose which bars to keep · R" hidden>Pick bars</button>
+              <button id="discard">Discard</button>
               <small id="context"></small><small id="credit"></small>
             </div>
           </section>
@@ -438,6 +438,7 @@
       <dialog id="overlap" aria-labelledby="reviewTitle" aria-describedby="overlapHint">
         <div class="line dialog-title">
           <h2 id="reviewTitle">Choose shared bars</h2>
+          <button id="reviewText" aria-pressed="false" aria-controls="reviewBars">Score text</button>
           <button data-close>Cancel</button>
         </div>
         <p id="overlapHint"></p>
@@ -456,6 +457,7 @@
         </div>
         <p id="reviewIncoming" role="status" hidden>A newer reply is waiting.</p>
         <p id="overlapError" role="alert"></p>
+        <button id="restorePicks" hidden>Restore previous selection</button>
         <div class="line">
           <span id="reviewClock" title="Bar and beat"></span>
           <button class="primary" id="mergeTake">Keep selection</button>
@@ -483,6 +485,8 @@
           <dd>Compare A, B1, and B2</dd>
           <dt>F</dt>
           <dd>Play from the first change</dd>
+          <dt>R</dt>
+          <dd>Pick bars from the selected take</dd>
           <dt>S</dt>
           <dd>Solo the selected part</dd>
           <dt>[ / ]</dt>

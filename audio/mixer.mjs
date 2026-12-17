@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {calibrationProfiles, calibrationTrims} from './calibration.mjs';
+import {tunedPitch} from './acoustic-tuning.mjs';
 import {barAtBeat} from '../track/pulse.mjs';
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
 import {mixEdits} from './edits.mjs';
@@ -181,7 +182,8 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     }
     return name;
   }
-  function note(patch, e, rr) {
+  function note(voice, e) {
+    const {patch, rr} = voice;
     // Explicit finger dynamics and transcriptions need all 127 steps.
     // Keep the smaller cache for the default variation between strokes.
     const steps = e.velocity == null ? 12 : 127;
@@ -191,12 +193,18 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
       ? ['emma', voiceId, e.word, patch._key, e.pitch, e.glideFrom, gate, vel, rate].join('|')
       : [patch.engine, patchName(patch),
         e.lane ?? e.pitch, vel, gate, e.glideFrom ?? '', e.short ? 'q' + rr : rr, rate].join('|');
+    // A recorded replacement has its own reader and never enters this path.
+    const spinning = patch.rotor && patch.tremRate > 0 && patch.tremolo > 0;
+    if (spinning) {
+      const hz = 440 * 2 ** ((tunedPitch(patch, e.pitch) - 69) / 12);
+      voice.read = engines.modal.vibraphone(patch, {pitch: e.pitch, hz, vel, ring: e.ring, dur: secondsHeld(gate, e)}, rate);
+    }
     let pcm = cache.get(key);
     if (!pcm) {
       const dur = secondsHeld(gate, e);
       const out = renderNote(patch, {pitch: e.pitch, hz: 440 * 2 ** ((e.pitch - 69) / 12), vel, dur, free: e.free, ring: e.ring, short: e.short, glideFrom: e.glideFrom, word: e.word, voiceBank,
         stroke: rr >= 3 ? rr - 3 : undefined,
-        lane: e.lane, direct: patch.engine === 'string' && !!patch.drive, seed: 1009 + e.pitch * 31 + rr * 7919}, rate);
+        lane: e.lane, direct: spinning || (patch.engine === 'string' && !!patch.drive), seed: 1009 + e.pitch * 31 + rr * 7919}, rate);
       pcm = Array.isArray(out) ? {L: out[0], R: out[1]} : {L: out, R: null};
       cache.set(key, pcm);
     }
@@ -592,7 +600,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         if (voice.start < position && expired(voice)) continue;
         if (!voice.read) {
           const input = voice.damper ? {...voice.e, d: voice.damper.duration, free: true} : voice.e;
-          voice.pcm = note(voice.patch, input, voice.rr);
+          voice.pcm = note(voice, input);
         }
         voice.at = Math.max(0, position - voice.start);
         voice.fade = 1; voice.choke = 0;
@@ -633,7 +641,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         }
         if (done) {
           // The cache owns reusable sounds. Finished voices must not pin evicted audio.
-          if (pcm) voice.pcm = null;
+          if (pcm) { voice.pcm = null; voice.read = null; }
           part.active[v] = part.active.at(-1); part.active.pop();
         }
       }

@@ -71,18 +71,25 @@ export function trackMidi(performance) {
 
 // Recorded notes keep their timing in seconds. Choose the same tick scale
 // as the stored integer microsecond tempo to avoid drift in a long take.
-export function encodeMidi(performance, bpm, beats, unit = 4) {
+export function encodeMidi(performance, bpm, beats, unit = 4, duration = 0) {
   if (!Number.isFinite(bpm) || bpm < 20 || bpm > 300 || ![2,4,8,16].includes(unit) ||
     (beats !== undefined && (!Number.isInteger(beats) || beats < 1 || beats > 24)))
     throw new RangeError('Use 20 to 300 bpm with 1 to 24 beats per bar and unit 2, 4, 8, or 16');
   const micros = Math.round(60e6 / bpm), perSecond = ticks * 1e6 / micros;
   const tempo = [0, ...tempoEvent(micros)];
   if (beats !== undefined) tempo.push(0, ...signatureEvent([beats, unit]));
-  return file(performance, tempo, seconds => Math.round(seconds * perSecond));
+  // An end-of-track message carries the final rest when a DAW repeats
+  // a selection. Give every track the same length, even when a note at
+  // the cut needs one extra tick between its attack and release.
+  const tickAt = seconds => Math.round(seconds * perSecond);
+  let end = tickAt(duration);
+  if (duration > 0) for (const e of performance.events)
+    end = Math.max(end, tickAt(e.t) + 1, tickAt(e.t + e.d));
+  return file(performance, tempo, tickAt, end);
 }
 
-function file(performance, tempo, tickAt) {
-  tempo.push(0, 0xff, 0x2f, 0);
+function file(performance, tempo, tickAt, end = 0) {
+  tempo.push(...varLen(end), 0xff, 0x2f, 0);
   const tracks = [chunk('MTrk', Uint8Array.from(tempo))];
   let channel = 0;
   for (const part of performance.parts) {
@@ -113,7 +120,7 @@ function file(performance, tempo, tickAt) {
     if (!kit) data.push(0, 0xc0 | ch, entry?.gm ?? 0);
     let at = 0;
     for (const [time, , ...bytes] of messages) { data.push(...varLen(time - at), ...bytes); at = time; }
-    data.push(0, 0xff, 0x2f, 0);
+    data.push(...varLen(Math.max(0, end - at)), 0xff, 0x2f, 0);
     tracks.push(chunk('MTrk', Uint8Array.from(data)));
   }
   const head = new Uint8Array(6), view = new DataView(head.buffer);

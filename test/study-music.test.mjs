@@ -321,6 +321,56 @@ test('a new chip score fits the rapid chord changes and their answer on one puls
   }
 });
 
+test('the rim and closed hat trade the same five-sixteenth pulse against the kicks', () => {
+  const song = demo('techno');
+  const pulse = Array.from({length:16}, (_,i) => 2 + i*5);
+  for (const score of [song.a, replaceClip(song.a,song)]) {
+    const p = performanceFor(score);
+    const drop = p.sections[song.section];
+    const steps = (scene, id, lane, bar, count) => {
+      const section = p.sections.find(s => s.name === scene);
+      return p.events.filter(e => e.section === section.index && p.parts[e.part].id === id && e.lane === lane)
+        .map(e => 4*(e.beat-section.startBeat) - 16*(bar-1))
+        .filter(i => i >= 0 && i < 16*count);
+    };
+    for (const scene of ['Groove','Build',drop.name,'Outro'])
+      assert.deepEqual(steps(scene,'tin','r',1,5), pulse);
+    for (const bar of [1,9]) {
+      assert.deepEqual(steps('Drop2','tin','h',bar,5), pulse);
+      assert.deepEqual(steps('Drop2','tin','r',bar,5), []);
+    }
+    assert.deepEqual(steps(drop.name,'drums','k',1,8), Array.from({length:32}, (_,i) => 4*i));
+    assert.deepEqual(steps(drop.name,'line',undefined,4,1), [13,15]);
+    assert.deepEqual(pitches(p,'lead',drop.name,4), score === song.a ? [65,65,65,60] : [65]);
+    const slide = p.events.find(e => e.beat === drop.startBeat+15.75 && p.parts[e.part].id === 'line');
+    assert.equal(slide.glideFrom, 46);
+    assert.equal(slide.pitch, 48);
+  }
+});
+
+test('the two kicks take turns playing the synth hook in Flip', () => {
+  const song = demo('dnb');
+  for (const score of [song.a, replaceClip(song.a,song)]) {
+    const p = performanceFor(score);
+    const flip = p.sections.find(s => s.name === 'Flip');
+    const hits = (bar, id, lane) => {
+      const start = flip.startBeat + (bar-1)*4;
+      return p.events.filter(e => e.beat >= start && e.beat < start+4 && e.lane === lane && p.parts[e.part].id === id);
+    };
+    const steps = (bar, id, lane) => hits(bar,id,lane).map(e => 4*(e.beat-flip.startBeat)%16);
+    const hook = steps(1,'echoes');
+    assert.deepEqual(hook, [0,6,10,13]);
+    assert.deepEqual([...hits(5,'echoes'), ...hits(5,'pulse')].map(e => e.pitch), [72,68,75,77]);
+    assert.deepEqual([...steps(5,'echoes'), ...steps(5,'pulse')], hook);
+    assert.deepEqual(steps(5,'low'), hook);
+    assert.deepEqual(steps(5,'breaks','k'), hook);
+    assert.deepEqual(steps(5,'drums','k'), []);
+    assert.deepEqual(steps(5,'bass'), []);
+    assert.deepEqual(steps(6,'drums','k'), hook);
+    assert.deepEqual(steps(6,'breaks','k'), []);
+  }
+});
+
 test('Night Arcade changes the even-bar bass pickup against the same two snare placements', () => {
   const song = demo('hiphop');
   for (const [i, score] of [song.a, replaceClip(song.a, song)].entries()) {
@@ -579,5 +629,41 @@ test('mandolin slides into B and the banjo alone brings the band home', () => {
     assert.ok(pickup.every(e => p.parts[e.part].id === 'roll'));
     assert.equal(p.sections[twin.index + 1].name, 'Home');
     assert.equal(pitches(p, 'fiddle', 'Home', 1)[0], 67);
+  }
+});
+
+test('in Sun the trumpet and flute borrow the tenor call before the band stops on three', () => {
+  const song = demo('reggae');
+  for (const score of [song.a, replaceClip(song.a, song)]) {
+    const p = performanceFor(score);
+    const bar = (scene, i) => {
+      const s = p.sections.find(item => item.name === scene);
+      const start = s.startBeat + 4 * (i - 1);
+      return p.events.filter(e => e.beat >= start && e.beat < start + 4);
+    };
+    const call = (events, part) => events.filter(e => p.parts[e.part].id === part)
+      .map(e => [e.beat % 4, e.pitch]);
+    const tenor = call(bar(p.sections[song.section].name, 1), 'reed');
+    assert.deepEqual(tenor.map(([, n]) => n), [64, 64, 67, 69]);
+    assert.deepEqual(call(bar('Sun', 3), 'horn'), tenor);
+    assert.deepEqual(call(bar('Sun', 4), 'answer'), tenor.map(([at, n]) => [at, n + 12]));
+    const stop = bar('Sun', 8);
+    assert.deepEqual(call(stop, 'reed').slice(-2), [[1.5, 67], [2, 68]]);
+    assert.deepEqual(call(stop, 'horn').at(-1), [2, 62]);
+    assert.deepEqual(call(stop, 'bass').at(-1), [2, 40]);
+    assert.ok(stop.every(e => e.beat % 4 <= 2));
+  }
+});
+
+test('the bass anticipates the chorus and the alto brings its Lake phrase into Overpass', () => {
+  const song = demo('citypop');
+  for (const score of [song.a, replaceClip(song.a, song)]) {
+    const p = performanceFor(score);
+    const pickup = pitches(p, 'bass', 'Lights', 4).slice(-3);
+    assert.deepEqual(pickup, [50, 47, 45]);
+    assert.deepEqual(pitches(p, 'lead', 'Overpass', 1), pickup.map(n => n + 24));
+    const alto = [...pitches(p, 'alto', 'Lake', 1), ...pitches(p, 'alto', 'Lake', 2)];
+    assert.deepEqual(pitches(p, 'alto', 'Overpass', 3), alto.slice(0, 4));
+    for (const bar of [3, 4]) assert.deepEqual(pitches(p, 'haze', 'Overpass', bar), []);
   }
 });

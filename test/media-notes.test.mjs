@@ -356,3 +356,82 @@ test('open and closed hats keep their separate lanes and MIDI pitches in an arra
   kit.notes[0].pitch = 42;
   assert.throws(() => arrangeTranscriptions([kit,bass],{bpm:120}),/pitch/);
 });
+
+test('a recorded loop keeps the last empty bar on every MIDI track and in the chart', async () => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const meter = [7, 8], bpm = 117.25, beats = 3.5, grid = 6;
+  const bar = beats * 60 / bpm;
+  const duration = Math.floor(4 * bar * 8000) / 8000;
+  const notes = [event(67,.029,.32), event(72,bar-.023,bar+.38)];
+  const options = {...settings, bpm, meter, grid, beats, duration, timing:'played'};
+  const lead = transcribe(notes, options);
+  const band = arrangeTranscriptions([
+    {kind:'piano', notes, duration:bar*2},
+    {kind:'bass', notes:[event(41,.017,.184)], offset:bar*2, duration:duration - bar*2},
+  ], {bpm, meter, grid, chords:'C,Am,F,G7'});
+  for (const [take, tracks] of [[lead, 2], [band, 3]]) {
+    assert.deepEqual(take.warnings, []);
+    const {performance} = check(take.score);
+    assert.equal(performance.sections[0].bars, 4);
+    assert.equal(performance.events.length, tracks);
+    assert.ok(Math.abs(performance.events[1].t - notes[1].start) < .00051);
+    const {messages, ppqn} = readMidi(take.midi, tracks);
+    const end = Math.round(duration * ppqn * 1e6 / Math.round(60e6 / bpm));
+    assert.deepEqual(messages.filter(m => m.meta === 0x2f).map(m => m.tick), Array(tracks).fill(end));
+    assert.ok(messages.filter(m => (m.status & 0xf0) === 0x80).every(m => m.tick < end));
+  }
+  assert.equal(check(band.score).performance.sections[0].chords.at(-1).symbol, 'G7');
+});
+
+test('arrangement lengths may add rests but cannot hide notes or extend the ten-minute span', async () => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const bass = {kind:'bass', notes:[event(43,0,.25)]};
+  const line = {kind:'guitar', notes:[event(62,0,.5)], offset:.25};
+  for (const duration of [null, 0, .49, NaN, Infinity, '1', 600])
+    assert.throws(() => arrangeTranscriptions([bass, {...line, duration}]), RangeError);
+  const band = arrangeTranscriptions([{...bass, duration:.33},line], {bpm:120});
+  const {messages} = readMidi(band.midi,3);
+  assert.deepEqual(messages.filter(m => m.meta === 0x2f).map(m => m.tick), [720,720,720]);
+});
+
+test('a note within half a tick of the cut gets one tick and keeps the MIDI tracks together', () => {
+  const tail = transcribe([event(70,1.9999,2)],{...settings,bpm:120,beats:4,duration:2});
+  const {messages} = readMidi(tail.midi);
+  assert.deepEqual(messages.filter(m => m.status === 0x90 || m.status === 0x80).map(m => m.tick), [1920,1921]);
+  assert.deepEqual(messages.filter(m => m.meta === 0x2f).map(m => m.tick), [1921,1921]);
+});
+
+test('a pickup within 99 ms of the last free step fits the original loop in played timing', async () => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const timing = 'played', bpm = 120, meter = [6,8], beats = 3, duration = 6;
+  const lead = [event(62,3,3.25), event(69,5.946,5.995)];
+  const options = {...settings, bpm, meter, beats, duration, timing};
+  const played = transcribe(lead,options);
+  const grid = transcribe(lead,{...options,timing:'grid'});
+  assert.deepEqual(played.midi,grid.midi);
+  assert.equal(grid.notes[1].step,48);
+  assert.match(grid.warnings.join(' '),/bar.*MIDI/);
+  assert.equal(played.notes[1].step,47);
+  assert.equal(played.notes[1].bar,4);
+  assert.deepEqual(played.warnings,[]);
+  const kit = [{...event(42,.935,.995),lane:'h'}];
+  const band = arrangeTranscriptions([
+    {kind:'melody',notes:lead,duration},
+    {kind:'drums',notes:kit,offset:5, duration:1}
+  ],{bpm,meter,timing,grid:4});
+  const {performance} = check(band.score);
+  assert.deepEqual(band.warnings,[]);
+  assert.equal(performance.sections[0].bars,4);
+  assert.deepEqual(performance.events.map(e => Math.round(1000 * e.t)), [3000,5935,5946]);
+  assert.equal(band.tracks[1].notes[0].step,47);
+});
+
+test('a pickup never replaces an earlier hit, moves across a partial cut, or clips the attack', () => {
+  const options = {...settings,kind:'drums',bpm:120,beats:4,duration:2,timing:'played'};
+  const hit = time => ({...event(42,time,Math.min(2,time+.024)),lane:'h'});
+  for (const [times,duration] of [[[1.88,1.95],2], [[1.98],2], [[1.95],1.99], [[1.95],2.006]]) {
+    const {score,notes} = transcribe(times.map(hit),{...options,duration});
+    assert.equal(notes.at(-1).step,16);
+    assert.deepEqual(check(score).performance.events.map(e=>Math.round(e.t*1000)),times.map(t=>Math.round(t*1000)));
+  }
+});

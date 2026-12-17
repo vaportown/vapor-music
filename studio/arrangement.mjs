@@ -37,9 +37,10 @@ export function trackNotes(p) {
 
 // Use one path per velocity band. The coordinates are tenths of a pixel
 // at 32 px per bar, with fixed-width strokes at every zoom level.
-function drawNotes(line, events, {bars, barAt}, color) {
+export function drawNotes(line, events, {bars, barAt}, color, sharedScale) {
   if (!events.length) return;
-  const {y: height, lanes} = noteScale(events);
+  const {y: height, lanes} = sharedScale ?? noteScale(events);
+  const min = sharedScale ? 6 : 34, gap = sharedScale ? 3 : 12;
   const paths = ['', '', '', '', ''];
   const x = (t) => Math.round(barAt(t) * 320);
   for (const e of events) {
@@ -50,14 +51,15 @@ function drawNotes(line, events, {bars, barAt}, color) {
       const half = Math.round(Math.min(60, 122 / lanes) * (0.42 + e.vel * 0.58));
       paths[band] += `M${left} ${y - half}v${2 * half}`;
     } else {
-      paths[band] += `M${left} ${y}H${Math.max(left + 34, x(e.t + e.d) - 12)}`;
+      paths[band] += `M${left} ${y}H${Math.max(left + min, x(e.t + e.d) - gap)}`;
     }
   }
   // Only numeric coordinates and the fixed palette enter the SVG.
   const strokes = paths
     .map((d, i) => d && `<path d="${d}" opacity="${0.44 + i * 0.14}" vector-effect="non-scaling-stroke"/>`)
     .join('');
-  line.innerHTML = `<svg viewBox="0 0 ${bars * 320} 400" preserveAspectRatio="none" aria-hidden="true" stroke="${color}" stroke-width="${lanes ? 1.8 : 3}" fill="none">${strokes}</svg>`;
+  line.innerHTML = `<svg viewBox="0 0 ${bars * 320} 400" preserveAspectRatio="none" aria-hidden="true" stroke-width="${lanes ? 1.8 : sharedScale ? 2.4 : 3}" fill="none">${strokes}</svg>`;
+  line.firstElementChild.setAttribute('stroke', color);
 }
 
 export function drawBoard(p, timeline, actions) {

@@ -3,7 +3,7 @@
 
 import {setLimit} from '../compose/set.mjs';
 import {attachTerminal} from './agent-terminal.mjs';
-import {markHere, withMark, deckWriter} from './dj-feedback.mjs';
+import {markPress, withMark, deckWriter} from './dj-feedback.mjs';
 
 // The visible request is exactly what the bridge receives. An editor
 // session keeps its terminal even if the listener opens a local set.
@@ -73,18 +73,13 @@ export function connectDJ({desk, native, el, worker, sessionRunning}) {
 
   for (const preference of ['more','less']) {
     const button = el(preference === 'more' ? 'More' : 'Less');
-    let pressed;
-    button.onpointerdown = event => {
-      pressed = event.isPrimary && event.button === 0 ? markHere(desk,preference) : undefined;
-    };
-    button.onpointercancel = () => { pressed = undefined; };
+    const takeMark = markPress(button,desk,preference);
     button.onclick = event => {
       if (closed) return;
-      const mark = (event.detail && pressed) || markHere(desk,preference);
+      const mark = takeMark(event);
       previousMarks.push(feedback);
       if (previousMarks.length > 8) previousMarks.shift();
       feedback = withMark(feedback,mark);
-      pressed = undefined;
       showFeedback();
       sync();
     };

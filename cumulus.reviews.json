@@ -26,14 +26,14 @@
   "audio.recording-harmony": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For 7e871232, media, recording, and studio-core tests covered a repeated chart, ties, a held chord, the 256 bar cut, and invalid keys and charts. With four bars in Studio at 320 to 1440 px, copied a progression and corrected an invalid chord. Bar four of the request held bVII13 in C Mixolydian. All 37 bass attacks, durations, and velocities matched the CLI. Adding the chart preserved the MIDI and audio bytes.",
-    "fingerprint": "783ba93b3626a0007dfc1bf8fb9f13ee26ca6c356e14cc59d4422edb7b8226a3"
+    "evidence": "On tree f306eb70, the media and recording tests passed 89 of 89 and studio-core passed with the selection tests. New tests keep the last silent bar and its chord on every MIDI track and in the chart, and let a request address that bar. The Studio controls were not replayed with a WAV in this review.",
+    "fingerprint": "c24db31f5a96dd79e2c7fae2c5aef99ecbdcd63a1795316bdebbe9343fc59973"
   },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 7e871232, verified the installed commands and model fingerprints, recording tests, five Python tests, media-bench, overwrite protection, vibrato, and MP3 padding. Ran the four and six source splits, Basic Pitch, and both arrangement examples. Verified open hi-hat MIDI 46 and the charted Studio import. Against the 101 BPM reference, the separated bass matched 37 of 37 attacks. The kit matched 73 of 82 with three extra hits. On 32 drum recordings, 58 more snare hits matched with no increase in extras.",
-    "fingerprint": "9c1b5c6a90d8fc03c3d4c1ad6290bd5f8e05158c9aa75166b2b76d2d2f18049b"
+    "evidence": "On tree f306eb70, the media and recording tests passed 89 of 89 and tools/media-bench.mjs completed. New tests keep a silent last bar in the score and MIDI, give a note within half a tick of the cut one tick, and fit a pickup within 99 ms of the last free step into the loop. bin/media.py and test/media_test.py are unchanged from 2.14.0. The five Python tests need NumPy and were left to CI. The Demucs and Basic Pitch examples were not rerun.",
+    "fingerprint": "75890f251a8f8f091bcb216efa13ab0805d11e15673f6935dbff7c06d98d20f9"
   },
   "audio.stem-alignment": {
     "assessment": "supported",
@@ -80,8 +80,8 @@
   "dj.set": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, 103 DJ and 26 desktop tests passed. The installed guide, deck and terminal replays covered revision rejection, cue and pin order, skips, replacing marks, private score exclusion, seed replay, Auto fill, and a finite queue. Lift cued garage at bar 9 after techno. A mark for the intro or a fresh score kept the opening. Across eight two-track batches and two late pins the fixture reached 17 distinct styles. Three missed publications recovered without losing the queue.",
-    "fingerprint": "39e51e1ba2731e3477e931ee11e32855c2c83a7892733eb71c0234e5c7dcec25"
+    "evidence": "On tree f306eb70, 118 DJ tests and 27 desktop tests passed. New tests mark the pressed bar for Space and the pointer on each side of a blend, an echo, a cut, and a drum pickup. In muted Chrome for Testing 159, the desk journey passed a request, two queue revisions, a skip, a pin, a cue, playback, and return. A Space press held on garage bar 1 kept that bar, and a pointer press held through an echo arrived as footwork bar 5. The lift test asks again until techno leads, because the seed decides whether techno or garage follows club. The CLI replies from the guide were not replayed by hand.",
+    "fingerprint": "c966768e79734265c21384433dce143ff4378a72aac1a5b901c2e5bd15ad8762"
   },
   "dj.submission": {
     "assessment": "supported",
@@ -98,8 +98,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Packed 2.14.0 tree 7e871232 and installed it in a fresh project. Compared all 289 files to source. Ran the skill request, reply, and eight-note excerpt. Both paths in the preview served the packaged skill byte for byte. The open-docs tests verified the tag, URLs, examples, and reference.",
-    "fingerprint": "f2847ebcf8c848a71c68772ea0ea035ed8a75a02438c5a456d415a4ad4006cb2"
+    "evidence": "Packed the 2.15.0 candidate at tree f306eb70 and installed it in a fresh project. All 289 installed files matched the source byte for byte, and the installed CLI printed its help. The open-docs tests passed 15 of 15 on the tag, tarball URLs, examples, and reference. The v2.15.0 tag is unpublished, so its links and the site's skill downloads were not followed.",
+    "fingerprint": "f4dd4ca4bcae149a2dc40eeab77b214ed2a8741c16fc75144b0711a3ad6e6fc2"
   },
   "review.commands": {
     "assessment": "supported",
@@ -122,8 +122,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For 7e871232, sample-cli and sample-mixer passed. Compared the Node and browser exports. Used the installed CLI to pack a recording, played it alongside a part assembled from slices, and verified the 48000 Hz returns and full mix. The adapter rejected a stale score and a replaced recording.",
-    "fingerprint": "d800d36493ff2da21aad67ccbde1f0354aca4e9e3b86c31509f950a46465265d"
+    "evidence": "On tree f306eb70, sample-cli and sample-mixer passed 22 tests. The sources for this claim changed only in the package version. The 289 installed files of the packed 2.15.0 candidate matched the source. No recording was packed or rendered with the installed CLI in this review.",
+    "fingerprint": "15d0c775adcf93898e721e23c749d140939b434e1c3a3abeec4c9e8682058da8"
   },
   "score.duration": {
     "assessment": "supported",
@@ -164,8 +164,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "At c10a1c23, studio-transport, editor-replies, and live-edit-faders exercised retry at the first playable block, a failed WAV worker and failed copies on both sides of canceling a sound or fader, a lost monitor during recovery, equivalent phrases, and changing the mix before the loop repeats. In the built editor at 360 and 1320 px, two manual takes and four waiting replies survived an excess reply and a terminal exit. The local PTY sent the rejected file again after Skip. Studio received it once and kept playing. Project, selection, save, and Undo journeys at 7e871232 covered the other controls.",
-    "fingerprint": "634cb7378aa86373c28b62de79b4cf10ad394ba32bc97456046c0e1ec6b9b609"
+    "evidence": "On tree f306eb70, the Studio workspace, decisions, transport, editor-replies, and live-edit tests passed within a run of 234, and 27 desktop tests passed. In muted Chrome for Testing 159 on a fresh Studio build, Undo and Redo survived a reload, a resent reply was accepted once at wide and narrow widths, playback continued after the session ended, and a reply that arrived during an invalid choice waited with both takes intact. The packaged desktop smoke was left to CI.",
+    "fingerprint": "9325fd5db29638231ce6214038249d3ac4ef6ac0261b5dee85622fe98282cd65"
   },
   "studio.listening": {
     "assessment": "supported",
@@ -173,11 +173,17 @@
     "evidence": "On 3b677e8 with 2.13.1 staged, the Studio CLI, composer, and project tests passed. Checked 52 A hashes, 143 source URLs, and the README example against the installed package. Save Me a Seat reached Pass at 88.7395 s. Its section 8 proposal covered bars 45 through 52. Rendered those bars from source, A, and B to three different WAVs. The highlife seed 71 source and produce scores matched Studio with mix off and on, respectively.",
     "fingerprint": "c1fff4ba4ad7dca123fb61f51d8811db3a0e4eab46597b3d64b4ed7984c468ae"
   },
+  "studio.phrases": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On tree f306eb70, live-edit-revisions and studio-ensemble passed within a run of 234 Studio tests. In muted Chrome for Testing 159, Blue Atlas offered Bars 6–7, Bar 8, and Bars 11–12. Full keep, partial keep, choosing during playback, seek, restore, Undo, and Escape passed. A combination that would change another chord voicing left the previous mix loaded while a newer reply waited. Across the 52 library replies, 253 choices in 49 pieces were accepted with 16 linked groups and none rejected.",
+    "fingerprint": "2f5211f3fa512ebf9fe3e70f8e0ff04a4bf23347f2d2af05660b248272ca1c88"
+  },
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On candidate ca0915f0, studio-cli, studio-core, and studio-range passed 34 tests. Checked a stale brief, a silent bar, a four-bar reply, drum lanes, a changed voicing, separate stdin inputs, a dense transcription, and a symlink. An inherited progression in D Dorian kept IV7 across the first half of a tie and repeated on the selected bars. The installed skill recovered an eight-note excerpt.",
-    "fingerprint": "eac71f8951b129d40fbe5e15fcf31f13cba2924a113a41a4b91aca15c520bdc6"
+    "evidence": "On tree f306eb70, studio-cli, studio-core, and studio-range passed 34 tests. The changed ranges in studio/core.mjs compare the performed notes outside a partial choice. Across the 52 library replies, all 253 phrase choices were accepted. 1,282 events inside the chosen bars matched B and 420,123 outside matched A. The CLI request, reply, and excerpt paths are unchanged from 2.14.0.",
+    "fingerprint": "f42eada653c55c7ba70dece44116deb195c6df05781afc332532a1cbeea5e536"
   },
   "studio.sound": {
     "assessment": "supported",
@@ -188,20 +194,20 @@
   "studio.timbre": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, the packed brief and propose commands produced the guide’s guitar sweep. The sound-take and kit-send tests covered clip, range, credit, and unsupported setting checks. A browser replay at 320 to 1320 px kept the player’s bow pressure with the proposed room and chorus while looping. Saving, Undo, and restoring kept the notes and unaffected settings.",
-    "fingerprint": "34ac2b259ed3b54084476829545a43c89e09f321067821b2fa8197351d317114"
+    "evidence": "On tree f306eb70, studio-sound-take and kit-send passed within a run of 234 Studio tests. In muted Chrome for Testing 159 at 320 px and wide, a violin sound reply kept the player's bow pressure with the proposed room while looping, and saving, Undo, and restoring kept the notes. An unsupported control was covered by the tests only.",
+    "fingerprint": "64c21f9d32038fce4e863259b6473dca9e0d56d0cb95268d1126090572f697a0"
   },
   "studio.timing": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, node --test test/studio-timing.test.mjs confirmed unchanged attacks and velocities in neighboring bars and drum lanes after overlapping edits, link, MIDI, and audio round trips. Invalid, repeated, and excessive marks produced warnings.",
-    "fingerprint": "c1a567e8ef968846193dfd0c15d23370e835da6f01efa8121c34d9fe90591a57"
+    "evidence": "On tree f306eb70, studio-timing passed 4 of 4. The live-edit-revisions test for attack counts kept the timing and touch of each chosen bar. In the library check, 420,123 events outside 253 chosen phrases kept their time and velocity.",
+    "fingerprint": "df338dffce13ce60becbc867a50709816e103b70e47f5fc22aa0a479cda5cc4a"
   },
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For 7e871232, verified the guide and formant settings against the reference and checked the browser and Node exports. The instrumental and Emma tests covered bank playback, fallback tones, and MIDI lyrics. In the installed 2.14.0 package a 24-letter label wrote the lyric and 25 letters produced the expected warning.",
-    "fingerprint": "cf5e1f894dde2beb448fb372cd509b3aa0c8087eefa5655d7041e486f3434935"
+    "evidence": "On tree f306eb70, the instrumental and Emma tests passed 13 of 13, covering bank playback, fallback tones, formant settings, and MIDI lyrics. The sources for this claim changed only in the package version. The 24 and 25 letter labels were not retried by hand.",
+    "fingerprint": "6ab4ca1b257944417616adb0fca6ab87e4edc97cab10d0e6342148718276a4c2"
   },
   "voice.melisma": {
     "assessment": "supported",

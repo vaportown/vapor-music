@@ -801,3 +801,31 @@ for (const failure of ['start', 'clock', 'first marker', 'second marker']) {
     } finally { p.dispose(); }
   });
 }
+
+test('marks follow the incoming clock when the fader crosses, even before the markers run', async t => {
+  deckClock(t);
+  for (const strategy of ['echo','blend','cut','pickup']) {
+    const s = stage(), p = s.playback, ctx = s.context;
+    t.after(() => p.dispose());
+    await s.start(4);
+    const drums = strategy === 'pickup';
+    const cue = drums ? pickup : plan(strategy);
+    const handoff = p.transition(drums ? syncopation : next,cue);
+    if (drums) preparePickup(s.workers[1]);
+    else s.workers[1].chunk(incoming,.25,2);
+    const start = cue.at + .06;
+    const crossing = drums ? cue.duration : strategy === 'blend' ? cue.duration / 2 : .045;
+    ctx.currentTime = start + crossing - .005;
+    assert.equal(p.transitionProgress.incomingMarkTime,undefined);
+    ctx.currentTime = start + crossing + .005;
+    const from = drums ? 0 : cue.incomingAt + crossing;
+    assert.ok(Math.abs(p.transitionProgress.incomingMarkTime - from - .005) < 1/rate,strategy);
+    ctx.currentTime = start + cue.duration + .033;
+    assert.equal(p.transitionProgress.progress,1);
+    const time = p.transitionProgress.incomingMarkTime;
+    assert.equal(p.transitionState.phase,'scheduled');
+    ctx.advance(ctx.currentTime);
+    assert.equal((await handoff).status,'complete');
+    assert.ok(Math.abs(p.time - time) < 1/rate,strategy);
+  }
+});

@@ -62,14 +62,83 @@ function envelope(p, note, rate) {
 
 export const maxFrames = (patch, note, rate) => envelope({...defaults, ...patch}, note, rate).count;
 
+// A vibraphone's tube reinforces the fundamental as its mouth opens.
+// The first two overtones move the other way (Tuttle and Burroughs,
+// Proc. IOA 1997). Cache the higher modes and the tip. Reconstruct the
+// tuned bar and its driven air column from their age at any seek.
+export function vibraphone(patch, note, rate) {
+  const p = {...defaults, ...patch};
+  const {hz, vel} = note;
+  const {shorten, held, count} = envelope(p, note, rate);
+  const {contact, norm, velGain} = mallet(p, vel, hz);
+  const amp = hz >= 16 && hz < .45 * rate ? norm * velGain * (contact ? strike(hz, contact) : 1) : 0;
+  const off = Math.round(held * rate), attack = Math.round(p.attack * rate);
+  const step = tau * hz / rate, twice = 2 * Math.cos(step);
+  const bar = -1 / (p.modes[0][2] * shorten * rate), damp = -1 / (Math.max(.004, p.damp) * rate);
+  const free = Math.exp(bar), stopped = Math.exp(bar + damp);
+  // At matched tuning the tube envelope follows the bar with a
+  // one-pole lag. Short tubes fill faster. The lowest bars take about
+  // 90 ms to reach 1 dB below peak in the Iowa F3 sustain recording.
+  const lag = clamp(.053 * (175 / hz) ** 1.57, .0025, .068);
+  const load = -1 / (lag * rate), fill = Math.exp(load);
+  const vent = .8 - .47 * clamp((hz - 175) / 735, 0, 1);
+  const motor = tau * Math.max(0, p.tremRate) / rate, depth = clamp(p.tremolo, 0, .55);
+  const spin = 2 * Math.cos(motor);
+  const tip = 1 / (.009 * rate), fade = 1 / (.008 * rate);
+  return (voice, L, R, from, n, position, gl, gr) => {
+    const src = voice.pcm.L;
+    let at = voice.at;
+    const end = Math.min(n, from + count - at);
+    // Bar phase follows this strike. Both rows of fins follow one
+    // clock, even while the player rests or playback skips ahead.
+    let a = Math.sin(at * step), b = Math.sin((at + 1) * step);
+    let prev = -depth * Math.sin((position + from - 1) * motor);
+    let open = -depth * Math.sin((position + from) * motor);
+    let gain = amp * Math.exp(bar * at + damp * Math.max(0, at - off + 1));
+    let air = load * at < -30 ? 0 : Math.exp(load * at);
+    for (let i = from; i < end; i++, at++) {
+      const root = b * gain * (1 - vent + vent * (1 - air) * (1 + 1.28 * open));
+      const edge = at < src.length ? src[at] * (1 - open * Math.min(1, at * tip)) : 0;
+      const x = (edge + (at < attack ? root * at / attack : root)) * Math.min(1, (count - 1 - at) * fade);
+      if (L) { L[i] += x * gl; R[i] += x * gr; }
+      else src[at] = x;
+      const next = twice * b - a, fin = spin * open - prev;
+      a = b; b = next; prev = open; open = fin;
+      gain *= at + 1 < off ? free : stopped;
+      air *= fill;
+    }
+    voice.at = at;
+    return at >= count;
+  };
+}
+
+function mallet(p, vel, hz) {
+  const hard = clamp(p.hard + p.velHard * (vel - .7), .05, 1.5);
+  const velGain = 1 - p.velAmp + p.velAmp * vel;
+  const contact = p.contact ? .001 * p.contact / (.47 + hard) : 0;
+  if (p.rotor) {
+    const low = clamp((265 - hz) / 90, 0, 1), high = clamp((hz - 265) / 350, 0, 1);
+    const fourth = .61 + .16 * low - .39 * high;
+    const touch = Math.min(hard / .63, 1.16);
+    // Share the energy of a hard bass strike with the mode near 10f.
+    const bass = clamp((350 - hz) / 145, 0, 1);
+    const norm = .79 / Math.sqrt(1 + 1.56 * bass * touch ** 4);
+    return {hard, velGain, norm, contact, low, high, fourth, touch};
+  }
+  const norm = 1 / Math.max(1, p.modes.reduce((sum, mode) => sum + mode[1], 0) * .7);
+  return {hard, velGain, norm, contact};
+}
+
 export function render(patch, note, rate) {
   const p = {...defaults, ...patch};
-  const hard = clamp(p.hard + p.velHard * (note.vel - .7), .05, 1.5);
-  const {shorten, held, count} = envelope(p, note, rate);
+  const hit = mallet(p, note.vel, note.hz);
+  const {hard, velGain, norm, contact} = hit;
+  const {shorten, held, count: total} = envelope(p, note, rate);
+  // Only the higher modes occupy the note cache. A ringing root can
+  // outlast them by several seconds.
+  const count = p.rotor && note.direct ? Math.min(total, Math.ceil(7 * hit.fourth * shorten * rate)) : total;
   const out = new Float32Array(count);
-  const velGain = 1 - p.velAmp + p.velAmp * note.vel;
-  const norm = 1 / Math.max(1, p.modes.reduce((sum, mode) => sum + mode[1], 0) * .7);
-  const contact = p.contact ? .001 * p.contact / (.47 + hard) : 0;
+  if (p.rotor && (note.hz < 16 || note.hz >= .45 * rate)) return out;
   const add = (hz, gain, decay, rise = 0) => {
     if (hz > rate * .45 || hz < 16) return;
     if (contact) gain *= strike(hz, contact);
@@ -109,7 +178,20 @@ export function render(patch, note, rate) {
     if (p.beat && !p.pair && index < 3) add(note.hz * ratio + p.beat * (1 + index * .6), gain * tilt * norm * .6, decay * shorten * .9);
   };
   if (p.skin) tabla(out, note, rate, add, p.pressure, hard, shorten);
-  else if (p.tube) {
+  else if (p.rotor) {
+    const hz = note.hz, rand = noiseSource(note.seed + 317);
+    const {low, high, fourth, touch} = hit;
+    // A central strike favours the symmetric bending mode near 10f.
+    // Moving the mallet away from the centre excites the mode at 4f.
+    // A soft head spreads across more of a short bar. The upper modes
+    // recede faster with velocity there than on the wide bass bars.
+    const edge = Math.min(1, touch) ** (1.7 - 1.25 * low);
+    const reach = 1 / (1 + (hz / 675) ** 4);
+    add(4 * hz, norm * touch * edge * reach * (.18 + .027 * low - .059 * high) * (1 + .48 * rand()), fourth * shorten);
+    add((10 - 1.65 * high) * hz, norm * touch ** 2 * edge ** 1.45 * (1.32 + .53 * low) * (1 - .86 * high) * (1 + .13 * rand()) / (1 + (hz / 475) ** 2),
+      (.061 + .046 * low - .026 * high) * shorten);
+    add((13.48 + 1.87 * low) * hz, norm * touch ** 2.1 * edge * (.087 + .34 * low), .047 * shorten);
+  } else if (p.tube) {
     const hz = note.hz;
     const impact = noiseSource(note.seed + 317);
     const bottom = clamp((232 - hz) / 42, 0, 1);
@@ -155,6 +237,13 @@ export function render(patch, note, rate) {
     const noise = noiseSource(note.seed + 79);
     const tip = section(biquad('bandpass', Math.min(rate * .39, 1 / contact), rate, 1));
     const length = Math.min(count, Math.ceil(.009 * rate));
+    if (p.rotor) {
+      // The head rebounds before the tube fills. A brief, broad knock
+      // sits below the tip noise even where the upper bar modes die out.
+      const body = section(biquad('bandpass', Math.min(.35 * rate, .28 / contact), rate, .85));
+      const amplitude = 1.25 * hard * Math.sqrt(rate / 44100);
+      for (let i = 0; i < length; i++) out[i] += amplitude * body.run(noise()) * (1 - i / length);
+    }
     for (let i = 0; i < length; i++) out[i] += .23 * hard * tip.run(noise()) * (1 - i / length) ** 2;
   }
   if (p.membrane) {
@@ -175,7 +264,7 @@ export function render(patch, note, rate) {
       out[i] += low * p.thump * hard * (1 - i / length) ** 2;
     }
   }
-  // Envelope: optional soft attack (bowls), key-off damping, tremolo (vibraphone motor).
+  // Apply the attack and damper before the vibraphone’s rotating fins.
   const attack = Math.round(p.attack * rate), off = Number.isFinite(held) ? Math.round(held * rate) : count;
   const dampRate = Math.exp(-1 / (Math.max(.004, p.damp) * rate));
   let level = velGain, tremPhase = 0;
@@ -183,12 +272,18 @@ export function render(patch, note, rate) {
     if (i >= off) level *= dampRate;
     let gain = level;
     if (i < attack) gain *= i / attack;
-    if (p.tremolo) { gain *= 1 - p.tremolo * (.5 + .5 * Math.sin(tremPhase)); tremPhase += tau * p.tremRate / rate; }
+    if (!p.rotor && p.tremolo) { gain *= 1 - p.tremolo * (.5 + .5 * Math.sin(tremPhase)); tremPhase += tau * p.tremRate / rate; }
     out[i] *= gain;
   }
   if (p.handDamp || p.skin) {
     const end = Math.min(count, Math.round(rate * .008));
     for (let i = 0; i < end; i++) out[count - i - 1] *= i / end;
+  }
+  if (p.rotor && !note.direct) {
+    // Render a standalone note (including the mixer's reference
+    // strokes) from time zero, with the same reader used for scores.
+    const mix = vibraphone(patch, note, rate), voice = {at: 0, pcm: {L: out}};
+    for (let at = 0; at < count; at += 256) mix(voice, null, null, 0, 256, at);
   }
   return out;
 }

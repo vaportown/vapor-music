@@ -212,7 +212,7 @@ async function checkSession(win, run) {
     await wait('Audition overlap', () => !el('keep').disabled && text('keep') === 'Review B');
     el('keep').click();
     await wait('Choose shared bars', () => el('overlap').open);
-    const choices = document.querySelectorAll('#reviewBars button');
+    const choices = document.querySelectorAll('#reviewBars button[aria-pressed]');
     if (choices.length !== 8) throw new Error('Expected four shared bars');
     choices[3].click();
     el('mergeTake').click();
@@ -280,7 +280,7 @@ async function checkSession(win, run) {
     await wait('Review band after exit', () => el('overlap').open && playing());
     const bass = [...el('reviewBars').children].filter(row => row.querySelector('b').textContent.includes('low'));
     if (!bass.length || !text('reviewBars').includes('C2')) throw new Error('Missing bass proposal');
-    for (const row of bass) row.querySelector('button').click();
+    for (const row of bass) row.querySelector('button[aria-pressed]').click();
     el('listenSelection').click();
     await wait('Hear keys with original bass', () => playing() && el('reviewListen').getAttribute('aria-busy') !== 'true');
     el('mergeTake').click();
@@ -511,6 +511,39 @@ async function checkPhrase(run) {
       for (let i = first - 1; i < last - 1; i++)
         bars[i].dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true}));
     };
+    // The Blue Atlas proposal belongs to the library. It has no live
+    // request to supply the changed bars after the project reopens.
+    el('b').click();
+    await wait(() => !el('pickBars').disabled && el('play').hasAttribute('data-playing'));
+    const full = el('clip').defaultValue;
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'r'}));
+    await wait(() => el('overlap').open);
+    const rows = [...el('reviewBars').children];
+    if (rows.map(row => row.querySelector('b').textContent).join('/') !== 'Bars 6–7/Bar 8/Bars 11–12' ||
+        el('reviewBars').querySelectorAll('.reviewRoll svg').length !== 6)
+      throw new Error('The glide or its note preview was separated from the phrase');
+    el('reviewText').click();
+    if (!rows[2].querySelector('.reviewNotation').offsetHeight)
+      throw new Error('Score text did not open');
+    el('useAllA').click();
+    rows[2].querySelectorAll('button[aria-pressed]')[1].click();
+    el('listenSelection').click();
+    await wait(() => el('reviewListen').getAttribute('aria-busy') === 'false');
+    rows[2].querySelector('.hearBar').click();
+    await wait(() => el('reviewClock').textContent.startsWith('11.'));
+    el('mergeTake').click();
+    await wait(() => el('a').getAttribute('aria-pressed') === 'true');
+    const mix = el('clip').defaultValue;
+    if (mix === full || mix.split(',').slice(6).join(',') !== full.split(',').slice(6).join(',') ||
+        !el('play').hasAttribute('data-playing'))
+      throw new Error('Pick bars did not keep the selected phrase during playback');
+    el('undo').click();
+    await wait(() => !el('b').disabled && !el('a').disabled);
+    el('a').click();
+    await wait(() => el('a').getAttribute('aria-pressed') === 'true' && el('play').hasAttribute('data-playing'));
+    if (mix.split(',').slice(0, 6).join(',') !== el('clip').defaultValue.split(',').slice(0, 6).join(','))
+      throw new Error('Pick bars changed an earlier phrase');
+    el('play').click();
     const lead = document.querySelector('[data-part="lead"]');
     if (lead.getAttribute('aria-pressed') !== 'true') lead.click();
     select(9, 12);
