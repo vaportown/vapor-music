@@ -109,9 +109,9 @@ test('levels are those of the moment being heard, not of the slice last rendered
   playback.dispose();
 });
 
-test('lifting a fade blends the scheduled bass into the revision before the next attack', async t => {
+function streamStage(t, followBuffer) {
   const {context, worker} = stage();
-  const rate = 44100, queue = [], edits = [];
+  const queue = [], edits = [], errors = [];
   context.createBuffer = (channels, length) => {
     const pcm = Array.from({length:channels}, () => new Float32Array(length));
     return {length, getChannelData:ch => pcm[ch]};
@@ -122,8 +122,53 @@ test('lifting a fade blends the scheduled bass into the revision before the next
   }, {defer:fn => queue.push(fn)});
   worker.postMessage = m => queue.push(() => stream.handle(m));
   const drain = () => { while (queue.length) queue.shift()(); };
-  const playback = createPlayback({worker, context});
+  const playback = createPlayback({worker, context, followBuffer, onError:error => errors.push(error.message)});
   t.after(() => playback.dispose());
+  return {context, worker, playback, drain, edits, errors};
+}
+
+test('a deck following its buffer accepts replacement audio at the revised ending', async t => {
+  const {context, playback, drain, edits, errors} = streamStage(t, true);
+  const score = 'v19.Out/tempo=120/human=0/keys:piano/A=chords:C;keys:x;bars:1/B=A;bars:4;into:fade/form=A.B';
+  const next = score.replace(';into:fade', '').replace('form=A.B', 'C=A/form=A.B.C');
+  playback.load(score);
+  drain();
+  await playback.play();
+  drain();
+  assert.equal(playback.bufferedTo, 6.25);
+  context.currentTime = .46;
+  playback.extend(next);
+  drain();
+  assert.deepEqual(edits.map(edit => edit.at), [2]);
+  assert.deepEqual(errors, []);
+  assert.equal(playback.playing, true);
+  assert.ok(Math.abs(playback.time - .4) < 1 / 44100);
+  assert.ok(playback.bufferedTo >= 6.4);
+});
+
+test('a replacement cannot declare an unrendered gap to be buffered', async t => {
+  for (const at of [NaN, -1, 2.25]) {
+    const {context, worker, chunk} = stage();
+    const errors = [];
+    const playback = createPlayback({context, worker, followBuffer:true, onError:error => errors.push(error.message)});
+    t.after(() => playback.dispose());
+    playback.load('a');
+    const {id} = worker.sent[0];
+    chunk(id, 0, 2);
+    await playback.play();
+    playback.extend('ab');
+    worker.onmessage({data:{type:'rewind', id, jump:false, epoch:1, at}});
+    chunk(id, at);
+    assert.equal(playback.playing, false);
+    assert.equal(playback.bufferedTo, 2);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /rewind/);
+  }
+});
+
+test('lifting a fade blends the scheduled bass into the revision before the next attack', async t => {
+  const {context, worker, playback, drain, edits, errors} = streamStage(t, false);
+  const rate = 44100;
   const score = 'v19.Out/tempo=120/human=0/bass:sub.rev0/A=chords:C;bass:1---;bars:1/B=A;into:fade/form=A.B';
   const next = score.replace('B=A;into:fade', 'B=A').replace('form=A.B', 'C=A/form=A.B.C');
   playback.load(score);
@@ -138,6 +183,7 @@ test('lifting a fade blends the scheduled bass into the revision before the next
   const count = context.started.length;
   playback.extend(next);
   drain();
+  assert.deepEqual(errors, []);
   const {at, jump} = edits[0];
   assert.equal(jump, false);
   assert.ok(Math.abs(playback.time - 2.73) < 1 / rate);

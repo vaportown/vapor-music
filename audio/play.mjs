@@ -202,6 +202,11 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   }
   // The worker took back what it had sent from `at` on: the score grew too late for a seamless join.
   function rewind({at, jump, blend}) {
+    if (followBuffer && (!epoch || !Number.isFinite(at) || at < 0 || at > bufferedTo + 1 / rate ||
+        typeof jump !== 'boolean' || (!jump && at < from - 1 / rate)))
+      return failed(new Error('The live worker sent an invalid rewind point.'));
+    // The replacement must start exactly where the kept audio ends.
+    bufferedTo = at;
     splice = undefined;
     if (!jump && started && Number.isInteger(blend) && blend > 1 && blend <= Math.round(rate * .008)) {
       const stereo = [new Float32Array(blend), new Float32Array(blend)];
