@@ -40,6 +40,7 @@ jobs:
           mkdir "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
           npm install --offline --ignore-scripts --no-audit "$RUNNER_TEMP"/vapor-music-*.tgz
+          node "$GITHUB_WORKSPACE/tools/check-packed-takes.mjs" "$PWD"
           node --input-type=module -e "await Promise.all([import('vapor-music/score'), import('vapor-music/sound')])"
           ./node_modules/.bin/vapor-music midi --seed 14 --bars 16 --out ballad.mid
           test "$(head -c 4 ballad.mid)" = MThd

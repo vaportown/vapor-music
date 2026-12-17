@@ -19,7 +19,7 @@ Listen across a section change. Can you sing the hook over the bass? Say if you 
 Fix warnings before sending.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.12.0/vapor-music-2.12.0.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.12.1/vapor-music-2.12.1.tgz check "<link>"
 ```
 
 In these examples, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
@@ -45,7 +45,7 @@ The proposal URL contains the whole score. Share the excerpt for bars 5 through 
 
 ## Use local vocals and samples
 
-For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.12.0/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
+For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.12.1/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
 
 ```sh
 vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
@@ -53,7 +53,7 @@ vapor-music check - --samples pack.json < song.txt
 vapor-music render - --samples pack.json --stems mix < song.txt
 ```
 
-Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.12.0/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
+Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.12.1/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
 
 For offline instructions, open `docs/vocals.md` and `docs/samples.md` in the package.
 
