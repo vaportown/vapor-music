@@ -421,7 +421,8 @@
       "sources": [
         {"path": "track/dj-contract.mjs", "range": {"start": "export const maxTransitionSeconds = 30;", "end": "export const maxDeckAhead = maxTransitionSeconds + 4;"}},
         {"path": "audio/dj-play.mjs", "line": "const cueStep = plan => plan.strategy === 'pickup' ? plan.barSeconds : 60 / plan.outgoingBpm;"},
-        {"path": "audio/dj-play.mjs", "range": {"start": "ahead: () => current === v && job?.phase === 'preparing'", "end": "? job.plan.duration + cueStep(job.plan) + .75 : undefined,"}},
+        {"path": "audio/dj-play.mjs", "range": {"start": "const ahead = () => current === v && job?.phase === 'preparing'", "end": "? job.plan.duration + cueStep(job.plan) + .75 : undefined;"}},
+        {"path": "audio/dj-play.mjs", "line": "}, ahead);"},
         {"path": "audio/play.mjs", "line": "const meterHistory = 4 * maxDeckAhead + 8;"},
         {"path": "audio/play.mjs", "range": {"start": "meters.push({at: data.at, levels: data.levels});", "end": "onLevels?.(data.levels, data.at);"}},
         {"path": "audio/play.mjs", "range": {"start": "const prebuffer = ahead?.();", "end": "worker.postMessage({type: 'clock', time, ...(prebuffer && {prebuffer})});"}},
@@ -550,10 +551,11 @@
         {"path": "audio/play.mjs", "range": {"start": "const request = (at, prebuffer, pickup) => {", "end": "worker.postMessage({type: 'load', id, text, from, ...(prebuffer ? {prebuffer} : {}), ...(pickup && {pickup})});"}},
         {"path": "audio/play.mjs", "range": {"start": "onLevels?.(data.levels, data.at);", "end": "} else if (data.type === 'rewind') rewind(data);"}},
         {"path": "audio/play.mjs", "range": {"start": "function load(score, at = 0, prebuffer, pickup) {", "end": "request(at, prebuffer, pickup);"}},
-        {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch});"}},
+        {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch, time:now()});"}},
         {"path": "audio/play.mjs", "range": {"start": "async function play(when, skipTo) {", "end": "for (const chunk of pending.splice(0)) place(chunk);"}},
         {"path": "audio/stream.mjs", "range": {"start": "if (pending && at >= pending.seam - 1e-6) swap(pending.performance, 64);", "end": "const chunk = renderer.render(want);"}},
-        {"path": "audio/stream.mjs", "range": {"start": "const wasEnded = ended;", "end": "post({type: 'rewind', id, at, jump, epoch});"}}
+        {"path": "audio/stream.mjs", "range": {"start": "const divergence = (before, after) => {", "end": "return {seam: Math.min(seam, resume), resume};"}},
+        {"path": "audio/stream.mjs", "range": {"start": "const next = compile(message.text), old = renderer.performance;", "end": "post({type: 'rewind', id, at, jump, blend, epoch});"}}
       ],
       "targets": [
         {"path": "README.md", "quote": "const longer = evolve(text).text;", "context": "line"},

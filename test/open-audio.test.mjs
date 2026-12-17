@@ -149,6 +149,33 @@ test('a continuation replays the changed ending even when the last scene keeps i
   assert.equal(out[sent+1].at, 2);
 });
 
+test('a fully rendered tail does not rewind a listener in a moving fade', () => {
+  const first = 'v19.Out/tempo=120/keys:piano/A=keys:x;bars:1/B=A;into:fade/form=A.B';
+  const next = first.replace('into:fade', 'into:none').replace('form=A.B', 'C=A/form=A.B.C');
+  const extendAt = time => {
+    const queue = [], out = [];
+    const stream = createStream(m => out.push(m), {defer:fn => queue.push(fn)});
+    const send = message => {
+      stream.handle(message);
+      while (queue.length) queue.shift()();
+    };
+    send({type:'load', id:1, text:first});
+    send({type:'clock', time});
+    assert.deepEqual([out.at(-1).type, out.at(-1).at], ['end', 8]);
+    const sent = out.length;
+    send({type:'extend', text:next, epoch:1});
+    const [edit, chunk] = out.slice(sent);
+    assert.deepEqual([edit.type, edit.epoch, chunk.type, chunk.at], ['rewind', 1, 'chunk', edit.at]);
+    assert.equal(edit.blend, edit.jump ? 0 : Math.round(.008 * 44100));
+    return [edit.jump, (Math.round(edit.at * 44100) + edit.blend) / 44100];
+  };
+  // Bar 2 can change ahead of us. Keep the first attack of bar 3 even
+  // if less than a second remains, and resume there after the tail.
+  assert.deepEqual(extendAt(2.6), [false, 3.6]);
+  assert.deepEqual(extendAt(3.5), [false, 4]);
+  assert.deepEqual(extendAt(8), [true, 4]);
+});
+
 test('the stream carries on into a grown score without a gap', () => {
   const text = generate({style: 'club', seed: 5}), grown = evolve(text).text;
   const queue = [], out = [];

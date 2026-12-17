@@ -20,8 +20,8 @@
   "audio.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Against 4272ae8 test/open-play.test.mjs and test/open-audio.test.mjs passed for load, play, early extension, and rewind on late extension. Both single and DJ playback reused a supplied destination clock. A failed connection could retry and a failed second allocation stopped the first buffer. The packaged worker resolved. TypeScript consumers passed and the embedded example edited bar 3 in Chromium.",
-    "fingerprint": "3c090188096f31456fab4e569abe07ed988e7ec24b8d156ec3de8aa504bec9be"
+    "evidence": "On 2494793 with the playback clock fix, open-play and open-audio tests passed. Loading alone started no sound. Early growth kept the next slice contiguous. In the installed browser worker the README player extended a four-second score at 2.735 s after render completion. Playback kept its clock, blended the changed bass over 353 samples, and played the third bar. After the tail the worker resumed at 4 s.",
+    "fingerprint": "2eef9bb3858879fe90e97394003a78e36b84b2f0a4bc6652376b48710363ce93"
   },
   "audio.recordings": {
     "assessment": "supported",
@@ -56,8 +56,8 @@
   "dj.buffer": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 3b677e8 with 2.13.1 staged, dj-play, dj-player, and open-audio tests passed. Replayed a 75 to 143 bpm pickup in the packaged browser worker. The late 30-second blend moved from 4 to 7 s. Cancellation returned to normal buffering. A 34-second request kept the meter at the playing slice. The six-second default yielded 25 quarter-second slices.",
-    "fingerprint": "aa264df27351bd4b4cd454eefcbcf22dda575229b8fa1ff8093e611ac2711dcf"
+    "evidence": "On 2494793 with the private deck callback, dj-play, dj-player, and open-audio tests passed. Replayed a 75 to 143 bpm pickup in the packaged browser worker. The late 30-second blend moved from 4 to 7 s. Cancellation returned to normal buffering. A 34-second request kept the meter at the playing slice. The six-second default yielded 25 quarter-second slices. A numeric worker setting on a single deck did not affect the clock.",
+    "fingerprint": "2f0290c14ce0fec39e8829de100769fd0756d07a64c151d8fa400a626f57363d"
   },
   "dj.follow": {
     "assessment": "supported",

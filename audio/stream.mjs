@@ -14,7 +14,7 @@ import {describeBuses} from './describe.mjs';
 //
 // Messages in:
 //   {type: 'load', id, text, from}    start rendering `text` from `from` seconds
-//   {type: 'extend', text, epoch}     the score grew: carry on into the new text, switching where the two part ways.
+//   {type: 'extend', text, epoch, time?} the score grew: carry on into the new text, switching where the two part ways.
 //                                     Sent at least `ahead` seconds before that point the change is seamless; sent later,
 //                                     what was rendered past it is taken back (see `rewind`)
 //   {type: 'clock', time, prebuffer?} listener position in seconds and an optional window for an upcoming mix
@@ -22,9 +22,9 @@ import {describeBuses} from './describe.mjs';
 // Messages out (through `post(message, transfer)`):
 //   {type: 'chunk', id, at, left, right, levels}
 //   {type: 'end', id, at, epoch}      nothing more to render; `epoch` is that of the last extend, so a stale end can be told apart
-//   {type: 'rewind', id, at, jump}    slices at or after `at` are replaced by the ones that follow: drop what is scheduled from
+//   {type: 'rewind', id, at, jump, blend} slices at or after `at` are replaced by the ones that follow: drop what is scheduled from
 //                                     there. `jump` means the listener had already passed `at` (the old score had ended there),
-//                                     so playback goes back to it
+//                                     so playback goes back to it. Blend the first `blend` frames with the scheduled audio.
 //   {type: 'error', id, message}
 
 export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm = 5, lead = 1, cache = noteCache(128), defer = fn => setTimeout(fn, 0),
@@ -34,13 +34,18 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
   let renderer = null, id = 0, epoch = 0, heard = 0, at = 0, scheduled = false, ended = false, pending = null;
   // Where two performances of a growing score part ways: the start of the first scene that differs.
   const divergence = (before, after) => {
+    let seam = before.seconds, resume = before.seconds;
     for (let i = 0; i < before.sections.length; i++) {
       const a = before.sections[i], b = after.sections[i];
-      // Appending to a plan can lift its final fade in place, with
-      // exactly the same section name, downbeat, and bar count.
-      if (!b || a.name !== b.name || a.into !== b.into || Math.abs(a.start - b.start) > 1e-6 || Math.abs(a.end - b.end) > 1e-6) return a.start;
+      if (!b || a.name !== b.name || Math.abs(a.start - b.start) > 1e-6 || Math.abs(a.end - b.end) > 1e-6) {
+        resume = a.start;
+        break;
+      }
+      // Lifting a fade changes the sound of a scene in place. Render
+      // that change early, but never replay the scene to get to new bars.
+      if (a.into !== b.into) seam = Math.min(seam, a.start);
     }
-    return before.seconds;
+    return {seam: Math.min(seam, resume), resume};
   };
   const open = (performance, from) => createRenderer(performance, {rate, cache, from});
   // Run a renderer silently up to `to` so its echoes and reverb are already sounding when it takes over.
@@ -108,21 +113,27 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
           // A longer score is balanced as a whole, so its levels may differ a little from the shorter one's.
           // The change is made where the music itself changes: at the end of what was already written.
           // The stream keeps its id, so slices already on their way are still played.
-          const wasEnded = ended;
+          const next = compile(message.text), old = renderer.performance;
+          const {seam, resume} = divergence(old, next);
+          if (Number.isFinite(message.time)) heard = message.time;
           epoch = message.epoch ?? epoch + 1; ended = false;
-          const next = compile(message.text), old = renderer.performance, seam = divergence(old, next);
           if (at < seam - .05) pending = {performance: next, seam};
           else {
-            // Too late for the seam: sound past it has already been rendered, and some of it sent.
-            // If the old score had ended (including after a trailing fade) and the listener is past the seam,
-            // the music picks up from the seam. Otherwise it changes over a moment ahead of the listener.
-            const jump = (wasEnded || heard >= old.seconds - 1e-6) && heard > seam;
-            const back = jump ? seam : Math.max(seam, heard + lead);
+            // The worker may have finished the tail while the listener
+            // is in the final scene. Only the playback clock can end it.
+            const jump = heard >= old.seconds;
+            // Allow time to render, without skipping the first new attack.
+            const change = Math.max(seam, heard + lead);
+            const back = jump || (heard < resume && change > resume) ? resume : change;
             if (jump || back < at - .02) {
-              renderer = warmUp(next, back); pending = null;
+              // Finish a short crossfade before the first new attack.
+              // Use the old audio already queued on the playback thread.
+              const room = Math.max(0, back - Math.max(seam, heard + .02));
+              const blend = Math.round(rate * Math.min(.008, room));
+              renderer = warmUp(next, back - blend / rate); pending = null;
               at = renderer.position / rate;
               if (jump) heard = at;
-              post({type: 'rewind', id, at, jump, epoch});
+              post({type: 'rewind', id, at, jump, blend, epoch});
             } else swap(next);
           }
           schedule();

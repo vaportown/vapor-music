@@ -131,13 +131,13 @@ export function createDJPlayback(options, createDeck, rate) {
     const workerFault = event => fault(new Error(event.message || 'Audio worker failed'));
     worker.addEventListener?.('error', workerFault);
     worker.addEventListener?.('messageerror', workerFault);
+    // The outgoing deck needs every frame through the overlap, even
+    // if the incoming audio arrives one beat or pickup bar late.
+    // A normal clock tick releases the reservation on every exit.
+    const ahead = () => current === v && job?.phase === 'preparing'
+      ? job.plan.duration + cueStep(job.plan) + .75 : undefined;
     v.deck = createDeck({
       worker, audio: v.audio, stage: isIncoming,
-      // The outgoing deck needs every frame through the overlap, even
-      // if the incoming audio arrives one beat or pickup bar late.
-      // A normal clock tick releases the reservation on every exit.
-      ahead: () => current === v && job?.phase === 'preparing'
-        ? job.plan.duration + cueStep(job.plan) + .75 : undefined,
       onBuffer: () => {
         if (current === v && Number.isFinite(v.deck.endAt) && !v.announcedNearEnd) {
           v.announcedNearEnd = true;
@@ -172,7 +172,7 @@ export function createDJPlayback(options, createDeck, rate) {
         else if (job.guard && job.phase === 'preparing') trace('OutgoingEndsUnderGuard');
         else if (!job.guard && job.phase === 'preparing') finish('failed', 'The outgoing score ended before it could provide a cue');
       },
-    });
+    }, ahead);
     v.dispose = () => {
       activeIncomingWorkers.delete(v);
       worker.removeEventListener?.('error', workerFault);

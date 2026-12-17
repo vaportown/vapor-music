@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlayback} from '../audio/play.mjs';
+import {createStream} from '../audio/stream.mjs';
 
 // A stand-in for the browser's audio clock and worker, so the scheduling can be checked without either.
 function stage() {
@@ -18,6 +19,19 @@ function stage() {
   const chunk = (id, at, seconds = .25) => worker.onmessage({data: {type: 'chunk', id, at, left: new Float32Array(Math.round(seconds * 44100)), right: new Float32Array(Math.round(seconds * 44100)), levels: []}});
   return {context, worker, chunk};
 }
+
+test('a shared worker window setting does not change ordinary playback clocks', async t => {
+  const {context, worker, chunk} = stage();
+  const errors = [];
+  const playback = createPlayback({worker, context, ahead:6, onError:error => errors.push(error.message)});
+  t.after(() => playback.dispose());
+  playback.load('a');
+  chunk(worker.sent[0].id, 0);
+  await playback.play();
+  assert.deepEqual(errors, []);
+  assert.equal(playback.playing, true);
+  assert.deepEqual(worker.sent.at(-1), {type:'clock', time:0});
+});
 
 test('playback keeps one clock through pause, seek and a growing score', async () => {
   const {context, worker, chunk} = stage();
@@ -93,6 +107,51 @@ test('levels are those of the moment being heard, not of the slice last rendered
   context.currentTime = 1.56;
   assert.deepEqual(playback.levels, [.2]);
   playback.dispose();
+});
+
+test('lifting a fade blends the scheduled bass into the revision before the next attack', async t => {
+  const {context, worker} = stage();
+  const rate = 44100, queue = [], edits = [];
+  context.createBuffer = (channels, length) => {
+    const pcm = Array.from({length:channels}, () => new Float32Array(length));
+    return {length, getChannelData:ch => pcm[ch]};
+  };
+  const stream = createStream((data, transfer) => {
+    if (data.type === 'rewind') edits.push(data);
+    queue.push(() => worker.onmessage({data: structuredClone(data, {transfer})}));
+  }, {defer:fn => queue.push(fn)});
+  worker.postMessage = m => queue.push(() => stream.handle(m));
+  const drain = () => { while (queue.length) queue.shift()(); };
+  const playback = createPlayback({worker, context});
+  t.after(() => playback.dispose());
+  const score = 'v19.Out/tempo=120/human=0/bass:sub.rev0/A=chords:C;bass:1---;bars:1/B=A;into:fade/form=A.B';
+  const next = score.replace('B=A;into:fade', 'B=A').replace('form=A.B', 'C=A/form=A.B.C');
+  playback.load(score);
+  drain();
+  await playback.play();
+  drain();
+  // The worker clock just ticked. Request a change between ticks.
+  context.currentTime = .06 + 2.7;
+  worker.postMessage({type:'clock', time:2.7});
+  drain();
+  context.currentTime = .06 + 2.73;
+  const count = context.started.length;
+  playback.extend(next);
+  drain();
+  const {at, jump} = edits[0];
+  assert.equal(jump, false);
+  assert.ok(Math.abs(playback.time - 2.73) < 1 / rate);
+  const before = context.started.slice(0, count).find(({source}) => source.at < at && source.until === at);
+  const after = context.started[count];
+  assert.ok(Math.abs(after.when - (.06 + at)) < 1 / rate);
+  for (const ch of [0,1]) {
+    const offset = Math.round((at - before.source.at) * rate);
+    const last = before.source.buffer.getChannelData(ch)[offset - 1];
+    const pcm = after.source.buffer.getChannelData(ch);
+    assert.ok(Math.abs(last - pcm[0]) < .005, 'no step at the splice');
+    assert.ok(pcm.subarray(400, 1200).some(x => Math.abs(x) > .2), 'the full bass comes through');
+  }
+  assert.ok(at > 3.72 && at < 3.73);
 });
 
 test('a score that grows too late takes back what was scheduled past the join', async () => {
