@@ -306,3 +306,53 @@ test('arrangement rejects bad roles, lane pitches, note clocks, lengths, and cou
       [a,{...a,notes:Array(50000).fill(event(60,0,1))}]])
     assert.throws(()=>arrangeTranscriptions(inputs),RangeError);
 });
+
+test('a held change crosses a take boundary without rephasing the chart or the notes', async () => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const band = [{kind:'bass',notes:[event(40,0,.12), event(37,127.5,128.25), event(36,132.2,132.49)]},
+    {kind:'guitar',notes:[event(67,128.625,129.875)]}];
+  const settings = {bpm:120, beats:1};
+  const plain = arrangeTranscriptions(band,settings);
+  const take = arrangeTranscriptions(band,{...settings,key:'F',chords:'F, Gm7 . C7, - , -.F6'});
+  assert.deepEqual(take.harmony,{key:'F',chords:'F,Gm7.C7,-,-.F6'});
+  assert.deepEqual(take.tracks,plain.tracks);
+  assert.deepEqual(take.midi,plain.midi);
+  const {performance,warnings} = check(take.score);
+  assert.deepEqual(warnings,[]);
+  assert.deepEqual(performance.events,check(plain.score).performance.events);
+  const [a,b] = performance.sections;
+  assert.equal(a.bars,255);
+  assert.equal(b.keyLabel,'F major');
+  assert.deepEqual(b.chords.map(c => [c.startBeat,c.symbol]), [
+    [255,'C7'],[255.5,'F6'],[256,'F'],[257,'Gm7'],[257.5,'C7'],[259.5,'F6'],
+    [260,'F'],[261,'Gm7'],[261.5,'C7'],[263.5,'F6'],[264,'F']
+  ]);
+});
+
+test('recording charts validate every slot before copying it into the score', async () => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const band = [{kind:'bass',notes:[event(40,0,.12)]},{kind:'melody',notes:[event(60,0,.35)]}];
+  const arrange = options => arrangeTranscriptions(band,{...options,bpm:120});
+  assert.deepEqual(arrange({chords:'C*99,G*99,Am*58'}).harmony,{key:'C',chords:'C*99,G*99,Am*58'});
+  for (const chords of [[],null,33,'','C,,G','C..G','-,C','-.F','C*0','C*100','C*99,G*99,F*59',
+    'C'.repeat(4097),'C.'.repeat(16)+'C','Dm7,?,F','C;bars:8','C/form=Take1','C,\nF','C\t','C,_',
+    'C,,','C,Cbad','C+%2f','C*2*2','G7#9/Db','G7_T','D\u0000']) {
+    assert.throws(() => arrange({chords}), RangeError);
+  }
+  for (const key of [null,{},'','Am;bars:1','F\n','C.constructor','C.foo','A'.repeat(65)]) {
+    assert.throws(() => arrange({key}),RangeError);
+  }
+});
+
+test('open and closed hats keep their separate lanes and MIDI pitches in an arrangement', async () => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const kit = {kind:'drums',notes:[{...event(46,0,.25),lane:'o'}, {...event(42,.25,.32),lane:'h'}]};
+  const bass = {kind:'bass',notes:[event(40,0,.12)]};
+  const {midi,score,warnings} = arrangeTranscriptions([kit,bass],{bpm:120});
+  assert.deepEqual(warnings,[]);
+  const {messages} = readMidi(midi,3);
+  assert.deepEqual(messages.filter(m => m.status === 0x99).map(m => m.data[0]),[46,42]);
+  assert.deepEqual(check(score).performance.events.filter(e => e.lane).map(e => [e.lane,e.pitch]),[['o',46],['h',42]]);
+  kit.notes[0].pitch = 42;
+  assert.throws(() => arrangeTranscriptions([kit,bass],{bpm:120}),/pitch/);
+});

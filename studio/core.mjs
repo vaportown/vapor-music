@@ -3,6 +3,7 @@
 
 import {performanceFor} from '../check.mjs';
 export {performanceFor};
+import {formatKey} from '../track/theory.mjs';
 import {formatTrack, resolveScene} from '../track/parse.mjs';
 import {instrument, lane} from '../track/catalog.mjs';
 import {articulation, readClip, splitBars} from '../track/clips.mjs';
@@ -298,6 +299,25 @@ function compact(clip) {
   return clip;
 }
 
+function chordSlice(chords, section, from, length) {
+  const bars = sliceBars(chords, from, length);
+  // A tie at the cut needs the chord that sounded on that downbeat.
+  if (/^-(?:\.|$)/.test(bars[0])) {
+    const beat = beatAtBar(section, section.startBar + from);
+    const held = section.chords.findLast(c => c.startBeat <= beat + 1e-6);
+    bars[0] = held.symbol + bars[0].slice(1);
+  }
+  return bars.join(',');
+}
+
+/** Carry the selected harmony into a new score, even for a drum take. */
+export function selectedHarmony(performance, scope) {
+  const {scene, from, length} = selection(performance, scope);
+  const chords = resolveScene(performance.track, scene.name).get('chords')?.value;
+  const key = formatKey(scene.key);
+  return chords && chords !== '.' ? {key, chords:chordSlice(chords, scene, from, length)} : {key};
+}
+
 function sliceScene(track, section, from, length, parts) {
   const source = resolveScene(track, section.name), fields = [];
   // The mixer edits the last beat or the second half of a fade. These
@@ -315,14 +335,7 @@ function sliceScene(track, section, from, length, parts) {
   }
   const chords = source.get('chords')?.value;
   if (chords && chords !== '.' && parts.some(p => instrument(p.inst).kind !== 'kit')) {
-    const bars = sliceBars(chords, from, length);
-    // A tie at the cut needs the harmony that sounded on that downbeat.
-    if (from && /^-(?:\.|$)/.test(bars[0])) {
-      const time = section.start + from * section.beatsPerBar * 60 / section.tempo;
-      const held = section.chords.findLast(c => c.start <= time + 1e-6);
-      bars[0] = held.symbol + bars[0].slice(1);
-    }
-    fields.push(field('chords', bars.join(',')));
+    fields.push(field('chords', chordSlice(chords, section, from, length)));
   } else fields.push(field('bars', String(length)));
 
   for (const {id, inst} of parts) {

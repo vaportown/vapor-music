@@ -23,11 +23,23 @@
     "evidence": "On 2494793 with the playback clock fix, open-play and open-audio tests passed. Loading alone started no sound. Early growth kept the next slice contiguous. In the installed browser worker the README player extended a four-second score at 2.735 s after render completion. Playback kept its clock, blended the changed bass over 353 samples, and played the third bar. After the tail the worker resumed at 4 s.",
     "fingerprint": "2eef9bb3858879fe90e97394003a78e36b84b2f0a4bc6652376b48710363ce93"
   },
+  "audio.recording-harmony": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "For ca0915f0, media and Studio tests covered rejected keys, slot limits, note times, repeated charts, and an early scene cut at bar 256. In Studio at 320 to 1440 px, copied four bars into a take, corrected a bad chord, saved the same MIDI, and inspected the bar 4 request. It held bVII13 in C Mixolydian. The installed CLI produced identical audio and MIDI with and without the chart.",
+    "fingerprint": "6ae49d8ed10e2e95bdf3c8ff09abc416ba4b823546bd371e1be628324da2ff5f"
+  },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 3b677e8 with 2.13.1 staged, media tests, five Python cases, and media-bench passed. HPSS maximum reconstruction error was 2.99e-8 or less. Verified pinned weights with media doctor and compared guide flags, MIDI, and score edits with installed CLI output. Measured six piano notes and 26 guitar attacks, replayed the guitar, and split four and six stems. The two-track bass and drum score opened in Studio. Both timing choices kept the same MIDI. Checked the vibrato and gapless MP3 fixtures and rejected output reuse.",
-    "fingerprint": "841193d87ca68a4bb7ad99eb10e05337ae954fc5e3997ab34b3c8275c96d3fb3"
+    "evidence": "For ca0915f0, media, recording, five Python tests, and media-bench passed. Verified installed commands, flags, pinned models, a rejected overwrite, high vibrato, and MP3 padding. Ran four and six source splits and Basic Pitch. All 26 guitar attacks matched the replay within 28 ms. Both arrangements produced the same MIDI. Opened 24 notes in Studio. At 101 bpm the separated four-bar example matched 37 of 37 bass and 73 of 82 kit attacks within 50 ms. Open hats wrote MIDI 46.",
+    "fingerprint": "1a6774e9823257c8db1f39b98195c1fd67a4755ce574f41b28492d6de7ee671a"
+  },
+  "audio.stem-alignment": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On b8d247e with the two-click regression in ca0915f0, node --test test/stems.test.mjs test/sample-mixer.test.mjs passed. Compared single takes, seeks, and partitions. The limiter preserved both impulses. Master tape delayed only the mix around 8 ms at 8 to 96 kHz. Rendered Slip at 48000 Hz and verified 6.909104 s in each part, return, and mix.",
+    "fingerprint": "234a71c1ee2147a959f5663d9753dab9b8c6333f3699ac50fec0ee112f5f7583"
   },
   "audio.stems": {
     "assessment": "supported",
@@ -86,8 +98,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 3b677e8 with 2.13.1 staged, open-docs.test.mjs passed. Installed npm pack in an empty project, ran the skill example, and compared both site downloads with skill/SKILL.md. The tag, tarball name, paths, and headings matched 2.13.1.",
-    "fingerprint": "fd95d230d2dedd5a7b127c5fab586378ffccaf4f93b0b2ba96924890acc83806"
+    "evidence": "Packed the 2.13.2 candidate ca0915f0 on b8d247e and installed in a fresh directory. All 287 files matched source. open-docs passed 15 tests, including the generated reference and tarball links. Ran the skill commands. The preview and its versioned download matched the file in the package, including the tag and section links.",
+    "fingerprint": "f09764e460614cf936421e72f494eef7f007af510d4a66032003dd61a6cbe56f"
   },
   "review.commands": {
     "assessment": "supported",
@@ -110,8 +122,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 3b677e8 with 2.13.1 staged, sample-cli and sample-mixer tests passed. Loaded the installed Node module, compared browser exports, ran the adapter examples, and rendered a second chopped part. The CLI rejected a stale pin, a reused output, and a replaced source.",
-    "fingerprint": "58b1acb9b9b9d8ca1ad12f2884b11a4924a2db048a2681288a61fb12be57ab46"
+    "evidence": "For ca0915f0, sample-cli and sample-mixer passed. The installed Node exports and browser entry matched the guide. Ran the adapter, packed a recorded line, and rendered a second part from the cuts. A changed performance and a replaced WAV were rejected. Verified the renderer preserved both attacks through the master limiter.",
+    "fingerprint": "751488c26ba359f4d726838c32ecbec4539e2c6e5ee3217cd845dcab12385128"
   },
   "score.duration": {
     "assessment": "supported",
@@ -164,8 +176,8 @@
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, studio-cli, studio-core, studio-ensemble, and studio-range tests passed. The multiline example retained unrelated voices, repeated scenes, and drum lanes. The CLI rejected stale input, invalid paths, and a clip over the limit. Each of the three inputs worked on stdin separately. A four-bar request fit the dense transcription.",
-    "fingerprint": "49b07fdb4ddb52f9a8ec050980d12d8143fc40dcdec8b1aac2e5565616de62c8"
+    "evidence": "On candidate ca0915f0, studio-cli, studio-core, and studio-range passed 34 tests. Checked a stale brief, a silent bar, a four-bar reply, drum lanes, a changed voicing, separate stdin inputs, a dense transcription, and a symlink. An inherited progression in D Dorian kept IV7 across the first half of a tie and repeated on the selected bars. The installed skill recovered an eight-note excerpt.",
+    "fingerprint": "eac71f8951b129d40fbe5e15fcf31f13cba2924a113a41a4b91aca15c520bdc6"
   },
   "studio.sound": {
     "assessment": "supported",
@@ -188,7 +200,7 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 3b677e8 with 2.13.1 staged, instrumental and Emma tests passed. Compared browser and Node exports, the formant controls, lyric events, and bank label checks. Exercised 24 and 25 letters in the installed package and ran tools/reference.mjs --check against the vocal guide.",
-    "fingerprint": "f1dbceda9a434a03e9466911a6eb000d4a4b996f2e6f1e06e54571ca19ef8504"
+    "evidence": "For ca0915f0, instrumental and emma tests passed. Checked guide patches, formant settings, and browser and Node exports against the generated reference. Compared a local bank with the fallback sound. In the installed package, 24 letters produced lyrics in MIDI and 25 triggered the documented warning.",
+    "fingerprint": "b4f9c39ba370fe04cd4bc270b569029fbf033d239f519999a3fefca7a9c509d2"
   }
 }

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installRecording} from '../studio/recording.mjs';
 
-function dialog(t, seconds = 8, rate = 16000, {plan, download, open} = {}) {
+function dialog(t, seconds = 8, rate = 16000, {plan, download, open, harmony} = {}) {
   let worker;
   const sent = [], nodes = new Map();
   const getElementById = id => {
@@ -41,7 +41,7 @@ function dialog(t, seconds = 8, rate = 16000, {plan, download, open} = {}) {
   }
   const audio = {};
   const show = installRecording({audio, download, open, bind:() => ({
-    plan, duration:4, label:'Keys', meter:[4,4], bpm:120, kind:'melody',
+    plan, harmony, duration:4, label:'Keys', meter:[4,4], bpm:120, kind:'melody',
   })});
   const receive = (data = {}, id = sent.at(-1).id) => worker.onmessage({data:{id,...data}});
   show();
@@ -341,4 +341,53 @@ test('keyboard focus follows Cancel and returns to Find unless the player moved 
   get('Choose').focus();
   get('Cancel').onclick();
   assert.equal(document.activeElement,get('Choose'));
+});
+
+test('correcting the harmony opens the same take without running analysis again', t => {
+  const take = {tempo:{bpm:120},notes:[{name:'G3'}],warnings:[],midi:new Uint8Array([42]),
+    score:'v19.Take/p:piano/Take1=chords:C;bars:2;p:G3,F3'};
+  const opened = [], saved = [];
+  const {get,receive,sent} = dialog(t,8,16000,{
+    open: score => opened.push(score), download: bytes => saved.push(bytes),
+    plan: () => ({count:2,warnings:[]}),
+  });
+  get('Find').onclick();
+  receive({take});
+  const before = sent.length;
+  get('Key').value = 'C.mix';
+  get('Chords').value = 'I13,H';
+  get('New').onclick();
+  assert.match(get('Error').textContent,/chord/i);
+  assert.equal(opened.length,0);
+  assert.ok(!get('Result').hidden && !get('Try').disabled);
+  get('Midi').onclick();
+  assert.deepEqual(saved,[take.midi]);
+  assert.equal(get('Harmony').open,true);
+  get('Chords').value = 'I13,bVII13';
+  get('Chords').oninput();
+  assert.equal(get('Error').textContent,'');
+  get('New').onclick();
+  assert.equal(sent.length,before);
+  assert.match(opened[0],/key=C\.mix\/.*chords:I13,bVII13;bars:2;p:G3,F3/);
+  assert.equal(document.getElementById('recording').open,false);
+  document.getElementById('recording').onclose();
+  assert.equal(get('Key').value,'');
+  assert.equal(get('Chords').value,'');
+});
+
+test('copying a selection into the chart leaves Try as B on the destination harmony', t => {
+  const take = {tempo:{bpm:120},notes:[{name:'A3'}],warnings:[],score:'v19.Take/p:piano/Take1=chords:C;bars:2;p:G3,F3'};
+  let tried;
+  const {get,receive} = dialog(t,8,16000,{
+    harmony: () => ({key:'D.dor',chords:'i7,IV7'}),
+    plan: proposal => ({count:2,warnings:[],apply() { tried = proposal; return true; }}),
+  });
+  get('Find').onclick();
+  receive({take});
+  get('CopyChords').onclick();
+  assert.deepEqual([get('Key').value,get('Chords').value],['D.dor','i7,IV7']);
+  get('Chords').value = 'bad';
+  get('Try').onclick();
+  assert.equal(tried,take);
+  assert.equal(document.getElementById('recording').open,false);
 });

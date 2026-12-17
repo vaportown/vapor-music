@@ -22,7 +22,7 @@ export function recordedClip(p, scope, take, timing) {
   const width = s.beatsPerBar * grid;
   if (!Number.isInteger(width)) throw new RangeError('Choose an even number of steps per beat for this meter.');
   const notes = kit ? take.notes.filter(n => n.lane === scope.lane) : take.notes;
-  if (!notes.length) throw new RangeError('No hits in this lane. Try kick, snare, or closed hat.');
+  if (!notes.length) throw new RangeError('No hits in this lane. Try kick, snare, closed hat, or open hat.');
   const offset = (scope.start - s.startBar) * s.beatsPerBar;
   const origin = sceneTime(offset, s, p.track);
   const lag = numberArg((s.params[part.id]?.lag ?? part.params.get('lag'))?.[0], 0);

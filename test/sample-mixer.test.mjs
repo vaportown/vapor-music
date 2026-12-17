@@ -228,6 +228,27 @@ test('a part named fx can use a take alongside the hidden transition kit', () =>
   assert.ok(audible(stems.get('@fx').left));
 });
 
+test('only the mix follows master tape drift while the take stays on its original frames', () => {
+  for (const rate of [8000, 44100, 48000, 96000]) {
+    const left = new Float32Array(2 * rate);
+    left[8] = left[rate + 8] = .35;
+    const samples = pack({v: {take: {rate, left}}});
+    const print = tape => renderStems(check(score.replace('/v:', '/master=tape' + tape + '/v:')).performance,
+      {rate, tail: 0, samples});
+    const dry = print(0), tape = print(100);
+    assert.deepEqual(tape.stems.get('v'), dry.stems.get('v'));
+    // Ignore the tape hiss and measure the first sample of each click.
+    const delays = [0, rate].map(start => {
+      const onset = channel => channel.subarray(start).findIndex(x => Math.abs(x) > .01);
+      assert.equal(onset(tape.stems.get('v').left), 8);
+      assert.equal(onset(dry.left), 8);
+      return (onset(tape.left) - 8) * 1000 / rate;
+    });
+    assert.ok(delays.every(ms => Math.abs(ms - 8) < 1), rate + ' Hz ' + delays);
+    assert.notEqual(delays[0], delays[1]);
+  }
+});
+
 test('the limiter preserves the frame of a take in the mix, including seeks inside its last window', () => {
   const {performance} = check(score);
   for (const rate of [8000, 16000, 44100, 48000, 96000]) {

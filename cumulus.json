@@ -564,6 +564,25 @@
       ],
       "terms": ["playback.extend(", "starts playback", "press Play", "gapless playback"]
     },
+    "audio.stem-alignment": {
+      "statement": "The renderer compensates for the limiter’s 3 ms lookahead. Tape on the master adds a moving delay around 8 ms to the mix. Part stems precede both processes.",
+      "review": "Run node --test test/stems.test.mjs test/sample-mixer.test.mjs. Compare the attack frames of a take in its stem and mix with tape off. With tape on, compare two clicks one second apart and check that the part keeps its timing.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "audio/fx.mjs", "line": "const look = Math.round(rate * .003), size = 1 << Math.ceil(Math.log2(look + 8)), mask = size - 1;"},
+        {"path": "audio/fx.mjs", "line": "latency: look,"},
+        {"path": "audio/fx.mjs", "line": "const delay = rate * .008 + depth * (lfo(slow) + .12 * lfo(fast) + wander0 + wanderStep * i);"},
+        {"path": "audio/fx.mjs", "range": {"start": "if (tape) {", "end": "tapeWow(L, R, n, tape * 45, ctx);"}},
+        {"path": "audio/mixer.mjs", "line": "let n = Math.min(blockSize, nextSecond - position, total + master.latency - position);"},
+        {"path": "audio/mixer.mjs", "range": {"start": "const at = cursor + offset + master.latency;", "end": "R.set(mixR.subarray(index, index + n), offset);"}},
+        {"path": "audio/mixer.mjs", "line": "const L = stem.left.subarray(position, position + n), R = stem.right.subarray(position, position + n);"}
+      ],
+      "targets": [
+        {"path": "docs/stems.md", "quote": "Play `mix.wav` alone", "context": "line"},
+        {"path": "docs/stems.md", "quote": "If the score uses tape on the master", "context": "line"}
+      ],
+      "terms": ["limiter’s 3 ms", "delay varies around"]
+    },
     "audio.stems": {
       "statement": "The render CLI accepts 44100, 48000, or 96000 Hz and defaults to 44100. Stem mode writes 32-bit stereo float parts and returns plus a 16-bit mix to unused paths. Stereo WAV and both MIDI modes also require unused paths.",
       "review": "Run node --test test/stems.test.mjs and the stem guide command. Inspect WAV headers for the mix, parts, and returns. Try the default rate, an unsupported rate, and an occupied path. Exercise MIDI with and without a score, and retry at the same paths.",
@@ -739,6 +758,37 @@
       ],
       "terms": ["sine guide", "a sine lead", "local takes", "createVoiceBank"]
     },
+    "audio.recording-harmony": {
+      "statement": "A musician can set a key and repeating chart on a recording or an arrangement. Studio can copy the selected changes into a new project. Edit requests follow the chart while MIDI and measured notes keep the performance.",
+      "review": "Run the media, recording, and Studio core tests. Compare MIDI and note events with and without a chart. Check a tie across a scene cut, a held chord inside a selection, an invalid chart, and the bar in a CLI request. Try the controls with a WAV.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "audio/media-harmony.mjs", "range": {"start": "export function recordingHarmony({key, chords}) {", "end": "return {key, chords};"}},
+        {"path": "audio/media-harmony.mjs", "range": {"start": "export function withRecordingHarmony(score, harmony) {", "end": "return formatTrack(track);"}},
+        {"path": "audio/media-notes.mjs", "line": "const score = withRecordingHarmony(lines.join('/'), harmony);"},
+        {"path": "audio/media-notes.mjs", "line": "const score=scoreFor(tracks,tempo,warnings,played,harmony);"},
+        {"path": "audio/media-notes.mjs", "line": "const score = scoreFor([{notes,kind,patch}],tempo,warnings,played,harmony);"},
+        {"path": "audio/recording.mjs", "line": "const harmony = recordingHarmony(options);"},
+        {"path": "audio/recording.d.mts", "line": "harmony?: {key: string; chords?: string};"},
+        {"path": "bin/media.mjs", "line": "return {bpm,...clock,timing,harmony:recordingHarmony(values)};"},
+        {"path": "bin/media.mjs", "line": "{bpm,grid,timing,...opts.harmony,...(meter ? {meter} : {beats})});"},
+        {"path": "studio/core.mjs", "range": {"start": "function chordSlice(chords, section, from, length) {", "end": "return chords && chords !== '.' ? {key, chords:chordSlice(chords, scene, from, length)} : {key};"}},
+        {"path": "studio/app.mjs", "line": "harmony() { return selectedHarmony(p,scope); },"},
+        {"path": "studio/recording.mjs", "range": {"start": "get('CopyChords').onclick = () => {", "end": "if (open(withRecordingHarmony(take.score, harmony))) dialog.close();"}},
+        {"path": "studio/project.mjs", "range": {"start": "const left = beatAtBar(s, start), right = beatAtBar(s, start + bars);", "end": "bars, firstBar, tempo: s.tempo, meter: s.meter, key: s.keyLabel, chords,"}}
+      ],
+      "targets": [
+        {"path": "docs/media.md", "quote": "Listen to the turn from C to F"},
+        {"path": "docs/media.md", "quote": "Set them on the combined take"},
+        {"path": "docs/media.md", "quote": "Bar 4 holds B♭13"},
+        {"path": "docs/media.md", "quote": "| `--key`", "context": "line"},
+        {"path": "docs/media.md", "quote": "| `--chords`", "context": "line"},
+        {"path": "docs/media.md", "quote": "The key and chord symbols give an agent context", "context": "line"},
+        {"path": "desktop/README.md", "quote": "**Use selected bars** copies"},
+        {"path": "skill/SKILL.md", "quote": "or treat C as a placeholder"}
+      ],
+      "terms": ["--chords", "key and chords for a new project", "use selected bars", "harmony when you supply"]
+    },
     "audio.recordings": {
       "statement": "Local recordings split into two aligned WAVs or four or six Demucs estimates. A selection up to ten minutes yields timed MIDI and note JSON, plus a score within voice and playback limits. Model runs verify local weights. Output directories must be unused. Up to eight reports on one timeline yield one MIDI track per input and a shared score when it fits.",
       "review": "Run node --test test/media-*.test.mjs and node tools/media-bench.mjs. Compare the guide with installed CLI output for the selected bass, a failed overwrite, and a score edit request. Check model hashes, pinned runtimes, and flags against bin/media.py. With the optional local weights, run media doctor and the guide examples for each model. Arrange the bass and drum reports, compare grid and played MIDI, and open the score in Studio. Use a high vibrato phrase at 8 and 44.1 kHz and, with FFmpeg, compare gapless MP3 duration against the source. Run python -IB test/media_test.py with NumPy, then compare the guitar excerpt with the transcription and its replay.",
@@ -758,7 +808,7 @@
         {"path": "audio/media-notes.mjs", "line": "if (slots.length >= 32) return unavailable('More than 32 voices overlap.');"},
         {"path": "audio/media-notes.mjs", "range": {"start": "if (!compactScore(score) || !editablePerformance(checked.performance))", "end": "note.section = sections[note.bar - 1];"}},
         {"path": "audio/media-notes.mjs", "line": "if (!Array.isArray(events) || events.length > 50000)"},
-        {"path": "audio/media-notes.mjs", "range": {"start": "const tempo = {...clock, beats, grid, ...(meter && {meter})};", "end": "return {tempo, notes, warnings, midi, score};"}},
+        {"path": "audio/media-notes.mjs", "range": {"start": "const tempo = {...clock, beats, grid, ...(meter && {meter})};", "end": "return {tempo, notes, warnings, midi, score, ...(harmony && {harmony})};"}},
         {"path": "track/midi.mjs", "line": "const ticks = 480;"},
         {"path": "bin/media.py", "range": {"start": "MODELS = {", "end": "def fail(message):"}},
         {"path": "bin/media.py", "range": {"start": "digest = hashlib.sha256(data).hexdigest()", "end": "model = load_pitch(data) if pitch else load_separator(data)"}},
@@ -771,7 +821,7 @@
         {"path": "audio/media-notes.mjs", "line": "const short = played && steps === 1 && note.lengthBeats * grid <= .7;"},
         {"path": "audio/recording.mjs", "range": {"start": "export function decodeWav(bytes) {", "end": "return stereoFloat(audio);"}},
         {"path": "audio/recording.mjs", "range": {"start": "export async function splitRecording(recording, options = {}) {", "end": "return layers;"}},
-        {"path": "audio/recording.mjs", "range": {"start": "export async function transcribeRecording(recording, options = {}) {", "end": "...transcribe(events, {kind, patch:patch.id, bpm, ...clock, timing, minimum:minConfidence, duration:audio.left.length / audio.rate})};"}},
+        {"path": "audio/recording.mjs", "range": {"start": "export async function transcribeRecording(recording, options = {}) {", "end": "...transcribe(events, {kind, patch:patch.id, bpm, ...clock, timing, harmony, minimum:minConfidence, duration:audio.left.length / audio.rate})};"}},
         {"path": "audio/media-dsp.mjs", "range": {"start": "const stereo = ([a, b = a]) => ({left: a, right: b, rate});", "end": "return {harmonic: stereo(harmonic), percussive: stereo(percussive)};"}},
         {"path": "studio/recording-clip.mjs", "range": {"start": "export function recordedClip(p, scope, take, timing) {", "end": "return {clip:frame + bars.join(','), count:notes.length, warnings};"}},
         {"path": "studio/recording-clip.mjs", "range": {"start": "export function planRecording(project, p, scope, take, timing) {", "end": "return {candidate, count, warnings};"}},
@@ -779,12 +829,19 @@
         {"path": "studio/recording.mjs", "range": {"start": "get('Wav').onclick = () => send('wav');", "end": "if (planned.apply()) dialog.close();"}},
         {"path": "track/perform.mjs", "line": "export const editLimits = Object.freeze({seconds: 240, notes: 20000, scenes: 128});"},
         {"path": "bin/media.mjs", "range": {"start": "async function arrange(stage, signal, opts) {", "end": "return {summary,files:[summary.midi,summary.score,summary.events].filter(Boolean)};"}},
-        {"path": "audio/media-notes.mjs", "range": {"start": "export function arrangeTranscriptions(inputs, options={}) {", "end": "return {tempo,tracks,warnings,midi,score};"}},
+        {"path": "audio/media-notes.mjs", "range": {"start": "export function arrangeTranscriptions(inputs, options={}) {", "end": "return {tempo,tracks,warnings,midi,score,...(harmony && {harmony})};"}},
         {"path": "check.mjs", "range": {"start": "export function compactScore(score) {", "end": "return p;"}},
         {"path": "desktop/files.cjs", "line": "const scoreExtensions = ['v19', 'vmusic', 'txt'];"},
         {"path": "desktop/main.cjs", "range": {"start": "async function openScore(win) {", "end": "filters: [{name: 'Vapor Music', extensions: scoreExtensions}],"}},
-        {"path": "audio/media-dsp.mjs", "range": {"start": "function detector(rate, low, high) {", "end": "return {midi: 69 + 12 * Math.log2(hz / 440), level, confidence: 1 - minimum};"}},
-        {"path": "audio/media-dsp.mjs", "range": {"start": "export async function melody(audio, kind, signal) {", "end": "const detect = kind === 'bass' ? detector(rate, 28, 440) : detector(rate, 48, 2150);"}},
+        {"path": "audio/media-dsp.mjs", "range": {"start": "function detector(rate, low, high, bass = false) {", "end": "return point;"}},
+        {"path": "audio/media-dsp.mjs", "range": {"start": "function resolveBass(rows, envelope, samples, hop, rate, peak) {", "end": "export async function melody(audio, kind, signal) {"}},
+        {"path": "audio/media-dsp.mjs", "range": {"start": "export async function melody(audio, kind, signal) {", "end": "const detect = kind === 'bass' ? detector(rate, 28, 440, true) : detector(rate, 48, 2150);"}},
+        {"path": "audio/media-dsp.mjs", "range": {"start": "if (kind === 'bass') peak = resolveBass(rows, envelope, samples, hop, rate, peak);", "end": "const previous = notes.at(-1), start = i, target = settled(i);"}},
+        {"path": "audio/media-dsp.mjs", "range": {"start": "const trough = kind === 'bass' && !rows[i - 2] && envelope[i - 2] > .08 * strength &&", "end": "if (!trough) break;"}},
+        {"path": "audio/recording.d.mts", "line": "lane?: 'k' | 's' | 'h' | 'o';"},
+        {"path": "audio/media-notes.mjs", "line": "(kind === 'drums' ? !['k', 's', 'h', 'o'].includes(e.lane) : e.lane !== undefined))"},
+        {"path": "studio/recording-wave.mjs", "line": "const y = n => kit ? ['k','s','h','o'].indexOf(n.lane) : n.pitch;"},
+        {"path": "audio/media-dsp.mjs", "range": {"start": "const attacks = [], hats = [], brightness = [], snares = [], cymbals = [];", "end": "return hits;"}},
         {"path": "bin/media-io.mjs", "line": "if (kind === 'guitar') args.push('guitar');"},
         {"path": "bin/media.py", "range": {"start": "def replucked(measure, pitch, frame):", "end": "dynamics(events, measure, guitar)"}},
         {"path": "bin/media.py", "line": "print(json.dumps(main(sys.argv[1], guitar=sys.argv[2:] == [\"guitar\"]), allow_nan=False))"}
@@ -802,6 +859,8 @@
         {"path": "docs/media.md", "quote": "| `--grid`", "context": "line"},
         {"path": "docs/media.md", "quote": "| `--min-confidence`", "context": "line"},
         {"path": "docs/media.md", "quote": "The built-in [YIN"},
+        {"path": "docs/media.md", "quote": "For a bass line, use"},
+        {"path": "docs/media.md", "quote": "For isolated drums,"},
         {"path": "docs/media.md", "quote": "Both `media stems` and `media notes` print"},
         {"path": "docs/media.md", "quote": "lists each file, its SHA-256 digest", "context": "line"},
         {"path": "docs/media.md", "quote": "holds every retained note", "context": "line"},

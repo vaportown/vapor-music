@@ -23,7 +23,7 @@ export type RecordingPart = 'melody' | 'bass' | 'guitar' | 'piano' | 'vocals' | 
 export type StepsPerBeat = 2 | 3 | 4 | 6 | 8;
 
 export interface TranscriptionOptions extends RecordingRange {
-  /** All pitched parts track one voice. Drums track three lanes. */
+  /** All pitched parts track one voice. Drums track kick, snare, closed hat, and open hat. */
   kind?: RecordingPart;
   /** Instrument for the score and MIDI program change. */
   patch?: string;
@@ -37,6 +37,10 @@ export interface TranscriptionOptions extends RecordingRange {
   grid?: StepsPerBeat;
   /** MIDI keeps the performed timing in both modes. */
   timing?: 'grid' | 'played';
+  /** Score key, e.g. C.mix or Dm. Defaults to C. */
+  key?: string;
+  /** A repeating chart, e.g. Dm7.G7,Cmaj7,-. Leaves note pitches and MIDI intact. */
+  chords?: string;
   minConfidence?: number;
 }
 
@@ -53,7 +57,7 @@ export interface DetectedNote {
   steps: number;
   confidence: number;
   cents?: number;
-  lane?: 'k' | 's' | 'h';
+  lane?: 'k' | 's' | 'h' | 'o';
   /** Score locations use one-based bar and scene numbers when a score fits. */
   part?: string;
   bar?: number;
@@ -65,6 +69,8 @@ export interface Transcription {
   kind: RecordingPart;
   patch: string;
   candidateCount: number;
+  /** Present when the caller provided a key or chord chart. */
+  harmony?: {key: string; chords?: string};
   tempo: {bpm: number; source: 'given' | 'estimated' | 'fallback'; beats: number; meter?: [number, 2 | 4 | 8 | 16]; grid: StepsPerBeat};
   notes: DetectedNote[];
   warnings: string[];
@@ -92,6 +98,7 @@ export interface TranscriptionPart {
 
 export interface Arrangement {
   tempo: Transcription['tempo'];
+  harmony?: Transcription['harmony'];
   tracks: {id: string; kind: RecordingPart; patch: string; offset: number; notes: DetectedNote[]}[];
   warnings: string[];
   midi: Uint8Array;
@@ -100,4 +107,4 @@ export interface Arrangement {
 
 /** Combine two to eight parts. Timing defaults to played. */
 export function arrangeTranscriptions(parts: readonly TranscriptionPart[],
-  options?: Pick<TranscriptionOptions,'bpm'|'meter'|'beats'|'grid'|'timing'>): Arrangement;
+  options?: Pick<TranscriptionOptions,'bpm'|'meter'|'beats'|'grid'|'timing'|'key'|'chords'>): Arrangement;

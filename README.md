@@ -43,7 +43,7 @@ Use the [desktop editor](desktop/README.md) to work on different bars with an ag
 The score plays in a browser. Run the CLI and the JavaScript package on Node.js 20+ with zero runtime dependencies. The [optional transcription and separation models](docs/media.md#install-the-optional-models) run in a separate Python environment.
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.1/vapor-music-2.13.1.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.2/vapor-music-2.13.2.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.

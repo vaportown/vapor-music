@@ -88,3 +88,22 @@ test('preserve the selected time signature in a score, MIDI and bar metadata', a
     {meter:null},{meter:'6/8'},{meter:[1,4,8]},{meter:[1.1,4]},{meter:[-1,4]},{meter:[25,2]},
   ]) await assert.rejects(transcribeRecording(sample(),options),RangeError);
 });
+
+test('key and changes describe the harmony while measured notes and MIDI stay intact', async () => {
+  const opts = {bpm:120,beats:1,grid:8,timing:'played'};
+  const plain = await transcribeRecording(sample(),opts);
+  assert.ok(!('harmony' in plain));
+  const take = await transcribeRecording(sample(),{...opts,key:'F♯m',chords:' F#m7*2, B♭13.C#7 , - '});
+  assert.deepEqual(take.harmony,{key:'Fsm',chords:'Fsm7*2,Bb13.Cs7,-'});
+  assert.deepEqual(plain.notes,take.notes);
+  assert.deepEqual(plain.midi,take.midi);
+  const p = performanceFor(take.score);
+  assert.deepEqual(p.events,performanceFor(plain.score).events);
+  assert.equal(p.sections[0].key.tonic,6);
+  assert.deepEqual(p.sections[0].chords.map(c => [c.startBeat,c.symbol,c.endBeat]),
+    [[0,'Fsm7',1],[1,'Fsm7',2],[2,'Bb13',2.5],[2.5,'Cs7',4]]);
+  const minor = await transcribeRecording(sample(),{...opts,key:'Dm'});
+  assert.deepEqual(minor.harmony,{key:'Dm'});
+  assert.deepEqual(performanceFor(minor.score).sections[0].chords.map(c => [c.root,c.symbol]), [[2,'i']]);
+  await assert.rejects(transcribeRecording(sample(),{chords:'Dm7/tempo=40'}), /chord/i);
+});

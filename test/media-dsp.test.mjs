@@ -104,6 +104,142 @@ test('a short grace note and a repeated pitch keep separate attacks', async () =
   }
 });
 
+function bassBurst(rate, pitch, duration, low = 0, until = 0) {
+  const hz = 440 * 2 ** ((pitch - 69) / 12);
+  const left = Float32Array.from({length: Math.round(rate * .32)}, (_, i) => {
+    const t = i / rate - .04;
+    if (t < 0 || t > duration) return 0;
+    const gain = .35 * Math.min(1, t / .004, (duration - t) / .009);
+    const lower = low * Math.max(0, Math.min(1, (until - t) / .02));
+    return gain * (sine(hz, t) + .25 * sine(2 * hz, t) + lower * sine(hz / 2, t));
+  });
+  return melody({left, rate}, 'bass', signal);
+}
+
+test('a brief bass note survives the silence in a longer pitch window', async () => {
+  for (const rate of [8000, 16000, 44100, 48000]) {
+    const notes = await bassBurst(rate, 36, .055);
+    assert.deepEqual(notes.map(n => n.pitch), [36]);
+    assert.ok(Math.abs(notes[0].start - .04) < .005);
+    assert.ok(Math.abs(notes[0].end - .095) < .01);
+    assert.ok(notes[0].confidence < .8);
+    assert.deepEqual(await bassBurst(rate, 36, .025), []);
+  }
+});
+
+test('a short lower partial at the attack does not drop the bass by an octave', async () => {
+  for (const rate of [8000, 16000, 44100, 48000]) {
+    for (const [pitch, low, until] of [[38, .36, .07], [47, .4, .05]]) {
+      const notes = await bassBurst(rate, pitch, .1, low, until);
+      assert.deepEqual(notes.map(n => n.pitch), [pitch]);
+      assert.ok(Math.abs(notes[0].start - .04) < .005);
+      assert.ok(Math.abs(notes[0].end - .14) < .01);
+    }
+  }
+});
+
+test('a low fundamental with a loud second harmonic can hold or move up an octave', async () => {
+  for (const rate of [8000, 44100]) {
+    const held = await bassBurst(rate, 47, .18, .32, .2);
+    assert.deepEqual(held.map(n => n.pitch), [35]);
+    const jump = await bassBurst(rate, 47, .17, .3, .075);
+    assert.deepEqual(jump.map(n => n.pitch), [35, 47]);
+    assert.ok(Math.abs(jump[1].start - .105) < .02);
+    assert.ok(jump[0].end <= jump[1].start);
+  }
+});
+
+test('a short bass bend lands on the pitch of its final cycles', async () => {
+  for (const rate of [8000, 16000, 44100, 48000]) {
+    for (const [target, bend, decay, length] of [[29, 8, .025, .125], [33, -10, .03, .15]]) {
+      let phase = 0;
+      const left = Float32Array.from({length: Math.round(rate * .35)}, (_, i) => {
+        const t = i / rate - .06;
+        if (t < 0 || t >= length) return 0;
+        const pitch = target + bend * Math.exp(-t / decay);
+        phase += 440 * 2 ** ((pitch - 69) / 12) / rate;
+        return .3 * Math.min(1, t / .004, (length - t) / .012) * sine(1, phase);
+      });
+      const notes = await melody({left, rate}, 'bass', signal);
+      assert.deepEqual(notes.map(n => n.pitch), [target]);
+      assert.ok(Math.abs(notes[0].start - .06) < .005);
+      assert.ok(Math.abs(notes[0].end - .06 - length) < .01);
+    }
+  }
+});
+
+test('a quiet stretch within a low cycle does not start another note', async () => {
+  for (const rate of [8000, 16000, 44100, 48000]) {
+    const hz = 440 * 2 ** ((28 - 69) / 12);
+    const left = Float32Array.from({length: rate / 2}, (_, i) => {
+      const t = i / rate - .04;
+      if (t < 0 || t > .32) return 0;
+      return .3 * Math.min(1, t / .004, (.32 - t) / .01) *
+        (sine(hz, t) + .7 * sine(2 * hz, t) + .2 * sine(3 * hz, t));
+    });
+    const notes = await melody({left, rate}, 'bass', signal);
+    assert.deepEqual(notes.map(n => n.pitch), [28]);
+    assert.ok(Math.abs(notes[0].start - .04) < .005);
+    assert.ok(Math.abs(notes[0].end - .36) < .03);
+  }
+});
+
+test('a noisy pluck starts before the new pitch settles over a ringing tail', async () => {
+  for (const rate of [8000, 16000, 44100, 48000]) {
+    const left = Float32Array.from({length: Math.round(rate * .8)}, (_, i) => {
+      const t = i / rate - .04, next = t - .27;
+      if (t < 0) return 0;
+      const first = Math.min(1, t / .005) * sine(49, t) * Math.exp(-4 * t) *
+        Math.max(0, Math.min(1, (.32 - t) / .08));
+      const bite = 1.4 * Math.exp(-Math.max(next, 0) / .031) * (sine(127, next) + .55 * sine(190, next));
+      const second = next > 0 ? Math.min(1, next / .003) * Math.exp(-4 * next) * (sine(55, next) + bite) : 0;
+      return .21 * (first + second) * Math.max(0, Math.min(1, (.7 - t) / .08));
+    });
+    const notes = await melody({left, rate}, 'bass', signal);
+    assert.deepEqual(notes.map(n => n.pitch), [31, 33]);
+    assert.ok(Math.abs(notes[1].start - .31) < .01);
+    assert.ok(notes[0].end <= notes[1].start);
+  }
+});
+
+test('two close bass notes stay separate through a repeat or a semitone step', async () => {
+  for (const rate of [8000, 16000, 44100, 48000]) {
+    for (const [pitch, length, rest, phase, fade] of [[41, .11, .012, 0, .006], [40, .06, .003, .5, .002]]) {
+      const first = 440 * 2 ** ((41 - 69) / 12), next = 440 * 2 ** ((pitch - 69) / 12);
+      const left = Float32Array.from({length: Math.round(rate * .36)}, (_, i) => {
+        const x = i / rate - .04, second = x >= length + rest;
+        const t = second ? x - (length + rest) : x;
+        if (t < 0 || t >= length) return 0;
+        const angle = phase + (second ? first * length + next * t : first * t);
+        return .3 * Math.min(1, t / fade, (length - t) / fade) * (sine(1, angle) + .15 * sine(2, angle));
+      });
+      const notes = await melody({left, rate}, 'bass', signal);
+      assert.deepEqual(notes.map(n => n.pitch), [41, pitch]);
+      assert.ok(notes[0].end <= notes[1].start);
+      assert.ok(Math.abs(notes[1].start - .04 - length - rest) < .025);
+    }
+  }
+});
+
+test('a short slur keeps the onset of the second bass note', async () => {
+  for (const rate of [8000, 11025, 16000]) {
+    let phase = .78;
+    const left = Float32Array.from({length: Math.round(rate * .25)}, (_, i) => {
+      const t = i / rate - .044;
+      if (t < 0 || t >= .129) return 0;
+      const second = t >= .054, angle = second ? .71 : .16;
+      const vibrato = .1 * sine(1, 5 * (second ? t - .054 : t) + angle);
+      const pitch = (second ? 52 : 54) + vibrato;
+      phase += 440 * 2 ** ((pitch - 69) / 12) / rate;
+      const gain = (second ? .31 : .24) * Math.min(1, t / .003, (.129 - t) / .003);
+      return gain * (sine(1, phase) + (second ? .12 : .18) * sine(1, 2 * phase + angle));
+    });
+    const notes = await melody({left, rate}, 'bass', signal);
+    assert.equal(notes.at(-1)?.pitch, 52);
+    assert.ok(Math.abs(notes.at(-1).start - .098) < .01);
+  }
+});
+
 test('detect a kick, hats, and a snare, then end each rapid strike before the next one', async () => {
   const rate = 16000;
   const left = Float32Array.from({length: rate}, (_, i) => {
@@ -186,6 +322,80 @@ test('bright snare wires sustain over a faint head while a closed hat fades', as
     assert.deepEqual(hits.map(e => e.lane), ['h', 's', 'h', 's']);
     for (const [i, hit] of hits.entries()) assert.ok(Math.abs(hit.start - (.04 + .25 * i)) < .01);
     assert.ok(hits[3].velocity < hits[1].velocity);
+  }
+});
+
+test('recover quiet snare wires under hats when the kit has matching accents', async () => {
+  for (const rate of [8000, 16000, 44100, 96000]) {
+    const low = Math.min(4170, rate * .42), high = Math.min(8030, rate * .47);
+    function phrase({accents = true, sustained = false, muffled = false} = {}) {
+      const left = Float32Array.from({length: 2 * rate}, (_, i) => {
+        const beat = Math.floor(5 * i / rate), t = i / rate - beat * .2 - .04;
+        if (t < 0 || t > .15) return 0;
+        const metal = sine(high, t) + .5 * sine(low, t) + (muffled ? 1.34 : .1) * sine(1477, t);
+        const hat = .1 * metal * Math.exp(-58 * t);
+        const buzz = (muffled ? 3.5 : .75) * sine(1463, t) + sine(low, t) + .2 * sine(high, t);
+        const snare = .1 * (2 * sine(227, t) + buzz) * Math.exp(-17 * t);
+        // Simulate a separated stroke with the head missing, or a
+        // sustained tone with the same spectrum at the attack.
+        const quiet = .02 * buzz * Math.exp((sustained ? -4 : -17) * t) + .08 * hat;
+        const sound = beat === 9 ? .3 * sine(64, t) * Math.exp(-17 * t)
+          : (beat === 1 || beat === 6) && accents ? snare : beat === 4 || beat === 8 ? quiet : hat;
+        return sound * Math.min(1, t * 1500, (.15 - t) * 100);
+      });
+      return drums({left, rate}, signal);
+    }
+    const strikes = notes => Array.from({length: 10}, (_, i) =>
+      notes.filter(e => Math.floor(5 * e.start) === i).map(e => e.lane).join('')).join(' ');
+    const hits = await phrase();
+    assert.equal(strikes(hits), 'h s h h sh h s h sh k');
+    const snares = hits.filter(e => e.lane === 's');
+    for (const [j, beat] of [1, 4, 6, 8].entries()) {
+      const note = snares[j];
+      assert.ok(Math.abs(note.start - (.2 * beat + .04)) < .015);
+      assert.ok(note.confidence > 0 && note.confidence <= 1);
+      if (j % 2) assert.ok(note.velocity < snares[j - 1].velocity);
+    }
+    assert.equal(strikes(await phrase({accents: false})), 'h h h h h h h h h k');
+    assert.equal(strikes(await phrase({sustained: true})), 'h s h h h h s h h k');
+    assert.equal(strikes(await phrase({muffled: true})), 'h s h h h h s h h k');
+  }
+});
+
+test('a sustained hat becomes open when a new strike cuts off its ring', async () => {
+  for (const rate of [8000, 16000, 44100, 96000]) {
+    const low = Math.min(rate * .42, 4210), high = Math.min(rate * .47, 8170);
+    function phrase({choke = true, ride = false, duration = 2} = {}) {
+      const left = new Float32Array(Math.round(rate * duration));
+      for (let beat = 0; beat < 10; beat++) {
+        const start = Math.round(rate * (.04 + .2 * beat)), long = beat === 2 || beat === 6;
+        for (let i = start; i < left.length; i++) {
+          const t = (i - start) / rate;
+          const tone = ride && long ? sine(low, t) : sine(high, t) + .67 * sine(low, t);
+          const close = choke ? Math.exp(-Math.max(0, t - .2) / .014) : 1;
+          const decay = long ? close * Math.exp(-3.5 * t) : Math.exp(-48 * t);
+          left[i] += .12 * tone * Math.min(1, t * 1500) * decay;
+        }
+      }
+      return drums({left, rate}, signal);
+    }
+    const hits = await phrase();
+    assert.deepEqual(hits.map(e => e.pitch), [42, 42, 46, 42, 42, 42, 46, 42, 42, 42]);
+    for (const [i, hit] of hits.entries()) {
+      assert.equal(hit.lane, i === 2 || i === 6 ? 'o' : 'h');
+      if (hit.lane === 'o') {
+        assert.ok(hit.end <= hits[i + 1].start);
+        assert.ok(Math.abs(hit.end - (.24 + .2 * i)) < .018);
+      }
+      assert.ok(Math.abs(hit.start - (.04 + .2 * i)) < .015);
+    }
+    // A ringing note alone, a different cymbal, and a cut just after
+    // the next strike each leave too little evidence of a closure.
+    for (const options of [{choke: false}, {ride: true}, {duration: .68}]) {
+      const control = await phrase(options);
+      assert.equal(control.length, options.duration ? 4 : 10);
+      assert.ok(control.every(e => e.lane === 'h' && e.pitch === 42));
+    }
   }
 });
 
