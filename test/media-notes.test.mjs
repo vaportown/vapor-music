@@ -295,7 +295,7 @@ test('a shared score cut respects all held voices, or keeps just the MIDI and no
   assert.equal(overflow.tracks[0].notes[0].part,undefined);
 });
 
-test('only a fully measured arrangement blames rounding for an added bar', async () => {
+test('only a part with a known length blames rounding for an added bar', async () => {
   const {arrangeTranscriptions} = await import('vapor-music/recording');
   const bass={kind:'bass',notes:[event(40,0,.2),event(40,1.95,2)],duration:2};
   const rounding=/Rounding adds a bar/;
@@ -304,9 +304,14 @@ test('only a fully measured arrangement blames rounding for an added bar', async
   assert.ok(measured.warnings.some(w => rounding.test(w)), measured.warnings.join(' '));
   // A longer part without a duration sets the length with its own notes.
   const guitar={kind:'guitar',notes:[event(64,0,.2),event(64,3,3.4)]};
-  const mixed=arrangeTranscriptions([bass,guitar],{bpm:120,grid:4,timing:'grid'});
+  const early={kind:'bass',notes:[event(40,0,.2)],duration:2};
+  const mixed=arrangeTranscriptions([early,guitar],{bpm:120,grid:4,timing:'grid'});
   assert.equal(check(mixed.score).performance.sections[0].bars,2);
   assert.ok(!mixed.warnings.some(w => rounding.test(w)), mixed.warnings.join(' '));
+  // A short part without a duration leaves the measured part's rounding in view.
+  const short=arrangeTranscriptions([bass,{kind:'guitar',notes:[event(64,0,.2)]}],{bpm:120,grid:4,timing:'grid'});
+  assert.ok(short.warnings.some(w => rounding.test(w)), short.warnings.join(' '));
+  assert.ok(!('measured' in short.tracks[0]));
 });
 
 test('arrangement rejects bad roles, lane pitches, note clocks, lengths, and counts', async () => {

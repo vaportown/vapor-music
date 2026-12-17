@@ -89,7 +89,7 @@ export function recordingGrid({beats, meter, grid = 4}) {
   return {beats:count, meter:[...meter], grid};
 }
 
-function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony, duration, measured = true) {
+function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony, duration) {
   const width = beats * grid;
   const slots = [], declarations = [], assignments = [], sections = [];
   function unavailable(reason) {
@@ -100,8 +100,8 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
   // whole bars of silence too. Allow a frame at the lowest sample rate
   // for rounding the selection edges, including offsets between tracks.
   const fullBars = Math.floor((duration + 1 / 8000) * bpm / (60 * beats));
-  let end = fullBars * width, merged = 0, clipped = false;
-  for (const {id,notes,kind,patch} of tracks) {
+  let end = fullBars * width, timed = end, merged = 0, clipped = false;
+  for (const {id,notes,kind,patch,measured = true} of tracks) {
     const kit = kind === 'drums', voices = [];
     if (kit) declarations.push('drums:' + patch);
     for (const note of notes) {
@@ -143,13 +143,14 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
       slot.last = step;
       slot.end = stop;
       end = Math.max(end, stop);
+      if (measured) timed = Math.max(timed, stop);
     }
   }
   if (merged) warnings.push('Several drum hits share a score step. MIDI preserves each hit.');
   if (clipped) warnings.push('The score limits timing shifts to 99 ms. Use a finer --grid or import the MIDI.');
   // A part without a duration can run past the others. Its notes set the
-  // length, so rounding is not what added the bar.
-  if (measured && fullBars && end > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
+  // length, so only a part with a known length can blame rounding.
+  if (fullBars && timed > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
     warnings.push('Rounding adds a bar to the score. Use the MIDI to loop the selection.');
   const lines = ['v' + version + '.Take', 'tempo=' + bpm, 'meter=' + meter.join('.'), 'human=0', 'auto=off', ...declarations];
   // Choose a cut between phrases. Cutting through a held note would
@@ -270,7 +271,7 @@ export function arrangeTranscriptions(inputs, options={}) {
   const grid=recordingGrid(options);
   const harmony=recordingHarmony(options);
   const parts=[], events=[], counts=new Map();
-  let duration = 0, measured = true;
+  let duration = 0;
   const tracks=Array.from(inputs,(input,index)=>{
     if (!input || !patches.has(input.kind) || !Array.isArray(input.notes) || !input.notes.length)
       throw new RangeError('Use a transcription with an instrument and at least one note');
@@ -285,7 +286,7 @@ export function arrangeTranscriptions(inputs, options={}) {
       if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration + offset > 600 + 1e-6)
         throw new RangeError('Keep each selection within ten minutes of the start');
       duration = Math.max(duration, offset + input.duration);
-    } else measured = false;
+    }
     validate(notes,kind,Math.min(600-offset, input.duration ?? 600));
     const ordinal=(counts.get(kind) ?? 0)+1;
     counts.set(kind,ordinal);
@@ -297,7 +298,7 @@ export function arrangeTranscriptions(inputs, options={}) {
       return {part:index,start:start+offset,end:end+offset,pitch,velocity,confidence,lane,cents};
     }).sort((a,b)=>a.start-b.start || a.pitch-b.pitch);
     for (const note of timed) events.push(note);
-    return {id,kind,patch:inst.id,offset,notes:timed};
+    return {id,kind,patch:inst.id,offset,notes:timed,measured:input.duration !== undefined};
   });
   events.sort((a,b)=>a.start-b.start || a.pitch-b.pitch);
   const {tempo,warnings}=tempoFor(events,{...grid,bpm});
@@ -306,6 +307,7 @@ export function arrangeTranscriptions(inputs, options={}) {
   }))},tempo.bpm,...(tempo.meter ?? [tempo.beats,4]),duration);
   const played=timing==='played';
   for (const track of tracks) track.notes=notation(track.notes,tempo,played,duration);
-  const score=scoreFor(tracks,tempo,warnings,played,harmony,duration,measured);
+  const score=scoreFor(tracks,tempo,warnings,played,harmony,duration);
+  for (const track of tracks) delete track.measured;
   return {tempo,tracks,warnings,midi,score,...(harmony && {harmony})};
 }
