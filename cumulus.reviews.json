@@ -55,9 +55,9 @@
   },
   "release.links": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The open-docs tests passed. In a fresh offline install from npm pack, produce --style synthwave --seed 4 made a score that passed check and rendered to WAV. The release links match the version, package files, and vocal heading. The web build from that archive served the same skill bytes at both paths and all five guides matched the package.",
-    "fingerprint": "0fdccf3b79aefb7476d05aa44fcb11d8320a6ab6b63226c996692daad4b4160a"
+    "date": "2026-12-17",
+    "evidence": "Packed 2.12.1 from 7fbface. The open-docs tests verified the tag, tarball, and guide anchors. An offline install produced, checked, and rendered the synthwave example with seed 4. The installed keep, project, and link commands recovered a failed pin and exported the selected project and its score-only URL. A local web asset build at de377c84 matched both skill paths and five guides to the package.",
+    "fingerprint": "669fc94f25e93619aeb9da45f4c14e0412f76e54c99bf5cabace3e69279302ff"
   },
   "review.commands": {
     "assessment": "supported",
@@ -79,9 +79,9 @@
   },
   "samples.playback": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Tree a9a7be09. Ran node --test test/sample-cli.test.mjs test/sample-mixer.test.mjs. The aligned take and chopped part rendered, changes to notes and source bytes invalidated the pack. Installed npm pack offline, loaded the Node sample adapter and the browser entry separately, and wrote MIDI and a RIFF WAV from the packaged CLI. The new commands leave the sample workflow unchanged.",
-    "fingerprint": "b561543ffc01689deda530e35c81826f9a72b6891d187ef2728e0ec45e3660f0"
+    "date": "2026-12-17",
+    "evidence": "Packed 2.12.1 from 7fbface. The sample-cli and sample-mixer tests passed. An offline install loaded the Node sample adapter and browser entry separately. The commands from the skill rendered a generated tone with a chopped part and two stems. Changing the tempo invalidated the note hash. Replacing the WAV invalidated the file digest.",
+    "fingerprint": "eb1ccef67d5dac4623038afc92be90b1dd1c679270319929c4ce33e14d659335"
   },
   "score.duration": {
     "assessment": "supported",
@@ -133,8 +133,8 @@
   },
   "voice.guide": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The instrumental and Emma tests verified the pitched guide, isolated banks, missing labels, and MIDI lyric order. The packed Node entry exports createVoiceBank and the browser entry omits it. A 24-letter label passed and 25 letters produced a warning. The generated tables match the formant controls. The two-bar upcut example plays 67 events across the three scenes without warnings.",
-    "fingerprint": "a223edafe0c9d1b7787561b438855d57ee146fbeb9633e306ff56195fda259e6"
+    "date": "2026-12-17",
+    "evidence": "Packed 2.12.1 from 7fbface. The Emma and instrumental tests covered MIDI lyric ordering, pitch and formant settings, missing bank labels, and the guide. The offline package exported createVoiceBank from Node only. A 24-letter word passed and 25 letters produced a warning. The generated reference matched the guide.",
+    "fingerprint": "f2dfdc5a8c40cd0c81d2f1780e6a8b5ace0611e08269c611b453f998b2e1fdfa"
   }
 }

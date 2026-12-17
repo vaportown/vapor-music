@@ -62,6 +62,12 @@ jobs:
           npm pack --ignore-scripts --pack-destination release
           (cd release && sha256sum vapor-music-*.tgz > SHA256SUMS.txt)
 
+      - name: Reopen a saved take with the packed CLI
+        run: |
+          mkdir "$RUNNER_TEMP/consumer"
+          npm install --offline --ignore-scripts --no-audit --prefix "$RUNNER_TEMP/consumer" "$GITHUB_WORKSPACE"/release/vapor-music-*.tgz
+          node tools/check-packed-takes.mjs "$RUNNER_TEMP/consumer"
+
       - name: Publish and verify canonical release
         id: distribution
         env:
