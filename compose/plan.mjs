@@ -140,16 +140,19 @@ function sectionKey(plan, move, homeText) {
 /** The composer's sections for a plan. */
 export function planSections(plan) {
   const homeText = planKey(plan);
-  const counts = new Map();
+  const used = new Set();
   return plan.sections.map((section, i) => {
     const base = section.name ?? section.role[0].toUpperCase() + section.role.slice(1);
-    const n = (counts.get(base) ?? 0) + 1;
-    counts.set(base, n);
+    // A name with its own number can collide with an automatic repeat.
+    // Assign names in playing order so a continuation cannot rename a scene.
+    let name = base;
+    for (let n = 2; used.has(name); n++) name = base + n;
+    used.add(name);
     const roles = new Set(section.play);
     if (section.lead === 'rest') roles.delete('lead');
     const leadMove = section.lead && section.lead !== 'rest' ? ({answer: 'state', vary: 'state'}[section.lead] ?? section.lead) : (roles.has('lead') ? 'state' : null);
     const out = {
-      name: n > 1 ? base + n : base, type: sectionType[section.role] ?? section.role, planRole: section.role,
+      name, type: sectionType[section.role] ?? section.role, planRole: section.role,
       bars: section.bars, energy: section.energy, roles,
       harmony: section.harmony ? harmonyKind[section.harmony] : undefined,
       lead: leadMove ?? undefined,

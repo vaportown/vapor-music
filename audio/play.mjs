@@ -10,10 +10,14 @@
 //
 // The object keeps no state on `this`: its methods can be passed around on their own.
 
+import {maxDeckAhead} from '../track/dj-contract.mjs';
 import {createDJPlayback} from './dj-play.mjs';
 import {encodeWav} from './wav.mjs';
 
 const rate = 44100;
+// Quarter-second slices plus the sounding slice, the pickup, and short
+// blocks at the join. The meter follows the listener, even in a long mix.
+const meterHistory = 4 * maxDeckAhead + 8;
 let mediaPrimed = false;
 
 function primeMobileAudioSession(ctx) {
@@ -60,7 +64,7 @@ export function createPlayback(options = {}) {
   return options.createWorker ? createDJPlayback(options, createDeck, rate) : createDeck(options);
 }
 
-function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt, clockInterval = 120, followBuffer = false, stage = false, discardBefore}) {
+function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt, clockInterval = 120, followBuffer = false, stage = false, discardBefore}, ahead) {
   let ctx = context, out = null, id = 0, epoch = 0, origin = 0, from = 0, endAt = Infinity, playing = false, loaded = false, frozen = 0;
   // `started` is false between asking for sound and the first slice of it: the clock waits there instead of running ahead.
   let text = null, started = false, sources = [], pending = [], meters = [], timer = null, ended = false;
@@ -152,7 +156,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   }
   const stop = source => { try { source.stop(); } catch { /* already stopped */ } };
   const silence = () => { sources.forEach(stop); sources = []; pending = []; meters = []; };
-  let pickupFrames = 0, failure, workerError;
+  let pickupFrames = 0, failure, workerError, splice;
   function failed(error) {
     if (disposed || failure) return;
     failure = error;
@@ -175,14 +179,40 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   }
   const request = (at, prebuffer, pickup) => {
     if (workerError) throw workerError;
-    failure = undefined;
+    failure = splice = undefined;
     id++; epoch = 0; from = frozen = Math.max(0, at); endAt = Infinity; ended = false; loaded = true; started = false;
     startAt = null; bufferedTo = from;
     pickupFrames = pickup ? Math.round(pickup.duration * rate) : 0;
     worker.postMessage({type: 'load', id, text, from, ...(prebuffer ? {prebuffer} : {}), ...(pickup && {pickup})});
   };
+  // Both a DJ loop and a late revision need the actual scheduled
+  // samples, including a source that was trimmed on its first play.
+  function copyFrames(first, stereo) {
+    const frames = stereo[0].length;
+    let copied = 0;
+    for (const source of sources) {
+      const at = Math.round(source.at * rate);
+      const a = Math.max(first, at), b = Math.min(first + frames, Math.round(source.until * rate));
+      if (a >= b) continue;
+      const offset = source.first;
+      for (let ch = 0; ch < 2; ch++) stereo[ch].set(source.buffer.getChannelData(ch).subarray(a-at+offset, b-at+offset), a-first);
+      copied += b-a;
+    }
+    return copied === frames;
+  }
   // The worker took back what it had sent from `at` on: the score grew too late for a seamless join.
-  function rewind({at, jump}) {
+  function rewind({at, jump, blend}) {
+    if (followBuffer && (!epoch || !Number.isFinite(at) || at < 0 || at > bufferedTo + 1 / rate ||
+        typeof jump !== 'boolean' || (!jump && at < from - 1 / rate)))
+      return failed(new Error('The live worker sent an invalid rewind point.'));
+    // The replacement must start exactly where the kept audio ends.
+    bufferedTo = at;
+    splice = undefined;
+    if (!jump && started && Number.isInteger(blend) && blend > 1 && blend <= Math.round(rate * .008)) {
+      const stereo = [new Float32Array(blend), new Float32Array(blend)];
+      const first = Math.round(at * rate);
+      if (copyFrames(first, stereo)) splice = {first, stereo, blend};
+    }
     pending = pending.filter(chunk => Math.round((at - chunk.at) * rate) >= 1);
     for (const chunk of pending) {
       // A waiting slice that crosses the join keeps only what comes before it.
@@ -222,9 +252,19 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
         pickupFrames = 0;
       }
       meters.push({at: data.at, levels: data.levels});
-      if (meters.length > 96) meters.splice(0, meters.length - 96);
+      if (meters.length > meterHistory) meters.splice(0, meters.length - meterHistory);
       onLevels?.(data.levels, data.at);
       try {
+        if (splice) {
+          const {first, stereo, blend} = splice;
+          const offset = Math.round(data.at * rate) - first;
+          for (let i = 0; i < data.left.length && offset >= 0 && offset + i < blend; i++) {
+            const old = .5 + .5 * Math.cos(Math.PI * (offset + i) / (blend - 1));
+            data.left[i] += (stereo[0][offset + i] - data.left[i]) * old;
+            data.right[i] += (stereo[1][offset + i] - data.right[i]) * old;
+          }
+          if (offset < 0 || offset + data.left.length >= blend) splice = undefined;
+        }
         if (playing) place(data);
         else if (stage) {
           // Release the worker PCM here. A trim moves the playable range
@@ -255,7 +295,10 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   const tick = () => {
     const time = now();
     if (started) {
-      try { worker.postMessage({type: 'clock', time}); } catch (error) { failed(error); return; }
+      try {
+        const prebuffer = ahead?.();
+        worker.postMessage({type: 'clock', time, ...(prebuffer && {prebuffer})});
+      } catch (error) { failed(error); return; }
     }
     if (playing) onTick?.(time);
     if (playing && (started || Number.isFinite(endAt)) && time >= endAt - (followBuffer ? 1e-7 : .02) && !ended) {
@@ -274,7 +317,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     // Everything already scheduled or on its way stays: the stream changes text where the two scores part ways.
     text = String(score);
     epoch++; endAt = Infinity; ended = false;
-    worker.postMessage({type: 'extend', text, epoch});
+    worker.postMessage({type: 'extend', text, epoch, time:now()});
   }
   async function unlock() {
     ensure();
@@ -367,16 +410,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
       const frames = stop - first;
       if (frames <= 0) return null;
       const buffer = ctx.createBuffer(2, frames, rate);
-      let copied = 0;
-      for (const source of sources) {
-        const at = Math.round(source.at * rate);
-        const a = Math.max(first, at), b = Math.min(stop, Math.round(source.until * rate));
-        if (a >= b) continue;
-        const offset = source.first;
-        for (let ch = 0; ch < 2; ch++) buffer.getChannelData(ch).set(source.buffer.getChannelData(ch).subarray(a-at+offset, b-at+offset), a-first);
-        copied += b-a;
-      }
-      if (copied !== frames) return null;
+      if (!copyFrames(first, [buffer.getChannelData(0), buffer.getChannelData(1)])) return null;
       const smooth = Math.min(Math.round(rate * .004), Math.floor(frames / 4));
       for (let ch = 0; ch < 2; ch++) {
         const pcm = buffer.getChannelData(ch), last = pcm[frames - 1];

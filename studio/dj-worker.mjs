@@ -6,7 +6,6 @@ import {performanceFor} from './core.mjs';
 import {parseSet} from '../compose/set.mjs';
 import {createStream} from '../audio/stream.mjs';
 import {noteCache} from '../audio/mixer.mjs';
-import {maxTransitionSeconds} from '../track/dj-contract.mjs';
 
 // Each deck owns a worker. A separate, short-lived instance validates an
 // incoming set. Writing eight scores must never stall a sounding deck.
@@ -21,10 +20,10 @@ self.onmessage = ({data}) => {
     }
     return;
   }
-  // The outgoing deck needs the entire possible overlap plus one slice
-  // before the audio clock can commit both faders to the handoff.
+  // The deck requests extra audio for the chosen transition. A parked
+  // deck only needs the ordinary playback window.
   stream ??= createStream((msg, transfer) => self.postMessage(msg, transfer ?? []), {
-    compile: performanceFor, cache: noteCache(48), ahead: maxTransitionSeconds + 1,
+    compile: performanceFor, cache: noteCache(48),
   });
   stream.handle(data);
 };

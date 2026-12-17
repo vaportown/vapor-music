@@ -117,6 +117,65 @@ test('a held pad ducks on the first pickup kick even when the kick is inside a r
   for (let i = 0; i < afterKick.length; i++) assert.ok(Math.abs(afterKick[i] - acrossKick[i]) < 1e-6);
 });
 
+test('a worker bounds a clock request and returns to its normal window after the overlap', () => {
+  const text = 'v19.Beat/tempo=120/drums:k808/A=drums.k:x;bars:32';
+  const queue = [], out = [];
+  const stream = createStream(m => out.push(m), {rate:8000, ahead:1, defer:fn => queue.push(fn)});
+  const send = message => {
+    stream.handle(message);
+    while (queue.length) queue.shift()();
+    return out.at(-1).at;
+  };
+  assert.equal(send({type:'load', id:1, text}), 1);
+  assert.equal(send({type:'clock', time:1, prebuffer:Infinity}), 2);
+  assert.equal(send({type:'clock', time:1, prebuffer:1e9}), 35);
+  assert.equal(send({type:'clock', time:10}), 35);
+  assert.equal(send({type:'clock', time:35}), 36);
+});
+
+test('a continuation replays the changed ending even when the last scene keeps its name and length', () => {
+  const first = 'v19.Out/tempo=120/keys:piano/A=keys:x;bars:1/B=A;into:fade/form=A.B';
+  const next = first.replace('into:fade', 'into:none').replace('form=A.B', 'C=A/form=A.B.C');
+  const queue = [], out = [];
+  const stream = createStream(m => out.push(m), {rate:8000, ahead:3, defer:fn => queue.push(fn)});
+  stream.handle({type:'load', id:1, text:first});
+  while (queue.length) queue.shift()();
+  assert.equal(out.at(-1).at,3);
+  const sent = out.length;
+  stream.handle({type:'extend', text:next, epoch:1});
+  while (queue.length) queue.shift()();
+  assert.equal(out[sent]?.type, 'rewind');
+  assert.equal(out[sent].at, 2);
+  assert.equal(out[sent+1].at, 2);
+});
+
+test('a fully rendered tail does not rewind a listener in a moving fade', () => {
+  const first = 'v19.Out/tempo=120/keys:piano/A=keys:x;bars:1/B=A;into:fade/form=A.B';
+  const next = first.replace('into:fade', 'into:none').replace('form=A.B', 'C=A/form=A.B.C');
+  const extendAt = time => {
+    const queue = [], out = [];
+    const stream = createStream(m => out.push(m), {defer:fn => queue.push(fn)});
+    const send = message => {
+      stream.handle(message);
+      while (queue.length) queue.shift()();
+    };
+    send({type:'load', id:1, text:first});
+    send({type:'clock', time});
+    assert.deepEqual([out.at(-1).type, out.at(-1).at], ['end', 8]);
+    const sent = out.length;
+    send({type:'extend', text:next, epoch:1});
+    const [edit, chunk] = out.slice(sent);
+    assert.deepEqual([edit.type, edit.epoch, chunk.type, chunk.at], ['rewind', 1, 'chunk', edit.at]);
+    assert.equal(edit.blend, edit.jump ? 0 : Math.round(.008 * 44100));
+    return [edit.jump, (Math.round(edit.at * 44100) + edit.blend) / 44100];
+  };
+  // Bar 2 can change ahead of us. Keep the first attack of bar 3 even
+  // if less than a second remains, and resume there after the tail.
+  assert.deepEqual(extendAt(2.6), [false, 3.6]);
+  assert.deepEqual(extendAt(3.5), [false, 4]);
+  assert.deepEqual(extendAt(8), [true, 4]);
+});
+
 test('the stream carries on into a grown score without a gap', () => {
   const text = generate({style: 'club', seed: 5}), grown = evolve(text).text;
   const queue = [], out = [];

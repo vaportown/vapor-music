@@ -151,7 +151,7 @@ function fitGuitar(track, style) {
 
 // Work from the original sound of every scene before changing a clip
 // another scene inherits. A transposed return can need its own octave.
-export function fitPlayers(track, style) {
+export function fitPlayers(track, style, {extendable = false} = {}) {
   fitGuitar(track, style);
   const parts = track.parts.filter(part => compass[part.inst]);
   if (!parts.length) return;
@@ -167,7 +167,12 @@ export function fitPlayers(track, style) {
     const seat = param('frame')?.toUpperCase() ?? entry.frame;
     const octave = Number(param('oct') ?? 0);
     const center = Number(param('reg') ?? entry.center) + 12*octave;
+    // A chord reduced to a single bow stroke can place its one voice
+    // up to fourteen semitones below the centre of the hand.
+    const solo = entry.family === 'bowed' && param('n') === '1' && param('vo') === 'close';
+    const hand = solo ? Math.max(center, compass[inst][0] + 14) : center;
     const frames = new Map();
+    const registerSoFar = () => register(inst, hand, frames) - 12*octave;
     const clips = scenes.map(({scene,word,key}) => {
       const value = word(id);
       const setting = name => {
@@ -178,22 +183,24 @@ export function fitPlayers(track, style) {
         const frame = /^[KRV]/.test(value) ? value[0] : setting('frame')?.toUpperCase() ?? seat;
         if (frame === 'R' || frame === 'V') frames.set(frame,(frames.get(frame) ?? '')+','+value);
       }
-      return {scene,key,value,reg:setting('reg'),oct:setting('oct')};
+      // A low fifth in a continuation may need more room than the
+      // opening line. Move the register where the new figure starts.
+      return {scene,key,value,reg:setting('reg'),oct:setting('oct'),placement:extendable ? registerSoFar() : null};
     });
-    // A chord reduced to a single bow stroke can place its one voice
-    // up to fourteen semitones below the centre of the hand.
-    const solo = entry.family === 'bowed' && param('n') === '1' && param('vo') === 'close';
-    const placed = register(inst, solo ? Math.max(center, compass[inst][0] + 14) : center, frames);
-    const reg = placed - 12*octave;
-    if (placed !== center) {
+    const reg = clips[0]?.placement ?? registerSoFar();
+    if (reg + 12*octave !== center) {
       const setting = params.find(p=>p.name === 'reg');
       if (setting) setting.args = [String(reg)];
       else params.push({name:'reg',args:[String(reg)]});
     }
     for (const clip of clips) {
-      const {key,value} = clip;
+      const {scene,key,value,placement} = clip;
+      if (extendable && !clip.reg) {
+        const inherited = clips.find(other => other.scene.name === scene.base)?.placement ?? reg;
+        if (placement !== inherited) scene.fields.push({target:id,sub:'reg',value:String(placement)});
+      }
       if (!value?.startsWith('K')) continue;
-      const pitch = Number(clip.reg ?? reg) + 12*Number(clip.oct ?? octave);
+      const pitch = Number(clip.reg ?? placement ?? reg) + 12*Number(clip.oct ?? octave);
       const fit = fitMelody(value,inst+'.reg'+pitch,key);
       if (fit !== value) clip.fit = fit;
     }

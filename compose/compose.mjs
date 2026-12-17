@@ -545,7 +545,6 @@ function draft(options) {
     if ((kind === 'pad' || kind === 'texture') && !has('wide') && !has('pan')) inst += kind === 'pad' ? '.wide140' : '.wide160';
     if (kind === 'arp' && p.mood.space > .2 && !has('apan') && !has('pan') && entry?.kind !== 'field') inst += '.apan35_4';
     seat.inst = inst;
-    lines.push(seat.id + ':' + inst);
   }
 
   // Harmony: one progression per kind of section, written once and reused so the piece has places to return to.
@@ -788,15 +787,23 @@ function draft(options) {
     }
     scenes.push({name: section.name, fields});
   }
-  // A part that never plays is dropped from the band.
-  const sounding = new Set();
-  for (const {fields} of scenes) for (const [k, v] of fields) if (v !== '.') sounding.add(k.split('.')[0]);
-  const bandLines = lines.filter(line => { const m = /^([a-z][a-z0-9]*):/.exec(line); return !m || sounding.has(m[1]); });
-  for (const scene of scenes) for (const key of [...scene.fields.keys()]) if (!sounding.has(key.split('.')[0]) && key !== 'chords' && key !== 'bars' && key !== 'energy' && key !== 'into' && key !== 'key') scene.fields.delete(key);
-  bandLines.push(...writeScenes(scenes, [], kitParts.map(s => s.id)));
-  bandLines.push('form=' + scenes.map(s => s.name).join('.'));
-  const track = parseTrack(bandLines.join('/'));
-  fitPlayers(track, p.colourName);
+  // A part that never plays is dropped from the band. For a plan that
+  // can grow, keep the sounding players in order of first entrance.
+  // The next arrival then takes a new seat without moving earlier ones.
+  const entrances = new Map();
+  for (const [i, {fields}] of scenes.entries()) for (const [k, v] of fields) {
+    const id = k.split('.')[0];
+    if (v !== '.' && !entrances.has(id)) entrances.set(id, i);
+  }
+  const extendable = !!p.planned?.sections;
+  const players = band.filter(seat => entrances.has(seat.id));
+  if (extendable) players.sort((a, b) => entrances.get(a.id) - entrances.get(b.id));
+  for (const seat of players) lines.push(seat.id + ':' + seat.inst);
+  for (const scene of scenes) for (const key of [...scene.fields.keys()]) if (!entrances.has(key.split('.')[0]) && key !== 'chords' && key !== 'bars' && key !== 'energy' && key !== 'into' && key !== 'key') scene.fields.delete(key);
+  lines.push(...writeScenes(scenes, [], kitParts.map(s => s.id)));
+  lines.push('form=' + scenes.map(s => s.name).join('.'));
+  const track = parseTrack(lines.join('/'));
+  fitPlayers(track, p.colourName, {extendable});
   const text = formatTrack(track);
   return {text, plan: describe(p, sections)};
 }

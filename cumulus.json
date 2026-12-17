@@ -206,11 +206,14 @@
       "terms": ["UTF-16 offsets", "UTF-16 completions", "--offset N", "source locations"]
     },
     "studio.listening": {
-      "statement": "The demo command accepts a number or style ID. Source regenerates the sketch, A returns the published score, B changes one clip, and notes gives the production guide, listening bar, and editable passage. Produce writes a fresh instrumental with the selected mix.",
-      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement. Compare the highlight bar with Studio playback and the passage bars with the proposed edit. Compare produce with Studio for the same style and seed.",
+      "statement": "The demo command accepts a number or style ID. Source regenerates the sketch, A returns the published score, B changes one clip, and notes gives the production guide, listening bar, and editable passage. Produce writes a fresh instrumental with the selected mix. The examples module keys studies by source.style. Each arrangement has a request for B and the study includes a listening exercise.",
+      "review": "Run node --test test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs. Compare the listed addresses with the SHA-256 of each A. Render the same passage from the source, A, and B of one arrangement. Compare the highlight bar with Studio playback and the passage bars with the proposed edit. Compare produce with Studio for the same style and seed. Run the JavaScript example from the README and compare its cue, request, and exercise with the library.",
       "maxAgeDays": 365,
       "sources": [
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'demo') {", "end": "} else console.log(scoreURL(song.a));"}},
+        {"path": "package.json", "pointer": "/exports/.~1examples", "equals": "./examples/index.mjs"},
+        {"path": "examples/index.mjs", "range": {"start": "export {listeningSet, highlightFor} from './listening.mjs';", "end": "export {studies} from './studies.mjs';"}},
+        {"path": "examples/index.d.mts", "range": {"start": "export interface Arrangement {", "end": "export const studies: Readonly<Record<string, Study>>;"}},
         {"path": "examples/listening.mjs", "line": "export const listeningSet = ["},
         {"path": "examples/listening.mjs", "range": {"start": "export function highlightFor(song, {sections}) {", "end": "return {bar, seconds: s.start + (s.end - s.start) * (bar - 1 - s.startBar) / s.bars};"}},
         {"path": "studio/app.mjs", "line": "seek(highlightFor(demo, pair[0]).seconds, {resume: true});"},
@@ -220,6 +223,10 @@
         {"path": "package.json", "line": "\"examples/*.mjs\","}
       ],
       "targets": [
+        {"path": "skill/SKILL.md", "quote": "read `studies[song.source.style]`"},
+        {"path": "README.md", "quote": "Read the same study in JavaScript"},
+        {"path": "README.md", "quote": "const study = studies["},
+        {"path": "README.md", "quote": "import {listeningSet, highlightFor, studies} from 'vapor-music/examples';"},
         {"path": "skill/SKILL.md", "quote": "Use the numbered cues or style IDs from `vapor-music demo`"},
         {"path": "skill/SKILL.md", "quote": "vapor-music produce --style trap"},
         {"path": "docs/composing.md", "quote": "In A, the guitarist waits"},
@@ -228,7 +235,7 @@
         {"path": "README.md", "quote": "vapor-music demo highlife notes", "context": "line"},
         {"path": "README.md", "quote": "vapor-music produce --style tango --seed 7", "context": "line"}
       ],
-      "terms": ["demo 1 source", "numbered cues"]
+      "terms": ["demo 1 source", "numbered cues", "studies[song.source.style]"]
     },
     "studio.selection": {
       "statement": "The CLI counts bars and scene occurrences from 1. A request names a part and occurrence, optionally including a bar range, other parts, and drum lanes. In a note request only the selected clips may change. It adds production advice for a unique library bus match. A matching response proposes a whole-score URL. An excerpt shares the selected bars, optionally for one part. Requests fit 128 KiB and replies fit 8 KiB, with 4,096 characters per editable clip.",
@@ -407,6 +414,29 @@
       ],
       "terms": ["camelot", "generateForContext(", "16 bpm outside"]
     },
+    "dj.buffer": {
+      "statement": "The DJ deck requests extra outgoing audio while a mix prepares. The worker normally renders six seconds ahead in quarter-second slices, caps requests at 34 seconds, and releases the request on the next normal clock. Meters follow the playback clock.",
+      "review": "Run node --test test/dj-play.test.mjs test/dj-player.test.mjs test/open-audio.test.mjs. Follow both decks on a 75 BPM pickup, a late 30-second blend, and cancellation. Check the level returned at the beginning of a long buffer.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "track/dj-contract.mjs", "range": {"start": "export const maxTransitionSeconds = 30;", "end": "export const maxDeckAhead = maxTransitionSeconds + 4;"}},
+        {"path": "audio/dj-play.mjs", "line": "const cueStep = plan => plan.strategy === 'pickup' ? plan.barSeconds : 60 / plan.outgoingBpm;"},
+        {"path": "audio/dj-play.mjs", "range": {"start": "const ahead = () => current === v && job?.phase === 'preparing'", "end": "? job.plan.duration + cueStep(job.plan) + .75 : undefined;"}},
+        {"path": "audio/dj-play.mjs", "line": "}, ahead);"},
+        {"path": "audio/play.mjs", "line": "const meterHistory = 4 * maxDeckAhead + 8;"},
+        {"path": "audio/play.mjs", "range": {"start": "meters.push({at: data.at, levels: data.levels});", "end": "onLevels?.(data.levels, data.at);"}},
+        {"path": "audio/play.mjs", "range": {"start": "const prebuffer = ahead?.();", "end": "worker.postMessage({type: 'clock', time, ...(prebuffer && {prebuffer})});"}},
+        {"path": "audio/play.mjs", "range": {"start": "get levels() {", "end": "return levels;"}},
+        {"path": "audio/stream.mjs", "range": {"start": "export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm = 5, lead = 1, cache = noteCache(128), defer = fn => setTimeout(fn, 0),", "end": "let lookahead = ahead;"}},
+        {"path": "audio/stream.mjs", "line": "if (at - heard > lookahead) return;                     // far enough ahead; the next clock message wakes us"},
+        {"path": "audio/stream.mjs", "range": {"start": "} else if (message.type === 'clock' && Number.isFinite(message.time)) {", "end": "} else if (message.type === 'stop') { renderer = null; pending = null; }"}},
+        {"path": "studio/dj-worker.mjs", "range": {"start": "stream ??= createStream((msg, transfer) => self.postMessage(msg, transfer ?? []), {", "end": "stream.handle(data);"}}
+      ],
+      "targets": [
+        {"path": "docs/dj.md", "quote": "The worker caps that request at 34 seconds"}
+      ],
+      "terms": ["playback.levels", "six seconds ahead", "buffered cue"]
+    },
     "dj.blend": {
       "statement": "The planner allows one or two bars per blend and up to four in outro mode. It limits outro blends to 12 seconds and total beat drift to one eighth of a beat. The transport accepts overlaps up to 30 seconds. An automatic echo can start two bars earlier when a drumless pattern thins out on one chord before a busy entrance.",
       "review": "Run node --test test/dj.test.mjs test/dj-pbt.test.mjs. Compare sparse and dense scores in soon and outro modes. Check four bars at 80 and 60 bpm, the drift test, and transport validation. Compare a thinning ostinato with a written chord change, then request an explicit echo.",
@@ -521,10 +551,11 @@
         {"path": "audio/play.mjs", "range": {"start": "const request = (at, prebuffer, pickup) => {", "end": "worker.postMessage({type: 'load', id, text, from, ...(prebuffer ? {prebuffer} : {}), ...(pickup && {pickup})});"}},
         {"path": "audio/play.mjs", "range": {"start": "onLevels?.(data.levels, data.at);", "end": "} else if (data.type === 'rewind') rewind(data);"}},
         {"path": "audio/play.mjs", "range": {"start": "function load(score, at = 0, prebuffer, pickup) {", "end": "request(at, prebuffer, pickup);"}},
-        {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch});"}},
+        {"path": "audio/play.mjs", "range": {"start": "function extend(score) {", "end": "worker.postMessage({type: 'extend', text, epoch, time:now()});"}},
         {"path": "audio/play.mjs", "range": {"start": "async function play(when, skipTo) {", "end": "for (const chunk of pending.splice(0)) place(chunk);"}},
         {"path": "audio/stream.mjs", "range": {"start": "if (pending && at >= pending.seam - 1e-6) swap(pending.performance, 64);", "end": "const chunk = renderer.render(want);"}},
-        {"path": "audio/stream.mjs", "range": {"start": "const wasEnded = ended;", "end": "post({type: 'rewind', id, at, jump, epoch});"}}
+        {"path": "audio/stream.mjs", "range": {"start": "const divergence = (before, after) => {", "end": "return {seam: Math.min(seam, resume), resume};"}},
+        {"path": "audio/stream.mjs", "range": {"start": "const next = compile(message.text), old = renderer.performance;", "end": "post({type: 'rewind', id, at, jump, blend, epoch});"}}
       ],
       "targets": [
         {"path": "README.md", "quote": "const longer = evolve(text).text;", "context": "line"},

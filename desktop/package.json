@@ -3,7 +3,7 @@
   "productName": "Vapor Music",
   "desktopName": "town.vapor.music.desktop",
   "description": "Edit and play Vapor Music scores on your computer.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "license": "MIT",
   "main": "main.cjs",

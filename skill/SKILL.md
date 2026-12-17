@@ -5,21 +5,19 @@ description: Compose or edit Vapor Music scores, answer clip requests, direct a 
 
 # Vapor Music
 
-For a song, return one URL-safe ASCII link and a listening cue. For a clip request, return JSON alone.
+Return one URL-safe ASCII link and a listening cue for a song, JSON alone for a clip request.
 
-Run `vapor-music demo` to find a style ID in `source.style`. Start with a library mix. Compare a few seeds.
+Compare seeds using a `source.style` ID from `vapor-music demo`.
 
 ```sh
 vapor-music produce --style synthwave --seed 4 > song.txt
 vapor-music render - --out song.wav < song.txt
 ```
 
-Listen across a section change. Can you sing the hook over the bass? Say if you only checked the score.
-
-Fix warnings before sending.
+Can you sing the hook over the bass across a section change? Say if you only read the score. Fix warnings.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.13.0/vapor-music-2.13.0.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.13.1/vapor-music-2.13.1.tgz check "<link>"
 ```
 
 In these examples, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
@@ -47,7 +45,7 @@ The proposal URL contains the whole score. Share the excerpt for bars 5 through 
 
 ## Use local vocals and samples
 
-For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.13.0/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
+For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.13.1/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
 
 ```sh
 vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
@@ -55,9 +53,9 @@ vapor-music check - --samples pack.json < song.txt
 vapor-music render - --samples pack.json --stems mix < song.txt
 ```
 
-Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.13.0/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
+Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.13.1/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
 
-Split with `vapor-music media stems mix.wav --out layers`. Transcribe with `vapor-music media notes line.wav --bpm 96 --out take`. Compare `take/notes.mid` with the recording. Combine parts with `vapor-music media arrange bass/notes.json kit/notes.json --out band`. See [recordings](https://github.com/vaportown/vapor-music/blob/v2.13.0/docs/media.md) for optional models.
+Split with `vapor-music media stems mix.wav --out layers`. Transcribe with `vapor-music media notes line.wav --bpm 96 --out take`. Compare `take/notes.mid` with the recording. Combine parts with `vapor-music media arrange bass/notes.json kit/notes.json --out band`. See [recordings](https://github.com/vaportown/vapor-music/blob/v2.13.1/docs/media.md) for optional models.
 
 ## Continue a listening session
 
@@ -169,9 +167,11 @@ Set `l:pulsepluck.pan-40.vol-3` and `r:pluck.pan40.warp55`. Alternate `l:~relay;
 
 Use the numbered cues or style IDs from `vapor-music demo`. Read `demo trap notes` for `study.writing`, `study.sound`, sources, and an exercise. Start at `highlight.bar` to hear the cue. Edit the bars in `passage`. Use `demo 1 source` for the sketch, `demo 1 a` for the published mix, and `demo 1 b` for a phrase edit.
 
+Import `listeningSet` and `studies` from `vapor-music/examples`. For each song, read `studies[song.source.style]` with `song.a`.
+
 Use `vapor-music produce --style trap --seed 7` for a new instrumental with that style’s mix. Use `new --style trap --with ambient` for a blend.
 
-For a stiff groove, vary the kick against the bass. For a harsh attack, darken the solo before adding reverb. Render the approach, change, and return. Give the title, take, and time.
+For a stiff groove, vary the kick against the bass. Darken a harsh solo before adding reverb. Render the approach, change, and return. Give title, take, and time.
 
 ## Complete example
 

@@ -493,6 +493,106 @@ function preparePickup(worker) {
   while (turns.length) turns.shift()();
 }
 
+// Drive the deck clocks separately from delivery. A pickup can be longer
+// than the normal six seconds of audio rendered ahead of the listener.
+function deckClock(t) {
+  const timers = new Set();
+  t.mock.method(globalThis, 'setInterval', fn => { timers.add(fn); return fn; });
+  t.mock.method(globalThis, 'clearInterval', fn => timers.delete(fn));
+  return () => { for (const tick of [...timers]) if (timers.has(tick)) tick(); };
+}
+
+test('a two-bar pickup at 75 BPM primes both workers before the downbeat', async t => {
+  const tick = deckClock(t);
+  const s = stage(), p = s.playback, [out] = s.workers;
+  const turns = [];
+  const stream = createStream(msg => out.onmessage({data:msg}), {defer:fn => turns.push(fn)});
+  const run = () => {
+    for (const m of out.messages.splice(0)) stream.handle(m);
+    while (turns.length) turns.shift()();
+  };
+  try {
+    p.load('v19.Out/tempo=75/drums:k808/A=drums:~house;bars:8');
+    run();
+    await p.play();
+    const cue = plan('pickup', {at:6.4, duration:6.4, pickupBars:4, barSeconds:3.2,
+      outgoingBpm:75, incomingBpm:143, incomingAt:0, outgoingSeconds:25.6});
+    const mix = p.transition(syncopation.replace('162','143'), cue);
+    preparePickup(s.workers[1]);
+    for (let k = 1; k <= 50 && p.transitionState?.phase === 'preparing'; k++) {
+      s.context.advance(k * .12);
+      tick();
+      run();
+    }
+    assert.equal(p.transitionState?.phase, 'scheduled');
+    tick();
+    assert.equal(out.messages.at(-1).prebuffer, undefined, 'scheduling releases the extra lookahead');
+    s.context.advance(12.9);
+    const result = await mix;
+    assert.equal(result.status, 'complete');
+    assert.equal(result.plan.at, 6.4);
+  } finally { p.dispose(); }
+});
+
+test('late blends keep one full beat in reserve and release it on replacement or cancellation', async t => {
+  const tick = deckClock(t);
+  const s = stage(), p = s.playback, [out] = s.workers;
+  try {
+    await s.start(4);
+    const first = p.transition(next, plan('blend', {at:4, duration:30, outgoingBpm:20}));
+    s.context.advance(.48);
+    tick();
+    const priming = out.messages.at(-1);
+    assert.equal(priming.time, p.time);
+    assert.ok(priming.prebuffer > 33 && priming.prebuffer <= 34);
+    const second = p.transition(next, plan('cut', {at:2}), {replace:true});
+    assert.equal((await first).status, 'cancelled');
+    tick();
+    assert.ok((out.messages.at(-1).prebuffer ?? 0) < 2);
+    p.cancelTransition();
+    assert.equal((await second).status, 'cancelled');
+    tick();
+    assert.equal(out.messages.at(-1).prebuffer, undefined);
+  } finally { p.dispose(); }
+});
+
+test('a rendered cue can wait for its phrase while an empty incoming deck times out', async t => {
+  const tick = deckClock(t);
+  for (const ready of [true, false]) {
+    const s = stage(), p = s.playback, [out] = s.workers;
+    try {
+      await s.start(4);
+      const mix = p.transition(next, plan('blend', {at:50, duration:1}));
+      if (ready) s.workers[1].chunk(incoming, .25, 2);
+      for (let i=1; i<=24 && p.transitionState; i++) {
+        s.context.advance(i*2);
+        tick();
+        out.send('chunk', {at:i*2+2, left:outgoing[0].subarray(0,2*rate), right:outgoing[1].subarray(0,2*rate), levels:[.3]});
+      }
+      if (ready) {
+        assert.equal(p.transitionState?.phase, 'scheduled');
+        s.context.advance(51.1);
+      }
+      assert.equal((await mix).status, ready ? 'complete' : 'failed');
+    } finally { p.dispose(); }
+  }
+});
+
+test('a long buffered overlap keeps the meters on the playing slice', async () => {
+  const s = stage(), p = s.playback, [out] = s.workers;
+  try {
+    p.load(source);
+    const signal = new Float32Array(rate/4).fill(.1);
+    for (let at=0; at<=34; at+=.25)
+      out.send('chunk', {at, left:signal, right:signal, levels:[at]});
+    await p.play();
+    for (const at of [0, 3.5, 10, 31]) {
+      s.context.advance(at+.1);
+      assert.equal(p.levels[0], at);
+    }
+  } finally { p.dispose(); }
+});
+
 test('a drum pickup schedules the full band at the handoff without advancing its clock twice', async () => {
   const s=stage('drum-pickup'), p=s.playback, ctx=s.context;
   try {

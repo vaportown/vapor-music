@@ -5,6 +5,10 @@ import {pickupLength} from './pickup.mjs';
 
 // The bounded pre-render window is shared by the planner and the audio transport.
 export const maxTransitionSeconds = 30;
+// A late mix waits at most one more beat (3 s at 20 BPM). Reserve a
+// second for the worker clock and scheduling. A pickup waits a full
+// bar instead, but its two bars together last at most eight seconds.
+export const maxDeckAhead = maxTransitionSeconds + 4;
 
 export function isTransitionPlan(plan) {
   return plan?.version === 1 && (['cut', 'blend', 'echo'].includes(plan.strategy) ||
