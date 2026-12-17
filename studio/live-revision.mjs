@@ -194,20 +194,37 @@ function merge(p, source) {
 // crosses the reviewed scope. replaceClips checks the performed result.
 function linkedBars(a, b, scope) {
   const cuts = new Array(a.bars.length + 1).fill(true);
+  // A bar that opens with a tie or a glide takes its pitch from whatever
+  // sounds before it. In a mix that can be the other take's note, even
+  // across bars that rest on this side.
+  const opens = new Set(), reach = new Array(a.bars.length).fill(Infinity);
   if (!scope.lane) for (const side of [a,b]) {
     let attack = -1, open = false;
     const {bars} = readClip(side.frame + side.bars.join(','));
-    for (let i = 0; i < bars.length; i++) for (const step of bars[i]) {
-      if (step.rest) open = false;
-      else if (step.hold) {
-        if (open && attack < i) cuts[i] = false;
-      } else {
-        if (attack >= 0 && attack < i && step.notes.some(note => note.glide) &&
-            (open || a.bars[attack] !== b.bars[attack])) cuts.fill(false,attack + 1,i + 1);
-        attack = i;
-        open = true;
+    for (let i = 0; i < bars.length; i++) {
+      // Either take may supply the bars before this one.
+      reach[i] = Math.min(reach[i], Math.max(0, attack));
+      let first = true;
+      for (const step of bars[i]) {
+        if (step.rest) { open = false; continue; }
+        if (step.hold) {
+          if (open && attack < i) cuts[i] = false;
+          if (first && i) opens.add(i);
+        } else {
+          const glide = step.notes.some(note => note.glide);
+          if (attack >= 0 && attack < i && glide &&
+              (open || a.bars[attack] !== b.bars[attack])) cuts.fill(false,attack + 1,i + 1);
+          if (first && glide && i) opens.add(i);
+          attack = i;
+          open = true;
+        }
+        first = false;
       }
     }
+  }
+  for (const i of opens) {
+    const from = reach[i];
+    for (let k = from; k < i; k++) if (a.bars[k] !== b.bars[k]) { cuts.fill(false,from + 1,i + 1); break; }
   }
   const groups = [];
   for (let i = 0; i < a.bars.length;) {

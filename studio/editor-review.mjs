@@ -98,8 +98,11 @@ export function reviewOverlap(project, option, name, {commit, listen, cancel, gr
             ? option.project
             : (selection()?.project ?? project);
       const shown = visible();
-      const first = id === 'listenSelection' && shown.find(r => selected.has(r.start));
-      listen(mix, from ?? (first || shown[0]).bar.start, play, from !== undefined);
+      // Rows are listed by part. Start at the earliest bar among the picks,
+      // or among every row when comparing whole takes.
+      const picked = id === 'listenSelection' ? shown.filter(r => selected.has(r.start)) : [];
+      const earliest = Math.min(...(picked.length ? picked : shown).map(r => r.bar.start));
+      listen(mix, from ?? earliest, play, from !== undefined);
       mode = id;
       if (id === 'listenSelection') lastPicks = new Set(selected);
       restore.hidden = true;

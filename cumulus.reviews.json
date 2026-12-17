@@ -26,14 +26,14 @@
   "audio.recording-harmony": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On tree f306eb70, the media and recording tests passed 89 of 89 and studio-core passed with the selection tests. New tests keep the last silent bar and its chord on every MIDI track and in the chart, and let a request address that bar. The Studio controls were not replayed with a WAV in this review.",
-    "fingerprint": "c24db31f5a96dd79e2c7fae2c5aef99ecbdcd63a1795316bdebbe9343fc59973"
+    "evidence": "On tree 1f8faa27, the media and recording tests passed. The selector follows the scoreFor call, which now passes whether every part supplied a duration. Chart handling is unchanged from the 2.15.0 candidate reviewed at f306eb70.",
+    "fingerprint": "082519d68b5cbdd3917565dc5ee581d526f6a99bd1292a23419f2281f355ffce"
   },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On tree f306eb70, the media and recording tests passed 89 of 89 and tools/media-bench.mjs completed. New tests keep a silent last bar in the score and MIDI, give a note within half a tick of the cut one tick, and fit a pickup within 99 ms of the last free step into the loop. bin/media.py and test/media_test.py are unchanged from 2.14.0. The five Python tests need NumPy and were left to CI. The Demucs and Basic Pitch examples were not rerun.",
-    "fingerprint": "75890f251a8f8f091bcb216efa13ab0805d11e15673f6935dbff7c06d98d20f9"
+    "evidence": "On tree 1f8faa27, the media and recording tests passed with a new test. An arrangement warns that rounding added a bar only when every part supplied a duration. The five Python tests passed with NumPy on the unchanged bin/media.py. The Demucs and Basic Pitch examples were not rerun.",
+    "fingerprint": "de119832406b3f3eb1923c4677ecfb437e13c961555c97e33d7982ba3e1225b8"
   },
   "audio.stem-alignment": {
     "assessment": "supported",
@@ -80,8 +80,8 @@
   "dj.set": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On tree f306eb70, 118 DJ tests and 27 desktop tests passed. New tests mark the pressed bar for Space and the pointer on each side of a blend, an echo, a cut, and a drum pickup. In muted Chrome for Testing 159, the desk journey passed a request, two queue revisions, a skip, a pin, a cue, playback, and return. A Space press held on garage bar 1 kept that bar, and a pointer press held through an echo arrived as footwork bar 5. The lift test asks again until techno leads, because the seed decides whether techno or garage follows club. The CLI replies from the guide were not replayed by hand.",
-    "fingerprint": "c966768e79734265c21384433dce143ff4378a72aac1a5b901c2e5bd15ad8762"
+    "evidence": "On tree 1f8faa27, the DJ tests passed. The guide now says a mark, not a pickup, sends no message by itself. Desk behaviour is unchanged from the 2.15.0 candidate reviewed at f306eb70.",
+    "fingerprint": "444a29732ea70649eb5879e3d24c7b7bb6568359becaace00097ad7cdb674932"
   },
   "dj.submission": {
     "assessment": "supported",
@@ -176,14 +176,14 @@
   "studio.phrases": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On tree f306eb70, live-edit-revisions and studio-ensemble passed within a run of 234 Studio tests. In muted Chrome for Testing 159, Blue Atlas offered Bars 6–7, Bar 8, and Bars 11–12. Full keep, partial keep, choosing during playback, seek, restore, Undo, and Escape passed. A combination that would change another chord voicing left the previous mix loaded while a newer reply waited. Across the 52 library replies, 253 choices in 49 pieces were accepted with 16 linked groups and none rejected.",
-    "fingerprint": "2f5211f3fa512ebf9fe3e70f8e0ff04a4bf23347f2d2af05660b248272ca1c88"
+    "evidence": "On tree 1f8faa27, live-edit-revisions passed with a new test for ties and glides that only a mix creates. Three such replies now give linked rows, and every row can be taken alone. A fuzz probe over three seeds accepted 1,526 partial picks with none rejected or wrong. The library sweep still accepts 253 choices across 49 pieces, with Blue Atlas at Bars 6–7, Bar 8, and Bars 11–12. In muted Chrome for Testing 159 the bar picker, late reply, phrase, and arrangement trials passed. Hear now starts at the earliest picked or shown bar. That path was read but has no automated test.",
+    "fingerprint": "5def01e96c1f3628208d61bdd1eeffc4e6753d4fb74d246d4e842ad295118cb5"
   },
   "studio.selection": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On tree f306eb70, studio-cli, studio-core, and studio-range passed 34 tests. The changed ranges in studio/core.mjs compare the performed notes outside a partial choice. Across the 52 library replies, all 253 phrase choices were accepted. 1,282 events inside the chosen bars matched B and 420,123 outside matched A. The CLI request, reply, and excerpt paths are unchanged from 2.14.0.",
-    "fingerprint": "f42eada653c55c7ba70dece44116deb195c6df05781afc332532a1cbeea5e536"
+    "evidence": "On tree 1f8faa27, studio-cli, studio-core, and studio-range passed. The change in studio/core.mjs rewords the held-note error for a combination of picks. The CLI request, reply, and excerpt paths are unchanged from the 2.15.0 candidate reviewed at f306eb70.",
+    "fingerprint": "0f86e78c41f1141df91c340e93ce5299826fb081880f5f16f1423fc7c9d9bd4f"
   },
   "studio.sound": {
     "assessment": "supported",

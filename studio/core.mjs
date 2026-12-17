@@ -133,6 +133,9 @@ function checkOutside(p, next, targets, writtenEnd, proposed) {
     const note = crossing && !held(a) ? b : a ?? b;
     const seat = p.parts[note.part];
     const where = targets.length > 1 ? seat.id + (note.lane ? '.' + note.lane : '') + ' · ' : '';
+    if (crossing && proposed)
+      throw new RangeError(where + 'This combination changes a held note in bar ' + crossing +
+        ' outside your picks. Try taking the phrase from one side.');
     if (crossing) {
       throw new RangeError(where + 'This edit changes a held note outside the selection in bar ' + crossing +
         '. Include that bar or try another phrase');

@@ -814,7 +814,7 @@
         {"path": "audio/media-harmony.mjs", "range": {"start": "export function recordingHarmony({key, chords}) {", "end": "return {key, chords};"}},
         {"path": "audio/media-harmony.mjs", "range": {"start": "export function withRecordingHarmony(score, harmony) {", "end": "return formatTrack(track);"}},
         {"path": "audio/media-notes.mjs", "line": "const score = withRecordingHarmony(lines.join('/'), harmony);"},
-        {"path": "audio/media-notes.mjs", "line": "const score=scoreFor(tracks,tempo,warnings,played,harmony,duration);"},
+        {"path": "audio/media-notes.mjs", "line": "const score=scoreFor(tracks,tempo,warnings,played,harmony,duration,measured);"},
         {"path": "audio/media-notes.mjs", "line": "const score = scoreFor([{notes,kind,patch}],tempo,warnings,played,harmony,duration);"},
         {"path": "audio/recording.mjs", "line": "const harmony = recordingHarmony(options);"},
         {"path": "audio/recording.d.mts", "line": "harmony?: {key: string; chords?: string};"},

@@ -89,7 +89,7 @@ export function recordingGrid({beats, meter, grid = 4}) {
   return {beats:count, meter:[...meter], grid};
 }
 
-function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony, duration) {
+function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony, duration, measured = true) {
   const width = beats * grid;
   const slots = [], declarations = [], assignments = [], sections = [];
   function unavailable(reason) {
@@ -147,7 +147,9 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
   }
   if (merged) warnings.push('Several drum hits share a score step. MIDI preserves each hit.');
   if (clipped) warnings.push('The score limits timing shifts to 99 ms. Use a finer --grid or import the MIDI.');
-  if (fullBars && end > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
+  // A part without a duration can run past the others. Its notes set the
+  // length, so rounding is not what added the bar.
+  if (measured && fullBars && end > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
     warnings.push('Rounding adds a bar to the score. Use the MIDI to loop the selection.');
   const lines = ['v' + version + '.Take', 'tempo=' + bpm, 'meter=' + meter.join('.'), 'human=0', 'auto=off', ...declarations];
   // Choose a cut between phrases. Cutting through a held note would
@@ -268,7 +270,7 @@ export function arrangeTranscriptions(inputs, options={}) {
   const grid=recordingGrid(options);
   const harmony=recordingHarmony(options);
   const parts=[], events=[], counts=new Map();
-  let duration = 0;
+  let duration = 0, measured = true;
   const tracks=Array.from(inputs,(input,index)=>{
     if (!input || !patches.has(input.kind) || !Array.isArray(input.notes) || !input.notes.length)
       throw new RangeError('Use a transcription with an instrument and at least one note');
@@ -283,7 +285,7 @@ export function arrangeTranscriptions(inputs, options={}) {
       if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration + offset > 600 + 1e-6)
         throw new RangeError('Keep each selection within ten minutes of the start');
       duration = Math.max(duration, offset + input.duration);
-    }
+    } else measured = false;
     validate(notes,kind,Math.min(600-offset, input.duration ?? 600));
     const ordinal=(counts.get(kind) ?? 0)+1;
     counts.set(kind,ordinal);
@@ -304,6 +306,6 @@ export function arrangeTranscriptions(inputs, options={}) {
   }))},tempo.bpm,...(tempo.meter ?? [tempo.beats,4]),duration);
   const played=timing==='played';
   for (const track of tracks) track.notes=notation(track.notes,tempo,played,duration);
-  const score=scoreFor(tracks,tempo,warnings,played,harmony,duration);
+  const score=scoreFor(tracks,tempo,warnings,played,harmony,duration,measured);
   return {tempo,tracks,warnings,midi,score,...(harmony && {harmony})};
 }
