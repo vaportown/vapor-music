@@ -1,0 +1,9 @@
+{
+  "components": ["music"],
+  "evidence": {
+    "app.music.project": [
+      {"kind": "test", "file": "test/session-takes.test.mjs"},
+      {"kind": "journey", "file": "tools/check-packed-takes.mjs"}
+    ]
+  }
+}

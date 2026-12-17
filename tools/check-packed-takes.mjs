@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {openProject, revise} from '../studio/project.mjs';
 
 assert.equal(process.argv.length, 3, 'Run node tools/check-packed-takes.mjs <consumer directory>');
 const cli = resolve(process.argv[2], 'node_modules/.bin/vapor-music');
@@ -24,6 +25,7 @@ function run(args, input, reject = false) {
   return (reject ? result.stderr : result.stdout).trim();
 }
 
+// spec[verify app.music.project]
 try {
   symlinkSync(process.execPath, join(root, 'node'));
   writeFileSync(join(root, 'vapor'), readFileSync(new URL('./fixtures/vapor.cjs', import.meta.url)), {mode: 0o700});
@@ -52,7 +54,37 @@ try {
   run(['project', project, '--out', 'song.vmusic']);
   assert.deepEqual(read('song.vmusic'), bytes);
   assert.equal(run(['link', project]), 'https://vapor.town/music/' + score);
-  console.log('The installed CLI recovered the take, exported its credits, and linked only its selected score.');
+
+  // Edit the exported project in Studio. A manual change clears the credit on
+  // this part. The original tab must keep its own project, credits and audio.
+  const first = openProject(read('song.vmusic').toString());
+  const changed = revise(first, {score: score.replace('1-3-5-3-', '1-5-3-5-')}, {section: 0, part: 'keys'});
+  assert.deepEqual(changed.credits, []);
+  const second = JSON.parse(run(['keep', '-'], JSON.stringify(changed)));
+  assert.notEqual(second.project, project);
+  assert.notEqual(second.wav, wav);
+  const after = JSON.parse(read('panel.json'));
+  assert.equal(after.tabs.length, 2);
+  assert.deepEqual(after.tabs[0], tabs[0]);
+  assert.equal(after.tabs[1].target, second.project + ':' + second.wav);
+  assert.equal(after.tabs[1].pinned, true);
+  assert.equal(after.focus, after.tabs[1].id);
+  assert.notEqual(after.focus, focus);
+  assert.deepEqual(openProject(read(second.project).toString()), changed);
+
+  // Open each public score independently, including the take outside focus.
+  // Neither the project file nor any local credits belong in the player URL.
+  for (const [take, saved] of [[{project, wav}, selected], [second, changed]]) {
+    const link = run(['link', take.project]);
+    assert.equal(link, 'https://vapor.town/music/' + saved.score);
+    assert.deepEqual(openProject(link), {...saved, credits: []});
+    run(['render', link, '--rate', '44100', '--out', 'player.wav']);
+    assert.ok(read('player.wav').equals(read(take.wav)), 'The player score must reproduce this take');
+  }
+  assert.deepEqual(JSON.parse(read('panel.json')), after);
+  assert.deepEqual(read(project), bytes);
+  assert.deepEqual(first, selected);
+  console.log('Recovered the first take, kept a Studio edit separately and reproduced both previews from score links.');
 } finally {
   rmSync(root, {force: true, recursive: true});
 }
