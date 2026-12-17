@@ -7,6 +7,7 @@ import {createAudioContext} from './play.mjs';
 // the overlap before we automate either fader. The browser's audio clock runs the
 // envelopes and the guard loop even when the tab isn't drawing animation frames.
 const safety = .075;
+const cueStep = plan => plan.strategy === 'pickup' ? plan.barSeconds : 60 / plan.outgoingBpm;
 const seam = .012;
 const ramp = (param, from, to, when, duration) => {
   param.cancelScheduledValues(when);
@@ -131,7 +132,13 @@ export function createDJPlayback(options, createDeck, rate) {
     worker.addEventListener?.('error', workerFault);
     worker.addEventListener?.('messageerror', workerFault);
     v.deck = createDeck({
-      worker, audio: v.audio, stage: isIncoming, onBuffer: () => {
+      worker, audio: v.audio, stage: isIncoming,
+      // The outgoing deck needs every frame through the overlap, even
+      // if the incoming audio arrives one beat or pickup bar late.
+      // A normal clock tick releases the reservation on every exit.
+      ahead: () => current === v && job?.phase === 'preparing'
+        ? job.plan.duration + cueStep(job.plan) + .75 : undefined,
+      onBuffer: () => {
         if (current === v && Number.isFinite(v.deck.endAt) && !v.announcedNearEnd) {
           v.announcedNearEnd = true;
           trace('OutgoingApproachesEnd');
@@ -326,16 +333,20 @@ export function createDJPlayback(options, createDeck, rate) {
     if (origin != null && !(j.guard && j.guard.when <= now)) j.origin = origin;
     protect(j);
     if (incoming.bufferedTo > j.progress) { j.progress = incoming.bufferedTo; j.progressAt = now; }
-    if (now - j.progressAt > 30) { finish('failed', 'Incoming audio did not finish buffering'); return; }
-    if (j.origin == null) return;
+    if (out.bufferedTo > j.outProgress) { j.outProgress = out.bufferedTo; j.outProgressAt = now; }
     const after = j.plan.incomingAt + j.plan.duration;
     if (incoming.endAt < after - 1 / rate) { finish('failed', 'Incoming audio is shorter than the planned overlap'); return; }
     const targetBuffer = Math.min(after + .5, incoming.endAt) - 1 / rate;
     if (incoming.bufferedTo < targetBuffer) {
+      if (now - j.progressAt > 30) { finish('failed', 'Incoming audio did not finish buffering'); return; }
       if (incoming.bufferedTo > j.plan.incomingAt + 1 / rate && j.inState === 'empty') {
         j.inState = 'partial';
         trace('IncomingBuffersPartial');
       }
+      return;
+    }
+    if (j.origin == null) {
+      if (now - j.outProgressAt > 30) finish('failed', 'Outgoing audio did not start');
       return;
     }
     if (j.inState !== 'overlap') {
@@ -347,12 +358,15 @@ export function createDJPlayback(options, createDeck, rate) {
     const beat = 60 / j.plan.outgoingBpm, requested = j.plan.at;
     const ready = ctx.currentTime;
     const late = Math.max(0, ready + safety - j.origin - requested);
-    const step = j.plan.strategy === 'pickup' ? j.plan.barSeconds : beat;
+    const step = cueStep(j.plan);
     const at = requested + Math.ceil(late / step) * step;
     const when = j.origin + at;
     const naturalEnd = Number.isFinite(out.endAt) && out.bufferedTo >= out.endAt - 1 / rate && at < out.endAt - .02;
     const covered = naturalEnd || out.bufferedTo >= at + j.plan.duration - 1 / rate;
-    if (!covered && !(j.guard && j.guard.when <= ready + safety)) return;
+    if (!covered && !(j.guard && j.guard.when <= ready + safety)) {
+      if (now - j.outProgressAt > 30) finish('failed', 'Outgoing audio did not finish buffering');
+      return;
+    }
     // Rendered room decay can extend several seconds past the last bar.
     // If a late downbeat pushes the blend into that decay, keep the bar
     // looping through the handoff, even if every tail sample is buffered.
@@ -422,7 +436,8 @@ export function createDJPlayback(options, createDeck, rate) {
     const cueKind = meta.cueKind ?? (deckOrigin === 'auto' ? (Number.isFinite(current.deck.endAt) ? 'tail' : 'outro') : 'soon');
     const j = {
       text: String(score), plan: {...plan}, deckOrigin, origin: null, cueKind, inState: 'empty',
-      markers: [], phase: 'preparing', progress: plan.incomingAt, progressAt: ctx.currentTime
+      markers: [], phase: 'preparing', progress: plan.incomingAt, progressAt: ctx.currentTime,
+      outProgress: current.deck.bufferedTo, outProgressAt: ctx.currentTime
     };
     const result = new Promise(resolve => { j.resolve = resolve; });
     if (replace) finish('cancelled', undefined, true, j);

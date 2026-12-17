@@ -73,6 +73,21 @@ test('master pump ducks the return after the transient and recovers on time, inc
   assert.ok(peak(wet, .61) > peak(dry, .61) * .99);
 });
 
+test('a pad entering in a continuation leaves the piano on its side of the stage', () => {
+  const section = (role, player) => ({role, play:[player], bars:2, energy:.5});
+  const start = [section('intro','comp'), section('verse','comp')];
+  const seat = sections => {
+    const plan = {title:'Short', styles:[{style:'lofi',weight:1}], tempo:120, tonic:'C', mode:'major',
+      band:[{role:'pad',instrument:'epiano'}, {role:'comp',instrument:'upright'}], sections};
+    const {text} = composeFromPlan(plan, {seed:22});
+    const {performance, warnings} = check(text);
+    assert.deepEqual(warnings, []);
+    const keys = createRenderer(performance, {rate:24000}).parts.find(p => p.id === 'keys');
+    return [keys.index, keys.seat];
+  };
+  assert.deepEqual(seat([...start, section('chorus','pad')]), seat(start));
+});
+
 test('one plan uses the same endings and controls as a text score', () => {
   const plan = {tempo: 170, styles: [{style: 'hyperpop', weight: 1}],
     sections: [{role: 'verse', bars: 4, into: 'chop6'}, {role: 'chorus', bars: 4, into: 'brake'}]};

@@ -293,7 +293,7 @@ A language model can read the same request into the same shape. Give it `intentI
 
 `drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
-The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.13.0/README.md).
+The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.13.1/README.md).
 
 ### Editors and agent authors
 

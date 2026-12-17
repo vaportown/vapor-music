@@ -43,7 +43,7 @@ Use the [desktop editor](desktop/README.md) to work on different bars with an ag
 The score plays in a browser. Run the CLI and the JavaScript package on Node.js 20+ with zero runtime dependencies. The [optional transcription and separation models](docs/media.md#install-the-optional-models) run in a separate Python environment.
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.0/vapor-music-2.13.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.1/vapor-music-2.13.1.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -108,6 +108,19 @@ vm=./node_modules/.bin/vapor-music
 ```
 
 In the notes, `highlight.bar` takes you to the listening cue. `passage` locates the edit. Read `study.writing` and `study.sound` with the score, then give `study.tryIt` to an agent for a fresh take. For a different example, run `"$vm" demo` and choose any `source.style`.
+
+Read the same study in JavaScript with `song.source.style` as the key. Give your agent `song.request` to try the edit in B, or use `study.tryIt` for a separate listening exercise.
+
+```js
+import {check} from 'vapor-music';
+import {listeningSet, highlightFor, studies} from 'vapor-music/examples';
+
+const song = listeningSet.find(song => song.source.style === 'highlife');
+if (!song) throw new Error('Choose a style from the library');
+const cue = highlightFor(song, check(song.a).performance);
+const study = studies[song.source.style];
+console.log(song.title, cue.bar, cue.seconds, song.request, study.tryIt);
+```
 
 In the desktop editor, loop a few bars and choose **Agent**. Ask for a new phrase. In **Review**, choose **Edit more parts** to include a second instrument or a drum lane. You can move a note, change the sound, or mix while the agent works. Audition its reply and keep the bars you like from either take. For a change of sound, select a scene and choose **Sound only**. Keep the bow pressure from your take and try the agent’s room send.
 

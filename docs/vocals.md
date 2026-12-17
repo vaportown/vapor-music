@@ -40,7 +40,7 @@ Use Node.js 20+ and Python 3.12 in a new project directory. The first two steps 
 1. Install the package and the optional builder dependencies in a virtual environment.
 
    ```sh
-   npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.0/vapor-music-2.13.0.tgz
+   npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.1/vapor-music-2.13.1.tgz
    python3.12 -m venv .venv
    . .venv/bin/activate
    voice=node_modules/vapor-music/voice

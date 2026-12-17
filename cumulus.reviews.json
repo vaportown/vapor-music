@@ -26,8 +26,8 @@
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "At f9d7c11 plus the label selector, the controls at studio/index.html matched Listen for, both Timing options, Find notes, Try as B, New project, and Save MIDI. The browser exported identical 109-byte files before Try as B closed the dialog on each grid. The control and media suites, five Python tests, and media-bench passed. The published 2.13.0 package verified all three model hashes, split four and six stems, and transcribed six piano notes and 26 guitar attacks. The guide combined eight bass notes and 16 drum hits with matching MIDI.",
-    "fingerprint": "eee322a7318e22051166a932552563cf2fde076818dd5e7e4b61291c968f653c"
+    "evidence": "On 3b677e8 with 2.13.1 staged, media tests, five Python cases, and media-bench passed. HPSS maximum reconstruction error was 2.99e-8 or less. Verified pinned weights with media doctor and compared guide flags, MIDI, and score edits with installed CLI output. Measured six piano notes and 26 guitar attacks, replayed the guitar, and split four and six stems. The two-track bass and drum score opened in Studio. Both timing choices kept the same MIDI. Checked the vibrato and gapless MP3 fixtures and rejected output reuse.",
+    "fingerprint": "841193d87ca68a4bb7ad99eb10e05337ae954fc5e3997ab34b3c8275c96d3fb3"
   },
   "audio.stems": {
     "assessment": "supported",
@@ -50,8 +50,14 @@
   "dj.blend": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, test/dj.test.mjs and test/dj-pbt.test.mjs passed, including 320 generated pairs and 80 transport runs. At 120 bpm dense and sparse overlaps lasted 1 and 2 bars in soon mode and 2 and 4 in outro mode. At 124 against 120 the planner used echo. At 80 bpm four bars fit 12 seconds and at 60 it used two. The 8-bar thinning figure echoed at 10 seconds. A chord or chord-quality change, a quiet entry, or an explicit echo kept 14 seconds.",
-    "fingerprint": "43d48ad90a5ec5a517578bde87caa6b0d93f7ff9f0af65e1f0e619914b0be951"
+    "evidence": "On 3b677e8 with 2.13.1 staged, dj and dj-pbt tests passed. Compared soon and outro choices, four bars at 80 and 60 bpm, beat drift, and the 30-second transport limit. A thinning ostinato on one chord allowed an earlier automatic echo. A written harmony change and explicit echo preserved the requested timing.",
+    "fingerprint": "d46a815ec2e2a8938adf8bd3b2081cc2e544dd88a41c49a651bb0ccb05198a1e"
+  },
+  "dj.buffer": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 3b677e8 with 2.13.1 staged, dj-play, dj-player, and open-audio tests passed. Replayed a 75 to 143 bpm pickup in the packaged browser worker. The late 30-second blend moved from 4 to 7 s. Cancellation returned to normal buffering. A 34-second request kept the meter at the playing slice. The six-second default yielded 25 quarter-second slices.",
+    "fingerprint": "aa264df27351bd4b4cd454eefcbcf22dda575229b8fa1ff8093e611ac2711dcf"
   },
   "dj.follow": {
     "assessment": "supported",
@@ -80,8 +86,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For 2.13.0 on 0569597, test/open-docs.test.mjs found matching versions, paths, and headings. Both built website skill downloads matched skill/SKILL.md by SHA-256. The installed npm pack produced and rendered the skill's synthwave example and printed a second-scene brief. This checks local artifacts before publication.",
-    "fingerprint": "ca27f6c75d7afb2044c74d14236ffa27ed4c656bf588be9756eb3bbd0a2cdf6f"
+    "evidence": "On 3b677e8 with 2.13.1 staged, open-docs.test.mjs passed. Installed npm pack in an empty project, ran the skill example, and compared both site downloads with skill/SKILL.md. The tag, tarball name, paths, and headings matched 2.13.1.",
+    "fingerprint": "fd95d230d2dedd5a7b127c5fab586378ffccaf4f93b0b2ba96924890acc83806"
   },
   "review.commands": {
     "assessment": "supported",
@@ -104,8 +110,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Against 4272ae8 the installed 2.13.0 package preserved 630 take-v1 hashes from 2.12.1, covering 126 instruments, mix changes, and explicit and inherited vibrato. The sample tests accepted the original pinned violin take and rejected a changed melody. The Flash example rendered a lead take and two slices to separate stems, rejected changed tempo and WAV data, and rendered 282,240 frames through the Node adapter.",
-    "fingerprint": "75cb37ff45aedb2c414ac34a7efe336b95aaa564d974bba4f6a378783ebfbc9b"
+    "evidence": "On 3b677e8 with 2.13.1 staged, sample-cli and sample-mixer tests passed. Loaded the installed Node module, compared browser exports, ran the adapter examples, and rendered a second chopped part. The CLI rejected a stale pin, a reused output, and a replaced source.",
+    "fingerprint": "58b1acb9b9b9d8ca1ad12f2884b11a4924a2db048a2681288a61fb12be57ab46"
   },
   "score.duration": {
     "assessment": "supported",
@@ -152,8 +158,8 @@
   "studio.listening": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "The 2.13.0 package on 0569597 returned 52 demo URLs matching the SHA-256 of A. Dim Pool by number and style agreed on bar 5 and the verse through bar 12. The sketch, A, and B contained 319, 242, and 241 attacks. All 416 style and seed pairs matched the editor and the previous pack, including bossa 7 through the CLI. The studio-cli, studio-composer, and studio-project suites passed 89 tests.",
-    "fingerprint": "6e0ac1dfde29659c7e46a4928326da14ab553867b0fc52d56c8cf9792cd9cfa5"
+    "evidence": "On 3b677e8 with 2.13.1 staged, the Studio CLI, composer, and project tests passed. Checked 52 A hashes, 143 source URLs, and the README example against the installed package. Save Me a Seat reached Pass at 88.7395 s. Its section 8 proposal covered bars 45 through 52. Rendered those bars from source, A, and B to three different WAVs. The highlife seed 71 source and produce scores matched Studio with mix off and on, respectively.",
+    "fingerprint": "c1fff4ba4ad7dca123fb61f51d8811db3a0e4eab46597b3d64b4ed7984c468ae"
   },
   "studio.selection": {
     "assessment": "supported",
@@ -182,7 +188,7 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, test/instrumental.test.mjs and test/emma.test.mjs verified the browser guide, formant response, one MIDI lyric per attack, and bank fallback. A 24-letter label parsed and 25 drew a warning. Only the Node.js exports included createVoiceBank. The vocabulary tables and vocal setup matched those entry points.",
-    "fingerprint": "ef5a963e32f3cbcf9894f55cfff3f2cdb8db95d9616671fc0595ae7c719f9067"
+    "evidence": "On 3b677e8 with 2.13.1 staged, instrumental and Emma tests passed. Compared browser and Node exports, the formant controls, lyric events, and bank label checks. Exercised 24 and 25 letters in the installed package and ran tools/reference.mjs --check against the vocal guide.",
+    "fingerprint": "f1dbceda9a434a03e9466911a6eb000d4a4b996f2e6f1e06e54571ca19ef8504"
   }
 }

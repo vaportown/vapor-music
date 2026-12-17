@@ -14,6 +14,20 @@ const plan = (extra) => ({title: 'Test', styles: [{style: 'baroque', weight: 1}]
 const performed = text => perform(parseTrack(text));
 const notesOf = (performance, id) => performance.events.filter(e => e.lane === undefined && performance.parts[e.part].id === id).sort((a, b) => a.beat - b.beat);
 
+test('a numbered scene keeps its music when the same name occurs later', () => {
+  const section = (name, role) => ({name, role, bars: 2, play: ['comp']});
+  const write = sections => composeFromPlan(plan({
+    band: [{role:'bass',instrument:'sub'}, {role:'comp',instrument:'upright'}], sections,
+  }), {seed:15}).text;
+  const start = [section('A2','intro'), section('A','verse')];
+  const opening = performed(write(start));
+  const more = performed(write([...start, {...section('A','chorus'), play:['comp','bass']},
+    section('A3','verse'), section('A','chorus')]));
+  assert.deepEqual(more.sections.map(s => s.name), ['A2', 'A', 'A3', 'A32', 'A4']);
+  const notes = p => p.events.filter(e => e.section === 0).map(e => [p.parts[e.part].id, e.t, e.pitch, e.vel, e.d]);
+  assert.deepEqual(notes(more), notes(opening));
+});
+
 test('every concert style writes clean, repeatable scores', () => {
   for (const style of periodStyles) for (let seed = 1; seed <= 10; seed++) {
     const a = compose({style, seed}).text;

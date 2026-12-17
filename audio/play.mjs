@@ -10,10 +10,14 @@
 //
 // The object keeps no state on `this`: its methods can be passed around on their own.
 
+import {maxDeckAhead} from '../track/dj-contract.mjs';
 import {createDJPlayback} from './dj-play.mjs';
 import {encodeWav} from './wav.mjs';
 
 const rate = 44100;
+// Quarter-second slices plus the sounding slice, the pickup, and short
+// blocks at the join. The meter follows the listener, even in a long mix.
+const meterHistory = 4 * maxDeckAhead + 8;
 let mediaPrimed = false;
 
 function primeMobileAudioSession(ctx) {
@@ -60,7 +64,7 @@ export function createPlayback(options = {}) {
   return options.createWorker ? createDJPlayback(options, createDeck, rate) : createDeck(options);
 }
 
-function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt, clockInterval = 120, followBuffer = false, stage = false, discardBefore}) {
+function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt, ahead, clockInterval = 120, followBuffer = false, stage = false, discardBefore}) {
   let ctx = context, out = null, id = 0, epoch = 0, origin = 0, from = 0, endAt = Infinity, playing = false, loaded = false, frozen = 0;
   // `started` is false between asking for sound and the first slice of it: the clock waits there instead of running ahead.
   let text = null, started = false, sources = [], pending = [], meters = [], timer = null, ended = false;
@@ -222,7 +226,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
         pickupFrames = 0;
       }
       meters.push({at: data.at, levels: data.levels});
-      if (meters.length > 96) meters.splice(0, meters.length - 96);
+      if (meters.length > meterHistory) meters.splice(0, meters.length - meterHistory);
       onLevels?.(data.levels, data.at);
       try {
         if (playing) place(data);
@@ -255,7 +259,10 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   const tick = () => {
     const time = now();
     if (started) {
-      try { worker.postMessage({type: 'clock', time}); } catch (error) { failed(error); return; }
+      try {
+        const prebuffer = ahead?.();
+        worker.postMessage({type: 'clock', time, ...(prebuffer && {prebuffer})});
+      } catch (error) { failed(error); return; }
     }
     if (playing) onTick?.(time);
     if (playing && (started || Number.isFinite(endAt)) && time >= endAt - (followBuffer ? 1e-7 : .02) && !ended) {

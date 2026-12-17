@@ -7,6 +7,25 @@ import {librarySlot} from '../compose/set.mjs';
 import {deckSlider,entryControls} from '../studio/dj-entry.mjs';
 import {setPlayer} from '../studio/dj-player.mjs';
 
+test('a parked Studio deck renders a short window and grows it only for a mix', async t => {
+  const prior = globalThis.self;
+  t.after(() => prior === undefined ? delete globalThis.self : (globalThis.self = prior));
+  const queue = [], messages = [];
+  globalThis.self = {postMessage: data => messages.push([data.type, data.at])};
+  await import('../studio/dj-worker.mjs');
+  t.mock.method(globalThis, 'setTimeout', fn => queue.push(fn));
+  const send = data => {
+    self.onmessage({data});
+    while (queue.length) queue.shift()();
+    return messages.at(-1);
+  };
+  const text = 'v19.Test/tempo=120/drums:k808/A=drums.k:x;bars:32';
+  assert.deepEqual(send({type:'load',id:1,text}), ['chunk',6]);
+  assert.deepEqual(send({type:'clock',time:1,prebuffer:12}), ['chunk',13]);
+  assert.deepEqual(send({type:'clock',time:3}), ['chunk',13]);
+  assert.deepEqual(send({type:'clock',time:8}), ['chunk',14]);
+});
+
 function fixture(score=librarySlot('club').score, onClock = () => {}){
   const transfers=[],faults=[],changes=[];
   let events,desk;

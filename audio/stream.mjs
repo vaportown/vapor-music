@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {maxDeckAhead} from '../track/dj-contract.mjs';
 import {parseTrack} from '../track/parse.mjs';
 import {perform} from '../track/perform.mjs';
 import {createRenderer, noteCache} from './mixer.mjs';
@@ -16,7 +17,7 @@ import {describeBuses} from './describe.mjs';
 //   {type: 'extend', text, epoch}     the score grew: carry on into the new text, switching where the two part ways.
 //                                     Sent at least `ahead` seconds before that point the change is seamless; sent later,
 //                                     what was rendered past it is taken back (see `rewind`)
-//   {type: 'clock', time}             where the listener is now (track seconds)
+//   {type: 'clock', time, prebuffer?} listener position in seconds and an optional window for an upcoming mix
 //   {type: 'stop'}
 // Messages out (through `post(message, transfer)`):
 //   {type: 'chunk', id, at, left, right, levels}
@@ -28,13 +29,16 @@ import {describeBuses} from './describe.mjs';
 
 export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm = 5, lead = 1, cache = noteCache(128), defer = fn => setTimeout(fn, 0),
   compile = text => perform(parseTrack(text))} = {}) {
+  const windowFor = seconds => Number.isFinite(seconds) ? Math.max(ahead, Math.min(maxDeckAhead, seconds)) : ahead;
   let lookahead = ahead;
   let renderer = null, id = 0, epoch = 0, heard = 0, at = 0, scheduled = false, ended = false, pending = null;
   // Where two performances of a growing score part ways: the start of the first scene that differs.
   const divergence = (before, after) => {
     for (let i = 0; i < before.sections.length; i++) {
       const a = before.sections[i], b = after.sections[i];
-      if (!b || a.name !== b.name || Math.abs(a.start - b.start) > 1e-6 || Math.abs(a.end - b.end) > 1e-6) return a.start;
+      // Appending to a plan can lift its final fade in place, with
+      // exactly the same section name, downbeat, and bar count.
+      if (!b || a.name !== b.name || a.into !== b.into || Math.abs(a.start - b.start) > 1e-6 || Math.abs(a.end - b.end) > 1e-6) return a.start;
     }
     return before.seconds;
   };
@@ -84,7 +88,7 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
     handle(message) {
       try {
         if (message.type === 'load') {
-          lookahead = Number.isFinite(message.prebuffer) ? Math.max(ahead, Math.min(32, message.prebuffer)) : ahead;
+          lookahead = windowFor(message.prebuffer);
           // A queued pump reads the current renderer and ID together.
           // Retire the old renderer before validating the next cue.
           renderer = null; pending = null;
@@ -122,8 +126,11 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
             } else swap(next);
           }
           schedule();
-        } else if (message.type === 'clock' && Number.isFinite(message.time)) { heard = message.time; schedule(); }
-        else if (message.type === 'stop') { renderer = null; pending = null; }
+        } else if (message.type === 'clock' && Number.isFinite(message.time)) {
+          heard = message.time;
+          lookahead = windowFor(message.prebuffer);
+          schedule();
+        } else if (message.type === 'stop') { renderer = null; pending = null; }
       } catch (error) { post({type: 'error', id: message.id ?? id, message: String(error?.message ?? error)}); }
     }
   };

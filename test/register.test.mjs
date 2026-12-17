@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generate} from '../compose/index.mjs';
+import {composeFromPlan, generate} from '../compose/index.mjs';
 import {produce} from '../compose/production.mjs';
 import {performanceFor} from '../studio/core.mjs';
 import {fitPlayers, voiceRange} from '../compose/register.mjs';
@@ -35,6 +35,29 @@ for (const [name, recipes] of [
   assert.deepEqual(misses,[]);
 });
 
+
+test('a low fifth in a continuation leaves the opening bass line in its register', () => {
+  const plan = {
+    title:'Turn', styles:[{style:'jazz',weight:1}], tempo:50, tonic:'C', mode:'major', meter:'4/4',
+    band:[{role:'bass',instrument:'barisax'},{role:'lead',instrument:'piano'}]
+  };
+  const sax = {role:'pre',bars:2,energy:0,play:['bass']};
+  const solo = {role:'intro',bars:2,energy:0,play:['lead']};
+  const write = sections => composeFromPlan({...plan,sections},{seed:622915}).text;
+  const start = write([sax, solo]);
+  const longer = write([sax, solo, solo, {...solo,play:['bass','lead']}]);
+  assert.doesNotMatch(start, /d5/);
+  assert.match(longer, /d5/);
+  const opening = text => performanceFor(text).events.filter(e=>e.section===0)
+    .map(({t,pitch,d,vel})=>[t,pitch,d,vel]);
+  // The sax can play the opening in its lower octave. Save the higher
+  // register for the later line with the low fifth.
+  assert.ok(opening(start).some(([, pitch]) => pitch < 42));
+  assert.equal(opening(start).length,8);
+  assert.deepEqual(opening(longer),opening(start));
+  const {parts,events} = performanceFor(longer);
+  for (const e of events) if (parts[e.part].id==='bass') assert.ok(e.pitch>=36 && e.pitch<=70);
+});
 
 test('an inherited tune changes octave only in the key that needs it', () => {
   const clip = 'Kv081e121-3p4_5--._v074l172-_.1';
