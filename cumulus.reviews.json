@@ -26,8 +26,8 @@
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "At 882a453 with the desktop instructions and recording tests revised, the media and recording tests, five Python tests, and media-bench passed. In the built Studio, Save MIDI before Try as B produced identical 109-byte files on both grids. Try as B closed the dialog while the original stayed editable. The installed 2.13.0 package verified all three model hashes, separated four and six stems, and transcribed six piano notes and 26 guitar attacks. The guide combined eight bass notes and 16 drum hits with matching MIDI.",
-    "fingerprint": "a5a9a443a730c54ad9c3bb664b9384024fd5ecf468f5e844486ba6d39381b445"
+    "evidence": "At f9d7c11 plus the label selector, the controls at studio/index.html matched Listen for, both Timing options, Find notes, Try as B, New project, and Save MIDI. The browser exported identical 109-byte files before Try as B closed the dialog on each grid. The control and media suites, five Python tests, and media-bench passed. The published 2.13.0 package verified all three model hashes, split four and six stems, and transcribed six piano notes and 26 guitar attacks. The guide combined eight bass notes and 16 drum hits with matching MIDI.",
+    "fingerprint": "eee322a7318e22051166a932552563cf2fde076818dd5e7e4b61291c968f653c"
   },
   "audio.stems": {
     "assessment": "supported",

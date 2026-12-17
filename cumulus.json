@@ -744,7 +744,7 @@
         {"path": "audio/media-dsp.mjs", "range": {"start": "const stereo = ([a, b = a]) => ({left: a, right: b, rate});", "end": "return {harmonic: stereo(harmonic), percussive: stereo(percussive)};"}},
         {"path": "studio/recording-clip.mjs", "range": {"start": "export function recordedClip(p, scope, take, timing) {", "end": "return {clip:frame + bars.join(','), count:notes.length, warnings};"}},
         {"path": "studio/recording-clip.mjs", "range": {"start": "export function planRecording(project, p, scope, take, timing) {", "end": "return {candidate, count, warnings};"}},
-        {"path": "audio/media-notes.mjs", "range": {"start": "const notes = notation(chosen,tempo,played);", "end": "return {tempo, notes, warnings, midi, score};"}},
+        {"path": "studio/index.html", "range": {"start": "<label>Listen for", "end": "<button id=\"recMidi\">Save MIDI</button>"}},
         {"path": "studio/recording.mjs", "range": {"start": "get('Wav').onclick = () => send('wav');", "end": "if (planned.apply()) dialog.close();"}},
         {"path": "track/perform.mjs", "line": "export const editLimits = Object.freeze({seconds: 240, notes: 20000, scenes: 128});"},
         {"path": "bin/media.mjs", "range": {"start": "async function arrange(stage, signal, opts) {", "end": "return {summary,files:[summary.midi,summary.score,summary.events].filter(Boolean)};"}},
