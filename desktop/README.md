@@ -64,8 +64,11 @@ While the loop plays, hold the slider at a new position to hear it. Release to s
 
 1. Select the destination bars and choose **Import recording** in the folder menu. Open a WAV. Drag on the waveform to select the passage or enter the times in seconds. **Fit bars** uses your selection and the recording tempo.
 2. For a mixed recording, try **Split layers**. Choose the harmonic or percussive layer and press **Listen**. Use **Save WAV** to keep that layer. See [instrument separation](../docs/media.md#separate-instruments-with-demucs) for more sources.
-3. Choose a part and use **Find notes**. Listen to the detected phrase in context with **Try as B**. This brings the notes into the selected bars at the song tempo. The original recording stays outside the project. Check repeated notes, rests, and the beginning of the phrase before keeping it.
-4. **Save MIDI** keeps the measured timing. **New project** opens the transcribed score separately when one fits. For a chordal part, try the [polyphonic transcription guide](../docs/media.md#transcribe-chords-with-basic-pitch).
+3. Under **Listen for**, choose the part you want to hear. Use **As played** to keep small timing variations in the score or **On grid** to line up the attacks. Choose **Find notes**.
+4. Choose **Save MIDI** before leaving the dialog. The file keeps the measured timing with either setting.
+5. Listen to the detected phrase with the band. **Try as B** closes the dialog and puts the notes in the selected bars at the song tempo. Check repeated notes, rests, and the first attack before keeping B. The recording stays outside the project.
+
+To edit the transcription on its own, choose **New project** in place of **Try as B** when the score fits. For a chordal part, try the [polyphonic transcription guide](../docs/media.md#transcribe-chords-with-basic-pitch).
 
 For several instruments, [combine two or more transcriptions](../docs/media.md#put-the-parts-on-one-timeline). Choose **Open** in the folder menu and select `band/score.txt` to edit the parts together.
 
