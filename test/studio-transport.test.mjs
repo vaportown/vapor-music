@@ -2507,3 +2507,96 @@ for (const mode of ['sound','fader']) {
     assert.ok(!audio.live);
   });
 }
+
+for (const mode of ['sound', 'fader']) {
+  for (const failure of ['copy', 'worker']) {
+    for (const first of [true, false]) {
+      const order = first ? 'before' : 'after';
+      test('restore the score when WAV ' + failure + ' fails ' + order + ' canceling ' + mode, async t => {
+        const {audio, requests, tick, errors} = fixture(t);
+        t.after(() => audio.pause());
+        audio.render(['dry'], null, first ? 1 : 6);
+        const writer = requests[0].worker;
+        function write() {
+          const index = requests.findIndex(r => r.worker === writer);
+          assert.notEqual(index, -1);
+          requests.unshift(...requests.splice(index,1));
+          tick(8000);
+        }
+        const latest = () => requests.findLast(r => r.data.type === 'load');
+        if (first) write();
+        await audio.play();
+        if (!first) {
+          chunk(latest(), 0, .5);
+          // Four seconds left. The monitor will normally wait for
+          // this prefix to finish instead of starting a new worker.
+          write();
+          write();
+        }
+        audio.ctx.currentTime = .2;
+        if (mode === 'sound') audio.previewSound('wet');
+        else audio.previewMix({part:0, word:'vol', delta:-6});
+        const preview = latest();
+        chunk(preview);
+        const cancel = () => mode === 'sound' ? audio.endSound() : audio.endMix();
+        if (!first) cancel();
+        if (failure === 'copy') {
+          t.mock.method(audio.jobs[0].buf,'copyToChannel', () => { throw new RangeError('copy'); });
+          write();
+        } else writer.onerror();
+        if (first) cancel();
+        assert.equal(errors.length, 1);
+        assert.ok(audio.jobs[0].error);
+        for (let i = 1; i <= 6; i++) chunk(preview, .25 * i);
+        // A sound preview may have reserved the dry worker. Its queued
+        // slices arrive in a microtask without another load request.
+        await Promise.resolve();
+        if (!audio.currentNode) {
+          if (audio.incoming) {
+            const back = latest();
+            assert.ok(back && back !== preview && back.data.text === 'dry' && !back.data.control);
+            chunk(back, 0, .5);
+          }
+          assert.equal(audio.live?.text, 'dry');
+          assert.equal(audio.live.fader, false);
+        }
+        assert.equal(audio.playing, true);
+        assert.equal(audio.switching, false);
+        assert.equal(audio.heard?.text, 'dry');
+        assert.equal(audio.take, 0);
+        assert.equal(audio.jobs[0].error, true);
+        assert.equal(errors.length, 1);
+      });
+    }
+  }
+}
+
+for (const failure of ['gain', 'stream']) {
+  test('stop a canceled fader if both the WAV and restoring ' + failure + ' fail', async t => {
+    const {audio, requests, errors} = fixture(t);
+    t.after(() => audio.pause());
+    audio.render(['dry'], null, 6);
+    const writer = requests[0].worker;
+    const latest = () => requests.findLast(r => r.data.type === 'load');
+    await audio.play();
+    chunk(latest(), 0, .5);
+    audio.ctx.currentTime = .2;
+    audio.previewMix({part:0, word:'vol', delta:-6});
+    const preview = latest();
+    chunk(preview);
+    writer.onerror();
+    assert.ok(audio.playing && audio.live.fader);
+    if (failure === 'gain')
+      t.mock.method(audio.ctx, 'createGain', () => { throw new Error('Output unavailable'); }, {times:1});
+    audio.endMix();
+    if (failure === 'stream') {
+      const back = latest();
+      assert.ok(back !== preview && !back.data.control);
+      back.worker.onmessage({data: {id: back.data.id, type: 'error', message: 'Monitor failed'}});
+    }
+    chunk(preview, .25);
+    assert.equal(audio.playing, false);
+    assert.ok(!audio.live && !audio.incoming);
+    assert.equal(errors.length, 2);
+  });
+}

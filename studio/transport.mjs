@@ -658,6 +658,20 @@ export class Transport {
       this.live = null;
     }
     if (!buf) {
+      // A canceled gesture may be waiting for a nearly complete WAV.
+      // If that writer fails, use the independent monitor to restore
+      // the same take. A failed switch to a different take needs Retry.
+      if (!this.incoming && this.previewOutOfDate() && (job.error || this.failedSwitch === job)) {
+        if (this.heard !== job || this.moveTo || this.failedSwitch === job) return this.pause();
+        try {
+          this.live.settling = false;
+          this.startStream(true);
+        } catch (error) {
+          this.pause();
+          this.fail(error);
+        }
+        return;
+      }
       // A moving fader needs a short queue. Extend it again before
       // warming another renderer on the same worker after the gesture.
       if (this.live?.fader && !this.incoming && !Number.isFinite(this.live.endAt)) {
@@ -901,7 +915,7 @@ export class Transport {
         this.stopPreview();
         // The monitor is independent. A failed export must not cut
         // the loop or prevent selecting a different take.
-        if (this.pending && !this.live) this.pause();
+        this.renderFailed();
         this.fail('Audio rendering stopped. Choose the take again to retry.');
       };
       w.onmessage = ({data}) => {
@@ -918,13 +932,18 @@ export class Transport {
     this.running = job;
     this.worker.postMessage(job.frames ? {id: job.id, offset: job.frames} : {id: job.id, text: job.text});
   }
+  renderFailed() {
+    if (this.pending && !this.live) return this.pause();
+    if (this.previewOutOfDate() && !this.incoming) this.syncPlayback();
+    this.refresh();
+  }
   rejectRender(job, error) {
     if (job === this.jobs[this.take]) this.releaseCue?.();
     job.error = true;
     job.buf = undefined;
     job.frames = 0;
     if (job === this.previewJob) this.stopPreview();
-    if (this.pending && this.jobs[this.take] === job && !this.live) this.pause();
+    if (this.jobs[this.take] === job) this.renderFailed();
     else this.refresh();
     this.fail(error);
   }
