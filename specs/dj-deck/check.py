@@ -28,16 +28,23 @@ REGRESSIONS = (
     ("WithoutPrematureLoopGuard.cfg", "NoPrematureGuardLoop", "ahead-outro-blend"),
     ("WithoutNaturalEndSchedule.cfg", "NaturalEndDoesNotDeadlockCue", "natural-end-cue"),
     ("WithoutTailPlayingHold.cfg", "PlayingReflectsAudibleOutput", "tail-end-during-mix"),
+    ("WithoutGuardTransfer.cfg", "GuardCarriesReplacement", "replace-under-guard"),
     ("WithoutStaleWorkerFence.cfg", "SingleActiveIncoming", "replace-before-mix"),
 )
 TRACES = (
     "ahead-outro-blend",
+    "drum-pickup",
     "partial-overlap-wait",
     "natural-end-cue",
     "tail-end-during-mix",
     "replace-before-mix",
     "runout-guard-recovery",
+    "replace-under-guard",
     "interrupt-and-resume",
+    "interrupt-after-handoff",
+    "late-room-tail",
+    "pause-under-guard",
+    "interrupt-under-guard",
 )
 
 

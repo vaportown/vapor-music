@@ -19,7 +19,7 @@ const {
 const {join} = require('node:path');
 const {tmpdir} = require('node:os');
 const {createAgentBridge} = require('../agent.cjs');
-const {projectLimit, takeLimit, readText, saveText, scoreExtension} = require('../files.cjs');
+const {projectLimit, takeLimit, readText, saveText, scoreExtension, scoreExtensions} = require('../files.cjs');
 
 async function fixture(t, options = {}, script = 'printf "%s\\n" "$@" > argv') {
   const temp = await mkdtemp(join(tmpdir(), "music '($var) "));
@@ -57,6 +57,10 @@ async function output(bridge, id, until) {
 }
 
 const request = JSON.stringify({instruction: 'Quiet bass', example: {version: 1}});
+
+test('the file picker accepts scores exported by media notes and arrange', () => {
+  assert.deepEqual(scoreExtensions, ['v19', 'vmusic', 'txt']);
+});
 
 test('open and save the chosen file with bounds and atomic replacement', async (t) => {
   const {temp} = await fixture(t);
@@ -343,4 +347,189 @@ test('cancel reaps a session even if the editor stops reading output', {timeout:
   await bridge.cancel(id);
   assert.throws(() => process.kill(pid, 0), {code: 'ESRCH'});
   assert.deepEqual(await readdir(bridge.temp), ['mock vapor']);
+});
+
+test('a DJ can follow the live queue without reading a private project or replacing another session', async t => {
+  const {makeBrief,librarySlot}=await import('../../compose/set.mjs');
+  const deck=librarySlot('club');
+  const brief=makeBrief({...deck,setId:'night-1'},'More funk, then cool it down.',[librarySlot('dub','manual')],
+    {arc:'lift',skipped:['trap']});
+  const bridge=await fixture(t);
+  const session=await bridge.launch('codex',JSON.stringify(brief));
+  assert.equal(session.ok,true);
+  await output(bridge,session.id);
+  const path=file=>join(bridge.work,file);
+  const instructions=await readFile(path('AGENTS.md'),'utf8');
+  assert.match(instructions,/deck\.json/);
+  assert.match(instructions,/32 KiB/);
+  const {setLimit}=await import('../../compose/set.mjs');
+  assert.equal(setLimit,require('../files.cjs').setLimit);
+  assert.equal(setLimit,32*1024);
+  assert.equal(takeLimit,8*1024);
+  await writeFile(path('take.json'),'x'.repeat(setLimit));
+  assert.equal((await bridge.readTake(session.id)).length,setLimit);
+  await writeFile(path('take.json'),'é'.repeat(setLimit/2)+'x');
+  await assert.rejects(bridge.readTake(session.id),/32 KiB/);
+  assert.doesNotMatch(await readFile(path('argv'),'utf8'),/funk|night-1/);
+  assert.deepEqual(JSON.parse(await readFile(path('deck.json'),'utf8')),{
+    setId:'night-1', playing:'club', arc:'lift', revision:0, queue:['dub'], pinned:['dub'], skipped:['trap']
+  });
+  const info={playing:'club',arc:'keep',revision:2,queue:['gospel','funk'],pinned:['gospel'],skipped:['metal']};
+  assert.equal(await bridge.deck(session.id,{...info,score:'v19.Hidden',title:'Private'}),true);
+  assert.deepEqual(JSON.parse(await readFile(path('deck.json'),'utf8')),{setId:'night-1',...info});
+  const clock={state:'playing',track:2,bar:6,bars:32,key:'D.dor',tempo:110,meter:[7,8],
+    transition:{mix:'echo',outBar:31,inBar:5}};
+  const groove={kick:4,snare:2,percussion:8,bass:3,chords:1,melody:2,offbeat:38,held:54};
+  const mark={track:1,bar:23,style:null,preference:'more',groove};
+  const withTime={...info,clock:{...clock,score:'secret',transition:{...clock.transition,title:'Private'}},
+    feedback:[{...mark,project:'Hidden',title:'Also hidden',groove:{...groove,score:'secret'}}]};
+  assert.equal(await bridge.deck(session.id,withTime),true);
+  const snapshot = {setId:'night-1',...info,clock,feedback:[mark]};
+  assert.deepEqual(JSON.parse(await readFile(path('deck.json'),'utf8')),snapshot);
+  for (const change of [{bar:0},{bar:33},{track:-1},{key:'private words'},{tempo:NaN},{meter:[7,9]},
+      {state:'not playing'},{transition:{mix:'echo',outBar:2,inBar:0}}])
+    assert.equal(await bridge.deck(session.id,{...info,clock:{...clock,...change}}),false);
+  for (const feedback of [null, [null], Array(9).fill(mark), [{...mark,bar:1.5}],
+    [{...mark,preference:'next'}], [{...mark,style:'invalid/style'}],
+    [{...mark,groove:{...groove,held:101}}], [{...mark,groove:{...groove,kick:0.5}}], [{...mark,groove:null}]])
+    assert.equal(await bridge.deck(session.id,{...info,feedback}),false);
+  assert.deepEqual(JSON.parse(await readFile(path('deck.json'),'utf8')),snapshot);
+  assert.equal(await bridge.deck(session.id,{...info,playing:'wrong style'}),false);
+  assert.equal(await bridge.deck(session.id,{...info,revision:1}),false);
+  assert.equal(await bridge.deck('unrelated',info),false);
+  await unlink(path('argv'));
+  await bridge.cancel(session.id);
+  assert.equal(await bridge.deck(session.id,info),false);
+  assert.deepEqual(await readdir(bridge.temp),['mock vapor']);
+  const other=await bridge.launch('codex',request);
+  assert.equal(await bridge.deck(other.id,info),false);
+});
+
+test('only style IDs published in this DJ session can enter its rotation', async t => {
+  const {makeBrief,librarySlot} = await import('../../compose/set.mjs');
+  const brief = makeBrief({...librarySlot('club'),setId:'rotation'},'Find a related groove.',[]);
+  const bridge = await fixture(t);
+  const deck = () => readFile(join(bridge.work,'deck.json'),'utf8').then(JSON.parse);
+  const start = async () => {
+    const {id} = await bridge.launch('codex',JSON.stringify(brief));
+    await output(bridge,id);
+    assert.equal((await deck()).recent,undefined);
+    return id;
+  };
+  const id = await start();
+  const send = (playing,revision) => bridge.deck(id,{playing,revision,queue:[],pinned:[],skipped:[],
+    recent:['unshared'],score:'v19.Private',title:'Unreleased'});
+  assert.ok(await send('club',1));
+  assert.equal((await deck()).recent,undefined);
+  assert.ok(await send('garage',2));
+  assert.deepEqual((await deck()).recent,['club']);
+  assert.equal(await send('techno',1),false);
+  assert.ok(await send(null,3));
+  assert.ok(await send(null,4));
+  assert.ok(await send('dub',5));
+  assert.deepEqual((await deck()).recent,['club','garage']);
+  const ids = ['jazz','ambient','bossa','funk','blues','baroque','gospel','folk','afro'];
+  for (const [i,style] of ids.entries()) assert.ok(await send(style,6+i));
+  assert.deepEqual((await deck()).recent,ids.slice(0,-1));
+  assert.ok(await send('jazz',20));
+  assert.deepEqual((await deck()).recent,ids.slice(1));
+  assert.doesNotMatch(JSON.stringify(await deck()),/unshared|Private|Unreleased/);
+  await bridge.cancel(id);
+  await bridge.cancel(await start());
+});
+
+test('move one live session to the next reviewed clip without typing or replacing the first request', async t => {
+  const {createBrief} = await import('../../studio/project.mjs');
+  const a = 'v19.Sol/p:epiano/b:sub/A=chords:C,G;p:C4,G4;b:G2,D2';
+  const initial = await createBrief(a,{section:0,part:'p',start:0,end:1},'Cut a note');
+  const next = await createBrief(a,{section:0,part:'b',start:1,end:2},'Answer $(touch nope)\nnext',{withParts:true});
+  const typed = [];
+  const bridge = await fixture(t,{start(_,args,folder) {
+    bridge.work = folder;
+    return {stop(){}, input(s){ typed.push(s); }};
+  }});
+  const {id} = await bridge.launch('codex',JSON.stringify(initial));
+  assert.ok(id);
+  const save = (brief, session=id) => bridge.selection(session, JSON.stringify(brief));
+  const read = name => readFile(join(bridge.work,name),'utf8');
+  assert.equal(await save(next,'../request.json'),false);
+  assert.equal(await save({...next, score:a}),false);
+  assert.equal(await save({...next,kind:'dj-set'}),false);
+  assert.equal(await save({...next,example:{...next.example,request:'../../take.tmp'}}),false);
+  assert.equal(await save({...next,instruction:'é'.repeat(projectLimit)}),false);
+  assert.equal(await bridge.selection(id,'{'),false);
+  assert.equal(await save(next),'request-2.json');
+  assert.deepEqual(JSON.parse(await read('request.json')),initial);
+  assert.deepEqual(JSON.parse(await read('request-2.json')),next);
+  assert.equal((await lstat(join(bridge.work,'request-2.json'))).mode & 0o077,0);
+  assert.deepEqual(typed,[]);
+  assert.equal(await save(next),false,'the same request cannot take two slots');
+  const third = await createBrief(a,{section:0,part:'p',start:0,end:2},'Two bars');
+  assert.deepEqual(await Promise.all([save(third), save(third)]),['request-3.json',false]);
+  assert.deepEqual(JSON.parse(await read('request-3.json')),third);
+  const band = await createBrief(a,{section:0,part:'p',start:0,end:2},'Answer together',{voices:[{part:'b'}]});
+  const change = fields => save({...band,example:{...band.example,...fields}});
+  assert.equal(await change({voices:[]}),false);
+  assert.equal(await change({voices:[{...band.example.voices[0],score:a}]}),false);
+  assert.equal(await change({voices:[{...band.example.voices[0],part:'p'}]}),false);
+  assert.equal(await change({version:2}),false);
+  assert.equal(await save(band),'request-4.json');
+  assert.deepEqual(JSON.parse(await read('request-4.json')),band);
+  const sound = await createBrief(a,{section:0,part:'p'},'Raise the room send',{sound:true});
+  assert.equal(await save({...sound,example:{...sound.example,voices:[]}}),false);
+  assert.equal(await save({...sound,controls:[{word:'rev',score:a}]}),false);
+  assert.equal(await save({...sound,example:{...sound.example,sound:{pan:42}}}),false);
+  assert.equal(await save(sound),'request-5.json');
+  assert.deepEqual(JSON.parse(await read('request-5.json')),sound);
+  assert.deepEqual(typed,[]);
+  await bridge.cancel(id);
+  assert.equal(await save(next),false);
+  assert.deepEqual(await readdir(bridge.temp),['mock vapor']);
+});
+
+test('a selection cannot replace another file or follow a switched session directory', async t => {
+  const {createBrief} = await import('../../studio/project.mjs');
+  const next = await createBrief('v19/p:piano/A=chords:C;p:E4',{section:0,part:'p',start:0,end:1},'Hold longer');
+  const bridge = await fixture(t);
+  const {id} = await bridge.launch('codex',request);
+  await output(bridge,id);
+  const victim = join(bridge.temp,'saved');
+  await writeFile(victim,'untouched');
+  const collision = join(bridge.work,'request-2.json');
+  await symlink(victim,collision);
+  assert.equal(await bridge.selection(id,JSON.stringify(next)),false);
+  assert.equal(await readFile(collision,'utf8'),'untouched');
+  const original = bridge.work+'-original';
+  await rename(bridge.work,original);
+  await symlink(original,bridge.work);
+  assert.equal(await bridge.selection(id,JSON.stringify(next)),false);
+  await bridge.cancel(id);
+  assert.equal(await readFile(victim,'utf8'),'untouched');
+  assert.deepEqual((await readdir(original)).sort(),['AGENTS.md','argv','request-2.json','request.json']);
+});
+
+test('Open player accepts both takes of the full library and only recognized destinations', async () => {
+  const {canOpenLink} = require('../files.cjs');
+  const {listeningSet} = await import('../../examples/listening.mjs');
+  const {scoreURL} = await import('../../track/source.mjs');
+  const {replaceClip} = await import('../../studio/core.mjs');
+  const host = 'https://vapor.town/music/';
+  const formats = new Set();
+  for (const entry of listeningSet) {
+    assert.equal(canOpenLink(host + 's/' + entry.published),true);
+    for (const score of [entry.a,replaceClip(entry.a,entry)]) {
+      const link = scoreURL(score);
+      assert.equal(canOpenLink(link),true,entry.title);
+      formats.add(link.includes('#') ? 'fragment' : 'path');
+    }
+  }
+  assert.equal(formats.size,2);
+  const fragment = host + 'play/#/v19.Test';
+  assert.ok(canOpenLink(fragment.padEnd(32767,'A')));
+  assert.ok(canOpenLink('https://vapor.town/docs/getting-started'));
+  for (const url of [
+    fragment.padEnd(32768,'A'), fragment.replace('vapor.town','other.example'),
+    fragment.replace('https:','http:'), fragment.replace('v19','v18'), host + 'play/#/other',
+    host + 'play/', host + 'play/#v19.Song', host + 'v19.Song?jump=1', host + 's/' + 'a'.repeat(65),
+  ]) assert.equal(canOpenLink(url),false);
 });

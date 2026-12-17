@@ -1,12 +1,14 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {parseTrack, resolveScene, sceneWords} from './track/parse.mjs';
-import {perform, performWords, readTiming, transitionWords} from './track/perform.mjs';
+import {parseTrack, resolveScene, sceneWords, sceneParameter} from './track/parse.mjs';
+import {editLimits, perform, performWords, readTiming, transitionWords} from './track/perform.mjs';
+import {hasDampers, readPedal} from './track/pedal.mjs';
 import {instrument, lane} from './track/catalog.mjs';
 import {insertOrder, spaces, busWords, divisionBeats} from './audio/fx.mjs';
 import {hasTake, sampleBindings} from './audio/sources.mjs';
 import {shapers, shaperChanges} from './audio/patches.mjs';
+import {readTuning} from './audio/acoustic-tuning.mjs';
 
 // Checking a score: everything a writer who cannot hear it would want to be
 // told. A score with mistakes still plays (unknown words are skipped), so the
@@ -44,6 +46,13 @@ export function lint(track, options, performance) {
     if (!warnings.includes(message)) { warnings.push(message); options?.onWarning?.(message, where); }
   };
   const transitions = Object.keys(transitionWords);
+  const checkPedal = (seat, args, where) => {
+    if (!hasDampers(seat?.id)) warn('Use pedal with piano or upright', where);
+    else if (!readPedal(args)) warn('Write 1 to 24 pedal digits per bar, up to 256 bars separated by commas', where);
+  };
+  const checkTuning = (args, label, where) => {
+    if (!readTuning(args)) warn('Use 12 integer offsets in cents from -100 to 100, separated by underscores, for ' + label, where);
+  };
   const checkWords = (seat, args, where) => {
     if (seat?.id !== 'emma') return warn('Use words with the emma instrument', where);
     const bound = bindings?.has(where.part ?? where.field?.target);
@@ -72,7 +81,9 @@ export function lint(track, options, performance) {
     const entry = instrument(part.inst);
     if (entry?.kind === 'kit') kits.add(part.id);
     for (const {name, args} of part.params) {
+      if (name === 'pedal') checkPedal(entry, args, {part: part.id, parameter: name});
       if (name === 'words') checkWords(entry, args, {part: part.id, parameter: name});
+      if (name === 'tune') checkTuning(args, part.id + '.tune', {part: part.id, parameter: name});
       if (!partWords.includes(name)) warn(`${part.id}: “${name}” is not an effect or a setting` + meant(name, partWords), {part: part.id, parameter: name});
       else if (entry && shapers[name] && !shaperChanges(entry.id, name)) warn(`${part.id}: “${name}” does not change a ${entry.id}` + instead(name), {part: part.id, parameter: name});
     }
@@ -103,9 +114,11 @@ export function lint(track, options, performance) {
         continue;
       }
       const seat = instrument(track.parts.find(part => part.id === field.target).inst);
+      if (field.sub === 'pedal' && field.value !== '.') checkPedal(seat, [field.value], {field});
       if (field.sub === 'words' && field.value !== '.') checkWords(seat, [field.value], {field});
+      if (field.sub === 'tune' && field.value !== '.') checkTuning(field.value.split('_'), field.target + '.tune in ' + scene.name, {field});
       if (seat && shapers[field.sub] && field.value !== '.' && !shaperChanges(seat.id, field.sub)) warn(`Scene ${scene.name}: ${field.target}.${field.sub} does not change a ${seat.id}` + instead(field.sub), {field});
-      if (!partWords.includes(field.sub))
+      if (!partWords.includes(sceneParameter(field.sub,kits.has(field.target))))
         warn(`Scene ${scene.name}: ${field.target}.${field.sub} is not ${kits.has(field.target) ? 'a drum lane, ' : ''}an effect or a setting` + meant(field.sub, partWords), {field});
     }
   }
@@ -128,3 +141,23 @@ export function check(score, options) {
   return {track, performance, warnings};
 }
 export {sceneWords};
+
+export function compactScore(score) {
+  return typeof score === 'string' && score.length <= 65536 && /^v19[./]/.test(score) && !/[%?#\s]/.test(score);
+}
+
+export function editablePerformance(p) {
+  return p.events.length > 0 && p.seconds <= editLimits.seconds && p.events.length <= editLimits.notes && p.sections.length <= editLimits.scenes;
+}
+
+// Live edits and Studio share an admission limit. Validate a candidate
+// in its worker before attaching any audio to the playing deck.
+export function performanceFor(score, onAttack) {
+  if (!compactScore(score))
+    throw new RangeError('Open a compact v19 score up to 64 KiB');
+  const {performance: p, warnings} = check(score, typeof onAttack === 'function' ? {onAttack} : undefined);
+  if (warnings.length) throw new RangeError(warnings[0]);
+  if (!editablePerformance(p))
+    throw new RangeError('Use a score with music, up to four minutes, 128 scenes, and 20,000 notes');
+  return p;
+}

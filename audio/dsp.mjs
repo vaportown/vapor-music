@@ -11,6 +11,20 @@ export const dbToGain = db => 10 ** (db / 20);
 export const gainToDb = gain => 20 * Math.log10(Math.max(1e-9, gain));
 export const midiHz = pitch => 440 * 2 ** ((pitch - 69) / 12);
 
+// First-order antiderivative anti-aliasing for x / sqrt(1 + x²).
+// Rationalizing the difference of the two roots cancels x[n] - x[n-1]
+// analytically, including at repeated samples. Each channel keeps its own history.
+export function softClipper() {
+  let previous = 0, root = 1;
+  return x => {
+    const next = Math.sqrt(1 + x * x);
+    const y = (x + previous) / (next + root);
+    previous = x;
+    root = next;
+    return y;
+  };
+}
+
 const tableSize = 4096;
 const sineTable = Float32Array.from({length: tableSize + 1}, (_, i) => Math.sin(tau * i / tableSize));
 /** Sine of a phase measured in cycles. */
@@ -37,13 +51,34 @@ function blep(phase, step) {
   return 0;
 }
 export const sawWave = (phase, step) => 2 * phase - 1 - blep(phase, step);
-export function pulseWave(phase, step, width) {
+export function pulseWave(phase, step, width, fallingStep = step) {
   let second = phase + 1 - width;
   if (second >= 1) second -= 1;
-  return (phase < width ? 1 : -1) + blep(phase, step) - blep(second, step) + 1 - 2 * width;   // the last term removes the offset of an uneven pulse
+  return (phase < width ? 1 : -1) + blep(phase, step) - blep(second, fallingStep) + 1 - 2 * width;   // the last term removes the offset of an uneven pulse
 }
-/** A triangle is the integral of a square; this closed form is clean enough below 5 kHz. */
-export const triWave = phase => 4 * Math.abs(phase - .5) - 1;
+// Four-point polyBLAMP. Integrate a cubic B-spline across the change in
+// slope at each corner (Esqueda, Bilbao, and Välimäki, DAFx 2016).
+function corner(distance, step) {
+  if (distance >= 2 * step) return 0;
+  const x = 2 - distance / step, xx = x * x;
+  const y = Math.max(0, x - 1), yy = y * y;
+  return step * (xx * xx * x - 4 * yy * yy * y) / 15;
+}
+
+/** Pass the phase increment to round corners at the sample rate. */
+export function triWave(phase, step = 0) {
+  const d = Math.abs(phase - .5), raw = 4 * d - 1;
+  if (!(step > 0)) return raw;
+  // Above one sixth of the sample rate even the third harmonic folds.
+  if (step >= 1/6) return (8 / Math.PI ** 2) * sine(phase + .25);
+  const value = raw + corner(d, step) - corner(.5 - d, step);
+  // Compensate the fundamental for the spline's sinc^4 response.
+  const w = Math.PI * step, x = w * w;
+  const level = value * (1 + x * (2/3 + x * (11/45 + x * 62/945)));
+  if (step <= 1/8) return level;
+  const mix = 24 * step - 3;
+  return level + ((8 / Math.PI ** 2) * sine(phase + .25) - level) * mix * mix * (3 - 2 * mix);
+}
 
 /** Linear attack, exponential decay to sustain, exponential release. Returns the level at time t. */
 export function adsr({a = .005, d = .2, s = .7, r = .2}, held) {
@@ -118,16 +153,20 @@ export function section(coefficients) {
       z2 = b2 * x - a2 * y;
       return y;
     },
-    block(data) {
-      for (let i = 0; i < data.length; i++) {
-        const x = data[i], y = b0 * x + z1;
-        z1 = b1 * x - a1 * y + z2;
-        z2 = b2 * x - a2 * y;
+    block(data, n = data.length) {
+      // Process complete samples only. Reading past the end would poison both delays.
+      const count = Number.isFinite(n) ? clamp(Math.trunc(n), 0, data.length) : 0;
+      // Keep both delays in registers across the whole block.
+      let first = z1, second = z2;
+      for (let i = 0; i < count; i++) {
+        const x = data[i], y = b0 * x + first;
+        first = b1 * x - a1 * y + second;
+        second = b2 * x - a2 * y;
         data[i] = y;
       }
       // Flush denormals so a silent tail costs nothing.
-      if (Math.abs(z1) < 1e-20) z1 = 0;
-      if (Math.abs(z2) < 1e-20) z2 = 0;
+      z1 = Math.abs(first) < 1e-20 ? 0 : first;
+      z2 = Math.abs(second) < 1e-20 ? 0 : second;
     }
   };
 }

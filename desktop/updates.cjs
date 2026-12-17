@@ -30,7 +30,7 @@ function guardExit({app, win, dialog, closeSession}) {
       type: 'warning',
       message: 'Leave with unsaved work?',
       detail:
-        'Keep the window open until saving finishes. Choose Review saves to find projects that could not be saved.',
+        'Wait for saves and exports to finish. Choose Review saves for failed writes. Try or skip a waiting reply before closing.',
       buttons: ['Keep editing', 'Discard unsaved changes'],
       defaultId: 0,
       cancelId: 0,

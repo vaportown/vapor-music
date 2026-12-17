@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('vaporStudio', {
   resize: (id, cols, rows) => ipcRenderer.invoke('studio:resize', id, cols, rows),
   readOutput: (id) => ipcRenderer.invoke('studio:output', id),
   launch: (provider, brief) => ipcRenderer.invoke('studio:launch', provider, brief),
+  selection: (id, brief) => ipcRenderer.invoke('studio:selection', id, brief),
+  deck: (id, state) => ipcRenderer.invoke('studio:deck', id, state),
   readTake: (id) => ipcRenderer.invoke('studio:take', id),
   cancel: (id) => ipcRenderer.invoke('studio:cancel', id),
 });

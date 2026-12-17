@@ -7,6 +7,59 @@ import {biquad, noiseSource, section, tau} from '../dsp.mjs';
 // stereo loop and the mixer fades it in and out for as long as the score
 // holds it. Nothing is sampled: it is filtered noise and small oscillators.
 export const loopSeconds = 9;
+export const fadeOutSeconds = .9;
+
+// Leave the sound running under contiguous marks. A new mark can change
+// its level. Match both ramps in frames so two identical levels sum to
+// the held sound even when the last step falls between samples.
+export function joinTexture(previous, voice, rate) {
+  if (!previous || previous.patch.texture !== voice.patch.texture) return;
+  const gap = voice.start - previous.start;
+  if (gap <= 0 || Math.abs(gap - previous.loop) > .017 * rate) return;
+  previous.loop = gap;
+  previous.fall = voice.rise = Math.min(Math.round(rate * .6), gap, voice.loop);
+}
+
+// Read overlapping spans of the same source, starting at a different
+// phase each time. Work in absolute frames. A seek needs no saved random
+// state and the source buffer never grows with the length of the piece.
+function offset(window, count) {
+  let z = Math.imul(window + 63, 0x9e3779b1);
+  z = Math.imul(z ^ z >>> 16, 0x85ebca6b);
+  return Math.floor(count * ((window & 1) * .5 + .38 * (z >>> 0) / 4294967296));
+}
+
+export function mixTexture(voice, L, R, from, n, rate, gl, gr) {
+  const {pcm, loop} = voice, length = pcm.L.length;
+  const rise = voice.rise ?? Math.min(loop, Math.round(rate * .6));
+  const fall = voice.fall ?? Math.round(rate * fadeOutSeconds);
+  const stride = Math.round(length * .79), overlap = Math.round(length * .29);
+  const stop = Math.min(n, from + loop + fall - voice.at);
+  let i = from;
+  while (i < stop) {
+    const frame = voice.start + voice.at;
+    const window = Math.floor(frame / stride);
+    const pos = frame - window * stride;
+    let a = (frame + offset(window, length)) % length;
+    let b = (frame + offset(window + 1, length)) % length;
+    const end = Math.min(stop, i + stride - pos);
+    let j = pos + overlap - stride;
+    for (; i < end; i++, j++) {
+      const at = voice.at++;
+      const env = at < rise ? at / rise : at > loop ? 1 - (at - loop) / fall : 1;
+      let l = pcm.L[a], r = pcm.R[a];
+      if (j > 0) {
+        const angle = j * (Math.PI / 2) / overlap;
+        const s = Math.sin(angle), c = Math.cos(angle);
+        l = c * l + s * pcm.L[b]; r = c * r + s * pcm.R[b];
+      }
+      L[i] += l * gl * env; R[i] += r * gr * env;
+      if (++a === length) a = 0;
+      if (++b === length) b = 0;
+    }
+  }
+  return voice.at >= loop + fall;
+}
 
 function stereo(rate) { const n = Math.round(loopSeconds * rate); return [new Float32Array(n), new Float32Array(n)]; }
 // Make the loop seamless by folding its last half-second into its first.
@@ -27,17 +80,71 @@ function coloured(out, rate, seed, type, hz, q = .7) {
 
 const textures = {
   surf(rate, seed) {
-    const [l, r] = stereo(rate), n = l.length;
-    const body = [coloured(new Float32Array(n), rate, seed, 'lowpass', 520), coloured(new Float32Array(n), rate, seed + 1, 'lowpass', 520)];
-    const foam = [coloured(new Float32Array(n), rate, seed + 2, 'bandpass', 3400, .6), coloured(new Float32Array(n), rate, seed + 3, 'bandpass', 3400, .6)];
-    for (let i = 0; i < n; i++) {
-      // One swell per loop: a slow rise, a break, and a longer hiss as it draws back.
-      const x = i / n, swell = Math.sin(Math.PI * x) ** 2.4, wash = Math.sin(Math.PI * Math.min(1, Math.max(0, x - .18) * 1.3)) ** 1.6;
-      const drift = .5 + .5 * Math.sin(tau * x);
-      l[i] = body[0][i] * (.25 + swell) * 1.5 + foam[0][i] * wash * (.55 + .25 * drift);
-      r[i] = body[1][i] * (.25 + swell) * 1.5 + foam[1][i] * wash * (.8 - .25 * drift);
+    const channels = stereo(rate), source = noiseSource(seed + 541);
+    const u = () => (source() + 1) / 2;
+    const n = channels[0].length;
+    const salt = Math.sqrt(rate / 44100);
+    // The low wash reaches the shore before the mass of bubbles bursts.
+    // Change both the level and spectral balance as a wave runs along it.
+    const roll = (age, rise, fall) => {
+      if (age <= 0) return 0;
+      if (age < rise) return age / rise * (2 - age / rise);
+      const x = (age - rise) / fall;
+      return 1 / (1 + x * x);
+    };
+    const common = coloured(new Float32Array(n), rate, seed + 4, 'bandpass', 231, .74);
+    const mid = coloured(new Float32Array(n), rate, seed + 5, 'bandpass', 610, 1.2);
+    for (const [ch, out] of channels.entries()) {
+      const noise = noiseSource(seed + ch * 31);
+      const near = section(biquad('bandpass', 1200, rate, .62));
+      const low = section(biquad('lowpass', 348, rate, .77));
+      const fizz = section(biquad('bandpass', Math.min(3600, rate * .37), rate, .54));
+      // The front rolls across the microphones. Backwash enters from
+      // the other side. Keep the long wavelengths common to both.
+      const ahead = (ch ? 1 : -1) * .235;
+      const across = ch ? Math.round(.00043 * rate) : 0;
+      const flutter = Math.exp(-1 / (.041 * rate));
+      let state = .85, goal = 1, next = 0;
+      for (let i = 0; i < n; i++) {
+        if (i >= next) {
+          goal = .68 + .64 * u();
+          next += Math.ceil((.023 + .13 * u()) * rate);
+        }
+        state = state * flutter + goal * (1 - flutter);
+        const t = i / rate;
+        const front = roll(t - .64 - ahead, 1.18, 1.06);
+        const spill = roll(t - 1.53 - ahead, .47, 1.93);
+        const back = roll(t - 3.78 + ahead, 1.63, 1.42);
+        const far = roll(t - 5.92 + ahead * .63, .83, .94);
+        const water = noise();
+        const bed = low.run(water) * (.29 + front * 1.08 + .69 * far);
+        const body = .55 * common[i] + .36 * mid[Math.max(0, i - across)];
+        const foam = near.run(water) * (.038 + .174 * spill + .14 * far + .106 * back);
+        const spray = fizz.run(noise()) * (.008 + .133 * spill + .069 * back);
+        out[i] = salt * (bed + body * (.36 + 1.62 * front + .67 * far) + (foam + spray) * state);
+      }
     }
-    return [l, r];
+    // Scatter short resonances in the draining foam. The rise in
+    // frequency comes from decreasing bubble radius, with the number
+    // of contacts thinning as the wash retreats.
+    for (let k = 0; k < 1250; k++) {
+      const head = k < 790;
+      const t = head ? 1.84 + u() ** 1.6 * 2.9 : 4.2 + 3.7 * u();
+      const at = Math.round(t * rate), seconds = .007 + u() * .026;
+      const frames = Math.ceil(seconds * rate);
+      const base = Math.min(.361 * rate, 930 + u() ** 1.3 * 3370);
+      const amp = (.018 + .076 * u() ** 3) * (head ? 1 : .74);
+      const pan = .5 + .43 * source();
+      let phase = 0;
+      for (let j = 0; j < frames; j++) {
+        const x = j / frames;
+        phase += tau * base * (1 + .26 * x) / rate;
+        const ring = amp * Math.sin(phase) * (1 - x) ** 3 * Math.min(1, 25 * x);
+        channels[0][at+j] += ring * (1 - pan);
+        channels[1][at+j] += ring * pan;
+      }
+    }
+    return channels;
   },
   rain(rate, seed) {
     const [l, r] = stereo(rate), n = l.length, source = noiseSource(seed);
@@ -146,7 +253,10 @@ const textures = {
   }
 };
 
+// Each cached stereo pair retains its full pre-crossfade buffers.
 const loopCache = new Map();
+const maxBytes = 32 * 1024 * 1024;
+let retained = 0;
 
 export function render(patch, note, rate) {
   const name = patch.texture in textures ? patch.texture : 'hiss';
@@ -155,8 +265,16 @@ export function render(patch, note, rate) {
   if (!cached) {
     const make = textures[name];
     cached = seal(make(rate, 4000 + (patch.texture?.length ?? 0) * 131), rate);
-    loopCache.set(key, cached);
-    if (loopCache.size > 32) loopCache.delete(loopCache.keys().next().value);
+    const bytes = cached[0].buffer.byteLength + cached[1].buffer.byteLength;
+    while (loopCache.size && retained + bytes > maxBytes) {
+      const [id, [left, right]] = loopCache.entries().next().value;
+      retained -= left.buffer.byteLength + right.buffer.byteLength;
+      loopCache.delete(id);
+    }
+    if (bytes <= maxBytes) {
+      loopCache.set(key, cached);
+      retained += bytes;
+    }
   }
   return cached;
 }

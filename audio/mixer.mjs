@@ -1,12 +1,19 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {calibrationProfiles, calibrationTrims} from './calibration.mjs';
+import {barAtBeat} from '../track/pulse.mjs';
 import {biquad, clamp, dbToGain, gainToDb, section} from './dsp.mjs';
 import {mixEdits} from './edits.mjs';
 import {ringTimeline} from './color.mjs';
+import {rotaryTimeline} from './rotary.mjs';
 import {sampleBindings, sampleVoices} from './sources.mjs';
+import {keyReturn} from './engines/piano-action.mjs';
+import {isBayan} from './engines/tabla.mjs';
+import {pianoPedal} from './engines/piano-pedal.mjs';
+import {amplifier} from './engines/amplifier.mjs';
 import {bankId} from './engines/guide.mjs';
-import {engines, patches, renderNote, shapePatch, shapers} from './patches.mjs';
+import {engines, patches, renderNote, sectionPatch} from './patches.mjs';
 import {createCloud, createEcho, createInserts, createMaster, createSpace, insertNames, spaces} from './fx.mjs';
 import {effectTables, settings} from './describe.mjs';
 import {lanes} from '../track/catalog.mjs';
@@ -109,7 +116,6 @@ export function noteCache(megabytes = 192) {
   };
 }
 
-const calibrationTrims = new Map(), calibrationShapes = new Map(), calibrationProfiles = new Map();
 function rememberCalibration(map, key, value, limit = 2048) {
   if (map.has(key)) map.delete(key);
   map.set(key, value);
@@ -128,7 +134,14 @@ export function createRenderer(performance, options) {
   return mixer(performance, options, sampleBindings(performance, options?.samples));
 }
 
-function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = new Map(), voiceBank} = {}, bindings, capture) {
+// Live playback can warm only the buses the score uses. Reuse the
+// mixer's resolved effects, including patch defaults and scene ramps.
+export function createCueRenderer(performance, options, history) {
+  return mixer(performance, options, sampleBindings(performance, options.samples), null, history);
+}
+
+function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cache = noteCache(), voiceBank, fader} = {}, bindings, capture, history) {
+  if (!Number.isSafeInteger(rate) || rate < 1) throw new RangeError('Use a positive integer sample rate.');
   const voiceId = bankId(voiceBank);
   const {track, sections, events} = performance;
   const total = Math.ceil((performance.seconds + tail) * rate);
@@ -138,30 +151,52 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
   const tables = effectTables(performance);
   const parts = performance.parts.map((part, index) => {
     const base = patches[part.inst], perSection = tables[index];
-    const patchFor = sections.map(sec => {
-      const scene = Object.entries(sec.params[part.id] ?? {}).filter(([name]) => shapers[name]);
-      return shapePatch(part.inst, [...[...part.params].filter(([name]) => shapers[name]), ...scene]);
-    });
-    return {...part, base, perSection, patchFor, ring: ringTimeline(performance, perSection, rate), voices: [], next: 0, active: [], inserts: createInserts(rate, 11 + part.index * 7),
+    const patchFor = sections.map(sec => sectionPatch(part, sec));
+    return {...part, base, perSection, patchFor, ring: ringTimeline(performance, perSection, rate), rotary: rotaryTimeline(performance, perSection),
+      voices: [], next: 0, active: [], inserts: createInserts(rate, 11 + part.index * 7),
       L: null, R: null, gain: 1, meter: 0};
   });
 
   // ---- notes
-  function noteKey(patch, e, rr) {
-    // Syllables close at the written sample, even on adjacent short ratchets.
-    if (patch.engine === 'emma') return ['emma', voiceId, e.word, patch._key, e.pitch, e.glideFrom, Math.round(e.d * rate), Math.round(e.vel * 12), rate].join('|');
-    // A note left to ring is the same sound whatever its written length, on the voices that ring; the others hold it as written.
-    const vel = Math.max(1, Math.round(e.vel * 12)), dur = e.ring && patchRings(patch) ? 0 : Math.round(Math.log(Math.max(.02, e.d)) / Math.log(1.03));
-    return [patch.engine, patch._key ?? (patch === patches[patch.id] ? patch.id : JSON.stringify(patch)), e.lane ?? e.pitch, vel, dur, e.glideFrom ?? '', rr, rate].join('|');
+  // Round the held span once for both synthesis and reuse. Moving a note
+  // between grid positions must not change its gate by a sample.
+  function gateFor(patch, e) {
+    if (e.free) return 'pedal' + e.d;
+    if (patch.engine === 'drums' && !engines.drums.usesDuration(e.lane)) return 'hit';
+    if (patch.engine === 'field') return 'loop';
+    // A damped piano key uses the pedal buffer above. Other keys ring freely.
+    if (patch.engine === 'piano' || (e.ring && patchRings(patch))) return 'ring';
+    return Math.max(1, Math.round(e.d * rate));
+  }
+  const secondsHeld = (gate, e) => typeof gate === 'number' ? gate / rate : e.d;
+  // Unmodified patches have no _key. Keep the serialized value local to
+  // the renderer so a later edit or a custom patch cannot outlive its key.
+  const names = new WeakMap();
+  function patchName(patch) {
+    if (patch._key) return patch._key;
+    let name = names.get(patch);
+    if (!name) {
+      name = JSON.stringify(patch);
+      names.set(patch, name);
+    }
+    return name;
   }
   function note(patch, e, rr) {
-    const key = noteKey(patch, e, rr);
+    // Explicit finger dynamics and transcriptions need all 127 steps.
+    // Keep the smaller cache for the default variation between strokes.
+    const steps = e.velocity == null ? 12 : 127;
+    const vel = Math.max(1, Math.round(e.vel * steps)) / steps;
+    const gate = gateFor(patch, e);
+    const key = patch.engine === 'emma'
+      ? ['emma', voiceId, e.word, patch._key, e.pitch, e.glideFrom, gate, vel, rate].join('|')
+      : [patch.engine, patchName(patch),
+        e.lane ?? e.pitch, vel, gate, e.glideFrom ?? '', e.short ? 'q' + rr : rr, rate].join('|');
     let pcm = cache.get(key);
     if (!pcm) {
-      const vel = Math.max(1, Math.round(e.vel * 12)) / 12;
-      const dur = patch.engine === 'emma' ? e.d : e.ring && patchRings(patch) ? e.d : 1.03 ** Math.round(Math.log(Math.max(.02, e.d)) / Math.log(1.03));
-      const out = renderNote(patch, {pitch: e.pitch, hz: 440 * 2 ** ((e.pitch - 69) / 12), vel, dur, ring: e.ring, glideFrom: e.glideFrom, word: e.word, voiceBank,
-        lane: e.lane, seed: 1009 + e.pitch * 31 + rr * 7919}, rate);
+      const dur = secondsHeld(gate, e);
+      const out = renderNote(patch, {pitch: e.pitch, hz: 440 * 2 ** ((e.pitch - 69) / 12), vel, dur, free: e.free, ring: e.ring, short: e.short, glideFrom: e.glideFrom, word: e.word, voiceBank,
+        stroke: rr >= 3 ? rr - 3 : undefined,
+        lane: e.lane, direct: patch.engine === 'string' && !!patch.drive, seed: 1009 + e.pitch * 31 + rr * 7919}, rate);
       pcm = Array.isArray(out) ? {L: out[0], R: out[1]} : {L: out, R: null};
       cache.set(key, pcm);
     }
@@ -169,13 +204,15 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
   }
   // One firm note at the instrument's home pitch sets its trim.
   function trim(part, patch, lane) {
-    const key = rate + '|' + part.inst + '|' + (lane ?? '') + '|' + (patch === part.base ? '' : (patch._key ?? JSON.stringify(patch)));
+    const key = rate + '|' + part.inst + '|' + (lane ?? '') + '|' + (patch === part.base ? '' : patchName(patch));
     let cached = calibrationTrims.get(key);
     if (cached === undefined) {
       const pitch = lane ? lanes[lane].gm : part.center ?? 60;
       const out = renderNote(patch, {pitch, hz: 440 * 2 ** ((pitch - 69) / 12), vel: .8, dur: lane ? .5 : .9, lane, seed: 1009}, rate);
-      cached = rememberCalibration(calibrationTrims, key, reference - noteLoudness(out, rate, lane ? .1 : .4));
-      if (lane) rememberCalibration(calibrationShapes, key, hopEnergy(out));
+      cached = rememberCalibration(calibrationTrims, key, {
+        db: reference - noteLoudness(out, rate, lane ? .1 : .4),
+        shape: lane ? hopEnergy(out) : null,
+      });
     }
     return cached;
   }
@@ -224,8 +261,8 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     return hops;
   }
   const total_ = hops => { let sum = 0; for (const h of hops) sum += h; return sum; };
-  function profile(part, patch, pitch, ring) {
-    const key = rate + '|' + part.inst + '|' + pitch + '|' + (ring ? 'r' : '') + '|' + (patch === part.base ? '' : (patch._key ?? JSON.stringify(patch)));
+  function profile(part, patch, pitch, ring, marked) {
+    const key = rate + '|' + part.inst + '|' + pitch + '|' + (ring ? 'r' : marked ? 'q' : '') + '|' + (patch === part.base ? '' : patchName(patch));
     let cached = calibrationProfiles.get(key);
     if (!cached) {
       const hz = 440 * 2 ** ((pitch - 69) / 12);
@@ -234,7 +271,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         const shape = hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur: .5, ring: true, seed: 1009}, rate)), energy = total_(shape);
         cached = rememberCalibration(calibrationProfiles, key, {short: energy, long: energy, shape, ring: true});
       } else {
-        const [short, long] = [.15, 1].map(dur => hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur, seed: 1009}, rate)));
+        const [short, long] = [.15, 1].map(dur => hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur, short: marked, seed: 1009}, rate)));
         cached = rememberCalibration(calibrationProfiles, key, {short: total_(short), long: total_(long), shortShape: short, shape: long});
       }
     }
@@ -279,7 +316,7 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     let side = 0, melody = 0;
     for (const part of parts) {
       part.seat = 0;
-      if (part.params.has('pan') || part.kind !== 'pitched' || part.family === 'pad' || part.family === 'bass') continue;
+      if ((fader?.pan && part.index === fader.part) || part.params.has('pan') || part.kind !== 'pitched' || part.family === 'pad' || part.family === 'bass') continue;
       if (part.role === 'chords' || part.role === 'arp') part.seat = sides[side++ % sides.length];
       else if (part.role === 'melody' && melody++ > 0) part.seat = seconds[(melody - 2) % seconds.length];
     }
@@ -310,20 +347,53 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
       for (const e of list) if (e.lane === 'k') kicks.push(e.t);
       return;
     }
+    // One harp string per pitch. Place the fingertip ahead of a
+    // repeated stroke. Leave other strings and the score untouched.
+    if (part.base.harp) {
+      const next = new Map();
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i], gap = next.get(e.pitch) - e.t;
+        if (e.ring && gap > 0) {
+          list[i] = {...e, d: gap - Math.min(.051, gap * .24), ring: false};
+        }
+        next.set(e.pitch, e.t);
+      }
+    }
+    if (part.base.engine === 'piano') part.dampers = pianoPedal(part.pedal, rate);
+    // Calibrate with the complete sound of a struck note. At playback
+    // keep pickup voltages in the cache and drive one amp per guitar.
+    if (part.base.engine === 'string' && part.base.drive) {
+      part.amp = amplifier(part.base, rate);
+      part.ampLeft = Math.cos((part.seat + 1) * Math.PI / 4) * Math.SQRT2;
+      part.ampRight = Math.sin((part.seat + 1) * Math.PI / 4) * Math.SQRT2;
+    }
     if (part.kind === 'kit' || part.kind === 'field') part.gain = dbToGain(part.target - reference);
     else {
       let low = 127, high = 0;
       for (const e of list) { if (e.pitch < low) low = e.pitch; if (e.pitch > high) high = e.pitch; }
-      const anchors = high - low < 5 ? [Math.round((low + high) / 2)] : [low, Math.round((low + high) / 2), high];
+      // A single tabla part can play both drums. Averaging their
+      // pitches would calibrate the pair to the level of one head.
+      const pair = part.base.skin && isBayan(low) && !isBayan(high);
+      const anchors = pair ? [low, high] : high - low < 5 ? [Math.round((low + high) / 2)]
+        : [low, Math.round((low + high) / 2), high];
       const timeline = part.timeline = new Float64Array(hopCount);
+      // There are at most three anchor pitches per patch, with separate
+      // envelopes for gated notes, ringing notes, and q strokes. Avoid rebuilding
+      // the cross-song cache keys for every attack.
+      const anchorsByPatch = new Map();
       for (const e of list) {
         const patch = part.patchFor[e.section] ?? part.base;
         // Blend the two reference pitches either side of this note.
         let i = 0;
         while (i < anchors.length - 2 && e.pitch > anchors[i + 1]) i++;
         const rings = !!(e.ring && patchRings(patch));
-        const a = profile(part, patch, anchors[i], rings), b = anchors.length > 1 ? profile(part, patch, anchors[i + 1], rings) : a;
-        const w = anchors.length > 1 ? clamp((e.pitch - anchors[i]) / (anchors[i + 1] - anchors[i]), 0, 1) : 0;
+        let row = anchorsByPatch.get(patch);
+        if (!row) anchorsByPatch.set(patch, row = []);
+        const slot = (rings ? 3 : e.short ? 6 : 0) + i;
+        const a = row[slot] ??= profile(part, patch, anchors[i], rings, e.short);
+        const b = anchors.length > 1 ? row[slot + 1] ??= profile(part, patch, anchors[i + 1], rings, e.short) : a;
+        const w = pair ? Number(!isBayan(e.pitch))
+          : anchors.length > 1 ? clamp((e.pitch - anchors[i]) / (anchors[i + 1] - anchors[i]), 0, 1) : 0;
         const energyAt = p => p.ring ? p.long : e.d <= 1 ? Math.max(p.short * .5, p.short + (p.long - p.short) * (e.d - .15) / .85)
           : p.long + (Math.min(e.d, 8) - 1) * (p.shape[9] ?? 0) / hop;
         const chosen = w < .5 ? a : b, brief = !rings && e.d < .35;
@@ -339,7 +409,11 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     }
     // Rotate attacks per pitch. A global three-note cycle would give
     // each member of a repeated triad the same stroke on every chord.
-    const strokes = part.base.guitar || part.base.bow ? new Map() : null;
+    const {guitar, board, electric, bow, reed, singing, skin, membrane, engine} = part.base;
+    const strokes = guitar || board || electric || bow || reed || singing || skin || membrane || part.base.tube || engine === 'piano' ? new Map() : null;
+    const tremolo = engine === 'string' ? engines.string.tremoloStrokes(part.base, list) : null;
+    const trims = new Map();
+    let drumStrokes;
     list.forEach((e, n) => {
       const patch = part.patchFor[e.section] ?? part.base;
       const start = Math.round(e.t * rate);
@@ -347,9 +421,23 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         let [level, pan] = kitMix[e.lane] ?? [-10, 0];
         // With brushes the cymbals and the snare carry the time; the bass drum is only felt.
         if (patch.style === 'brush') level += e.lane === 'k' ? -4 : ['rd', 'rb', 'p', 'h', 's'].includes(e.lane) ? 5 : 0;
-        const gain = dbToGain(trim(part, patch, e.lane) + level) * clamp(e.vel / .8, .05, 1.4) ** 1.4;
-        part.voices.push({e, patch, rr: n % 3, start, gain, pan, lane: e.lane});
-        const shape = calibrationShapes.get(rate + '|' + part.inst + '|' + e.lane + '|' + (patch === part.base ? '' : (patch._key ?? JSON.stringify(patch))));
+        let row = trims.get(patch);
+        if (!row) trims.set(patch, row = Object.create(null));
+        const {db, shape} = row[e.lane] ??= trim(part, patch, e.lane);
+        const gain = dbToGain(db + level) * clamp(e.vel / .8, .05, 1.4) ** 1.4;
+        // Interleaving a kick and snare must not make the hat repeat the same stroke.
+        let rr = n % 3;
+        if (engines.drums.rotatesByLane(patch.style, e.lane)) {
+          drumStrokes ??= new Map();
+          rr = drumStrokes.get(e.lane) ?? 0;
+          drumStrokes.set(e.lane, (rr + 1) % 3);
+        }
+        const voice = {e, patch, rr, start, gain, pan, lane: e.lane};
+        part.voices.push(voice);
+        // The calibration spans the entire hit. Timed sweeps can extend
+        // past this reference, so include their written duration too.
+        if (from && shape) voice.frames = shape.length * Math.round(hop * rate)
+          + (engines.drums.usesDuration(e.lane) ? Math.round(e.d * rate) : 0);
         if (shape && !part.hidden) {
           part.timeline ??= new Float64Array(hopCount);
           const first = Math.floor(e.t / hop), g = gain * gain;
@@ -357,13 +445,23 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         }
         if (e.lane === 'k') kicks.push(e.t);
       } else if (part.kind === 'field') {
-        part.voices.push({e, patch, rr: 0, start, gain: dbToGain(trim(part, patch)) * e.vel / .7, pan: 0, loop: Math.round(e.d * rate)});
+        const voice = {e, patch, rr: 0, start, gain: dbToGain(trim(part, patch).db) * e.vel / .7, pan: 0, loop: Math.round(e.d * rate)};
+        engines.field.joinTexture(part.voices.at(-1), voice, rate);
+        part.voices.push(voice);
       } else {
         const spread = keySpread[part.family] ?? 0;
-        const pan = clamp((spread ? clamp((e.pitch - (part.center ?? 60)) / 26, -1, 1) * spread : 0) + part.seat, -1, 1);
+        const pan = part.amp ? 0 : clamp((spread ? clamp((e.pitch - (part.center ?? 60)) / 26, -1, 1) * spread : 0) + part.seat, -1, 1);
         const rr = strokes ? strokes.get(e.pitch) ?? 0 : percussive ? n % 3 : 0;
         if (strokes) strokes.set(e.pitch, (rr + 1) % 3);
-        part.voices.push({e, patch, rr, start, gain: 1, pan});
+        // Keep the tremolo attacks separate from ordinary strokes 0–2 in the cache.
+        const stroke = tremolo?.get(e);
+        const voice = {e, patch, rr: stroke == null ? rr : 3 + stroke, start, gain: 1, pan};
+        if (part.dampers) {
+          voice.damper = part.dampers.plan(e, patch);
+          const release = keyReturn(e, patch, rr, pan, rate);
+          if (release) part.voices.push(release);
+        }
+        part.voices.push(voice);
       }
     });
     part.voices.sort((a, b) => a.start - b.start);
@@ -403,33 +501,50 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
   const hasEcho = usesEffect('dly'), hasCloud = usesEffect('grain');
   const space = createSpace(rate, settings(track.space, spaces));
   const echo = hasEcho ? createEcho(rate, settings(track.echo)) : null;
-  const cloud = hasCloud ? createCloud(rate, settings(track.cloud), track.seed + 3) : null;
+  const grains = hasCloud ? settings(track.cloud) : null;
   const master = createMaster(rate, settings(track.master));
   const edits = mixEdits(sections, rate);
   const prints = capture && [...capture.stems.values(), capture.returns].map(stem =>
     ({...stem, edits: edits && mixEdits(sections, rate)}));
-  const echoToSpace = echo ? clamp((echo.settings.rev ?? 25) / 100, 0, 1) : 0, cloudToSpace = cloud ? clamp((cloud.settings.rev ?? 45) / 100, 0, 1) : 0;
-  const hasSpace = usesEffect('rev') || (hasEcho && echoToSpace > 0) || (hasCloud && cloudToSpace > 0);
   const rampScratch = [0, 0], singleScratch = [0];
 
-  const max = 512;
-  const buffers = () => [new Float32Array(max), new Float32Array(max)];
+  const blockSize = 256;
+  const buffers = () => [new Float32Array(blockSize), new Float32Array(blockSize)];
   const [mixL, mixR] = buffers(), [revL, revR] = buffers(), [dlyL, dlyR] = buffers(), [grnL, grnR] = buffers(), [busL, busR] = buffers();
   for (const part of parts) [part.L, part.R] = buffers();
 
   const boundaries = sections.map(sec => Math.round(sec.start * rate));
+  if (history && from) from = Math.max(0, from - history(performance, from, space.settings, echo?.settings, grains));
   const requested = Math.max(0, Math.min(total, Math.round(from * rate)));
-  let position = edits?.start(requested) ?? requested, sectionIndex = 0, kickIndex = -1;
-  const endOf = voice => voice.start + (voice.frames ?? ((voice.loop ?? 0) + (voice.e.d + 9) * rate));
-  if (position) for (const part of parts) {
-    // Skip what is over; keep what is still ringing.
-    while (part.next < part.voices.length) {
-      const voice = part.voices[part.next];
-      if (voice.start >= position || endOf(voice) > position) break;
-      part.next++;
-    }
+  // Anchor the DSP to the export clock. After priming the limiter, each
+  // second and each scene starts a block. A seek includes the beginning
+  // of its block so automation sees the same time as a continuous render.
+  const start = edits?.start(requested) ?? requested;
+  // Fill both cabinet paths and the crossover before returning the seek frame.
+  const first = start && usesEffect('rotary') ? Math.max(0, start - Math.ceil(rate * .006)) : start;
+  let sectionIndex = 0, kickIndex = -1;
+  while (sectionIndex < sections.length - 1 && first >= boundaries[sectionIndex + 1]) sectionIndex++;
+  const secondStart = master.latency + Math.floor((first - master.latency) / rate) * rate;
+  const anchor = Math.max(secondStart, sectionIndex ? boundaries[sectionIndex] : 0);
+  let position = first - (first - anchor) % blockSize, nextSecond = secondStart + rate;
+  const cloud = grains ? createCloud(rate, grains, track.seed + 3, position) : null;
+  const echoToSpace = echo ? clamp((echo.settings.rev ?? 25) / 100, 0, 1) : 0, cloudToSpace = cloud ? clamp((cloud.settings.rev ?? 45) / 100, 0, 1) : 0;
+  const hasSpace = usesEffect('rev') || (hasEcho && echoToSpace > 0) || (hasCloud && cloudToSpace > 0);
+  // Skip a note only when its buffer must have ended. An engine can
+  // give an upper bound or leave the decision to the rendered sound.
+  function expired(voice) {
+    if (voice.damper && position >= voice.damper.end) return true;
+    const age = position - voice.start;
+    if (voice.frames != null) return age >= voice.frames;
+    if (voice.loop) return age >= voice.loop + (voice.fall ?? Math.round(rate * engines.field.fadeOutSeconds));
+    const {patch, e} = voice;
+    const gate = gateFor(patch, e);
+    if (patch.engine === 'emma') return age >= gate;
+    const limit = engines[patch.engine].maxFrames;
+    if (!limit) return false;
+    return age >= limit(patch, {pitch: e.pitch, ring: e.ring, short: e.short, dur: secondsHeld(gate, e)}, rate);
   }
-  const ctx = {kicks, time: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, lastKick: -10, nextKick: Infinity,
+  const ctx = {kicks, time: 0, bar: 0, beat: 0, beatStep: 0, beatsPerBar: 4, secondsPerBeat: .5, lastKick: -10, nextKick: Infinity,
     sinceKick(i) { const t = ctx.time + i / rate; return t >= ctx.nextKick ? t - ctx.nextKick : t - ctx.lastKick; }};
 
   function editBlock(L, R, n, edit, fadeFrom, fadeTo) {
@@ -440,13 +555,11 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     }
   }
 
-  function block(outL, outR, offset, n) {
-    if (!sections.length) { position += n; return; }      // a score with no scene that plays is silence
+  function block(n) {
     const time = position / rate;
-    while (sectionIndex < sections.length - 1 && position >= boundaries[sectionIndex + 1]) sectionIndex++;
-    while (sectionIndex > 0 && position < boundaries[sectionIndex]) sectionIndex--;
     const sec = sections[sectionIndex], spb = 60 / sec.tempo;
     ctx.time = time; ctx.beat = sec.startBeat + (time - sec.start) / spb; ctx.beatStep = 1 / (spb * rate);
+    ctx.bar = barAtBeat(sec, ctx.beat);
     ctx.beatsPerBar = sec.beatsPerBar; ctx.secondsPerBeat = spb;
     while (kickIndex < kicks.length - 1 && kicks[kickIndex + 1] <= time) kickIndex++;
     // Before the very first kick it is the upcoming onset, even in a sparse intro.
@@ -462,21 +575,35 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
       // Start the voices that begin inside this block.
       while (part.next < part.voices.length && part.voices[part.next].start < position + n) {
         const voice = part.voices[part.next++];
-        const ended = endOf(voice) < position;
-        // A short closed-hat sample can finish before a seek point and
-        // silence an open hat that would otherwise ring across it.
-        if ((!ended || voice.read) && voice.lane && lanes[voice.lane].choke && voice.lane !== 'o')
+        // The closing hit can end before the seek. Advance the open
+        // hat's decay from that hit for both samples and built-in kits.
+        if (voice.lane && lanes[voice.lane].choke && voice.lane !== 'o')
           for (const other of part.active) if (other.lane === 'o' && !other.choke) {
             other.choke = Math.exp(-1 / (.02 * rate)); other.chokeAt = voice.start;
-            if (voice.read && voice.start < position) other.fade = other.choke ** (position - voice.start);
+            if (voice.start < position) other.fade = other.choke ** (position - voice.start);
           }
-        if (ended) continue;
-        if (!voice.read) voice.pcm = note(voice.patch, voice.e, voice.rr);
+        // A flat palm on the bass head cuts the previous Ge, leaving
+        // the other hand and any sample replacement alone.
+        if (part.base.skin && !part.sampled && voice.e.short && isBayan(voice.e.pitch))
+          for (const other of part.active) if (isBayan(other.e.pitch) && other.start < voice.start && !other.choke) {
+            other.choke = Math.exp(-1 / (.009 * rate)); other.chokeAt = voice.start;
+            if (voice.start < position) other.fade = other.choke ** (position - voice.start);
+          }
+        if (voice.start < position && expired(voice)) continue;
+        if (!voice.read) {
+          const input = voice.damper ? {...voice.e, d: voice.damper.duration, free: true} : voice.e;
+          voice.pcm = note(voice.patch, input, voice.rr);
+        }
         voice.at = Math.max(0, position - voice.start);
         voice.fade = 1; voice.choke = 0;
         part.active.push(voice);
       }
-      if (!part.active.length && part.meter < 1e-5 && !part.inserts.pending) { part.meter = 0; continue; }
+      if (!part.active.length && part.meter < 1e-5 && !part.inserts.pending && !part.dampers?.body?.pending) {
+        // Finish a move during a rest before the next attack.
+        if (fader?.part === part.index) fader.advance(n);
+        part.meter = 0;
+        continue;
+      }
       const L = part.L, R = part.R;
       L.fill(0, 0, n); R.fill(0, 0, n);
       for (let v = part.active.length - 1; v >= 0; v--) {
@@ -485,33 +612,39 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
           gr = voice.gain * Math.sin((voice.pan + 1) * Math.PI / 4) * 1.414;
         let done = false;
         if (voice.read) done = voice.read(voice, L, R, from, n, position, gl, gr);
-        else if (voice.loop) {
-          const length = pcm.L.length, fadeIn = rate * .6, fadeOut = rate * .9;
-          for (let i = from; i < n; i++) {
-            const age = voice.at++;
-            if (age >= voice.loop + fadeOut) { done = true; break; }
-            const env = Math.min(1, age / fadeIn) * (age > voice.loop ? 1 - (age - voice.loop) / fadeOut : 1);
-            L[i] += pcm.L[age % length] * gl * env; R[i] += pcm.R[age % length] * gr * env;
-          }
-        } else {
+        else if (voice.damper) done = part.dampers.mix(voice, L, R, from, n, position, gl, gr);
+        else if (voice.loop) done = engines.field.mixTexture(voice, L, R, from, n, rate, gl, gr);
+        else {
           const src = pcm.L, srcR = pcm.R ?? pcm.L, end = Math.max(from, Math.min(n, from + src.length - voice.at));
           let at = voice.at;
           if (voice.choke) {
             // The open hat closes from the sample the closing hit lands on, wherever the block boundary falls.
             const closes = Math.max(from, Math.min(end, voice.chokeAt - position));
             for (let i = from; i < closes; i++, at++) { L[i] += src[at] * gl; R[i] += srcR[at] * gr; }
-            for (let i = closes; i < end; i++, at++) { voice.fade *= voice.choke; L[i] += src[at] * gl * voice.fade; R[i] += srcR[at] * gr * voice.fade; }
-            if (voice.fade < 1e-4) done = true;
+            for (let i = closes; i < end; i++, at++) {
+              voice.fade *= voice.choke;
+              if (voice.fade < 1e-4) { done = true; break; }
+              L[i] += src[at] * gl * voice.fade;
+              R[i] += srcR[at] * gr * voice.fade;
+            }
           } else for (let i = from; i < end; i++, at++) { L[i] += src[at] * gl; R[i] += srcR[at] * gr; }
           voice.at = at;
           if (at >= src.length) done = true;
         }
         if (done) {
-          // A long stem export can outlive the note cache. Let evicted samples go.
-          if (capture) voice.pcm = null;
+          // The cache owns reusable sounds. Finished voices must not pin evicted audio.
+          if (pcm) voice.pcm = null;
           part.active[v] = part.active.at(-1); part.active.pop();
         }
       }
+      if (part.amp) {
+        part.amp(L, n);
+        for (let i = 0; i < n; i++) {
+          R[i] = L[i] * part.ampRight;
+          L[i] *= part.ampLeft;
+        }
+      }
+      part.dampers?.body?.process(L, R, n, position);
       if (part.cut) { const [cl, cr] = part.cut; for (let i = 0; i < n; i++) { L[i] = cl.run(L[i]); R[i] = cr.run(R[i]); } }
       const table = part.perSection[sectionIndex];
       const value = name => {
@@ -533,7 +666,14 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         return ramp.map(r => r === null ? undefined : r.length > 1 ? r[0] + (r[1] - r[0]) * x : r[0]);
       };
       ctx.ring = part.ring?.[sectionIndex];
-      part.inserts.process(L, R, n, value, ctx);
+      ctx.rotary = part.rotary?.[sectionIndex];
+      // An active Studio gesture replaces the last balance operation.
+      // Keep the same room, send levels, and master as a written change.
+      if (fader?.part === part.index) {
+        const pan = value('pan')?.[0] ?? 0;
+        part.inserts.process(L, R, n, fader.pan ? name => name === 'pan' ? null : value(name) : value, ctx);
+        fader.process(L, R, n, pan);
+      } else part.inserts.process(L, R, n, value, ctx);
       const gain = part.gain * dbToGain(clamp(value('vol')?.[0] ?? 0, -60, 18));
       if (prints) {
         const {left, right} = prints[part.index];
@@ -598,29 +738,44 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     }
     if (programmeTrim !== 1) for (let i = 0; i < n; i++) { mixL[i] *= programmeTrim; mixR[i] *= programmeTrim; }
     master.process(mixL, mixR, n, ctx);
-    outL.set(mixL.subarray(0, n), offset); outR.set(mixR.subarray(0, n), offset);
-    position += n;
   }
 
-  if (position < requested) {
-    const [scratchL, scratchR] = buffers();
-    while (position < requested) block(scratchL, scratchR, 0, Math.min(256, requested - position));
+  // Keep the unread part of the block in mixL and mixR. Slicing a
+  // transfer must not restart a sweep or change a compressor's envelope.
+  let cursor = requested, mixStart = position;
+  function advance() {
+    if (position === nextSecond) nextSecond += rate;
+    mixStart = position;
+    let n = Math.min(blockSize, nextSecond - position, total + master.latency - position);
+    if (position < total && sections.length) {
+      while (sectionIndex < sections.length - 1 && position >= boundaries[sectionIndex + 1]) sectionIndex++;
+      n = Math.min(n, (boundaries[sectionIndex + 1] ?? total) - position, total - position);
+      block(n);
+    } else {
+      // Flush the limiter without advancing the score, sends, or stems.
+      mixL.fill(0, 0, n); mixR.fill(0, 0, n);
+      master.process(mixL, mixR, n);
+    }
+    position += n;
   }
   return {
     rate, length: total, seconds: total / rate, parts, performance, estimate, trim: gainToDb(programmeTrim),
-    get position() { return position; },
+    get position() { return cursor; },
     /** The next `frames` samples as [left, right], or null once the track and its tail are over. */
     render(frames = rate) {
-      const count = Math.min(frames, total - position);
+      const count = Math.min(frames, total - cursor);
       if (count <= 0) return null;
+      if (!Number.isSafeInteger(count)) throw new RangeError('Request whole audio frames.');
       const L = new Float32Array(count), R = new Float32Array(count);
-      for (let done = 0; done < count;) {
-        // Blocks never straddle a scene boundary, so a scene's settings begin exactly on its downbeat.
-        let n = Math.min(256, count - done);
-        const edge = boundaries.find(sample => sample > position);
-        if (edge !== undefined && edge - position < n) n = edge - position;
-        block(L, R, done, n); done += n;
+      for (let offset = 0; offset < count;) {
+        const at = cursor + offset + master.latency;
+        while (position <= at) advance();
+        const index = at - mixStart, n = Math.min(count - offset, position - at);
+        L.set(mixL.subarray(index, index + n), offset);
+        R.set(mixR.subarray(index, index + n), offset);
+        offset += n;
       }
+      cursor += count;
       return [L, R];
     },
     /** Each part's current level, 0–1, for meters and visuals. */

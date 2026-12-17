@@ -17,7 +17,8 @@ CONSTANTS
     GuardPrematureLoop,
     ScheduleAtNaturalEnd,
     HoldPlayingAcrossTailEnd,
-    RetireStaleIncomingOnReplace
+    RetireStaleIncomingOnReplace,
+    KeepGuardOnReplace
 
 VARIABLES
     ctxState,
@@ -111,12 +112,15 @@ ReplaceBeforeMix ==
     /\ deckOrigin' = "explicit"
     /\ cueKind' = "soon"
     /\ inBuffered' = "empty"
-    /\ guardActive' = FALSE
+    /\ outState = "playing" \/ guardActive
+    \* A pending guard can be retired only if the outgoing deck can
+    \* carry the replacement. An audible guard keeps its beat origin.
+    /\ guardActive' \in IF outState = "ended" THEN {KeepGuardOnReplace}
+                           ELSE {FALSE, guardActive}
     /\ activeGen' = activeGen + 1
     /\ retiredGenAlive' = IF RetireStaleIncomingOnReplace THEN FALSE ELSE TRUE
-    /\ outState' = "playing"
-    /\ reportedPlaying' = ComputePlaying(ctxState, "playing", "preparing", FALSE)
-    /\ UNCHANGED <<ctxState, outBuffered>>
+    /\ reportedPlaying' = ComputePlaying(ctxState, outState, "preparing", guardActive')
+    /\ UNCHANGED <<ctxState, outState, outBuffered>>
 
 \* A leaked retired worker attempts to complete after replacement if not fenced.
 StaleIncomingCompletes ==
@@ -184,8 +188,7 @@ OutgoingEndsUnderGuard ==
                    activeGen, retiredGenAlive, cueKind>>
 
 \* Schedule the crossfade on the shared AudioContext clock.
-ScheduleCrossfade ==
-    /\ ctxState = "running"
+ScheduleHandoff(keepLoop) ==
     /\ phase = "preparing"
     /\ IF RequireIncomingOverlapBuffer
        THEN inBuffered = "overlap"
@@ -194,14 +197,24 @@ ScheduleCrossfade ==
        \/ guardActive
        \/ (ScheduleAtNaturalEnd /\ outBuffered = "nearEnd")
     /\ phase' = "scheduled"
-    \* If outgoing already covers the cue without needing the runout loop, release any guard.
-    /\ guardActive' = IF outBuffered = "endedAtTail" THEN guardActive ELSE FALSE
-    /\ reportedPlaying' = ComputePlaying(ctxState, outState, "scheduled",
-                            IF outBuffered = "endedAtTail" THEN guardActive ELSE FALSE)
+    /\ guardActive' = (keepLoop /\ guardActive)
+    /\ reportedPlaying' = ComputePlaying(ctxState, outState, "scheduled", guardActive')
     /\ UNCHANGED <<ctxState, outState, outBuffered, deckOrigin, inBuffered,
                    activeGen, retiredGenAlive, cueKind>>
 
 \* Audio clock crosses the scheduled cue downbeat and begins fader + bass-swap envelopes.
+ScheduleCrossfade ==
+    /\ ctxState = "running"
+    /\ ScheduleHandoff(outBuffered = "endedAtTail")
+
+\* A delayed downbeat can fall in the outgoing room decay. Carry the
+\* last bar until the incoming deck has taken over the mix.
+ScheduleUnderGuard ==
+    /\ ctxState = "running"
+    /\ outBuffered = "nearEnd"
+    /\ guardActive
+    /\ ScheduleHandoff(TRUE)
+
 BeginMixing ==
     /\ ctxState = "running"
     /\ phase = "scheduled"
@@ -258,12 +271,18 @@ PauseTransport ==
     /\ guardActive' = FALSE
     /\ retiredGenAlive' = FALSE
     /\ reportedPlaying' = FALSE
-    /\ UNCHANGED <<ctxState, outBuffered, activeGen>>
+    /\ outBuffered' = IF guardActive /\ outState = "ended" THEN "nearEnd" ELSE outBuffered
+    /\ UNCHANGED <<ctxState, activeGen>>
 
-InterruptContext ==
+\* State change delivered before either clock marker. The final frame
+\* belongs to the incoming deck, even if the outgoing player has ended.
+InterruptAfterHandoff ==
     /\ ctxState = "running"
+    /\ phase \in {"scheduled", "mixing"}
+    /\ inBuffered = "overlap"
     /\ ctxState' = "interrupted"
-    /\ outState' = IF outState = "playing" THEN "paused" ELSE outState
+    /\ outState' = "paused"
+    /\ outBuffered' = "ahead"
     /\ phase' = "idle"
     /\ deckOrigin' = "none"
     /\ cueKind' = "none"
@@ -271,7 +290,21 @@ InterruptContext ==
     /\ guardActive' = FALSE
     /\ retiredGenAlive' = FALSE
     /\ reportedPlaying' = FALSE
-    /\ UNCHANGED <<outBuffered, activeGen>>
+    /\ UNCHANGED activeGen
+
+InterruptContext ==
+    /\ ctxState = "running"
+    /\ ctxState' = "interrupted"
+    /\ outState' = IF outState = "playing" \/ guardActive THEN "paused" ELSE outState
+    /\ outBuffered' = IF guardActive /\ outState = "ended" THEN "nearEnd" ELSE outBuffered
+    /\ phase' = "idle"
+    /\ deckOrigin' = "none"
+    /\ cueKind' = "none"
+    /\ inBuffered' = "empty"
+    /\ guardActive' = FALSE
+    /\ retiredGenAlive' = FALSE
+    /\ reportedPlaying' = FALSE
+    /\ UNCHANGED activeGen
 
 ResumeAfterInterrupt ==
     /\ ctxState = "interrupted"
@@ -294,12 +327,14 @@ Next ==
     \/ ArmRunoutGuardAtEdge
     \/ OutgoingEndsUnderGuard
     \/ ScheduleCrossfade
+    \/ ScheduleUnderGuard
     \/ BeginMixing
     \/ OutgoingEndsDuringHandoff
     \/ CompleteMix
     \/ CancelQueuedOrMixing
     \/ PauseTransport
     \/ InterruptContext
+    \/ InterruptAfterHandoff
     \/ ResumeAfterInterrupt
 
 Spec == Init /\ [][Next]_vars
@@ -336,6 +371,9 @@ NaturalEndDoesNotDeadlockCue ==
 PlayingReflectsAudibleOutput ==
     /\ (ctxState = "running" /\ phase \in {"scheduled", "mixing"}) => reportedPlaying
     /\ ctxState = "interrupted" => ~reportedPlaying
+
+GuardCarriesReplacement ==
+    (phase = "preparing" /\ outState = "ended") => (guardActive /\ reportedPlaying)
 
 \* Replacing an ahead-of-time track disposes the retired worker so it cannot corrupt state.
 SingleActiveIncoming ==

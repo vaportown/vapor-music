@@ -1,6 +1,6 @@
 {
   "name": "vapor-music",
-  "version": "2.12.1",
+  "version": "2.13.0",
   "description": "Music as a URL: a plain-text score language, a pure-JavaScript synthesizer and mixer, and a composer that writes in it.",
   "type": "module",
   "license": "MIT",
@@ -56,11 +56,25 @@
       "types": "./audio/analyze.d.mts",
       "import": "./audio/analyze.mjs"
     },
+    "./recording": {
+      "types": "./audio/recording.d.mts",
+      "import": "./audio/recording.mjs"
+    },
     "./compose": "./compose/index.mjs",
     "./play": "./audio/play.mjs",
+    "./live": {
+      "types": "./audio/live.d.mts",
+      "import": "./audio/live.mjs"
+    },
+    "./element": {
+      "types": "./audio/element.d.mts",
+      "import": "./audio/element.mjs"
+    },
+    "./live-worker": "./audio/live-worker.mjs",
     "./worker": "./audio/worker.mjs",
     "./check": "./check.mjs",
-    "./examples": "./examples/tracks.mjs",
+    "./examples": "./examples/index.mjs",
+    "./set": "./compose/set.mjs",
     "./score": {
       "types": "./score.d.mts",
       "import": "./score.mjs"
@@ -84,12 +98,20 @@
     "index.mjs",
     "index.d.mts",
     "check.mjs",
-    "track/",
-    "audio/",
-    "samples/",
-    "compose/",
-    "docs/",
-    "skill/",
+    "check.d.mts",
+    "track/*.mjs",
+    "track/*.d.mts",
+    "track/dj-v1.schema.json",
+    "audio/*.mjs",
+    "audio/*.d.mts",
+    "audio/engines/*.mjs",
+    "samples/*.mjs",
+    "samples/*.d.mts",
+    "compose/*.mjs",
+    "compose/*.d.mts",
+    "compose/ensembles/*.mjs",
+    "docs/*.md",
+    "skill/SKILL.md",
     "voice/words.json",
     "voice/build.py",
     "voice/pronounce.py",
@@ -97,21 +119,31 @@
     "voice/*.d.mts",
     "voice/sing.py",
     "voice/requirements.txt",
-    "runtime/",
-    "bin/",
-    "examples/",
+    "runtime/*.mjs",
+    "runtime/*/*.mjs",
+    "bin/*.mjs",
+    "bin/media.py",
+    "examples/*.html",
+    "examples/*.mjs",
+    "examples/*.d.mts",
     "studio/core.mjs",
     "studio/project.mjs",
+    "studio/project-file.mjs",
+    "studio/sound.mjs",
+    "studio/sound-take.mjs",
+    "studio/legacy-demos.mjs",
+    "studio/previous-mixes.mjs",
+    "studio/player-demos.mjs",
     "LICENSE",
     "THIRD_PARTY.md",
-    "licenses/"
+    "licenses/*.txt"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "typecheck": "tsc --project test/tsconfig.json",
+    "typecheck": "tsc --project test/tsconfig.json && node tools/check-exports.mjs",
     "reference": "node tools/reference.mjs",
     "budgets": "node tools/check-budgets.mjs",
     "studio:build": "node studio/build.mjs"

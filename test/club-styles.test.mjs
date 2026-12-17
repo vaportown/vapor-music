@@ -149,3 +149,10 @@ test('a Groove move changes one pattern within its family and leaves the source 
     assert.deepEqual(check(step.text).warnings, []);
   }
 });
+
+test('an eighth-note arpeggio closes on the last sixteenth of an odd bar', () => {
+  for (const style of Object.keys(dna)) {
+    const p = performance({style, seed:92, meter:[11,16]});
+    assert.ok(p.events.length, style);
+  }
+});

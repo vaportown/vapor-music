@@ -244,3 +244,17 @@ test('disk and caller PCM match after a source edit, and a mismatched take fails
   assert.notDeepEqual(render(undefined), output);
   assert.throws(() => renderAll(performanceOf(score.replace('go', 'hi')), {samples: memory, rate}), /changed/);
 });
+
+test('a pinned violin take survives a revision of the built-in vibrato', () => {
+  const melody = 'v19.Song/tempo=120/human=0/seed=3/a:violin/A=chords:C;a:A4-';
+  const hash = '80100498758168b8495fc2f2b3936beff0a6ea19f9c0bc48b50975d979189aac';
+  const left = new Float32Array(2 * rate).fill(.15);
+  const samples = createSamplePack({version:1, parts:{a:{take:name, hash}}}, new Map([[name,{left, rate}]]));
+  const play = text => renderAll(performanceOf(text), {samples, rate, tail:0});
+  for (const text of [melody, melody.replace('violin','violin.pan30'), melody + ';a.vib:22']) {
+    assert.equal(takeHash(performanceOf(text), 'a'), hash);
+    assert.ok(play(text).left.some(v => Math.abs(v) > .001));
+  }
+  for (const text of [melody.replace('A4-', 'B4-'), melody + ';a.vib:0', melody.replace('violin','violin.vib17')])
+    assert.throws(() => play(text), /changed/);
+});

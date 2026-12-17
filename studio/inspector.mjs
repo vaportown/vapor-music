@@ -1,5 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
+import {barAtBeat} from '../track/pulse.mjs';
 
 import {lanes} from '../track/catalog.mjs';
 import {selectedClip} from './core.mjs';
@@ -7,6 +8,35 @@ import {noteChanges} from './arrangement.mjs';
 import {drumSteps, hitEdit, insertAt, laneName, pitchName, roll, stepEdit} from './roll.mjs';
 
 const el = (id) => document.getElementById(id);
+let cursor;
+function bindHead(detail, start, end) {
+  const heads = [];
+  for (const line of detail.querySelectorAll('.cells, .piano')) {
+    const head = document.createElement('span');
+    head.className = 'editHead';
+    head.setAttribute('aria-hidden', 'true');
+    head.hidden = true;
+    line.append(head);
+    heads.push(head);
+  }
+  cursor = {heads, start, end};
+}
+
+// Follow the written steps, including swing, without changing the
+// selected drum bar or taking focus away from a keyboard edit.
+export function detailClock({bar, phase}, playing) {
+  if (!cursor) return;
+  const {heads, start, end} = cursor;
+  const visible = playing && bar >= start && bar < end;
+  if (visible !== cursor.visible) {
+    for (const head of heads) head.hidden = !visible;
+    cursor.visible = visible;
+  }
+  if (!visible) return;
+  const at = ((bar + phase - start) / (end - start)) * 100 + '%';
+  for (const head of heads) head.style.left = at;
+}
+
 function button(parent, label, title) {
   const b = document.createElement('button');
   b.textContent = label;
@@ -27,7 +57,18 @@ function drawKit(detail, pair, take, scope, actions) {
   bars.onchange = actions.refresh;
   const bar = Number(bars.value) - start;
   detail.className = 'kitGrid';
-  el('tip').textContent = 'Click to toggle. Shift-click for accents. Drag a hit to move it.';
+  const mode = el('hitMode');
+  const adjusting = () => mode.getAttribute('aria-pressed') === 'true';
+  function changeMode(on) {
+    mode.setAttribute('aria-pressed', on);
+    detail.querySelector('.selectedHit')?.classList.remove('selectedHit');
+    el('noteActions').hidden = true;
+    el('tip').textContent = on
+      ? 'Select a hit to change timing or velocity.'
+      : 'Click to toggle. Shift-click to accent. Drag to move.';
+  }
+  changeMode(adjusting());
+  mode.onclick = () => changeMode(!adjusting());
   for (const id of new Set(['k', 's', 'h', lane])) {
     const row = document.createElement('div');
     row.className = 'hits';
@@ -44,26 +85,47 @@ function drawKit(detail, pair, take, scope, actions) {
     const line = document.createElement('div');
     line.className = 'cells';
     row.append(line);
-    steps.forEach(({word, rest, span, at}, i) => {
+    steps.forEach(({word, rest, span, at, touch}, i) => {
+      const hit = word.at(-1);
+      const shift = touch.offset ?? 0;
+      const velocity = touch.velocity ?? Math.round(127 * touch.level);
       const title = name + ', bar ' + (start + bar + 1) + ', step ' + (i + 1);
-      const b = button(line, rest ? '' : word === 'x' ? '•' : word, title);
+      const hint = rest ? '' : ' · Velocity ' + velocity +
+        (shift ? ' · ' + Math.abs(shift) + ' ms ' + (shift < 0 ? 'early' : 'late') : '');
+      const b = button(line, rest ? '' : hit === 'x' ? '•' : hit, title + hint);
+      if (shift) b.classList.add(shift < 0 ? 'earlyHit' : 'lateHit');
       b.style.flexGrow = span;
       b.setAttribute('aria-pressed', !rest);
-      b.classList.toggle('beat', Math.abs((at * pair[0].track.meter[0]) % 1) < 1e-6);
+      b.classList.toggle('beat', Math.abs((at * pair[take].sections[scope.section].meter[0]) % 1) < 1e-6);
       if (before && (before[i]?.word !== word || before[i]?.at !== at)) b.classList.add('changed');
       b.dataset.step = i;
       b.dataset.lane = id;
       function edit(action, delta = 0) {
+        if (!b.isConnected) return;
+        const dest = action === 'move' ? i + delta : i;
         actions.edit(
           () => hitEdit(clip, bar, i, action, delta),
           target,
           () => {
             detail
-              .querySelector('[data-lane="' + id + '"][data-step="' + (i + delta) + '"]')
+              .querySelector('[data-lane="' + id + '"][data-step="' + dest + '"]')
               ?.focus({preventScroll: true});
           },
         );
       }
+      function adjust() {
+        if (rest) return;
+        if (!adjusting()) changeMode(true);
+        detail.querySelector('.selectedHit')?.classList.remove('selectedHit');
+        b.classList.add('selectedHit');
+        el('tip').textContent = laneName(id) + ' · ' + (i + 1);
+        el('noteActions').hidden = false;
+        touchControls(touch, velocity, edit);
+        el('earlier').onclick = () => edit('move', -1);
+        el('later').onclick = () => edit('move', 1);
+        el('removeNote').onclick = () => edit('toggle');
+      }
+      b.onfocus = () => { if (adjusting() && id === lane && !rest) adjust(); };
       let drag,
         suppressClick = false;
       b.onpointerdown = (e) => {
@@ -87,23 +149,91 @@ function drawKit(detail, pair, take, scope, actions) {
         }
       };
       b.onclick = (e) => {
-        if (!suppressClick || e.detail === 0) edit(e.shiftKey ? 'accent' : 'toggle');
+        if (!suppressClick || e.detail === 0) {
+          if (!rest && !e.shiftKey && (adjusting() || e.altKey)) {
+            if (id !== lane) {
+              changeMode(true);
+              actions.lane(id);
+              detail.querySelector('[data-lane="' + id + '"][data-step="' + i + '"]')?.focus({preventScroll: true});
+            } else adjust();
+          } else edit(e.shiftKey ? 'accent' : 'toggle');
+        }
         suppressClick = false;
       };
       b.onkeydown = (e) => {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (rest) return;
+        if (e.altKey && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
+          e.preventDefault();
+          adjust();
+          nudge(e.key, touch, velocity, edit);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           edit('move', e.key === 'ArrowLeft' ? -1 : 1);
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          edit('toggle');
         }
       };
     });
   }
 }
 
+function nudge(key, touch, velocity, apply) {
+  const up = key === 'ArrowUp' || key === 'ArrowRight';
+  if (key === 'ArrowUp' || key === 'ArrowDown') {
+    const next = (touch.velocity ?? velocity) + (up ? 1 : -1);
+    if (next >= 1 && next <= 127) apply('velocity', next);
+  } else {
+    const next = (touch.offset ?? 0) + (up ? 1 : -1);
+    if (Math.abs(next) <= 99) apply('offset', next);
+  }
+}
+
+function touchControls(touch, velocity, apply, velocityRequired = false) {
+  for (const name of ['velocity', 'offset']) {
+    const input = el(name);
+    const empty = name === 'velocity' ? null : 0;
+    const written = touch[name] ?? empty;
+    input.value = written ?? '';
+    input.required = name === 'velocity' && velocityRequired;
+    input.title = name === 'velocity'
+      ? 'Velocity ' + velocity + ' of 127 · Alt + ↑ or ↓ · ' +
+        (velocityRequired ? 'Use Clip to reset the upstroke' : 'Clear to use the default velocity')
+      : 'Negative plays early, positive plays late · Alt + ← or →';
+    input.onkeydown = event => {
+      if (event.key === 'Escape') {
+        input.value = written ?? '';
+        input.blur();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (input.reportValidity()) input.blur();
+      }
+    };
+    input.onchange = () => {
+      if (el('noteActions').hidden) return;
+      if (!input.reportValidity()) {
+        input.value = written ?? '';
+        return;
+      }
+      const value = input.value === '' ? empty : input.valueAsNumber;
+      if (value !== written) apply(name, value);
+    };
+  }
+}
+
+function touchOf(note) {
+  return note.step.notes[note.hand ? 0 : note.voice];
+}
+
 function noteControls(note, apply) {
+  const wholeOnly = !!note.step.upstroke?.wholeOnly;
   el('noteActions').hidden = false;
+  el('noteActions').querySelector('.touchPair').hidden = wholeOnly;
   el('tip').textContent =
-    pitchName(note.event.pitch) + (note.events.length > 1 ? ' · Move or resize the chord' : '');
+    pitchName(note.event.pitch) + (wholeOnly ? ' · Move or resize the upstroke'
+      : note.events.length > 1 ? ' · Move or resize the chord' : '');
+  const touch = touchOf(note);
+  if (!wholeOnly) touchControls(touch, Math.round(note.event.vel * 127), apply, !!note.step.upstroke && note.events.length > 1);
   for (const [key, action, value] of [
     ['down', 'pitch', note.event.pitch - 1],
     ['up', 'pitch', note.event.pitch + 1],
@@ -115,6 +245,7 @@ function noteControls(note, apply) {
   ]) {
     const control = el(key);
     control.onclick = () => apply(action, value);
+    control.hidden = action === 'delete' ? !note.canRemove : wholeOnly && action === 'pitch';
     control.disabled = false;
     if (action === 'length' || action === 'move') {
       control.title =
@@ -131,14 +262,29 @@ export function drawDetail(pair, take, scope, clip, actions) {
   el('noteActions').hidden = true;
   el('beatBar').hidden = true;
   el('noteTools').hidden = detail.hidden = !!scope.crossed;
+  cursor = null;
+  el('hitMode').hidden = !!scope.crossed || !scope.lane;
+  for (const key of ['up', 'down', 'longer', 'shorter']) el(key).hidden = !!scope.lane;
+  if (!scope.lane) el('hitMode').setAttribute('aria-pressed', 'false');
   if (scope.crossed) return;
-  if (scope.lane) return drawKit(detail, pair, take, scope, actions);
+  if (scope.lane) {
+    el('removeNote').hidden = false;
+    el('noteActions').querySelector('.touchPair').hidden = false;
+    el('earlier').title = 'Move hit earlier';
+    el('later').title = 'Move hit later';
+    el('removeNote').setAttribute('aria-label', 'Remove hit');
+    const direct = drawKit(detail, pair, take, scope, actions);
+    const bar = Number(el('beatBar').value);
+    bindHead(detail, bar, bar + 1);
+    return direct;
+  }
 
   const {start, end, section} = scope;
   const count = end - start,
     p = pair[take],
     s = p.sections[section],
     beats = s.beatsPerBar;
+  el('removeNote').setAttribute('aria-label', 'Remove note');
   const all = pair.map((q) => roll(q, scope));
   const notes = all[take],
     events = notes.map((n) => n.event);
@@ -160,9 +306,10 @@ export function drawDetail(pair, take, scope, clip, actions) {
   const grid = document.createElement('div');
   grid.className = 'piano';
   detail.append(keys, grid);
+  bindHead(detail, start, end);
   grid.style.setProperty('--row', 100 / rows + '%');
   grid.style.setProperty('--measure', 100 / count + '%');
-  grid.style.setProperty('--beat', 100 / count / p.track.meter[0] + '%');
+  grid.style.setProperty('--beat', 100 / count / s.meter[0] + '%');
   for (let n = high; n >= low; n--) {
     const key = document.createElement('span');
     const name = pitchName(n);
@@ -174,7 +321,7 @@ export function drawDetail(pair, take, scope, clip, actions) {
   el('tip').textContent = 'Drag to move or tune. Double-click an empty step to add a note.';
   function mark(e, b) {
     b.style.top = y(e.pitch) * 100 + '%';
-    const at = e.beat / beats - start;
+    const at = barAtBeat(s, e.beat) - start;
     b.style.left = Math.max(0, (at * 100) / count) + '%';
     b.style.width = 'max(4px, calc(' + (((e.d * s.tempo) / 60 / beats) * 100) / count + '% - 1px))';
     b.style.height = 'max(4px, calc(' + 100 / rows + '% - 1px))';
@@ -196,19 +343,26 @@ export function drawDetail(pair, take, scope, clip, actions) {
   };
   for (const note of notes) {
     const {event: e, step, index, voice} = note;
-    const title = pitchName(e.pitch) + ' · bar ' + (1 + Math.floor(e.beat / beats + 1e-6));
+    const title = pitchName(e.pitch) + ' · bar ' + (1 + Math.floor(barAtBeat(s, e.beat) + 1e-6));
     const b = button(grid, '', title);
     b.className = step ? 'edit' : 'fixed';
     if (compare) b.classList.add(diff.added.has(e) ? 'changed' : 'unchanged');
     mark(e, b);
     if (!step) {
-      b.title += ' · Use Clip for a tie, upstroke, or anticipated chord';
+      b.title += ' · Use Clip to change this chord or tie';
       b.disabled = true;
       continue;
     }
+    if (step.upstroke?.wholeOnly) {
+      b.title += ' · Move or resize the upstroke. Use Clip for other changes.';
+      b.setAttribute('aria-label', b.title);
+    }
     b.dataset.index = index;
     b.dataset.voice = voice;
+    b.title += ' · Velocity ' + Math.round(e.vel * 127) +
+      (e.offset ? ' · ' + Math.abs(e.offset) + ' ms ' + (e.offset < 0 ? 'early' : 'late') : '');
     const apply = (action, value) => {
+      if (!b.isConnected) return;
       actions.edit(
         () => stepEdit(clip, note, action, value),
         scope,
@@ -233,7 +387,7 @@ export function drawDetail(pair, take, scope, clip, actions) {
         apply('delete');
       } else if (/^Arrow(Up|Down|Left|Right)$/.test(key)) {
         event.preventDefault();
-        if (key === 'ArrowUp' || key === 'ArrowDown') apply('pitch', e.pitch + (key === 'ArrowUp' ? 1 : -1));
+        if (event.altKey) nudge(key, touchOf(note), Math.round(e.vel * 127), apply); else if (key === 'ArrowUp' || key === 'ArrowDown') apply('pitch', e.pitch + (key === 'ArrowUp' ? 1 : -1));
         else apply(event.shiftKey ? 'length' : 'move', key === 'ArrowRight' ? 1 : -1);
       }
     };

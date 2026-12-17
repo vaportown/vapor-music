@@ -1,0 +1,428 @@
+/* Copyright (c) 2026 XTE Industries LLC
+   SPDX-License-Identifier: MIT */
+
+#dj {
+  width: min(1090px, 96vw);
+  height: min(820px, 95dvh);
+  max-height: 98dvh;
+  padding: 0;
+  overflow: hidden;
+}
+#dj[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dj-row,
+.dj-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dj-top {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 13px 9px 20px;
+}
+.dj-top h2 {
+  font-size: 15px;
+  margin-right: auto;
+}
+#dj label {
+  color: var(--muted);
+  font-size: 12px;
+}
+#dj input {
+  margin: 0;
+  accent-color: var(--hi);
+  vertical-align: -2px;
+  cursor: pointer;
+}
+#djVolume {
+  width: 85px;
+  padding: 0;
+  margin-right: 18px;
+}
+.dj-grid {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+}
+.dj-decks,
+.dj-agent {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dj-agent {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+.dj-air,
+.dj-run,
+.dj-agent {
+  padding: 18px 22px;
+}
+.dj-air {
+  background: linear-gradient(180deg, #211d1b, #191919);
+  border-bottom: 1px solid var(--line);
+}
+#dj p {
+  margin: 9px 0;
+}
+#dj textarea,
+#dj select {
+  border: 1px solid #393939;
+  padding: 6px 8px;
+}
+#dj textarea {
+  user-select: text;
+}
+#dj button:not(.primary, #djBack) {
+  border: 1px solid #393939;
+}
+#dj button:not(.primary):hover:enabled {
+  border-color: #555;
+}
+.dj-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#djState,
+#djNotice:not(:empty),
+#djStatus,
+#djWhen {
+  color: var(--hi);
+  font-size: 12px;
+}
+#djTitle {
+  margin: 6px 0 1px;
+  font-size: clamp(18px, 2vw, 23px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#djMeta,
+#djElapsed,
+#djReason,
+#dj ol small {
+  color: var(--muted);
+  font-size: 12px;
+}
+#djMeta {
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.dj-rail {
+  position: relative;
+  height: clamp(59px,9dvh,84px);
+  margin: 10px 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #101010;
+}
+.dj-rail:focus-within {
+  outline: 1px solid var(--hi);
+  outline-offset: 2px;
+}
+#djNotes,
+#djMarks,
+#djFill,
+#djSeek {
+  position: absolute;
+  inset: 0;
+}
+#djNotes {
+  width: 100%;
+  height: 100%;
+}
+#djMarks span {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  border-left: 1px solid #ffffff42;
+  pointer-events: none;
+}
+#djPosition {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#djFill {
+  right: auto;
+  background: #ef6a3226;
+  border-right: 2px solid var(--hi);
+}
+#djTarget {
+  position: absolute;
+  height: 100%;
+  background: #ffffff12;
+  border-left: 1px dashed #e8e2db;
+}
+#djTarget::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border-top: 6px solid #e8e2db;
+  border-inline: 4px solid transparent;
+}
+#djSeek {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 2;
+  padding: 0;
+}
+#dj .dj-controls {
+  justify-content: start;
+}
+#djPlay {
+  min-width: 94px;
+  height: 34px;
+}
+#djKeep {
+  margin-left: auto;
+}
+#djCue {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 12px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+#djWhen {
+  font-variant-numeric: tabular-nums;
+}
+#djNext {
+  min-width: 0;
+}
+#djIncoming {
+  --cue: #86bdb6;
+  margin-block: 6px;
+}
+.dj-entry-rail {
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #101010;
+  height: clamp(36px, 6dvh, 54px);
+}
+.dj-entry-rail:focus-within {
+  outline: 1px solid var(--cue);
+  outline-offset: 2px;
+}
+#djBar, #djIncomingNotes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#djBar {
+  opacity: 0;
+}
+#djBefore, #djCursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+#djBefore {
+  background: #101010b8;
+}
+#djCursor {
+  width: 2px;
+  background: var(--cue);
+  box-shadow: 0 0 0 1px #1119;
+}
+#djCursor::after {
+  content: '';
+  position: absolute;
+  border-top: 7px solid var(--cue);
+  border-right: 6px solid transparent;
+}
+.dj-entry-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  margin-top: 7px;
+}
+#djIncoming select {
+  padding: 4px;
+  min-width: 0;
+}
+#djEntry {
+  text-overflow: ellipsis;
+}
+#dj .dj-entry-controls label {
+  color: var(--cue);
+}
+#djCue #djReason {
+  line-height: 1.4;
+  margin: 3px 0 0;
+}
+#djNotice:not(:empty) {
+  margin-top: 6px;
+}
+.dj-run h2 {
+  margin-right: auto;
+}
+#dj ol {
+  padding: 0;
+  margin: 9px 0 14px;
+  list-style-type: none;
+}
+#dj li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+#dj li div {
+  flex: 1;
+  min-width: 0;
+}
+#dj li strong,
+#dj li small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#dj li strong {
+  font-weight: 400;
+}
+#dj li b {
+  font-weight: 400;
+  font-size: 11px;
+  margin-left: 8px;
+  color: var(--hi);
+}
+#dj li button {
+  padding: 4px 7px;
+  font-size: 12px;
+}
+#djLibrary {
+  flex: 1;
+  width: 0;
+}
+#djCompose {
+  padding-top: 18px;
+}
+#djAsk {
+  margin: 7px 0;
+}
+#djReviewBox,
+#djManual {
+  border-top: 1px solid var(--line);
+  margin: 16px 0 0;
+  padding-top: 12px;
+}
+#djPayload {
+  margin-top: 0;
+}
+#dj summary {
+  cursor: pointer;
+}
+#djMarksPanel {
+  padding-top: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+#djMarksPanel .dj-row {
+  justify-content: start;
+  gap: 5px;
+}
+#djMarksPanel button {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+#djMarkList {
+  padding-bottom: 10px;
+}
+#djMarked {
+  margin: 8px 0;
+  padding-inline-start: 20px;
+}
+#djMark,
+#djMarked {
+  overflow-wrap: anywhere;
+}
+#djLive {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 280px;
+}
+#djTerminal {
+  flex: 1;
+  min-height: 188px;
+  padding: 6px;
+  overflow: hidden;
+  background: #101010;
+  user-select: text;
+  border-radius: 6px;
+}
+#djStatus:empty {
+  display: none;
+}
+#djStatus {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+@media (max-width: 860px) {
+  .dj-air,
+  .dj-agent,
+  .dj-run {
+    padding: 14px;
+  }
+}
+@media (max-width: 750px) {
+  #dj {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .dj-grid {
+    display: block;
+    overflow: auto;
+  }
+  .dj-decks,
+  .dj-agent {
+    overflow: visible;
+  }
+  .dj-agent {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  #djLive {
+    flex: none;
+    height: max(340px, 65dvh);
+  }
+  .dj-top {
+    padding: 7px 10px;
+  }
+  #djVolume {
+    margin-right: 0;
+    width: 55px;
+  }
+}
+@media (max-width: 415px) {
+  .dj-top label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #dj {
+    font-size: 12px;
+  }
+  #dj button {
+    padding-inline: 6px;
+  }
+  #djPlay {
+    min-width: 76px;
+  }
+  #djArc {
+    max-width: 145px;
+  }
+}

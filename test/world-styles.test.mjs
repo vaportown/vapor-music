@@ -10,9 +10,9 @@ import {interpret} from '../compose/prompt.mjs';
 import {kitIdioms} from '../track/idioms.mjs';
 import {check} from '../check.mjs';
 
-// Seven styles from outside the electronic palette: each must write clean scores for every seed,
+// Each band must write clean scores for every seed,
 // play its own grooves, and answer to the words people use for it.
-const world = ['latin', 'afro', 'funk', 'rock', 'hiphop', 'reggae', 'celtic'];
+const world = ['latin', 'afro', 'highlife', 'amapiano', 'funk', 'rock', 'hiphop', 'reggae', 'celtic'];
 
 test('every new style writes check-clean, deterministic scores for seeds 1 to 10', () => {
   for (const style of world) for (let seed = 1; seed <= 10; seed++) {
@@ -35,10 +35,12 @@ test('every feel of every new style writes clean scores in its own tempo range',
 
 test('the grooves and parts that make each style recognisable are in its scores', () => {
   const text = (style, feel, seed = 1) => compose({style, feel, seed}).text;
-  assert.match(text('latin', 'salsa'), /drums:~(salsa|cascara)/);
+  const salsa = check(text('latin', 'salsa')).performance;
+  assert.deepEqual(salsa.events.filter(e => e.lane === 'cl' && e.beat < 8).map(e => e.beat), [1, 2, 4, 5.5, 7]);
   assert.match(text('latin', 'cumbia'), /drums:~cumbia/);
-  assert.match(text('afro', 'afrobeat'), /drums:~afrobeat/);
-  assert.match(text('afro', 'amapiano'), /bass:b808/);
+  assert.match(text('afro', 'afrobeat'), /bari:barisax/);
+  assert.match(text('afro', 'amapiano'), /bass:logdrum/);
+  assert.match(text('afro', 'highlife'), /picking:nylon/);
   assert.match(text('funk', 'dorian'), /drums:~(funk|strut)/);
   assert.match(text('rock', 'anthem'), /drums:~(rock|anthem)/);
   assert.match(text('hiphop'), /drums:~(boombap|bap)/);
@@ -58,8 +60,8 @@ test('genre words reach the new styles and their feels', () => {
   const read = words => { const i = interpret(words); return [i.blend[0]?.style, i.feel]; };
   assert.deepEqual(read('salsa'), ['latin', 'salsa']);
   assert.deepEqual(read('cumbia'), ['latin', 'cumbia']);
-  assert.deepEqual(read('afrobeat'), ['afro', 'afrobeat']);
-  assert.deepEqual(read('amapiano'), ['afro', 'amapiano']);
+  assert.deepEqual(read('afrobeat'), ['afro', null]);
+  assert.deepEqual(read('amapiano'), ['amapiano', null]);
   assert.deepEqual(read('funk'), ['funk', null]);
   assert.deepEqual(read('indie rock'), ['rock', 'indie']);
   assert.deepEqual(read('post-rock'), ['rock', 'postrock']);
@@ -72,4 +74,15 @@ test('genre words reach the new styles and their feels', () => {
   const piece = compose({prompt: 'a cumbia for a summer evening', seed: 3});
   assert.equal(piece.plan.styles[0], 'latin');
   assert.equal(piece.plan.feel, 'cumbia');
+});
+
+test('a requested dizi can answer a busy lead over open fifths', () => {
+  const {text} = compose({style:'sizhu', prompt:'with dizi and drums', seed:38});
+  const {warnings, performance:p} = check(text);
+  assert.deepEqual(warnings, []);
+  const flute = p.parts.find(part => part.inst === 'dizi');
+  assert.ok(flute);
+  const line = p.events.filter(event => event.part === flute.index);
+  assert.ok(line.length > 2, 'dizi needs a sounding part');
+  assert.ok(new Set(line.map(note => note.pitch)).size > 1);
 });

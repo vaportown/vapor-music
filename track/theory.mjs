@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {table} from './table.mjs';
+import {guitarGrips} from './grip.mjs';
 // Pitch, scale and chord arithmetic for the open score. Everything here is a
 // pure function of its arguments, so a score means the same notes everywhere.
 
@@ -233,7 +234,7 @@ export function prefersFlats(key) {
 // ---------------------------------------------------------------------------
 // Voicing
 
-const voicingStyles = ['close', 'open', 'shell', 'rootless', 'quartal', 'power', 'triad', 'full', 'cluster'];
+const voicingStyles = ['close', 'open', 'shell', 'rootless', 'quartal', 'power', 'triad', 'full', 'cluster', 'guitar'];
 export {voicingStyles};
 
 // The pitch classes a hand plays, most important first, for a given style.
@@ -278,6 +279,37 @@ function voicingClasses(chord, style, count) {
  * moves the least, keeps the top line smooth and stays out of the mud.
  */
 export function voiceChord(chord, {style = 'close', count = 4, center = 60, previous = null, low = 36, high = 96, avoid = null} = {}) {
+  if (style === 'guitar') {
+    const strings = clamp(Math.round(count) || 1, 1, 6);
+    const upper = chord.bass === chord.root && (strings === 3 || (strings === 2 && chord.tones[7] !== undefined));
+    const classes = voicingClasses(chord, upper ? 'rootless' : 'close', upper ? 4 : 5);
+    // Keep a written alteration of the fifth ahead of a second colour.
+    const fifth = chord.tones[5];
+    if (classes.length === 5 && fifth !== undefined && fifth !== 7) {
+      const pc = mod(chord.root + fifth, 12);
+      if (!classes.includes(pc)) classes[4] = pc;
+    }
+    const held = avoid?.length ? [...new Set(avoid)] : null;
+    // A sparse chord may run out of playable strings. Keep the sounding
+    // notes on the fretboard even when the request asks for more.
+    for (let n = strings; n; n--) {
+      let best, bestCost = Infinity;
+      for (const {hand, cost} of guitarGrips(classes, chord.root, chord.bass, n)) {
+        if (cost >= bestCost) break;
+        if (hand[0] < low || hand.at(-1) > high) continue;
+        // Guide tones move by small steps. Let a strum move as a unit
+        // to keep its bass and top string in the requested register.
+        const distance = Math.abs((hand[0] + hand.at(-1)) / 2 - center);
+        const move = voicingCost(hand, previous, center, 5 * n);
+        let score = cost + (n > 3 ? .3 * move + distance : move + .2 * distance);
+        score += .15 * Math.max(0, distance - 5) ** 2;
+        if (held && score < bestCost) score += clashCost(hand, held);
+        if (score < bestCost) { bestCost = score; best = hand; }
+      }
+      if (best) return best.slice();
+    }
+    return [40 + mod(chord.bass - 40, 12)];
+  }
   const classes = voicingClasses(chord, style, style === 'power' ? 2 : count);
   if (style === 'power') {
     const root = nearest(chord.root, center - 7);

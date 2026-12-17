@@ -263,6 +263,32 @@ export function token(i, L, alter = 0) {
   return (alter > 0 ? 's' : alter < 0 ? 'b' : '') + (octave > 0 ? 'u'.repeat(octave) : 'd'.repeat(-octave)) + (mod(i, L) + 1);
 }
 
+// A second reading of the same tune for silk and bamboo. Keep the bow's
+// arrivals, allow the flute a turn into one of them, then leave room to breathe.
+export function shadowTune(notes, {key, bars, meter}) {
+  const {grid} = meter, L = key.steps.length;
+  const lines = Array.from({length: Math.max(bars, ...notes.map(n => n.bar + 1))}, () => []);
+  for (const note of notes) lines[note.bar].push(note);
+  const phrases = lines.map((line, bar) => {
+    const out = [];
+    for (let half = 0; half < 2; half++) {
+      const group = line.filter(n => Math.floor(2 * n.at / grid) === half);
+      const anchor = group.find(n => n.land) ?? group.find(n => n.strong) ?? group[0];
+      if (!anchor) continue;
+      const {at, i, alter} = anchor;
+      const end = Math.ceil((half + 1) * grid / 2);
+      const rest = half && bar % 2 && end - at > 2 ? 2 : 0;
+      if (half && bar % 4 !== 3 && at >= 2 && out.length && out[0].at < at - 2) {
+        const turn = i + (bar % 2 ? -1 : 1);
+        out.push({at:at - 1, len:1, tok:'g' + token(turn, L)});
+      }
+      out.push({at, len:end - rest - at, tok:token(i, L, alter)});
+    }
+    return barText(out, grid);
+  });
+  return 'K' + joinBars(phrases);
+}
+
 /** A second voice a third (or sixth) under a written line: the same rhythm, harmonised in the key. */
 export function harmonise(notes, {key, chords, interval = -2, bars, meter = common}) {
   const grid = chordGrid(chords, key, meter.grid), L = key.steps.length;
@@ -291,6 +317,12 @@ export function guideTones({key, chords, low = -2, high = 9, meter = common}) {
       const len = (slots[k + 1]?.at ?? meter.grid) - at;
       if (!chord) return null;
       const wanted = [chord.tones[3], chord.tones[7] ?? chord.tones[6]].filter(n => n !== undefined).map(n => mod(chord.root + n, 12));
+      // An open fifth has no third or seventh. Connect the nearest
+      // member of that dyad without imposing a major or minor quality.
+      if (!wanted.length) {
+        wanted.push(chord.root);
+        if (chord.tones[5] !== undefined) wanted.push(mod(chord.root + chord.tones[5], 12));
+      }
       let best = null;
       for (let i = low; i <= high; i++) {
         for (const alter of [0, -1, 1]) {

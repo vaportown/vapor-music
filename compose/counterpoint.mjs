@@ -27,13 +27,13 @@ const nearest = (pc, target) => target + mod(pc - target + 6, 12) - 6;
 export function baseOf(inst, key) {
   const [name, ...words] = inst.split('.');
   const entry = instrument(name);
-  let center = entry?.center ?? 60;
+  let center = entry?.center ?? 60, octave = 0;
   for (const word of words) {
     const reg = /^reg(\d+)$/.exec(word), oct = /^oct(-?\d)$/.exec(word);
     if (reg) center = Number(reg[1]);
-    if (oct) center += 12 * Number(oct[1]);
+    if (oct) octave = Number(oct[1]);
   }
-  return nearest(key.tonic, center - 4);
+  return nearest(key.tonic, center + 12 * octave - 4);
 }
 
 /** A pitch as a degree token above a base in a key: `5`, `u3`, `sd4`. */
@@ -367,7 +367,8 @@ export function fitCopy(source, {shift = 0, semis = 0, steps = 0, invert = false
           if (q0 !== q && Math.sign(p - prev.pitch) === Math.sign(q - q0) && (i1 === 0 || i1 === 7) && i0 === i1) c += 5;
         }
       }
-      if (p < low - 2 || p > high + 2) c += 3;
+      const outside = Math.max(0, low-p, p-high);
+      c += outside * (2 + outside);
       return c;
     };
     const here = bad(n.pitch);
@@ -493,10 +494,10 @@ export function choraleChords({bars, minor, meter, r}) {
 
 // ---- four-part chorale
 
-const RANGES = {S: [60, 79], A: [55, 72], T: [48, 67], B: [38, 60]};
+export const choraleRanges = {S: [60, 79], A: [55, 72], T: [48, 67], B: [38, 60]};
 
 /** Four voices through a chord on each slot, found by dynamic programming over voicings. */
-export function realiseChorale({chords, key, meter, bars, r, ranges = RANGES, soprano = null}) {
+export function realiseChorale({chords, key, meter, bars, r, ranges = choraleRanges, soprano = null}) {
   const grid = meter.grid, lt = mod(key.tonic - 1, 12);
   // One slot per chord change.
   const slots = [];

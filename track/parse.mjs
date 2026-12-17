@@ -139,6 +139,19 @@ export function parseTrack(input, options) {
   return track;
 }
 
+function readMeter(value) {
+  const match = /^(\d+)[.](\d+)$/.exec(value);
+  if (!match || !(match[1] >= 1 && match[1] <= 24) || ![2, 4, 8, 16].includes(Number(match[2])))
+    throw new RangeError('Write the meter as beats.unit, such as 3.4 or 6.8');
+  return [Number(match[1]), Number(match[2])];
+}
+
+// "meter" is a valid part ID. Put changes on the reserved bars field.
+export function sceneMeter(track, fields) {
+  const value = fields.get('bars.meter')?.value;
+  return value === undefined || value === '.' ? track.meter : readMeter(value);
+}
+
 function readSetting(track, rawName, value, warn, line) {
   const name = settingAliases[rawName] ?? rawName;
   switch (name) {
@@ -149,13 +162,7 @@ function readSetting(track, rawName, value, warn, line) {
       break;
     }
     case 'key': track.key = parseKey(value); break;
-    case 'meter': {
-      const match = /^(\d+)[.](\d+)$/.exec(value);
-      if (!match || !(match[1] >= 1 && match[1] <= 24) || ![2, 4, 8, 16].includes(Number(match[2])))
-        throw new RangeError('Write the meter as beats.unit, such as 3.4 or 6.8');
-      track.meter = [Number(match[1]), Number(match[2])];
-      break;
-    }
+    case 'meter': track.meter = readMeter(value); break;
     case 'swing': case 'shuffle': {
       const amount = Number(value);
       if (!(amount >= 50 && amount <= 80)) throw new RangeError('Swing runs from 50 (straight) to 80');
@@ -189,6 +196,11 @@ function readPart(track, id, value, warn) {
   if (existing >= 0) { track.parts[existing] = part; warn('Part “' + id + '” was written twice; the later line wins'); }
   else track.parts.push(part);
 }
+
+// A kit's rev field has always been the reverse-cymbal lane. Keep the
+// numeric patterns in published scores distinct from a room-send override.
+export const kitSend = 'fx.rev';
+export const sceneParameter = (sub, kit) => kit && sub === kitSend ? 'rev' : sub;
 
 function readScene(track, name, value, warn) {
   const scene = {name, base: null, fields: []};

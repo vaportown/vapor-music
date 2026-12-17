@@ -6,11 +6,12 @@ export function clamp(n: number, lo: number, hi: number): number;
 export function dbToGain(db: number): number;
 export function gainToDb(gain: number): number;
 export function midiHz(pitch: number): number;
+export function softClipper(): (x: number) => number;
 export function sine(phase: number): number;
 export function noiseSource(seed?: number): () => number;
 export function sawWave(phase: number, step: number): number;
-export function pulseWave(phase: number, step: number, width: number): number;
-export function triWave(phase: number): number;
+export function pulseWave(phase: number, step: number, width: number, fallingStep?: number): number;
+export function triWave(phase: number, step?: number): number;
 
 export interface AdsrSpec {
   a?: number;
@@ -37,7 +38,7 @@ export function biquad(type: BiquadType, hz: number, rate: number, q?: number, g
 export interface BiquadSection {
   set(coefficients: BiquadCoefficients): void;
   run(x: number): number;
-  block(data: Float32Array): void;
+  block(data: Float32Array, length?: number): void;
 }
 export function section(coefficients: BiquadCoefficients): BiquadSection;
 export function filterBuffer(data: Float32Array, type: BiquadType, hz: number, rate: number, q?: number, gainDb?: number): Float32Array;

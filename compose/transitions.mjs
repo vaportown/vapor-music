@@ -27,7 +27,10 @@ const chopGrooves = new Set(['~hyperpop', '~digicore', '~industrial', '~hardtech
 // contains the decision, so playback never needs to guess how it was made.
 export function writeEnding(fields, random, {kit, groove, entering = false, lift = false, repeat = false, canStop = true}) {
   let choices;
-  if (chopGrooves.has(groove) && (entering || (kit && !repeat))) {
+  if (groove?.startsWith('~bodhran') || groove === '~sweep' || groove === '~skipbeat') {
+    choices = entering ? ['none', 'pickup', 'pickup'] : ['none'];
+    if (canStop) choices.push('stop');
+  } else if (chopGrooves.has(groove) && (entering || (kit && !repeat))) {
     choices = entering ? ['none', 'pickup', 'chop4', lift ? 'chop8' : 'chop6'] : ['none', 'none', 'fill', 'chop4'];
     if (canStop) choices.push('cut', 'brake');
   } else if (entering) {

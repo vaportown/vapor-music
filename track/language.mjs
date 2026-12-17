@@ -5,8 +5,8 @@
 // buffer, including its indentation, URL prefix, escaping and line endings.
 import {documentPath} from './source.mjs';
 import {check} from '../check.mjs';
-import {decodeSegment, fieldAliases, lineKind, parseParams, parseTrack, resolveScene, reservedPartNames, sceneWords, settingAliases, wordAliases} from './parse.mjs';
-import {instrument, instruments, lane} from './catalog.mjs';
+import {decodeSegment, fieldAliases, lineKind, kitSend, parseParams, parseTrack, resolveScene, reservedPartNames, sceneWords, settingAliases, wordAliases} from './parse.mjs';
+import {instrument, instruments, lane, lanes} from './catalog.mjs';
 import {clipIdioms, expandIdiom, idiomFrame, kitIdioms} from './idioms.mjs';
 
 // URI escapes are decoded *after* splitting the path, just as in parseTrack.
@@ -139,6 +139,17 @@ function scan(source) {
         split(a, end, ';', (i, j) => {
           const colon = i + text.slice(i, j).indexOf(':');
           if (colon < i) {
+            const dot = text.slice(i,j).indexOf('.');
+            if (dot > 0) {
+              const id = text.slice(i,i+dot);
+              if (instrument(parts.get(id)?.instrument)?.kind === 'kit') {
+                emit(i,i+dot,'part');
+                emit(i+dot,i+dot+1,'punctuation');
+                emit(i+dot+1,j,'field');
+                slot(i+dot+1,j,'kit-field',id);
+                return;
+              }
+            }
             emit(i, j, i === a && /^[A-Z]/.test(text.slice(i, j)) ? 'scene' : 'field');
             slot(i, j, i === a ? 'base-or-field' : 'field', name);
             return;
@@ -146,10 +157,16 @@ function scan(source) {
           const fieldName = text.slice(i, colon), dot = fieldName.indexOf('.');
           const target = dot > 0 ? fieldName.slice(0, dot) : (fieldAliases[fieldName] ?? fieldName);
           const sub = dot > 0 ? fieldName.slice(dot + 1) : null;
-          const word = !sub && sceneWords.includes(target);
+          const word = sceneWords.includes(target) && (!sub || fieldName === 'tempo.rubato' || fieldName === 'bars.meter');
           emit(i, dot > 0 ? i + dot : colon, word ? 'field' : 'part');
           slot(i, dot > 0 ? i + dot : colon, 'field', name);
-          if (sub !== null) { emit(i + dot, i + dot + 1, 'punctuation'); emit(i + dot + 1, colon, lane(sub) ? 'field' : 'effect'); }
+          const kit = sub !== null && instrument(parts.get(target)?.instrument)?.kind === 'kit';
+          const drum = kit && lane(wordAliases[sub] ?? sub);
+          if (sub !== null) {
+            emit(i + dot, i + dot + 1, 'punctuation');
+            emit(i + dot + 1, colon, word || drum ? 'field' : 'effect');
+            if (kit) slot(i+dot+1,colon,'kit-field',target);
+          }
           emit(colon, colon + 1, 'punctuation');
           const value = text.slice(colon + 1, j);
           if (target === 'chords' && sub === null) split(colon + 1, j, ',.', (l, r) => emit(l, r, 'chord'));
@@ -157,7 +174,7 @@ function scan(source) {
           else if (!word && sub === null && (value.startsWith('~') || !value)) {
             emit(colon + 1, j, 'idiom');
             slot(colon + 1, j, 'idiom', target);
-          } else if (!word && (sub === null || lane(sub))) split(colon + 1, j, ',', (l, r) => emit(l, r, 'pattern'));
+          } else if (!word && (sub === null || drum)) split(colon + 1, j, ',', (l, r) => emit(l, r, 'pattern'));
           else emit(colon + 1, j, valueKind(value));
           line.fields.push(range(i, j));
         });
@@ -226,7 +243,14 @@ export function completeScore(source, offset) {
   }
   if (slot.kind === 'field' || slot.kind === 'base-or-field') {
     for (const name of sceneWords) add(name, 'Scene field');
+    add('bars.meter', 'Beats and unit for this scene, such as 6.8');
+    add('tempo.rubato', 'Beat offsets in milliseconds after the downbeat');
     for (const [name, part] of parts) add(name, 'Part · ' + part.instrument);
+  }
+  if (slot.kind === 'kit-field') {
+    add(kitSend, 'Reverb send for the whole kit in this scene');
+    for (const [name, drum] of Object.entries(lanes))
+      add(name, drum.name + (name === 'rev' ? ' · use ' + kitSend + ' for the room' : ''));
   }
   if (slot.kind === 'idiom') {
     const entry = instrument(parts.get(slot.target)?.instrument);

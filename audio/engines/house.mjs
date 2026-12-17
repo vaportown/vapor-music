@@ -1,7 +1,9 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {electricFrames, electricKeys} from './electric.mjs';
 import {noiseSource, sine, tau} from '../dsp.mjs';
+import {tunedPitch} from '../acoustic-tuning.mjs';
 
 // The house voices: the plucks, harp, muted bass and glass that the earlier
 // editions of Vapor Music were tuned around by ear. They are carried over
@@ -58,11 +60,23 @@ const shape = {
 
 export const rings = id => (shape[id]?.ring ?? 0) > 0;
 
+function envelope(patch, note, rate) {
+  const voice = shape[patch.voice], release = patch.release ?? voice.release;
+  const held = note.ring && voice.ring ? voice.ring : note.dur;
+  const count = patch.voice === 'bellkeys' ? electricFrames(held, release, rate)
+    : Math.max(64, Math.ceil((held + release * 1.4 + .02) * rate));
+  return {held, release, count};
+}
+
+export const maxFrames = (patch, note, rate) => envelope(patch, note, rate).count;
+
 export function render(patch, note, rate) {
-  const id = patch.voice, {ring} = shape[id], release = patch.release ?? shape[id].release;
+  const id = patch.voice, {held, release, count} = envelope(patch, note, rate);
   const firm = note.vel >= .62, f = note.hz;
-  const held = note.ring && ring ? ring : note.dur;
-  const count = Math.max(64, Math.ceil((held + release * 1.4 + .02) * rate));
+  if (id === 'bellkeys') return electricKeys(patch, note, rate, held, release);
+  // The oscillators wrap once per sample. A fundamental outside the
+  // output band would run past the wrap and drive an unbounded saw.
+  if (!(f > 0 && f <= rate * .44)) return new Float32Array(count);
   let output;
   if (id === 'celestial') output = celestial(f, count, firm, rate);
   else {
@@ -92,15 +106,6 @@ export function render(patch, note, rate) {
           Math.min(3500, 660 + 1.65 * f + (firm ? 1170 : 720) * (1 - Math.exp(-t / .034)) * Math.exp(-t / .25))];
         oscillator = () => .22 * sine(phase) + lowpass(-.43 * saw(phase, step) + .37 * pulse(second, secondaryStep, width));
         break;
-      case 'bellkeys': {
-        secondaryStep = step * 2.006; highStep = step * 3.515;
-        const fork = secondaryStep < .44 ? .21 : 0, bell = highStep < .43 ? .57 : 0;
-        controls = t => [(1 - Math.exp(-t / .0048)) * (.83 * Math.exp(-t / .77) + .17 * Math.exp(-t / 1.61)),
-          Math.min(1, .052 / step) * (.037 + (firm ? .44 : .22) * Math.exp(-t / .185))];
-        oscillator = () => .78 * sine(phase + color * sine(2 * phase + .088 * sine(3 * phase))) +
-          fork * sine(second + .41 * color * sine(octave)) + bell * color * sine(octave);
-        break;
-      }
       case 'fmkeys':
         secondaryStep = detune(2.2);
         controls = t => [(1 - Math.exp(-t / .0035)) * (.24 + .76 * Math.exp(-t / 1.12)),
@@ -162,7 +167,8 @@ export function render(patch, note, rate) {
       default: throw new RangeError('Unknown house voice ' + id);
     }
     // A glide note slides its three oscillators together from the previous pitch.
-    const bendFrom = note.glideFrom !== undefined ? 2 ** ((note.glideFrom - note.pitch) / 12) : 1;
+    const ratio = note.glideFrom !== undefined ? 2 ** ((note.glideFrom - tunedPitch(patch, note.pitch)) / 12) : 1;
+    const bendFrom = ratio > 0 && step * ratio <= .44 ? ratio : 1;
     const bendTime = (patch.glide ?? .09) * rate;
     for (let start = 0; start < count; start += 32) {
       const block = Math.min(32, count - start);

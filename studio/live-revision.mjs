@@ -1,0 +1,318 @@
+// Copyright (c) 2026 XTE Industries LLC
+// SPDX-License-Identifier: MIT
+
+import {lanes} from '../track/catalog.mjs';
+import {clipFor, performanceFor, replaceClip, replaceClips, selectedClip} from './core.mjs';
+import {propose, reviseTogether} from './project.mjs';
+import {rebuildSound, reviewSound, selectSound} from './sound-take.mjs';
+import {addTake, sameScope} from './workspace.mjs';
+
+// A tag follows this take through mix edits and Undo. Symbols never go
+// into the saved workspace. A later session may use the same slot number.
+const reply = Symbol('reply');
+const differences = Symbol('changed bars');
+export const changedBars = (take) => take?.[differences] ?? [];
+
+export async function replyFor(job, raw) {
+  const result = await propose(job.base, job.brief, raw);
+  if (result.sound) {
+    if (!sameScope(result.scope,job.scope)) throw new RangeError('The selection changed. Review it again.');
+    return {scope:result.scope, sound:result.sound};
+  }
+  if (result.edits) return {edits: result.edits, verified:{base:job.base,score:result.score}};
+  return {
+    scope: job.scope,
+    original: job.brief.example.clip,
+    clip: clipFor(result.score, job.scope),
+    credit: result.credit,
+    verified: {base: job.base, score: result.score},
+  };
+}
+
+function split(clip) {
+  const frame = /^[KRV]/.test(clip) ? clip[0] : '';
+  return {frame, bars: clip.slice(frame.length).split(',')};
+}
+
+function spans(scope, changed) {
+  const ranges = [];
+  for (const index of changed) {
+    const last = ranges.at(-1);
+    if (last?.end === index) last.end++;
+    else ranges.push({...scope, start: index, end: index + 1});
+  }
+  return ranges;
+}
+
+// A manual edit or a partial acceptance may combine several authors.
+// Copy only credited bars which actually came through from that take.
+function inherit(prior, scope, right, changed, priorClip) {
+  if (!prior?.credits.length) return [];
+  const before = split(priorClip ?? clipFor(prior.score, scope));
+  if (before.frame !== right.frame) return [];
+  const kept = spans(scope, changed.filter((index) => {
+    const i = index - scope.start;
+    return before.bars[i] === right.bars[i];
+  }));
+  const credits = [];
+  for (const c of prior.credits) {
+    if (c.part !== scope.part || c.section !== scope.section || c.lane !== scope.lane) continue;
+    for (const range of kept) {
+      const start = Math.max(c.start ?? scope.start, range.start);
+      const end = Math.min(c.end ?? scope.end, range.end);
+      if (start < end) credits.push({...c, start, end});
+    }
+  }
+  return credits;
+}
+
+function plan(source, current, clip, conflicts) {
+  if (current === clip) return null;
+  const {scope, credit} = source;
+  const left = split(current), right = split(clip);
+  const changed = right.bars.flatMap((bar, i) =>
+    left.frame !== right.frame || bar !== left.bars[i] ? [scope.start + i] : [],
+  );
+  const ranges = spans(scope, changed);
+  // Recheck every edge against the latest score. A tie, a glide, or a
+  // voicing that spills into a bar we kept must fail before we offer B.
+  const writes = current === source.original || left.frame !== right.frame
+    ? [{...scope,clip}]
+    : ranges.map(range => {
+        const bars = right.bars.slice(range.start - scope.start, range.end - scope.start);
+        return {...range,clip:right.frame + bars.join(',')};
+      });
+  const inherited = inherit(source.prior, scope, right, changed, source.priorClip);
+  const pending = changed.filter((i) => conflicts.includes(i) || source.conflicts?.includes(i));
+  if (left.frame !== right.frame && pending.length) pending.splice(0, pending.length, scope.start);
+  return {scope, ranges, changed, writes, inherited, credit, conflicts:pending};
+}
+
+function apply(project, source, current, clip, conflicts) {
+  const step = plan(source,current,clip,conflicts);
+  return step && combine(project,[step],clip === source.clip && source.verified);
+}
+
+// Several independent voices can answer the same request. Resolve each
+// against the latest score. Keep a single take and a single Undo step.
+function combine(project, steps, verified) {
+  if (!steps.length) return null;
+  const score = verified?.base === project.score
+    ? verified.score : replaceClips(project.score,steps.flatMap(s=>s.writes)).score;
+  const next = reviseTogether(project,score,steps);
+  const union = lists => [...new Set(lists.flat())].sort((a,b)=>a-b);
+  const conflicts = union(steps.map(step => step.conflicts));
+  const edits = steps.map(({scope, conflicts}) => ({scope, ...(conflicts.length && {conflicts})}));
+  return {
+    scope: edits[0].scope, project:next,
+    ...(edits.length > 1 && {edits}),
+    [differences]: union(steps.map(step => step.changed)),
+    ...(conflicts.length && {conflicts}),
+  };
+}
+
+function manualSource(project, take) {
+  const left = performanceFor(project.score), right = performanceFor(take.project.score);
+  function source({scope, conflicts}) {
+    return {
+      scope, prior:take.project, conflicts,
+      original:selectedClip(left,scope),
+      priorClip:selectedClip(right,scope),
+      clip:selectedClip(right,scope),
+    };
+  }
+  return take.edits ? {edits:take.edits.map(source)} : source(take);
+}
+
+// Editing the audible proposal must not accept an unrelated disputed
+// bar. Returning that bar to A removes it from the comparison.
+export function manualTake(project, scope, clip, audible) {
+  if (audible?.sound) throw new RangeError('Return to A or keep the sound before changing notes.');
+  if (audible?.edits) {
+    const source = manualSource(project,audible);
+    const row = source.edits.find(v => sameScope(v.scope, scope));
+    if (!row) throw new RangeError('Choose a part in this selection.');
+    const score = replaceClip(audible.project.score,{...scope,clip});
+    const expanded = clipFor(score,scope);
+    if (expanded === row.clip) throw new RangeError('Change a note to try a new take.');
+    row.clip = expanded;
+    const option = reconcile(project, source);
+    if (!option) throw new RangeError('Change a note to try a new take.');
+    return {...option,manual:true};
+  }
+  const score = replaceClip(project.score, {...scope, clip});
+  const expanded = clipFor(score, scope);
+  const current = clipFor(project.score, scope);
+  if (expanded === current || (audible && expanded === clipFor(audible.project.score, scope)))
+    throw new RangeError('Change a note to try a new take.');
+  const source = {
+    scope,
+    clip: expanded,
+    verified: {base: project.score, score},
+    prior: audible?.project,
+    conflicts: audible?.conflicts,
+  };
+  return {...apply(project, source, current, expanded, []), manual: true};
+}
+
+// The sent clip, the current clip, and the reply all have expanded bars.
+// B incorporates local edits where the agent left the original alone.
+// A never changes while the two are compared.
+export function reconcile(project, source) {
+  if (source.sound) return rebuildSound(project,source);
+  const p = performanceFor(project.score);
+  const steps = (source.edits ?? [source]).map(edit => merge(p,edit)).filter(Boolean);
+  return combine(project,steps,source.verified);
+}
+
+function merge(p, source) {
+  const {scope, clip, original} = source;
+  const current = selectedClip(p,scope);
+  if (current === clip) return null;
+  const base = split(original),
+    a = split(current),
+    b = split(clip);
+  const conflicts = [];
+  if (a.frame !== b.frame) {
+    // A pitch frame belongs to the entire clip. Joining bars with
+    // different frames would silently transpose the player's notes.
+    if (current !== original) conflicts.push(scope.start);
+    return plan(source,current,clip,conflicts);
+  }
+  const bars = b.bars.map((bar, i) => {
+    if (bar === a.bars[i] || (a.frame === base.frame && bar === base.bars[i])) return a.bars[i];
+    if (a.frame !== base.frame || a.bars[i] !== base.bars[i]) conflicts.push(scope.start + i);
+    return bar;
+  });
+  return plan(source,current,a.frame + bars.join(','),conflicts);
+}
+
+// Use distinct row identifiers when two instruments change the same
+// beat. A changed pitch frame remains one indivisible choice.
+function choices(project, option) {
+  const left = performanceFor(project.score), right = performanceFor(option.project.score);
+  return option.edits.map(({scope,conflicts}, i) => {
+    const label = scope.part + (scope.lane ? '.' + scope.lane : '');
+    const name = scope.lane ? lanes[scope.lane].name : left.parts.find(p => p.id === scope.part).name;
+    const before = selectedClip(left, scope), after = selectedClip(right, scope);
+    const a = split(before), b = split(after);
+    const row = (start,end,old,clip,conflict) =>
+      ({label, name, key:i + '/' + start, start, end, a:old, b:clip, conflict});
+    const bars = a.frame !== b.frame
+      ? [row(scope.start,scope.end,before,after,!!conflicts)]
+      : b.bars.flatMap((bar,index) => {
+          const start = scope.start + index;
+          return bar === a.bars[index] ? [] : [row(start,start+1,a.bars[index],bar,!!conflicts?.includes(start))];
+        });
+    return {scope, a, b, before, after, bars};
+  });
+}
+
+function selectVoices(project, option, useB) {
+  const voices = choices(project,option);
+  if (voices.every(v => v.bars.every(bar => useB.has(bar.key)))) return option;
+  const steps = [];
+  for (const {scope, a, b, before, after, bars} of voices) {
+    const kept = bars.filter(bar => useB.has(bar.key));
+    if (!kept.length) continue;
+    for (const {start,b:notes} of kept) a.bars[start-scope.start] = notes;
+    const clip = a.frame !== b.frame ? after : a.frame + a.bars.join(',');
+    const step = plan({scope,prior:option.project,priorClip:after},before,clip,[]);
+    if (step) steps.push(step);
+  }
+  return combine(project,steps);
+}
+
+export function reviewBars(project, option) {
+  if (option.sound) return reviewSound(project,option);
+  if (option.edits) return choices(project,option).flatMap(v => v.bars);
+  const {scope, conflicts} = option;
+  const left = clipFor(project.score, scope),
+    right = clipFor(option.project.score, scope);
+  const a = split(left),
+    b = split(right);
+  if (a.frame !== b.frame) return [{start: scope.start, end: scope.end, a: left, b: right}];
+  return conflicts.map((start) => {
+    const i = start - scope.start;
+    return {start, end: start + 1, a: a.bars[i], b: b.bars[i]};
+  });
+}
+
+export function resolve(project, option, useB) {
+  if (option.sound) return selectSound(project,option,useB);
+  if (option.edits) return selectVoices(project,option,useB);
+  const {scope, conflicts} = option;
+  if (conflicts.every((index) => useB.has(index))) return option;
+  const current = clipFor(project.score, scope);
+  const proposed = clipFor(option.project.score, scope);
+  const a = split(current),
+    b = split(proposed);
+  if (a.frame !== b.frame) return null;
+  for (const index of conflicts) {
+    if (!useB.has(index)) b.bars[index - scope.start] = a.bars[index - scope.start];
+  }
+  const clip = a.frame + b.bars.join(',');
+  return apply(project, {scope, prior: option.project}, current, clip, []);
+}
+
+// A shared control gesture may erase part or all of a sound proposal.
+// Keep slot identity across a collapse and retire the same settings on
+// the original reply so accepting the other side cannot revive them.
+export function moveTakes(takes, next, move, selected, queued = 0) {
+  const alternatives = [];
+  let take = 0;
+  for (const [i, prior] of takes.entries()) {
+    const project = move(prior.project);
+    const result = prior.sound ? rebuildSound(next,prior,{edited:project}) : {project};
+    if (!result) continue;
+    const row = {...prior,...result};
+    if (row.sound && row[reply]) row[reply] = {...row[reply],source:{scope:row.scope,sound:row.sound}};
+    // A shared slider can erase the last difference between two replies.
+    // Keep the selected author's settings, or the waiting one when A plays.
+    const match = alternatives.findIndex(t => t.project.score === row.project.score);
+    const slot = match < 0 ? alternatives.length : match;
+    if (match < 0 || (selected || queued) === i + 1) alternatives[slot] = row;
+    if (selected === i + 1) take = slot + 1;
+  }
+  return {alternatives,take};
+}
+
+export function sessionTakes(page, job) {
+  return page.takes
+    .flatMap((take, i) => (take[reply]?.tag === job.tag ? [i + 1] : []))
+    .sort((a, b) => page.takes[b - 1][reply].order - page.takes[a - 1][reply].order);
+}
+
+// A player can have a manual take on one side and the previous reply
+// playing on the other. Leave the new reply waiting for a free slot.
+export function offerReply(book, job, source, selected, reviewing = 0, outgoing = 0) {
+  const {project, takes} = book.history.at(-1);
+  const candidate = reconcile(project, source);
+  if (!candidate) {
+    // A local change can finish a pending request. Retire that exact
+    // reply on retry, leaving it in place if a different reply fails.
+    if (job.waiting === source) job.waiting = null;
+    throw new RangeError('The reply matches A. Ask for another change.');
+  }
+  if (takes.some((t) => t.manual && t.project.score === candidate.project.score))
+    throw new RangeError('The reply matches your own take.');
+  const slot = addTake(book, candidate, selected, [reviewing, outgoing]);
+  job.waiting = slot ? null : source;
+  if (slot) candidate[reply] = {tag: job.tag, order: ++job.version, source};
+  return slot;
+}
+
+export function keepWithAlternatives(page, job, take, queued, next = page.takes[take - 1].project) {
+  const other = page.takes.find((_, i) => i + 1 !== take);
+  if (!other) return [];
+  const meta = other[reply];
+  // A saved manual edit belongs to the project, even after its session ends.
+  const live = job?.tag && meta?.tag === job.tag && (page.takes[take - 1].manual || queued);
+  if (!other.manual && !live) return [];
+  const source = other.manual ? manualSource(page.project,other) : meta.source;
+  const option = reconcile(next, source);
+  if (!option) return [];
+  if (other.manual) option.manual = true;
+  else option[reply] = meta;
+  return [option];
+}

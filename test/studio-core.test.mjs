@@ -116,3 +116,24 @@ test('cuts through a generated fill, hidden riser, or mix edit refuse to omit af
   assert.throws(() => excerpt(scene + ';into:fade', {start: 4, end: 5, part: 'fx'}), /transition/);
   assert.throws(() => excerpt(scene + ';into:fall/B=A', {start: 8, end: 9}), RangeError);
 });
+
+test('a cut follows the written bar, keeps pushes and delays, and refuses a tie across the cut', () => {
+  for (const human of [0, 24]) {
+    const score = 'v19/human=' + human + '/a:banjo.lag-7/b:erhu.gate100/A=chords:C*3;a:K3,4,5;b:K1,2,3;b.lag:13';
+    const cut = excerpt(score, {start: 1, end: 2});
+    assert.match(cut, /banjo\.lag-7/);
+    assert.match(cut, /b\.lag:13/);
+    const played = check(cut).performance;
+    assert.deepEqual(played.events.map(e => e.pitch), check(score).performance.events
+      .filter(e => e.beat === 4).map(e => e.pitch));
+    assert.equal(played.events[0].t, 0);
+    assert.ok(played.events[1].t > .009);
+    const held = score.replace('K1,2,3', 'K1,-,3');
+    assert.throws(() => excerpt(held, {start: 1, end: 2}), /surrounding/);
+  }
+});
+
+test('a package consumer can open a published track by URL', async () => {
+  const {tracks, trackUrl} = await import('vapor-music/examples');
+  assert.equal(trackUrl(tracks[0]), 'https://vapor.town/music/' + tracks[0].text);
+});

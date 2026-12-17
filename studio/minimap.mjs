@@ -34,7 +34,38 @@ export function viewport(width, rail, total, left) {
   return {span, from: Math.min(1 - span, Math.max(0, left / total))};
 }
 
-export function createMinimap({begin, preview, commit, cancel}) {
+// Studio spaces bars evenly. The DJ deck spaces seconds evenly so a
+// tempo change in either view keeps the cursor on the sounding notes.
+export function paintNotes(canvas, score, scale, x) {
+  const {width, height} = canvas;
+  const ctx = canvas.getContext('2d');
+  const visible = score.parts.filter((v) => !v.hidden);
+  const tracks = trackNotes(score);
+  const row = height / visible.length;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#ffffff0e';
+  for (const s of score.sections) {
+    if (s.index % 2) ctx.fillRect(x(s.start), 0, x(s.end) - x(s.start), height);
+  }
+  for (const [i, part] of visible.entries()) {
+    const events = tracks[part.index],
+      {y} = noteScale(events);
+    const thickness = Math.max(1, Math.round(Math.min(row * 0.4, 2.5 * scale)));
+    ctx.fillStyle = colors[part.index % colors.length];
+    for (const e of events) {
+      const left = x(e.t),
+        center = (i + 0.5 + (y(e) - 0.5) * 0.6) * row;
+      const length = e.lane
+        ? Math.round(1.5 * scale)
+        : Math.max(Math.round(2 * scale), x(e.t + e.d) - left - 1);
+      ctx.globalAlpha = 0.45 + e.vel * 0.55;
+      ctx.fillRect(left, Math.round(center - thickness / 2), Math.max(1, length), thickness);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function createMinimap({begin, preview, commit, cancel, requested}) {
   const el = (id) => document.getElementById(id);
   const map = el('minimap'),
     canvas = el('mapNotes'),
@@ -44,12 +75,17 @@ export function createMinimap({begin, preview, commit, cancel}) {
     range = el('mapRange');
   let grid,
     score,
+    owner,
     time = 0,
     drag,
     lastBar,
     lastSecond;
 
-  function draw(p, timeline) {
+  function draw(p, timeline, take = p) {
+    // A project or take switch owns its own transport. A late release
+    // cannot seek it or restore the previous playhead on cancellation.
+    if (take !== owner) drag = null;
+    owner = take;
     grid = timeline;
     lastBar = lastSecond = undefined;
     map.setAttribute('aria-valuemax', grid.bars);
@@ -70,32 +106,7 @@ export function createMinimap({begin, preview, commit, cancel}) {
     if (!width || !height || (!force && canvas.width === width && canvas.height === height)) return;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    const visible = score.parts.filter((v) => !v.hidden);
-    const tracks = trackNotes(score);
-    const row = height / visible.length;
-    const x = (seconds) => Math.round((grid.barAt(seconds) * width) / grid.bars);
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#ffffff0e';
-    for (const s of score.sections) {
-      if (s.index % 2) ctx.fillRect(x(s.start), 0, x(s.end) - x(s.start), height);
-    }
-    for (const [i, part] of visible.entries()) {
-      const events = tracks[part.index],
-        {y} = noteScale(events);
-      const thickness = Math.max(1, Math.round(Math.min(row * 0.4, 2.5 * scale)));
-      ctx.fillStyle = colors[part.index % colors.length];
-      for (const e of events) {
-        const left = x(e.t),
-          center = (i + 0.5 + (y(e) - 0.5) * 0.6) * row;
-        const length = e.lane
-          ? Math.round(1.5 * scale)
-          : Math.max(Math.round(2 * scale), x(e.t + e.d) - left - 1);
-        ctx.globalAlpha = 0.45 + e.vel * 0.55;
-        ctx.fillRect(left, Math.round(center - thickness / 2), Math.max(1, length), thickness);
-      }
-    }
-    ctx.globalAlpha = 1;
+    paintNotes(canvas, score, scale, (seconds) => Math.round((grid.barAt(seconds) * width) / grid.bars));
   }
 
   function sync() {
@@ -153,7 +164,7 @@ export function createMinimap({begin, preview, commit, cancel}) {
   };
   map.onkeydown = (event) => {
     if (!grid || event.metaKey || event.ctrlKey || event.altKey || drag) return;
-    const at = keyTime(grid, time, event.key, event.shiftKey);
+    const at = keyTime(grid, requested?.() ?? time, event.key, event.shiftKey);
     if (at === undefined) return;
     event.preventDefault();
     commit(at);

@@ -23,13 +23,22 @@ const echoLevel = (seconds, duration) => .30 * smooth(seconds / .06) * smooth((d
 // into a bounded buffer; no feedback network survives cancellation or handoff.
 function echoBuffer(ctx, sample, phase, beat, duration, rate) {
   const tap = Math.max(1, Math.round(beat * rate / 2));
+  const join = Math.min(Math.round(rate * .003), Math.floor(tap / 2));
   const buffer = ctx.createBuffer(2, Math.max(1, Math.round(duration * rate)), rate);
   for (let ch = 0; ch < 2; ch++) {
     const pcm = sample.getChannelData(ch), wet = buffer.getChannelData(ch);
     const from = ((phase - tap) % pcm.length + pcm.length) % pcm.length;
-    for (let i = 0; i < wet.length; i++) {
-      const repeat = Math.floor(i / tap);
-      wet[i] = pcm[(from + i % tap) % pcm.length] * (.58 ** repeat) * echoLevel(i / rate, duration);
+    // Even a continuous loop can click when the next tap drops to
+    // 58% gain. Join the decayed samples before the shared envelope.
+    let previous = 0;
+    for (let start = 0, gain = 1; start < wet.length; start += tap, gain *= .58) {
+      const count = Math.min(tap, wet.length - start);
+      for (let i = 0; i < count; i++) {
+        const value = pcm[(from + i) % pcm.length] * gain;
+        const sample = start && i < join ? previous + (value - previous) * smooth(i / join) : value;
+        wet[start + i] = sample * echoLevel((start + i) / rate, duration);
+      }
+      previous = pcm[(from + tap - 1) % pcm.length] * gain;
     }
   }
   return buffer;
@@ -41,7 +50,11 @@ function fadePair(out, into, plan, when) {
   const duration = plan.strategy === 'cut' ? Math.min(.09, plan.duration) : plan.duration;
   for (let i = 0; i < rise.length; i++) {
     const t = i / (rise.length - 1), seconds = duration * t;
-    const mix = smooth(plan.strategy === 'echo' ? seconds / .09 : t);
+    // Bring the new hats up under the groove. Release the outgoing
+    // band over the last two beats, keeping the low end until then.
+    const mix = plan.strategy === 'pickup'
+      ? .32 * smooth(t / .65) + .68 * smooth((t - .75) / .25)
+      : smooth(plan.strategy === 'echo' ? seconds / .09 : t);
     const dry = plan.strategy === 'echo' ? 1 - echoLevel(seconds, duration) : 1;
     rise[i] = mix * dry;
     fall[i] = (1 - mix) * dry;
@@ -67,15 +80,21 @@ export function createDJPlayback(options, createDeck, rate) {
   const activeIncomingWorkers = new Set();
   const ensure = () => {
     ctx ??= createAudioContext(rate);
-    if (!master) { master = ctx.createGain(); master.gain.value = volume; master.connect(options.destination ?? ctx.destination); }
+    if (!master) {
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      gain.connect(options.destination ?? ctx.destination);
+      master = gain;
+    }
     return ctx;
   };
+  const interrupted = () => ctx?.state === 'interrupted' || ctx?.state === 'closed';
   const computePlaying = () => {
-    if (ctx && (ctx.state === 'interrupted' || ctx.state === 'closed')) return false;
+    if (interrupted()) return false;
     return current.deck.playing || Boolean(job && (job.guard || job.phase === 'scheduled' || job.phase === 'mixing'));
   };
   const traceState = () => ({
-    ctxState: ctx && (ctx.state === 'interrupted' || ctx.state === 'closed') ? 'interrupted' : 'running',
+    ctxState: interrupted() ? 'interrupted' : 'running',
     outState: current.deck.ended ? 'ended' : current.deck.playing ? 'playing' : 'paused',
     outBuffered: current.deck.ended ? 'endedAtTail' : current.announcedNearEnd ? 'nearEnd' : 'ahead',
     phase: job ? job.phase : 'idle',
@@ -95,9 +114,10 @@ export function createDJPlayback(options, createDeck, rate) {
     v.audio = () => {
       ensure();
       if (!v.fader) {
-        v.input = ctx.createGain(); v.low = ctx.createBiquadFilter(); v.fader = ctx.createGain();
-        v.low.type = 'lowshelf'; v.low.frequency.value = 160;
-        v.input.connect(v.low); v.low.connect(v.fader); v.fader.connect(master);
+        const input = ctx.createGain(), low = ctx.createBiquadFilter(), fader = ctx.createGain();
+        low.type = 'lowshelf'; low.frequency.value = 160;
+        input.connect(low); low.connect(fader); fader.connect(master);
+        Object.assign(v, {input, low, fader});
       }
       return {context: ctx, destination: v.input};
     };
@@ -111,7 +131,7 @@ export function createDJPlayback(options, createDeck, rate) {
     worker.addEventListener?.('error', workerFault);
     worker.addEventListener?.('messageerror', workerFault);
     v.deck = createDeck({
-      worker, audio: v.audio, onBuffer: () => {
+      worker, audio: v.audio, stage: isIncoming, onBuffer: () => {
         if (current === v && Number.isFinite(v.deck.endAt) && !v.announcedNearEnd) {
           v.announcedNearEnd = true;
           trace('OutgoingApproachesEnd');
@@ -122,8 +142,19 @@ export function createDJPlayback(options, createDeck, rate) {
       onLevels: (...args) => { if (current === v) options.onLevels?.(...args); },
       onTick: time => { if (current === v) options.onTick?.(time); },
       onInterrupt: state => {
+        // Both decks hear the same state change. Past the end of the
+        // fade only the incoming voice owns the last frame. Let that
+        // voice freeze its offset before the desk sees the interruption.
+        if (handoffPassed()) {
+          if (job.incoming !== v) return;
+          finish('complete');
+          options.onInterrupt?.(state);
+          return;
+        }
         if (current !== v) return;
+        const at = loopPosition();
         finish('cancelled', undefined, true);
+        if (at !== undefined && state !== 'closed') v.deck.seek(at);
         trace('InterruptContext');
         options.onInterrupt?.(state);
       },
@@ -151,13 +182,14 @@ export function createDJPlayback(options, createDeck, rate) {
     j.state = {phase, plan: j.plan, text: j.text, origin: j.deckOrigin, ...(message ? {message} : {}), ...extra};
     options.onTransition?.(j.state);
   }
-  function marker(when, callback) {
+  function marker(j, when) {
     const source = ctx.createBufferSource();
+    // The second allocation or start can fail after the first marker is live.
+    j.markers.push(source);
     source.buffer = ctx.createBuffer(1, 1, rate);
     source.connect(master);
-    source.onended = () => { source.disconnect(); callback(); };
+    source.onended = () => { source.disconnect(); if (job === j) advance(); };
     source.start(when);
-    return source;
   }
   function clearGuard(j) {
     if (!j.guard) return;
@@ -181,25 +213,33 @@ export function createDJPlayback(options, createDeck, rate) {
     }
     return false;
   }
+  function loopPosition() {
+    const g = job?.guard;
+    if (g && (g.downbeat <= ctx.currentTime || current.deck.ended))
+      return g.end - g.seconds + Math.max(0, ctx.currentTime - g.downbeat) % g.seconds;
+  }
   function protect(j) {
     const deck = current.deck, now = ctx.currentTime;
     if (j.plan.at - deck.time > 1.0 && deck.bufferedTo - deck.time > 1.5) return;
-    const limit = Math.min(deck.bufferedTo, Math.max(j.plan.at + j.plan.duration, deck.time + safety * 2));
+    const limit = Math.min(deck.bufferedTo, Math.max(j.plan.outgoingSeconds ?? (j.plan.at + j.plan.duration), deck.time + safety * 2));
     const when = deck.contextTime(limit);
     if (when == null || when <= now) return;
     if (j.guard && (j.guard.when <= now + seam || when < j.guard.when + .20)) return;
     const beat = 60 / j.plan.outgoingBpm;
     const seconds = Math.min(12, Number.isFinite(j.plan.barSeconds) && j.plan.barSeconds >= .1 ? j.plan.barSeconds : 4 * beat);
-    let prefix = deck.captureLoop(limit, seconds);
+    let end = limit;
+    let prefix = deck.captureLoop(end, seconds);
     // During a written rest or a fading tail keep the preceding audible phrase.
     if (!audible(prefix)) {
       prefix = j.guard?.source.buffer;
+      if (prefix) end = j.guard.end;
       for (let bars = 1; !prefix && bars <= 4 && limit >= bars * seconds; bars++) {
         const earlier = deck.captureLoop(limit - bars * seconds, seconds);
-        if (audible(earlier)) prefix = earlier;
+        if (audible(earlier)) { prefix = earlier; end = limit - bars * seconds; }
       }
     }
-    if (!prefix) return;
+    // A slow copy can bring the earlier guard on air.
+    if (!prefix || (j.guard && j.guard.when <= ctx.currentTime + seam)) return;
     const hadGuard = Boolean(j.guard);
     clearGuard(j);
     const source = ctx.createBufferSource(), gain = ctx.createGain();
@@ -211,21 +251,23 @@ export function createDJPlayback(options, createDeck, rate) {
     const length = prefix.length / rate;
     // The wrap lands on the cue itself. The tiny overlap before it plays the end of the phrase.
     source.start(at, Math.max(0, length - (when - at)));
-    j.guard = {source, gain, when: at, downbeat: when, end: limit, seconds: length};
-    if (!hadGuard) {
-      if (!current.announcedNearEnd) {
-        current.announcedNearEnd = true;
-        trace('OutgoingApproachesEnd');
-      }
-      trace('ArmRunoutGuardAtEdge');
+    if (!hadGuard && !current.announcedNearEnd) {
+      current.announcedNearEnd = true;
+      trace('OutgoingApproachesEnd');
     }
+    j.guard = {source, gain, when: at, downbeat: when, end, seconds: length};
+    if (!hadGuard) trace('ArmRunoutGuardAtEdge');
   }
-  function finish(status, message, replacing = false) {
+  function finish(status, message, replacing = false, successor = null) {
     const j = job;
     if (!j) return;
-    job = null;
+    job = successor;
     clearInterval(j.timer);
-    for (const source of j.markers) stop(source);
+    for (const source of j.markers) {
+      source.onended = null;
+      stop(source);
+      source.disconnect();
+    }
     if (j.echo) { stop(j.echo); j.echo.disconnect(); }
     const old = current;
     if (status === 'complete') {
@@ -233,18 +275,29 @@ export function createDJPlayback(options, createDeck, rate) {
       j.incoming.isIncoming = false;
       current = j.incoming;
     }
-    clearGuard(j);
+    // Once the old deck has run out, this loop can be the only sound.
+    // A change of target takes ownership of the loop and its beat origin.
+    // Keep the scheduled handoff between the old input and the loop intact.
+    if (successor && j.guard && (old.deck.ended || j.guard.when <= ctx.currentTime + safety)) {
+      successor.guard = j.guard;
+      successor.origin = j.origin;
+      j.guard = null;
+    } else clearGuard(j);
     if (status === 'complete') {
       if (current.fader) reset(current.fader.gain, 1);
       if (current.low) reset(current.low.gain, 0);
       old.dispose();
     } else {
       j.incoming?.dispose();
-      if (old.input) { reset(old.input.gain, 1); reset(old.low.gain, 0); reset(old.fader.gain, 1); }
+      if (old.input) {
+        if (!successor?.guard) reset(old.input.gain, 1);
+        reset(old.low.gain, 0);
+        reset(old.fader.gain, 1);
+      }
     }
     j.resolve({status, plan: j.plan, ...(replacing ? {replaced: true} : {}), ...(message ? {message} : {})});
     emit(j, status, message, replacing ? {replaced: true} : {});
-    if (status === 'complete') trace('CompleteMix');
+    if (status === 'complete') trace(interrupted() ? 'InterruptAfterHandoff' : 'CompleteMix');
     else if (status === 'cancelled' && !replacing) trace('CancelQueuedOrMixing');
     if (!replacing && current.deck.ended) options.onEnd?.();
   }
@@ -260,6 +313,14 @@ export function createDJPlayback(options, createDeck, rate) {
       if (job === j && now >= j.end) finish('complete');
       return;
     }
+    try {
+      prepare(j, now);
+    } catch (error) {
+      if (job !== j) throw error;
+      finish('failed', error.message);
+    }
+  }
+  function prepare(j, now) {
     const out = current.deck, incoming = j.incoming.deck;
     const origin = out.contextTime(0);
     if (origin != null && !(j.guard && j.guard.when <= now)) j.origin = origin;
@@ -284,14 +345,35 @@ export function createDJPlayback(options, createDeck, rate) {
     // The requested cue may have passed while rendering. Move to a future beat
     // on the same grid and report the actual, unwrapped outgoing clock.
     const beat = 60 / j.plan.outgoingBpm, requested = j.plan.at;
-    const late = Math.max(0, now + safety - j.origin - requested);
-    const at = requested + Math.ceil(late / beat) * beat;
+    const ready = ctx.currentTime;
+    const late = Math.max(0, ready + safety - j.origin - requested);
+    const step = j.plan.strategy === 'pickup' ? j.plan.barSeconds : beat;
+    const at = requested + Math.ceil(late / step) * step;
     const when = j.origin + at;
     const naturalEnd = Number.isFinite(out.endAt) && out.bufferedTo >= out.endAt - 1 / rate && at < out.endAt - .02;
     const covered = naturalEnd || out.bufferedTo >= at + j.plan.duration - 1 / rate;
-    if (!covered && !(j.guard && j.guard.when <= now + safety)) return;
+    if (!covered && !(j.guard && j.guard.when <= ready + safety)) return;
+    // Rendered room decay can extend several seconds past the last bar.
+    // If a late downbeat pushes the blend into that decay, keep the bar
+    // looping through the handoff, even if every tail sample is buffered.
+    const musicEnd = j.plan.outgoingSeconds ?? (requested + j.plan.duration);
+    const needsLoop = requested < musicEnd && late > 0 && at + j.plan.duration > musicEnd + 1 / rate;
+    const release = j.guard && covered && !needsLoop && j.guard.when > ready + seam;
+    let echo;
+    if (j.plan.strategy === 'echo') {
+      // Echo the phrase heard, including a guard already carrying the mix.
+      const guard = !release && j.guard && j.guard.when <= when ? j.guard : null;
+      const sample = guard?.source.buffer ?? out.captureLoop(Math.min(at, out.bufferedTo), beat / 2);
+      if (sample) {
+        const phase = guard ? Math.round((when - guard.downbeat) * rate) : sample.length;
+        echo = echoBuffer(ctx, sample, phase, beat, j.plan.duration, rate);
+      }
+    }
+    // A long echo can take a beat to print. Keep the original deck
+    // and its guard up until both sides can meet the same deadline.
+    if (ctx.currentTime + seam >= when || (release && j.guard.when <= ctx.currentTime + seam)) return;
     if (late) j.plan = {...j.plan, at, delaySeconds: at - requested};
-    if (j.guard && covered && j.guard.when > now + seam) {
+    if (release) {
       clearGuard(j);
       reset(current.input.gain, 1);
     }
@@ -300,27 +382,39 @@ export function createDJPlayback(options, createDeck, rate) {
     next.fader.gain.value = 0;
     j.start = when; j.end = when + j.plan.duration;
     j.phase = 'scheduled';
-    if (j.plan.strategy === 'echo') {
-      // Echo the phrase actually heard, including a guard already carrying the mix.
-      const guard = j.guard && j.guard.when <= when ? j.guard : null;
-      const sample = guard?.source.buffer ?? out.captureLoop(Math.min(at, out.bufferedTo), beat / 2);
-      if (sample) {
-        const phase = guard ? Math.round((when - guard.downbeat) * rate) : sample.length;
-        j.echo = ctx.createBufferSource(); j.echo.buffer = echoBuffer(ctx, sample, phase, beat, j.plan.duration, rate);
-        j.echo.connect(master); j.echo.start(when);
-      } else j.plan = {...j.plan, strategy: 'cut', reason: 'No preceding audio was available for an echo'};
+    if (echo) {
+      j.echo = ctx.createBufferSource(); j.echo.buffer = echo;
+      j.echo.connect(master); j.echo.start(when);
+    } else if (j.plan.strategy === 'echo') {
+      j.plan = {...j.plan, strategy: 'cut', reason: 'No preceding audio was available for an echo'};
     }
     fadePair(current, next, j.plan, when);
     next.deck.play(when).catch(error => { if (job === j) finish('failed', error.message); });
-    j.markers = [marker(when, advance), marker(j.end, advance)];
+    // Draining queued PCM or sending the first clock can fail synchronously.
+    // The error callback already retired this transition in that case.
+    if (job !== j) return;
+    marker(j, when);
+    marker(j, j.end);
     emit(j, 'scheduled');
-    trace('ScheduleCrossfade');
+    trace(j.guard && !out.ended ? 'ScheduleUnderGuard' : 'ScheduleCrossfade');
+  }
+  // The audio thread completes a scheduled handoff even if a busy tab
+  // has not yet delivered either marker to the main thread.
+  function handoffPassed() {
+    return job?.end != null && ctx.currentTime >= job.end;
+  }
+  function settle(replacing = true) {
+    if (!handoffPassed()) finish('cancelled', undefined, replacing);
+    else if (ctx.state === 'running') advance();
+    else finish('complete');
   }
   function transition(score, plan, meta = {}) {
-    const replace = Boolean(meta.replace && job && job.phase !== 'mixing');
-    if (replace) finish('cancelled', undefined, true);
-    if (disposed || !computePlaying() || job || !isTransitionPlan(plan)) {
-      const message = job ? 'A transition is already active' : 'A transition needs a playing score and a finite cue';
+    // Scheduled gain changes can be audible before the marker's callback.
+    const replace = meta.replace && job && job.phase !== 'mixing'
+      && (job.start == null || job.start > ctx.currentTime)
+      && (current.deck.playing || Boolean(job.guard));
+    if (disposed || !computePlaying() || (job && !replace) || !isTransitionPlan(plan)) {
+      const message = job && !replace ? 'A transition is already active' : 'A transition needs a playing score and a finite cue';
       return Promise.resolve({status: 'failed', plan, message});
     }
     activeGen++;
@@ -331,7 +425,9 @@ export function createDJPlayback(options, createDeck, rate) {
       markers: [], phase: 'preparing', progress: plan.incomingAt, progressAt: ctx.currentTime
     };
     const result = new Promise(resolve => { j.resolve = resolve; });
-    job = j;
+    if (replace) finish('cancelled', undefined, true, j);
+    else job = j;
+    if (job !== j) return result;
     try {
       j.incoming = voice(options.createWorker(), true);
       j.timer = setInterval(advance, 120);
@@ -341,16 +437,14 @@ export function createDJPlayback(options, createDeck, rate) {
       else if (deckOrigin === 'auto') trace('QueueAutoOutro');
       else trace('QueueExplicitSoon');
       if (job !== j) return result;
-      j.incoming.deck.load(j.text, plan.incomingAt, plan.duration + .75);
+      j.incoming.deck.load(j.text, plan.incomingAt, plan.duration + .75,
+        j.plan.strategy === 'pickup' ? j.plan : undefined);
       advance();
     } catch (error) { if (job === j) finish('failed', error.message); }
     return result;
   }
   return {
-    get time() {
-      const g = job?.guard;
-      return g && g.downbeat <= ctx.currentTime ? g.end - g.seconds + (ctx.currentTime - g.downbeat) % g.seconds : current.deck.time;
-    },
+    get time() { return loopPosition() ?? current.deck.time; },
     get playing() { return computePlaying(); },
     get ended() { return !job && current.deck.ended; },
     get levels() { return current.deck.levels; },
@@ -362,18 +456,19 @@ export function createDJPlayback(options, createDeck, rate) {
       if (!job || !ctx) return null;
       const now = ctx.currentTime;
       const startsIn = job.start != null ? Math.max(0, job.start - now) : Math.max(0, job.plan.at - current.deck.time);
-      const progress = job.phase === 'mixing' && job.end > job.start
+      const phase = job.phase === 'scheduled' && startsIn === 0 ? 'mixing' : job.phase;
+      const progress = phase === 'mixing' && job.end > job.start
         ? Math.max(0, Math.min(1, (now - job.start) / (job.end - job.start)))
         : 0;
-      return {phase: job.phase, origin: job.deckOrigin, strategy: job.plan.strategy, duration: job.plan.duration, startsIn, progress};
+      return {phase, origin: job.deckOrigin, strategy: job.plan.strategy, duration: job.plan.duration, startsIn, progress};
     },
     snapshotState: traceState,
     unlock() { return current.deck.unlock(); },
     transition,
-    cancelTransition() { finish('cancelled'); },
-    load(score, at) { finish('cancelled', undefined, true); current.announcedNearEnd = false; current.deck.load(score, at); },
-    extend(score) { finish('cancelled', undefined, true); current.announcedNearEnd = false; current.deck.extend(score); },
-    seek(at) { finish('cancelled', undefined, true); current.announcedNearEnd = false; current.deck.seek(at); },
+    cancelTransition() { settle(false); },
+    load(score, at) { settle(); current.announcedNearEnd = false; current.deck.load(score, at); },
+    extend(score) { settle(); current.announcedNearEnd = false; current.deck.extend(score); },
+    seek(at) { settle(); current.announcedNearEnd = false; current.deck.seek(at); },
     async play() {
       const wasInterrupted = Boolean(ctx && ctx.state === 'interrupted');
       if (wasInterrupted) current.announcedNearEnd = false;
@@ -381,9 +476,11 @@ export function createDJPlayback(options, createDeck, rate) {
       if (wasInterrupted && computePlaying()) trace('ResumeAfterInterrupt');
     },
     async pause() {
-      const wasPlaying = computePlaying();
-      finish('cancelled', undefined, true);
-      await current.deck.pause();
+      const wasPlaying = computePlaying(), old = current, at = loopPosition();
+      settle();
+      const pause = current.deck.pause();
+      if (old === current && at !== undefined) current.deck.seek(at);
+      await pause;
       if (wasPlaying) trace('PauseTransport');
     },
     volume(value) { volume = value; if (master) master.gain.value = value; },

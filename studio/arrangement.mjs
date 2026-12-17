@@ -184,7 +184,7 @@ export function highlight(start, end, bars) {
 // For a cue the first changed attack matters, even with a small velocity step.
 export function noteChanges(before, after, exact = false) {
   const key = (e) =>
-    [e.beat, e.pitch, e.d, e.lane, e.glideFrom, e.ring, e.word, exact ? e.t : '', exact ? e.vel : ''].join(
+    [e.beat, e.pitch, e.d, e.lane, e.glideFrom, e.ring, e.short, e.word, exact ? e.t : '', exact ? e.vel : ''].join(
       '/',
     );
   const byNote = new Map(),

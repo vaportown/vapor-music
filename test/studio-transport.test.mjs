@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {feedbackCue} from '../studio/live-score.mjs';
 import {Transport} from '../studio/transport.mjs';
 import {performanceFor} from '../studio/core.mjs';
 import {renderAll} from '../audio/mixer.mjs';
@@ -39,7 +40,21 @@ function fixture(t) {
   class Context {
     state = 'running';
     currentTime = 0;
-    async resume() {}
+    watchers = new Set();
+    addEventListener(name, handler) {
+      if (name === 'statechange') this.watchers.add(handler);
+    }
+    removeEventListener(name, handler) {
+      if (name === 'statechange') this.watchers.delete(handler);
+    }
+    change(state) {
+      this.state = state;
+      for (const handler of this.watchers) handler();
+    }
+    async resume() {
+      if (this.state === 'closed') throw new Error('Context closed');
+      this.state = 'running';
+    }
     createBuffer(channels, length, sampleRate) {
       return new PCM({length, sampleRate});
     }
@@ -64,8 +79,12 @@ function fixture(t) {
           value: 1,
           cancelScheduledValues() {},
           setTargetAtTime() {},
-          setValueAtTime() {},
-          linearRampToValueAtTime(value) {
+          events: [],
+          setValueAtTime(value, when) {
+            this.events.push({kind: 'hold', value, when, prior: this.value});
+          },
+          linearRampToValueAtTime(value, when) {
+            this.events.push({kind: 'ramp', value, when});
             this.value = value;
           },
         },
@@ -313,8 +332,8 @@ test('a preview stopped before the context resumes cannot start a render', async
   assert.equal(starts.length, 0);
 });
 
-function chunk({worker, data}, delta = 0) {
-  const left = new Float32Array(11025);
+function chunk({worker, data}, delta = 0, seconds = .25) {
+  const left = new Float32Array(Math.round(seconds * 44100));
   worker.onmessage({
     data: {id: data.id, type: 'chunk', at: data.from + delta, left, right: left, levels: []},
   });
@@ -341,7 +360,7 @@ test('a deep seek starts at the cue, preserves the loop range, and ignores late 
   chunk(first);
   assert.equal(starts.length, 0);
   const second = requests.find(({data}) => data.from === 120);
-  chunk(second);
+  chunk(second, 0, 2);
   assert.equal(starts.length, 1);
   assert.ok(audio.playing);
   audio.ctx.currentTime = 0.56;
@@ -349,7 +368,8 @@ test('a deep seek starts at the cue, preserves the loop range, and ignores late 
   await audio.choose(1);
   const other = requests.find(({data}) => data.type === 'load' && data.text === 'b');
   assert.ok(other);
-  assert.notEqual(second.worker, other.worker);
+  assert.equal(second.worker, other.worker);
+  assert.notEqual(second.data.id, other.data.id);
   assert.equal(audio.time, 120.5);
   assert.equal(starts.length, 1);
   assert.equal(audio.take, 1);
@@ -365,7 +385,7 @@ test('a deep seek starts at the cue, preserves the loop range, and ignores late 
   assert.ok(Math.abs(audio.time - 121.6) < 1e-5);
   assert.equal(audio.switching, false);
   assert.ok(starts[1].when > audio.ctx.currentTime);
-  assert.ok(Math.abs(starts[1].node.buffer.length / 44100 + starts[1].when - starts[2].when) < 1e-6);
+  assert.ok(Math.abs(starts[1].node.buffer.duration - starts[1].offset + starts[1].when - starts[2].when) < 1e-6);
   assert.equal(audio.start, 4);
   assert.equal(audio.end, 12);
   audio.pause();
@@ -384,13 +404,13 @@ test('a canceled comparison cannot restart a stream after the listener goes back
   audio.choose(1);
   const b = requests.find((x) => x.data.type === 'load' && x.data.text === 'b');
   audio.choose(0);
-  assert.ok(b.worker.closed);
+  assert.ok(requests.some(({data}) => data.id === b.data.id && data.type === 'stop'));
   chunk(b);
   assert.equal(starts.length, 1);
   assert.ok(!a.worker.closed);
   audio.choose(1);
   const c = requests.findLast((x) => x.data.type === 'load');
-  assert.notEqual(c.worker, b.worker);
+  assert.notEqual(c.data.id, b.data.id);
   audio.pause();
   chunk(c);
   assert.equal(starts.length, 1);
@@ -409,7 +429,9 @@ test('completing the WAV never duplicates a playing stream, and later seeks reus
   assert.equal(starts.length, 1);
   assert.ok(audio.buffers[0]);
   await audio.seek(0.5);
-  assert.ok(live.worker.closed);
+  // Retire the stream, retaining its instrument cache while playing.
+  assert.ok(requests.some(({data}) => data.id === live.data.id && data.type === 'stop'));
+  chunk(live, 0.25);
   assert.equal(starts.length, 2);
   assert.equal(starts[1].offset, 0.5);
   assert.equal(starts[1].node.buffer, audio.buffers[0]);
@@ -452,3 +474,1635 @@ test('a switch before the first streamed sample starts the prepared take on the 
   assert.equal(audio.time, 0);
   assert.ok(audio.playing);
 });
+
+test('looping a late passage never waits for the export to render every earlier bar', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 120.25;
+  audio.render(['a', 'b'], null, 121.75);
+  await audio.play();
+  const loop = requests.find(({data}) => data.type === 'load');
+  assert.ok(loop, 'the selected loop has a foreground renderer');
+  assert.deepEqual(loop.data.loop, [120.25, 121.75]);
+  assert.equal(loop.data.from, 120.25);
+  chunk(loop, 0, 7);
+  assert.equal(audio.playing, true);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.buffers[0], undefined);
+  assert.equal(audio.canPlay(0), true);
+  audio.ctx.currentTime = 4.36;
+  assert.ok(Math.abs(audio.time - 121.55) < 1e-6);
+  audio.choose(1);
+  const b = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  assert.ok(b);
+  assert.ok(audio.switching);
+  // The replacement arrives across two loop joins.
+  audio.ctx.currentTime = 6.5;
+  for (let i = 0; i < 10; i++) chunk(b, i * 0.25);
+  assert.equal(audio.switching, false);
+  assert.ok(Math.abs(audio.time - 120.69) < 1e-6);
+  assert.equal(audio.start, 120.25);
+  assert.equal(audio.end, 121.75);
+  assert.equal(audio.buffers[1], undefined);
+  assert.deepEqual(errors, []);
+  audio.pause();
+  assert.ok(loop.worker.closed && b.worker.closed);
+  assert.ok(starts.every(({node}) => node.stopped));
+});
+
+test('replacing an incoming edit preserves the sounding take and ignores late slices', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 85;
+  audio.render(['a'], null, 88);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  assert.ok(first);
+  chunk(first);
+  audio.ctx.currentTime = 0.5;
+  audio.render(['b'], null, 88, {preserve: true});
+  const old = requests.find(({data}) => data.text === 'b' && data.type === 'load');
+  audio.render(['c'], null, 88, {preserve: true});
+  const fresh = requests.find(({data}) => data.text === 'c' && data.type === 'load');
+  assert.ok(old && fresh);
+  chunk(old);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.live.text, 'a');
+  assert.equal(audio.switching, true);
+  chunk(fresh);
+  assert.equal(starts.length, 2);
+  assert.equal(audio.live.text, 'c');
+  assert.deepEqual(errors, []);
+  audio.pause();
+  chunk(fresh, 0.25);
+  assert.equal(starts.length, 2);
+  assert.ok(starts.every(({node}) => node.stopped));
+});
+
+test('a second pending edit does not drop the audible PCM before either edit is ready', async (t) => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 2);
+  tick();
+  tick();
+  await audio.play();
+  const heard = starts[0].node;
+  audio.render(['b'], null, 2, {preserve: true, remember: true});
+  audio.render(['c'], null, 2, {preserve: true, remember: true});
+  assert.equal(heard.stopped, undefined);
+  assert.ok(audio.switching && audio.playing);
+  for (let i = 0; i < 8 && starts.length < 2; i++) tick();
+  assert.equal(starts.length, 2);
+  assert.equal(heard.stopped, true);
+});
+
+test('the outgoing take stays reserved until the requested audio can play', async (t) => {
+  const {audio, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b', 'c'], null, 1, {take: 1});
+  tick();
+  tick();
+  await audio.play();
+  assert.equal(audio.outgoingTake, 0);
+  audio.choose(2);
+  assert.equal(audio.take, 2);
+  assert.equal(audio.outgoingTake, 1);
+  tick();
+  assert.equal(audio.outgoingTake, 0);
+  assert.equal(audio.heard, audio.jobs[2]);
+});
+
+test('muting during a take switch preserves the outgoing score until it leaves the workspace', async (t) => {
+  const {audio, tick} = fixture(t);
+  t.after(() => audio.pause());
+  const [a, b, c] = [{}, {}, {}];
+  const views = (...scores) => scores.map((performance) => ({performance}));
+  audio.render(['a', 'b', 'c'], null, 1, {take: 1, views: views(a, b, c)});
+  tick();
+  tick();
+  await audio.play();
+  audio.choose(2);
+  audio.render(['mute-a', 'mute-b', 'mute-c'], null, 1, {preserve: true, take: 2, views: views(a, b, c)});
+  assert.equal(audio.heard.text, 'b');
+  assert.equal(audio.outgoingTake, 1);
+  audio.render(['mute-a', 'mute-c'], null, 1, {preserve: true, take: 1, views: views(a, c)});
+  assert.equal(audio.outgoingTake, 0);
+});
+
+test('the song stays audible if a new audition fails while rendering', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 1);
+  await audio.seek(11);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first);
+  audio.choose(1);
+  const next = requests.find(({data}) => data.text === 'b' && data.type === 'load');
+  next.worker.onmessage({data: {id: next.data.id, type: 'error', message: 'Invalid take'}});
+  assert.ok(audio.playing);
+  assert.equal(audio.live.text, 'a');
+  assert.ok(!first.worker.closed && !starts[0].node.stopped);
+  assert.equal(errors.length, 1);
+  chunk(next);
+  assert.equal(starts.length, 1);
+});
+
+test('retargeting a running loop keeps the old phrase sounding through late and superseded jumps', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 70;
+  audio.render(['a', 'b'], null, 74);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first, 0, 1.25);
+  audio.ctx.currentTime = 0.56;
+  audio.move({start: 89, end: 91, from: 89});
+  assert.equal(audio.time, 70.5);
+  assert.ok(audio.playing && audio.switching);
+  const middle = requests.find(({data}) => data.from === 89);
+  audio.ctx.currentTime += 0.5;
+  audio.move({start: 120, end: 122, from: 120.5, take: 1});
+  const last = requests.find(({data}) => data.from === 120.5);
+  chunk(middle);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.time, 71);
+  assert.ok(!starts[0].node.stopped);
+  chunk(last, 0, 2);
+  assert.equal(starts.length, 2);
+  assert.ok(starts[1].when > audio.ctx.currentTime);
+  assert.equal(audio.time, 120.5);
+  audio.ctx.currentTime = starts[1].when + 1.75;
+  assert.ok(Math.abs(audio.time - 120.25) < 0.0001);
+  assert.equal(audio.take, 1);
+  assert.ok(audio.playing && !audio.switching);
+});
+
+test('moving a short loop while its score renders switches as soon as the new range is ready', async (t) => {
+  const {audio, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  tick();
+  await audio.play();
+  audio.ctx.currentTime = starts[0].when + .3;
+  audio.move({start: 2, end: 3, from: 2});
+  assert.equal(audio.switching, true);
+  tick();
+  assert.equal(starts.length, 1);
+  assert.ok(!starts[0].node.stopped);
+  tick();
+  assert.equal(starts.length, 2);
+  assert.equal(starts[0].node.stopped, true);
+  assert.equal(audio.switching, false);
+  assert.equal(starts[1].node.buffer.duration, 1);
+  assert.equal(starts[1].offset, 0);
+  audio.ctx.currentTime = starts[1].when + .25;
+  assert.equal(audio.time, 2.25);
+  tick();
+  assert.equal(starts.length, 2);
+});
+
+test('an incoming proposal cannot restart a superseded loop while the last bar renders', async (t) => {
+  const {audio, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  tick();
+  await audio.play();
+  audio.move({start: 1, end: 2, from: 1});
+  audio.move({start: 3, end: 4, from: 3});
+  audio.render(['a', 'reply'], null, 4, {preserve: true, keepPreview: true});
+  tick();
+  tick();
+  assert.equal(starts.length, 1);
+  assert.ok(!starts[0].node.stopped);
+  tick();
+  assert.equal(starts.length, 2);
+  assert.equal(audio.time, 3);
+  assert.equal(audio.switching, false);
+  assert.equal(audio.take, 0);
+});
+
+test('moving a loop on prepared PCM replaces the range once and preserves the outgoing clock when released', async (t) => {
+  const {audio, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  for (let i = 0; i < 4; i++) tick();
+  await audio.play();
+  audio.ctx.currentTime = starts[0].when + 0.8;
+  audio.move({start: 2, end: 3.25, from: 2});
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1].node.buffer.length, 1250);
+  assert.equal(starts[1].offset, 0);
+  assert.ok(audio.playing);
+  audio.ctx.currentTime = starts[1].when + 1.5;
+  assert.equal(audio.time, 2.25);
+  audio.move({loop: false});
+  assert.equal(starts.length, 3);
+  assert.ok(Math.abs(starts[2].offset - 2.275) < 1e-5);
+  assert.ok(audio.playing && !audio.switching);
+  const prior = audio.time;
+  audio.move({start: 0, end: 1});
+  assert.equal(audio.time, prior);
+  assert.equal(starts.length, 3);
+});
+
+test('the visible playhead follows audio reaching the output and ignores stale device timestamps', async (t) => {
+  const {audio, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 2);
+  tick();
+  tick();
+  await audio.play();
+  audio.ctx.currentTime = starts[0].when + 2.03;
+  audio.ctx.getOutputTimestamp = () => ({
+    contextTime: audio.ctx.currentTime - 0.08,
+    performanceTime: performance.now(),
+  });
+  assert.ok(Math.abs(audio.cursor - 1.95) < 0.005);
+  assert.ok(Math.abs(audio.time - 0.03) < 0.0001);
+  audio.ctx.getOutputTimestamp = () => ({contextTime: 1, performanceTime: performance.now() - 2000});
+  assert.equal(audio.cursor, audio.time);
+  audio.pause();
+  assert.equal(audio.cursor, audio.offset);
+});
+
+test('an entire fader gesture shares one monitor and builds headroom before the final render', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 60;
+  audio.render(['a'], null, 66);
+  await audio.play();
+  const heard = requests.find(({data}) => data.text === 'a' && data.type === 'load');
+  chunk(heard);
+  audio.ctx.currentTime = 0.2;
+  audio.previewMix({part: 0, word: 'vol', delta: -2});
+  const gesture = requests.find(({data}) => data.control?.word === 'vol');
+  assert.ok(gesture);
+  chunk(gesture);
+  assert.equal(starts.length, 2);
+  for (let delta = -3; delta > -22; delta--) audio.previewMix({part: 0, word: 'vol', delta});
+  assert.equal(requests.filter(({data}) => data.control).length, 1);
+  assert.equal(requests.filter(({data}) => data.type === 'fader').length, 19);
+  audio.render(['b'], null, 66, {preserve: true});
+  assert.ok(audio.playing && audio.switching && !starts[1].node.stopped);
+  assert.ok(requests.some(({data}) => data.type === 'settle' && data.id === gesture.data.id));
+  assert.ok(!requests.some(({data}) => data.type === 'load' && data.text === 'b'));
+  for (let i = 1; i <= 5; i++) chunk(gesture, 0.25 * i);
+  const next = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  assert.ok(next);
+  chunk(next);
+  assert.ok(audio.playing && !audio.switching);
+  assert.equal(audio.live.text, 'b');
+  audio.pause();
+  chunk(gesture, 1.75);
+  assert.ok(starts.every(({node}) => node.stopped));
+});
+
+test('new PCM starts silent on the frame before its gain ramp and the old voice holds until the cut', async (t) => {
+  const {audio, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  for (let i = 0; i < 4; i++) tick();
+  await audio.play();
+  const first = starts[0];
+  const old = first.node.output.gain.events;
+  assert.deepEqual(old[0], {kind: 'hold', value: 0, when: first.when, prior: 0});
+  audio.ctx.currentTime = first.when + 0.837;
+  audio.move({start: 2, end: 3, from: 2});
+  const changed = starts[1];
+  const next = changed.node.output.gain.events;
+  assert.equal(next[0].prior, 0);
+  assert.ok(Math.abs(old.at(-2).value - 0.9) < 1e-6);
+  assert.equal(old.at(-2).when, changed.when);
+  assert.equal(old.at(-1).when, next.at(-1).when);
+  assert.equal(old.at(-1).value, 0);
+  assert.equal(next.at(-1).value, 0.9);
+});
+
+test('a failed export of the pending take never silences the active loop, and another choice can recover', async (t) => {
+  const {audio, requests, tick, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 2);
+  tick();
+  tick();
+  await audio.play();
+  audio.ctx.currentTime = 0.47;
+  audio.choose(1);
+  const prior = audio.heard;
+  const {worker, data} = requests.shift();
+  assert.equal(data.text, 'b');
+  worker.onmessage({data: {id: data.id, error: 'Invalid change'}});
+  assert.equal(errors.length, 1);
+  assert.equal(audio.playing, true);
+  assert.equal(audio.heard, prior);
+  assert.equal(audio.switchFailed, true);
+  assert.equal(starts[0].node.stopped, undefined);
+  audio.choose(0);
+  assert.equal(audio.switching, false);
+  assert.equal(audio.switchFailed, false);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.time, 0.47 - starts[0].when);
+});
+
+test('an independent WAV worker failure leaves the playing monitor and its clock intact', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 42;
+  audio.render(['a'], null, 46);
+  await audio.play();
+  const stream = requests.find(({data}) => data.type === 'load');
+  chunk(stream, 0, .5);
+  const writer = requests[0].worker;
+  audio.ctx.currentTime = starts[0].when + 0.4;
+  writer.onerror();
+  assert.equal(audio.time, 42.4);
+  assert.equal(audio.playing, true);
+  assert.equal(audio.live.text, 'a');
+  assert.equal(errors.length, 1);
+  assert.equal(starts[0].node.stopped, undefined);
+  chunk(stream, 0.5);
+  assert.equal(starts.length, 2);
+});
+
+test('a fader can warm quietly before a gesture without replacing playback on hover', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 58;
+  audio.render(['a'], null, 62);
+  await audio.play();
+  const first = requests.find(({data}) => data.text === 'a' && data.type === 'load');
+  chunk(first, 0, .75);
+  audio.ctx.currentTime = 0.2;
+  const level = {part: 1, word: 'vol'};
+  audio.primeMix(level);
+  const firstWarm = requests.find(({data}) => data.control?.prime);
+  assert.equal(firstWarm.data.control.delta, 0);
+  chunk(firstWarm);
+  audio.ctx.currentTime += 0.05;
+  audio.primeMix(level);
+  assert.equal(requests.filter(({data}) => data.control).length, 1);
+  assert.ok(
+    requests.some(
+      ({data}) => data.type === 'clock' && data.id === firstWarm.data.id && data.time === audio.unwrapped,
+    ),
+  );
+  assert.equal(starts.length, 1);
+  audio.cancelPrime();
+  assert.equal(audio.mixing, null);
+  chunk(firstWarm, 0.25);
+  assert.equal(starts.length, 1);
+  assert.ok(!starts[0].node.stopped);
+  audio.primeMix(level);
+  const next = requests.findLast(({data}) => data.control?.prime);
+  assert.notEqual(firstWarm.data.id, next.data.id);
+  chunk(next);
+  audio.ctx.currentTime += 0.3;
+  audio.previewMix({...level, delta: -7});
+  audio.cancelPrime();
+  assert.equal(requests.filter(({data}) => data.control).length, 2);
+  assert.ok(
+    requests.some(
+      ({data}) => data.type === 'clock' && data.id === next.data.id && data.time === audio.unwrapped,
+    ),
+  );
+  assert.ok(
+    requests.some(({data}) => data.type === 'fader' && data.id === next.data.id && data.delta === -7),
+  );
+  chunk(next, 0.25);
+  assert.equal(starts.length, 2);
+  assert.equal(audio.live.text, 'a');
+  assert.ok(starts[0].node.stopped);
+});
+
+test('a fader grabbed beside a loop seam keeps the outgoing audio until the next downbeat is warm', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = 70;
+  audio.offset = 73.65;
+  audio.render(['a'], null, 74);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first);
+  chunk(first, 0.25);
+  audio.ctx.currentTime = starts[0].when + 0.01;
+  audio.previewMix({part: 0, word: 'pan', delta: -21});
+  const next = requests.find(({data}) => data.control);
+  chunk(next);
+  assert.equal(audio.incoming?.fader, true);
+  assert.equal(starts.length, 2);
+  assert.ok(!starts[0].node.stopped);
+  chunk(next, 0.25);
+  assert.equal(audio.live.fader, true);
+  assert.equal(starts.length, 4);
+  assert.ok(starts[0].node.stopped);
+});
+
+test('an interrupted device keeps the position and a closed context can reopen on the next Play', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 15;
+  audio.render(['a'], null, 18);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first);
+  const original = audio.ctx;
+  original.currentTime = starts[0].when + 0.15;
+  original.change('interrupted');
+  assert.equal(audio.playing, false);
+  assert.equal(audio.offset, 15.15);
+  assert.equal(starts[0].node.stopped, true);
+  original.change('running');
+  assert.equal(audio.playing, false);
+  chunk(first, 0.25);
+  assert.equal(starts.length, 1);
+  original.change('closed');
+  await audio.play();
+  assert.notEqual(audio.ctx, original);
+  const next = requests.findLast(({data}) => data.type === 'load');
+  assert.equal(next.data.from, 15.15);
+  chunk(next);
+  original.change('interrupted');
+  assert.equal(audio.playing, true);
+  assert.equal(starts.length, 2);
+});
+
+test('interruption stops both precomputed PCM and a share preview and preserves their buffers', async (t) => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  tick(1000);
+  await audio.play();
+  audio.ctx.currentTime = starts[0].when + 0.6;
+  audio.ctx.change('interrupted');
+  assert.equal(audio.playing, false);
+  assert.equal(audio.time, 0.6);
+  assert.equal(starts[0].node.stopped, true);
+  await audio.listen('a');
+  assert.equal(audio.previewing, true);
+  audio.ctx.change('closed');
+  assert.equal(audio.previewing, false);
+  assert.equal(starts[1].node.stopped, true);
+  await audio.play();
+  assert.equal(audio.playing, true);
+  assert.equal(starts.length, 3);
+  assert.ok(Math.abs(starts[2].offset - 0.6) < 1e-6);
+});
+
+test('the needle and visible score follow the prior audible take through several queued device switches', async (t) => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  const views = [{model: 'left'}, {model: 'right'}];
+  audio.render(['a', 'b'], null, 2, {views});
+  for (let i = 0; i < 8; i++) tick();
+  await audio.play();
+  const zero = starts[0].when;
+  audio.ctx.getOutputTimestamp = () => ({
+    contextTime: audio.ctx.currentTime - 0.18,
+    performanceTime: performance.now(),
+  });
+  audio.ctx.currentTime = zero + 0.48;
+  audio.move({loop: false});
+  audio.ctx.currentTime += 0.05;
+  audio.move({loop: true});
+  audio.ctx.currentTime += 0.05;
+  audio.move({start: 2, end: 3, from: 2, take: 1});
+  audio.ctx.currentTime += 0.05;
+  assert.ok(
+    Math.abs(audio.cursor - 0.45) < 0.005,
+    'repeated switches cannot pin the needle to a future frame',
+  );
+  assert.equal(audio.display.view, views[0]);
+  audio.ctx.currentTime = zero + 0.81;
+  assert.equal(audio.display.view, views[1]);
+  assert.ok(Math.abs(audio.cursor - 2.025) < 0.005);
+  audio.pause();
+  assert.equal(audio.display.view, undefined);
+});
+
+test('feedback follows the sounding take and never stamps a reused shortcut', async (t) => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  const texts = ['Verse', 'Answer'].map(name => 'v19.' + name + '/tempo=120/p:piano/A=chords:C,F;p:C4,D4');
+  const pair = texts.map(text => performanceFor(text));
+  audio.render(texts, null, 2, {views: pair.map(performance => ({performance}))});
+  for (let i = 0; i < 8; i++) tick();
+  await audio.play();
+  const zero = starts[0].when;
+  audio.ctx.getOutputTimestamp = () => ({
+    contextTime: audio.ctx.currentTime - .18,
+    performanceTime: performance.now(),
+  });
+  audio.ctx.currentTime = zero + .58;
+  audio.move({start: 2, end: 3, from: 2, take: 1});
+  audio.ctx.currentTime += .05;
+  assert.equal(audio.take, 1);
+  const cue = () => {
+    const {take, title, time, bar} = feedbackCue(audio, pair);
+    return [take, title, Math.floor(time), bar];
+  };
+  assert.deepEqual(cue(), [0, 'Verse', 0, 1]);
+  pair[0] = performanceFor(texts[0].replace('Verse', 'Replacement'));
+  assert.deepEqual(cue(), [-1, 'Verse', 0, 1]);
+  audio.ctx.currentTime = zero + .81;
+  assert.deepEqual(cue(), [1, 'Answer', 2, 2]);
+  audio.pause();
+  assert.deepEqual(cue(), [1, 'Answer', 2, 2]);
+});
+
+test('retrying a failed WAV restarts at zero with a fresh job and ignores late audio from the previous run', async (t) => {
+  const {audio, requests, tick, errors, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  const first = tick(2000);
+  await audio.play();
+  const late = requests.shift();
+  late.worker.onmessage({data: {id: first.id, error: 'output interrupted'}});
+  assert.equal(errors.length, 1);
+  assert.ok(audio.playing);
+  assert.equal(audio.retry(), true);
+  assert.equal(audio.retry(), false);
+  const {id, text} = requests[0].data;
+  assert.notEqual(id, first.id);
+  assert.equal(text, 'a');
+  late.worker.onmessage({data: {id: first.id, error: 'stale'}});
+  assert.equal(errors.length, 1);
+  tick(2000);
+  tick(2000);
+  assert.ok(audio.buffers[0].getChannelData(0).every((v) => v === id));
+  assert.equal(starts.length, 1);
+  assert.ok(!starts[0].node.stopped);
+});
+
+test('a failed initial renderer can be retried by pressing Play again', async (t) => {
+  const {audio, requests, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  await audio.play();
+  const {worker, data} = requests.shift();
+  worker.onmessage({data: {id: data.id, error: 'bad first attempt'}});
+  assert.equal(audio.pending, false);
+  await audio.play();
+  assert.ok(audio.pending);
+  assert.equal(tick().text, 'a');
+  assert.ok(audio.playing);
+  assert.equal(starts.length, 1);
+});
+
+test('a trial blend keeps the original proposal ready to cancel on the same clock', async (t) => {
+  const {audio, requests, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 1, {take: 1});
+  while (requests.length) tick(1000);
+  const saved = audio.jobs[1],
+    pcm = audio.buffers[1];
+  await audio.play();
+  audio.ctx.currentTime = starts[1].when + 0.32;
+  audio.render(['a', 'mix'], null, 1, {take: 1, preserve: true, hold: saved});
+  assert.ok(audio.jobs.includes(saved));
+  assert.equal(audio.takeCount, 2);
+  assert.equal(tick(1000).text, 'mix');
+  assert.equal(audio.heard.text, 'mix');
+  assert.equal(starts.length, 3);
+  const origin = audio.origin;
+  audio.ctx.currentTime += 0.34;
+  audio.render(['a', 'b'], null, 1, {take: 1, preserve: true});
+  assert.equal(audio.heard, saved);
+  assert.equal(audio.buffers[1], pcm);
+  assert.equal(starts.length, 3);
+  assert.equal(requests.length, 0);
+  assert.equal(audio.origin, origin);
+});
+
+test('a cue loading when the prior song runs out still starts from the requested bar', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  await audio.seek(20);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first);
+  audio.ctx.currentTime = starts[0].when + 0.15;
+  audio.move({from: 3, loop: false});
+  const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
+  assert.ok(cue);
+  audio.ctx.currentTime += 0.15;
+  first.worker.onmessage({data: {id: first.data.id, type: 'end', at: 20.25}});
+  assert.ok(audio.switching);
+  chunk(cue);
+  assert.equal(starts.length, 2);
+  assert.ok(Number.isFinite(starts[1].when));
+  assert.equal(audio.time, 3);
+  assert.equal(audio.playing, true);
+});
+
+test('a malformed seek leaves a playing comparison untouched', async (t) => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 1);
+  tick();
+  await audio.play();
+  for (const invalid of [-1, NaN, 1e90, Infinity, '3']) {
+    await assert.rejects(audio.seek(invalid), RangeError);
+    assert.equal(audio.playing, true);
+    assert.equal(starts.length, 1);
+    assert.ok(!starts[0].node.stopped);
+  }
+});
+
+test('long takes stream a two-second loop from the start and switch without buffering the song', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  const views = [1799, 1799].map(seconds => ({performance: {seconds}}));
+  audio.render(['a','b'], null, 2, {views});
+  assert.equal(requests.length, 0, 'no background renders of the whole song');
+  assert.ok(audio.canPlay(0));
+  await audio.play();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].data.loop, [0, 2]);
+  chunk(requests[0]);
+  assert.equal(starts.length, 1);
+  audio.choose(1);
+  const b = requests.find(({data}) => data.text === 'b');
+  assert.ok(b);
+  chunk(b);
+  assert.equal(audio.heard, audio.jobs[1]);
+  audio.ctx.currentTime = 0.5;
+  audio.render(['new'], null, 2, {views:views.slice(0,1), preserve: true, remember: true});
+  const next = requests.find(({data}) => data.text === 'new');
+  assert.ok(next?.data.loop);
+  chunk(next);
+  assert.equal(audio.heard.text, 'new');
+  assert.deepEqual(audio.buffers, [undefined, undefined]);
+  assert.equal(audio.jobs.every(job => !job.buf), true);
+  assert.deepEqual(errors, []);
+});
+
+test('a long shared cut with no timeline releases the prefix, streams, and cancels its own worker', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.stopPreview());
+  class NoWholeSong {
+    constructor() { throw new Error('tried to allocate the whole song'); }
+  }
+  const pcm = globalThis.AudioBuffer;
+  globalThis.AudioBuffer = NoWholeSong;
+  await audio.listen('long shared score');
+  const first = requests.shift();
+  const left = new Float32Array(44100);
+  first.worker.onmessage({data: {id:first.data.id, left, right:left, rate:44100, length:1802 * 44100}});
+  assert.ok(requests.some(({data}) => data.id === first.data.id && data.discard));
+  const live = requests.find(({data}) => data.type === 'load');
+  assert.equal(live.data.text, 'long shared score');
+  globalThis.AudioBuffer = pcm;
+  await Promise.resolve();
+  await Promise.resolve();
+  chunk(live);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.previewing, true);
+  audio.stopPreview();
+  assert.ok(live.worker.closed);
+  assert.ok(starts[0].node.stopped);
+  chunk(live, .25);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.previewing, false);
+  assert.deepEqual(errors, []);
+});
+
+
+test('a second take warms behind the live clock only with enough lead and cuts on the same sample', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  let tick;
+  t.mock.method(globalThis, 'setInterval', (fn) => { tick = fn; return null; });
+  audio.render(['a', 'b'], null, 14);
+  await audio.seek(6);
+  await audio.play();
+  const a = requests.find(({data}) => data.type === 'load');
+  chunk(a);
+  audio.ctx.currentTime = .16;
+  tick();
+  assert.equal(requests.some(({data}) => data.type === 'load' && data.text === 'b'), false);
+  for (let i = 1; i < 5; i++) chunk(a, i / 4);
+  tick();
+  const reserve = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  assert.equal(reserve.data.from, 6.1);
+  for (let i = 0; i < 5; i++) chunk(reserve, i / 4);
+  assert.equal(starts.length, 5);
+  audio.ctx.currentTime = .43751;
+  tick();
+  const origin = audio.live.contextTime(0);
+  audio.choose(1);
+  await Promise.resolve();
+  const expected = audio.ctx.currentTime + .025 - origin;
+  assert.ok(Math.abs(starts[5].when - origin - expected) <= .5 / 44100);
+  assert.ok(Math.abs(audio.live.contextTime(0) - origin) < 1e-9);
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.equal(requests.filter(({data}) => data.type === 'load').length, 2);
+  assert.deepEqual(errors, []);
+});
+
+test('a late reply or discard cannot resurrect an unheard proposal after an edit', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  let tick;
+  t.mock.method(globalThis, 'setInterval', (fn) => { tick = fn; return null; });
+  audio.render(['a', 'b'], null, 10);
+  await audio.seek(0);
+  await audio.play();
+  const a = requests.find(({data}) => data.type === 'load');
+  for (let i = 0; i < 5; i++) chunk(a, i / 4);
+  audio.ctx.currentTime = .31;
+  tick();
+  const reserve = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  chunk(reserve);
+  audio.render(['a', 'later'], null, 10, {preserve:true});
+  audio.choose(1);
+  chunk(reserve, .25);
+  await Promise.resolve();
+  assert.equal(starts.length, 5);
+  assert.equal(audio.heard, audio.jobs[0]);
+  const fresh = requests.find(({data}) => data.type === 'load' && data.text === 'later');
+  chunk(fresh);
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.equal(starts.length, 6);
+  assert.deepEqual(errors, []);
+});
+
+test('browsing studies holds the sounding piece through two choices and starts at the new highlight', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['old'], null, 7);
+  await audio.seek(34);
+  await audio.play();
+  const old = requests.find(({data}) => data.type === 'load');
+  for (let i = 0; i < 4; i++) chunk(old, i / 4);
+  audio.ctx.currentTime = .2;
+  const prior = {start:0, end:7, loop:false};
+  audio.render(['first'], null, 25, {audition:{prior, from:15}});
+  assert.ok(audio.playing && audio.switching);
+  const first = requests.find(({data}) => data.type === 'load' && data.text === 'first');
+  assert.equal(first.data.from, 15);
+  audio.render(['next'], null, 7, {audition:{prior:{start:15, end:25, loop:false}, from:3.5}});
+  const next = requests.find(({data}) => data.type === 'load' && data.text === 'next');
+  assert.ok(audio.playing && audio.switching);
+  assert.equal(next.worker, old.worker);
+  assert.equal(next.data.from, 3.5);
+  chunk(first);
+  assert.equal(starts.length, 4);
+  assert.ok(!starts[0].node.stopped);
+  audio.ctx.currentTime = .45;
+  assert.ok(Math.abs(audio.time - 34.39) < 1e-8);
+  chunk(next);
+  assert.equal(starts.length, 5);
+  assert.equal(starts[4].when, .45 + .025);
+  assert.ok(Math.abs(audio.live.contextTime(3.5) - starts[4].when) < 1e-9);
+  assert.equal(audio.heard, audio.jobs[0]);
+  assert.equal(audio.switching, false);
+  assert.deepEqual(errors, []);
+});
+
+test('pause while browsing retires a sounding PCM loop and cancels the next piece at its cue', async (t) => {
+  const {audio, requests, starts, tick, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['old'], null, 1);
+  tick();
+  await audio.play();
+  audio.ctx.currentTime = 3.84;
+  const prior = {loop:true, start:0, end:1};
+  const time = audio.time;
+  audio.render(['new'], null, 27, {audition:{prior, from:18}});
+  const next = requests.find(({data}) => data.type === 'load');
+  assert.equal(audio.time, time);
+  assert.equal(next.data.from, 18);
+  assert.equal(next.data.loop, undefined);
+  assert.equal(starts.length, 1);
+  audio.pause();
+  chunk(next);
+  assert.equal(audio.time, 18);
+  assert.equal(starts.length, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('a slow audio allocation leaves the old stream on the clock until B can cover the switch', async (t) => {
+  const {audio, starts, requests, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 10);
+  await audio.seek(5);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  for (let i = 0; i < 6; i++) chunk(first, i * .25);
+  const origin = audio.live.contextTime(0);
+  audio.ctx.currentTime = .4;
+  audio.choose(1);
+  const next = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  const make = audio.ctx.createBuffer.bind(audio.ctx);
+  t.mock.method(audio.ctx, 'createBuffer', (...args) => {
+    audio.ctx.currentTime += .15;
+    audio.ctx.createBuffer = make;
+    return make(...args);
+  });
+  const left = Float32Array.from({length: 11025}, (_, i) => i + 1);
+  next.worker.onmessage({
+    data: {id: next.data.id, type: 'chunk', at: next.data.from, left, right: left, levels: []},
+  });
+  assert.equal(audio.heard, audio.jobs[0]);
+  assert.equal(starts[0].node.stopped, undefined);
+  chunk(next, .25);
+  const cut = audio.clocks.at(-1);
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.ok(cut.when > audio.ctx.currentTime);
+  assert.ok(Math.abs(audio.live.contextTime(0) - origin) < 1e-8);
+  assert.ok(Math.abs(starts[6].when - cut.when) <= .5 / 44100);
+  assert.ok(Math.abs(starts[6].offset + next.data.from - (cut.when - origin)) <= 1 / 44100);
+  const capture = audio.live.captureLoop(next.data.from + .24, .04);
+  assert.equal(capture.getChannelData(0).at(-1), Math.round(.24 * 44100));
+  assert.deepEqual(errors, []);
+});
+
+test('moving a cached loop waits for the last copy before fading the first one', async (t) => {
+  const {audio, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 1);
+  for (let i = 0; i < 8; i++) tick();
+  await audio.play();
+  audio.ctx.currentTime = .51;
+  const make = audio.ctx.createBuffer.bind(audio.ctx);
+  t.mock.method(audio.ctx, 'createBuffer', (...args) => {
+    audio.ctx.currentTime += .09;
+    return make(...args);
+  });
+  audio.move({start: 2, end: 3, from: 2, take: 1});
+  assert.equal(starts.length, 4);
+  const when = starts[2].when;
+  assert.ok(when > audio.ctx.currentTime);
+  assert.equal(starts[3].when, when);
+  assert.equal(starts[0].node.output.gain.events.at(-2).when, when);
+  assert.equal(audio.time, 2);
+  assert.equal(audio.clocks.at(-1).when, when);
+});
+
+test('a failed audio allocation while staging B leaves A audible', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 10);
+  await audio.seek(5);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first);
+  audio.choose(1);
+  const next = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  const failure = new RangeError('Buffer too large');
+  t.mock.method(audio.ctx, 'createBuffer', () => { throw failure; });
+  chunk(next);
+  await Promise.resolve();
+  assert.deepEqual(errors, [failure]);
+  assert.equal(audio.heard, audio.jobs[0]);
+  assert.ok(audio.playing);
+  assert.equal(starts[0].node.stopped, undefined);
+  assert.equal(audio.switching, true);
+  assert.equal(audio.switchFailed, true);
+  assert.ok(!audio.jobs[1].error, 'export can finish separately');
+  audio.choose(1);
+  assert.equal(audio.switching, true);
+  assert.equal(audio.switchFailed, false);
+});
+
+test('a sleeping tab resumes at the last delivered frame even when B arrives before A recovers', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  let tick;
+  t.mock.method(globalThis, 'setInterval', (fn) => { tick = fn; return null; });
+  const views = ['A', 'B'].map(id => ({id, performance: {seconds: 1799}}));
+  audio.render(['a', 'b'], null, 2, {views});
+  await audio.seek(1200);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  for (let i = 0; i < 9; i++) chunk(first, i / 4);
+  const frontier = 1202.25;
+  audio.ctx.currentTime = 120.15;
+  audio.ctx.getOutputTimestamp = () => ({
+    contextTime: audio.ctx.currentTime - .04,
+    performanceTime: performance.now(),
+  });
+  tick();
+  const clock = requests.findLast(({data}) => data.type === 'clock' && data.id === first.data.id);
+  assert.equal(clock.data.time, frontier);
+  assert.equal(audio.display.time, frontier);
+  assert.equal(audio.time, frontier);
+  audio.choose(1);
+  const next = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  assert.equal(next.data.from, frontier);
+  chunk(next);
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.equal(starts.length, 10);
+  const when = starts[9].when;
+  assert.ok(when > audio.ctx.currentTime);
+  assert.ok(Math.abs(audio.live.contextTime(frontier) - when) < 1e-8);
+  assert.equal(audio.display.time, frontier);
+  chunk(first, 2.25);
+  assert.equal(starts.length, 10);
+  audio.ctx.currentTime = when + .1;
+  assert.ok(Math.abs(audio.time - frontier - .1) < 1e-8);
+  assert.deepEqual(errors, []);
+});
+
+test('resuming a late stream holds its clock until the next sample, including on device interruption', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 12);
+  await audio.seek(80);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first);
+  audio.ctx.currentTime = 1.8;
+  assert.equal(audio.time, 80.25);
+  chunk(first, .25);
+  assert.equal(audio.time, 80.25);
+  audio.ctx.currentTime = starts[1].when + .1;
+  assert.ok(Math.abs(audio.time - 80.35) < 1e-8);
+  audio.ctx.currentTime += 8;
+  audio.ctx.change('interrupted');
+  assert.equal(audio.playing, false);
+  assert.equal(audio.offset, 80.5);
+  assert.deepEqual(errors, []);
+});
+
+test('a short final cue takes over the old loop even when the whole tail is shorter than the guard', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  let tick;
+  t.mock.method(globalThis, 'setInterval', (fn) => { tick = fn; return null; });
+  audio.render(['a'], null, 10);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first, 0, 2);
+  audio.ctx.currentTime = .31;
+  await audio.seek(59.94);
+  const cue = requests.find(({data}) => data.type === 'load' && data.from === 59.94);
+  chunk(cue, 0, .06);
+  assert.equal(starts.length, 1);
+  cue.worker.onmessage({data: {id: cue.data.id, type: 'end', at: 60}});
+  assert.equal(starts.length, 2);
+  assert.equal(starts[0].node.stopped, true);
+  assert.equal(audio.switching, false);
+  assert.equal(audio.time, 59.94);
+  audio.ctx.currentTime = starts[1].when + .07;
+  tick();
+  assert.equal(audio.playing, false);
+  assert.equal(audio.time, 0);
+  assert.deepEqual(errors, []);
+});
+
+test('releasing the last loop cannot leave it playing after the final frame passes during warm-up', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 99;
+  audio.render(['a'], null, 100);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first, 0, 5);
+  audio.ctx.currentTime = .99;
+  audio.move({loop: false});
+  const cue = requests.find(({data}) => data.type === 'load' && !data.loop);
+  audio.ctx.currentTime = 3.3;
+  chunk(cue, 0, 2.07);
+  cue.worker.onmessage({data: {id: cue.data.id, type: 'end', at: 102}});
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].node.stopped, true);
+  assert.equal(audio.switching, false);
+  assert.equal(audio.playing, false);
+  assert.equal(audio.time, 0);
+  assert.deepEqual(errors, []);
+});
+
+for (const cached of [false, true]) for (const failureFirst of [false, true]) {
+  test('a failed cue ' + (failureFirst ? 'before' : 'after') + ' the prior ' + (cached ? 'cached' : 'streaming') + ' song ends leaves no phantom playback', async (t) => {
+    const {audio, requests, starts, errors, tick} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['old'], null, 1);
+    if (cached) for (let i = 0; i < 4; i++) tick();
+    else await audio.seek(20);
+    await audio.play();
+    const old = requests.find(({data}) => data.type === 'load');
+    if (!cached) chunk(old);
+    audio.ctx.currentTime = starts[0].when + (cached ? 3.9 : .15);
+    const prior = {loop: false, start: 0, end: 1};
+    audio.render(['new'], null, 12, {audition: {prior, from: 3}});
+    const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
+    const fail = () => cue.worker.onmessage({data: {id: cue.data.id, type: 'error', message: 'Could not read cue'}});
+    if (failureFirst) {
+      fail();
+      assert.ok(audio.playing);
+      assert.equal(starts[0].node.stopped, undefined);
+    }
+    audio.ctx.currentTime += .15;
+    if (cached) starts[0].node.onended?.();
+    else old.worker.onmessage({data: {id: old.data.id, type: 'end', at: 20.25}});
+    if (!failureFirst) {
+      assert.equal(audio.playing, false);
+      assert.equal(audio.pending, true);
+      assert.equal(audio.time, 3);
+      fail();
+    }
+    assert.equal(errors.length, 1);
+    assert.equal(audio.playing, false);
+    assert.equal(audio.switching, false);
+    assert.equal(audio.pending, false);
+    assert.equal(audio.time, 3);
+    chunk(cue);
+    assert.equal(starts.length, 1);
+    await audio.play();
+    const retry = requests.findLast(({data}) => data.type === 'load');
+    assert.equal(retry.data.from, 3);
+    chunk(retry);
+    assert.ok(audio.playing);
+    assert.equal(audio.live.text, 'new');
+  });
+}
+
+test('an incoming take behind the clock only allocates audio buffers for playable slices', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a', 'b'], null, 12);
+  await audio.seek(43);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first, 0, 6);
+  const origin = audio.live.contextTime(0);
+  audio.ctx.currentTime = .26;
+  audio.choose(1);
+  const next = requests.find(({data}) => data.type === 'load' && data.text === 'b');
+  const allocations = t.mock.method(audio.ctx, 'createBuffer');
+  audio.ctx.currentTime += 4.16;
+  for (let i = 0; i < 16; i++) chunk(next, i / 4);
+  assert.equal(allocations.mock.callCount(), 0);
+  assert.equal(starts.length, 1);
+  assert.equal(audio.heard, audio.jobs[0]);
+  chunk(next, 4);
+  chunk(next, 4.25);
+  assert.equal(allocations.mock.callCount(), 2);
+  assert.equal(starts.length, 3);
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.ok(Math.abs(audio.live.contextTime(0) - origin) < 1e-8);
+  assert.deepEqual(errors, []);
+});
+
+test('releasing a fader near a loop seam warms the next downbeat before starting a second renderer', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.offset = audio.start = 70;
+  audio.render(['a'], null, 73.6, {views: [{performance: {seconds: 235}}]});
+  await audio.play();
+  const loads = () => requests.filter(({data}) => data.type === 'load');
+  const [first] = loads();
+  chunk(first, 0, 2.25);
+  audio.ctx.currentTime = .26;
+  audio.previewMix({part: 0, word: 'vol', delta: -5});
+  const drag = loads()[1];
+  chunk(drag);
+  chunk(drag, .25, 1.91);
+  audio.ctx.currentTime = 2.36;
+  assert.equal(audio.live.fader, true);
+  audio.endMix();
+  assert.equal(requests.filter(({data}) => data.type === 'settle').length, 1);
+  chunk(drag, 2.16, .77);
+  assert.ok(audio.live.bufferedTo > audio.unwrapped + .8);
+  assert.equal(loads().length, 2);
+  assert.equal(starts.at(-1).node.stopped, undefined);
+  chunk(drag, 2.93, .47);
+  const next = loads()[2];
+  assert.ok(next);
+  assert.equal(next.data.from, audio.unwrapped);
+  chunk(next);
+  assert.equal(audio.live.fader, false);
+  assert.deepEqual(errors, []);
+});
+
+function pausedCue(t) {
+  const state = fixture(t), {audio} = state;
+  const previous = globalThis.document, page = new EventTarget(), timers = [];
+  globalThis.document = page;
+  t.after(() => {
+    audio.pause();
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  t.mock.method(globalThis, 'setTimeout', (run, delay) => {
+    const handle = {run, delay};
+    timers.push(handle);
+    return handle;
+  });
+  t.mock.method(globalThis, 'clearTimeout', (handle) => { handle.cancelled = true; });
+  const views = ['a', 'b'].map(() => ({performance: {seconds: 225}}));
+  audio.render(['a', 'b'], null, 184, {views});
+  audio.move({from: 162, loop: false});
+  return {...state, page, timers};
+}
+
+test('a paused cue prepares only the last selection and transfers once after Play', async (t) => {
+  const {audio, requests, starts, timers, page, errors} = pausedCue(t);
+  audio.preparePlay();
+  const first = timers.at(-1);
+  audio.move({from: 170});
+  audio.preparePlay();
+  audio.preparePlay();
+  assert.equal(timers.length, 2);
+  assert.ok(first.cancelled);
+  first.run();
+  assert.equal(requests.length, 0);
+  const warm = timers.at(-1);
+  warm.run();
+  assert.equal(requests[0].data.from, 170);
+  const expiry = timers.at(-1);
+  assert.ok(warm.delay > 0 && expiry.delay > warm.delay);
+  chunk(requests[0]);
+  assert.equal(audio.ctx, undefined);
+  assert.equal(audio.pending, false);
+  assert.equal(audio.playing, false);
+  assert.equal(starts.length, 0);
+  await audio.play();
+  page.hidden = true;
+  page.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(expiry.cancelled);
+  expiry.run();
+  assert.equal(requests.filter((x) => x.data.type === 'load').length, 1);
+  assert.equal(starts.length, 1);
+  assert.ok(audio.playing && !requests[0].worker.closed);
+  assert.equal(audio.time, 170);
+  page.hidden = false;
+  audio.previewSound('tone');
+  const count = timers.length;
+  audio.preparePlay();
+  assert.equal(timers.length, count, 'a sound gesture cannot prime another cue');
+  audio.pause();
+  chunk(requests[0], 0.25);
+  assert.equal(starts.length, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('a paused cue can expire while the audio device is waiting to resume', async (t) => {
+  const {audio, requests, starts, timers} = pausedCue(t);
+  audio.preparePlay();
+  timers.at(-1).run();
+  chunk(requests[0]);
+  let wake;
+  audio.ctx = new AudioContext();
+  audio.ctx.resume = () => new Promise((resolve) => { wake = resolve; });
+  const play = audio.play();
+  timers.at(-1).run();
+  assert.ok(requests[0].worker.closed);
+  audio.pause();
+  wake();
+  await play;
+  assert.equal(starts.length, 0);
+  assert.equal(audio.pending, false);
+});
+
+test('a paused cue expires or closes immediately on hide, changing the take, or stopping', (t) => {
+  const {audio, requests, starts, page, timers} = pausedCue(t);
+  audio.move({from: 0});
+  audio.preparePlay();
+  assert.equal(timers.length, 0, 'a streamed opening also waits for Play');
+  audio.move({from: 162});
+  page.hidden = true;
+  audio.preparePlay();
+  assert.equal(timers.length, 0);
+  for (const cancel of [
+    () => timers.at(-1).run(),
+    () => { page.hidden = true; page.dispatchEvent(new Event('visibilitychange')); },
+    () => audio.choose(1),
+    () => audio.pause(),
+  ]) {
+    page.hidden = false;
+    audio.preparePlay();
+    timers.at(-1).run();
+    const load = requests.at(-1);
+    assert.equal(load.data.type, 'load');
+    assert.ok(!load.worker.closed);
+    chunk(load);
+    cancel();
+    assert.ok(load.worker.closed);
+    chunk(load, 0.25);
+  }
+  assert.equal(starts.length, 0);
+  assert.equal(audio.ctx, undefined);
+});
+
+test('a paused cue yields to a nearly ready export without keeping a second worker', async (t) => {
+  const {audio, requests, starts, tick, timers} = pausedCue(t);
+  audio.render(['ordinary'], null, 10);
+  audio.move({start: 6, end: 10, loop: true, from: 6});
+  audio.preparePlay();
+  timers.at(-1).run();
+  const reserve = requests.pop();
+  chunk(reserve);
+  for (let i = 0; i < 6; i++) tick(12000);
+  await audio.play();
+  assert.ok(reserve.worker.closed);
+  assert.ok(audio.pending);
+  assert.equal(starts.length, 0);
+  for (let i = 0; i < 4; i++) tick(12000);
+  assert.ok(audio.playing);
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].node.buffer.duration, 4);
+});
+
+test('a paused cue skips a normal opening and a blocked worker can retry on Play', async (t) => {
+  const {audio, requests, starts, errors, timers} = pausedCue(t);
+  audio.render(['ordinary'], null, 12);
+  await audio.seek(0);
+  audio.preparePlay();
+  assert.equal(timers.length, 0);
+  await audio.seek(16);
+  const Worker = globalThis.Worker;
+  globalThis.Worker = class { constructor() { throw new Error('Worker unavailable'); } };
+  audio.preparePlay();
+  timers.at(-1).run();
+  globalThis.Worker = Worker;
+  assert.deepEqual(errors, []);
+  await audio.play();
+  chunk(requests.find((x) => x.data.type === 'load'));
+  assert.equal(starts.length, 1);
+  assert.ok(audio.playing);
+});
+
+test('a cold monitor plays the rendered opening once and joins the live stream on the next frame', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  let tick;
+  t.mock.method(globalThis, 'setInterval', (fn) => { tick = fn; return null; });
+  audio.render(['a', 'b'], null, 8);
+  await audio.seek(0);
+  const {worker, data} = requests.shift();
+  const rate = 44100;
+  const left = Float32Array.from({length: 4 * rate}, (_, i) => i);
+  const right = left.map((x) => -x);
+  worker.onmessage({data: {id: data.id, rate, length: 8 * rate, left, right}});
+  const cancelled = audio.play();
+  queueMicrotask(() => audio.pause());
+  await cancelled;
+  assert.equal(starts.length, 0, 'pause can cancel the queued opening');
+  await audio.play();
+  const live = requests.findLast((x) => x.data.type === 'load');
+  assert.ok(audio.playing);
+  assert.equal(audio.live.bufferedTo, 1.5);
+  assert.deepEqual(audio.live.levels, []);
+  // Let the second renderer take more than two seconds to catch up.
+  for (const time of [0.16, 1.41]) {
+    audio.ctx.currentTime = time;
+    tick();
+  }
+  assert.equal(requests.some((x) => x.data.type === 'load' && x.data.text === 'b'), false);
+  assert.equal(audio.live.bufferedTo, 3);
+  for (let i = 0; i < 12; i++) {
+    const {buffer} = starts[i].node;
+    assert.equal(buffer.duration, 0.25);
+    assert.deepEqual(buffer.data[0], left.subarray(i * rate / 4, (i + 1) * rate / 4));
+    assert.deepEqual(buffer.data[1], right.subarray(i * rate / 4, (i + 1) * rate / 4));
+    chunk(live, i / 4);
+  }
+  assert.equal(starts.length, 12);
+  chunk(live, 3);
+  audio.ctx.currentTime = 2.16;
+  tick();
+  assert.equal(starts.length, 13);
+  assert.equal(starts.at(-1).when, starts[0].when + 3);
+  assert.equal(audio.live.bufferedTo, 3.25);
+  audio.pause();
+  chunk(live, 3.25);
+  await audio.seek(0.5);
+  await audio.play();
+  assert.equal(starts.length, 13, 'a seek gets its own room history');
+  assert.deepEqual(errors, []);
+});
+
+test('a sound gesture can replace a running loop without changing the WAV or the selected take', async t => {
+  const {audio, requests, tick, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['dry'], null, 1);
+  tick(1000);
+  await audio.play();
+  const first = starts[0].node, saved = audio.buffers[0];
+  const loads = () => requests.filter(r => r.data.type === 'load');
+  audio.previewSound('wet');
+  assert.equal(loads()[0].data.text,'wet');
+  assert.equal(first.stopped,undefined);
+  audio.previewSound('wetter');
+  chunk(loads()[0]);
+  assert.equal(first.stopped,undefined);
+  chunk(loads()[1]);
+  assert.ok(first.stopped && audio.playing);
+  assert.equal(audio.live.text,'wetter');
+  assert.equal(audio.jobs[0].text,'dry');
+  assert.equal(audio.switching,false);
+  assert.equal(audio.buffers[0],saved);
+  audio.endSound();
+  assert.equal(audio.live,null);
+  assert.equal(audio.currentNode[0].buffer.length,1000);
+  assert.ok(audio.playing);
+  assert.deepEqual(errors,[]);
+});
+
+test('a sound preview can finish warming after commit and keeps clock and view through an agent reply', async t => {
+  const {audio,requests,errors} = fixture(t);
+  t.after(() => audio.pause());
+  const view = {performance:{seconds:235}};
+  audio.render(['a'],null,15,{views:[view]});
+  const loads = () => requests.filter(r => r.data.type === 'load');
+  await audio.play();
+  chunk(loads()[0],0,1);
+  audio.ctx.currentTime = .2;
+  audio.previewSound('tone');
+  audio.render(['a','b'],null,15,{views:[view,view],preserve:true,keepPreview:true});
+  const edited = {performance:{seconds:235}};
+  audio.render(['tone','b'],null,15,{views:[edited,view],preserve:true});
+  audio.endSound();
+  assert.equal(loads().length,2);
+  chunk(loads()[1],0,1);
+  assert.ok(audio.playing && !audio.switching);
+  assert.equal(audio.display.view,edited);
+  assert.equal(audio.live.text,'tone');
+  audio.previewSound('temporary');
+  const canceled = loads().at(-1);
+  assert.equal(canceled.data.text,'temporary');
+  audio.choose(1);
+  chunk(canceled,0,1);
+  assert.equal(audio.live.text,'tone');
+  const other = loads().at(-1);
+  assert.equal(other.data.text,'b');
+  chunk(other,0,1);
+  assert.equal(audio.live.text,'b');
+  assert.deepEqual(errors,[]);
+});
+
+test('canceling a held sound restores the original stream across a loop without rerendering', async t => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  const view = {performance:{seconds:235}};
+  audio.render(['dry'], null, 114, {views:[view]});
+  audio.start = audio.offset = 113.4;
+  const original = audio.jobs[0];
+  const loads = () => requests.filter(r => r.data.type === 'load');
+  await audio.play();
+  for (let i = 0; i < 8; i++) chunk(loads()[0], i / 4);
+  const origin = audio.live.contextTime(0);
+  audio.ctx.currentTime = .2;
+  audio.previewSound('wet');
+  for (let i = 0; i < 6; i++) chunk(loads()[1], i / 4);
+  assert.equal(audio.live.text, 'wet');
+  audio.render(['dry', 'reply'], null, 114, {views:[view, view], preserve:true, keepPreview:true});
+  audio.ctx.currentTime = .891;
+  const first = starts.length;
+  audio.endSound();
+  await Promise.resolve();
+  assert.equal(audio.live.text, 'dry');
+  assert.equal(loads().length, 2);
+  assert.equal(audio.heard, original);
+  assert.equal(audio.display.view, view);
+  assert.equal(audio.take, 0);
+  assert.equal(audio.switching, false);
+  assert.ok(Math.abs(starts[first].when - .916) <= .5 / 44100);
+  assert.ok(Math.abs(audio.live.contextTime(0) - origin) < 1e-9);
+  assert.deepEqual(errors, []);
+});
+
+test('a take change supersedes a sound cancellation even before its first returned slice', async t => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  const view = {performance:{seconds:235}};
+  audio.render(['dry', 'reply'], null, 114, {views:[view, view]});
+  audio.start = audio.offset = 113.4;
+  const loads = () => requests.filter(r => r.data.type === 'load');
+  await audio.play();
+  const dry = loads()[0];
+  chunk(dry, 0, 1);
+  audio.ctx.currentTime = .2;
+  audio.previewSound('wet');
+  chunk(loads()[1], 0, 1);
+  audio.ctx.currentTime = .38;
+  const first = starts.length;
+  audio.endSound();
+  audio.choose(1);
+  await Promise.resolve();
+  chunk(dry, 1);
+  assert.equal(starts.length, first);
+  assert.equal(audio.live.text, 'wet');
+  const reply = loads().at(-1);
+  assert.equal(reply.data.text, 'reply');
+  assert.equal(loads().length, 3);
+  chunk(reply, 0, 1);
+  assert.equal(audio.live.text, 'reply');
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.deepEqual(errors, []);
+});
+
+async function movingSound(t) {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  const view = {performance:{seconds:235}};
+  audio.render(['dry'], null, 114, {views:[view]});
+  audio.start = audio.offset = 113.4;
+  const loads = () => requests.filter(r => r.data.type === 'load');
+  await audio.play();
+  const dry = loads()[0];
+  for (let i = 0; i < 8; i++) chunk(dry, i / 4);
+  const origin = audio.live.contextTime(0);
+  audio.ctx.currentTime = .2;
+  audio.previewSound('wet');
+  const wet = loads()[1];
+  for (let i = 0; i < 8; i++) chunk(wet, i / 4);
+  audio.ctx.currentTime = .46;
+  const gain = audio.live.output.gain;
+  audio.previewSound('wetter');
+  await Promise.resolve();
+  const next = loads().at(-1);
+  assert.equal(next.data.text, 'wetter');
+  return {audio, loads, requests, starts, errors, gain, wet, next, origin};
+}
+
+test('successive sounds keep the score ready without a third renderer or a cut to a silent deck', async t => {
+  const {audio, loads, requests, errors, gain, wet, next, origin} = await movingSound(t);
+  const stopped = requests.find(r => r.data.type === 'stop' && r.data.id === wet.data.id);
+  assert.ok(stopped && requests.indexOf(stopped) < requests.indexOf(next));
+  assert.equal(audio.clocks.length, 2);
+  assert.ok(gain.events.at(-1).when > 1);
+  audio.ctx.currentTime = .68;
+  for (let i = 0; i < 6; i++) chunk(next, i / 4);
+  assert.equal(audio.live.text, 'wetter');
+  assert.ok(Math.abs(gain.events.at(-1).when - .713) < 1e-9);
+  audio.ctx.currentTime = .86;
+  audio.endSound();
+  await Promise.resolve();
+  assert.equal(audio.live.text, 'dry');
+  assert.equal(loads().length, 3);
+  assert.ok(Math.abs(audio.live.contextTime(0) - origin) < 1e-9);
+  assert.deepEqual(errors, []);
+});
+
+test('canceling while a second sound warms fades the prior preview on this clock', async t => {
+  const {audio, loads, starts, errors, gain, wet, next, origin} = await movingSound(t);
+  audio.ctx.currentTime = .52;
+  const count = starts.length;
+  audio.endSound();
+  chunk(wet, 2);
+  chunk(next);
+  await Promise.resolve();
+  assert.equal(audio.live.text, 'dry');
+  assert.equal(loads().length, 3);
+  assert.equal(starts.length, count);
+  assert.equal(gain.events.at(-1).value, 0);
+  assert.equal(audio.live.output.gain.events.at(-1).value, 1);
+  for (const g of [gain, audio.live.output.gain])
+    assert.ok(Math.abs(g.events.at(-1).when - .553) < 1e-9);
+  assert.ok(Math.abs(audio.live.contextTime(0) - origin) < 1e-9);
+  assert.deepEqual(errors, []);
+});
+
+test('equal scores keep independent gains and feedback through a review and a change of take', async t => {
+  const {audio,requests,tick,errors} = fixture(t);
+  t.after(() => audio.pause());
+  const texts = ['A','B','B'];
+  const views = texts.map((_,i) => ({performance:{index:i}}));
+  audio.render(texts,null,2,{take:1,views});
+  while (requests.length) tick();
+  await audio.play();
+  const gain = () => audio.nodes.map(node=>node?.[1].gain.value);
+  assert.deepEqual(gain(),[0,.9,0]);
+  const original = audio.nodes.slice();
+  audio.render(texts,null,2,{take:0,preserve:true,views});
+  assert.equal(requests.length,0);
+  assert.deepEqual(gain(),[.9,0,0]);
+  audio.choose(1);
+  assert.deepEqual(gain(),[0,.9,0]);
+  assert.equal(audio.heard.view,views[1]);
+  audio.choose(2);
+  assert.deepEqual(gain(),[0,0,.9]);
+  assert.equal(audio.heard.view,views[2]);
+  assert.equal(audio.nodes[2],original[2]);
+  assert.deepEqual(errors,[]);
+});
+
+test('a second slot can reuse completed PCM but cannot borrow an unfinished render', t => {
+  const {audio,requests,tick} = fixture(t);
+  audio.render(['A','B'],null,2);
+  tick();
+  tick();
+  tick();
+  assert.equal(audio.jobs[1].frames,1000);
+  audio.render(['A','B','B'],null,2,{preserve:true});
+  assert.equal(new Set(audio.jobs).size,3);
+  assert.notEqual(audio.jobs[1].buf,audio.jobs[2].buf);
+  while (requests.length) tick();
+  assert.ok(audio.buffers.every(Boolean));
+  const done = audio.buffers[1];
+  audio.render(['A','B'],null,2,{preserve:true});
+  audio.render(['A','B','B'],null,2,{preserve:true});
+  assert.equal(new Set(audio.jobs).size,3);
+  assert.equal(audio.buffers[1],done);
+  assert.equal(audio.buffers[2],done);
+  assert.equal(requests.length,0);
+});
+
+for (const early of [true, false]) {
+  test('a cached song ends ' + (early ? 'before' : 'after') + ' a successful cue without cancelling it', async t => {
+    const {audio, tick, requests, errors, starts} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['old'], null, 1);
+    for (let i = 0; i < 4; i++) tick();
+    await audio.play();
+    const finished = starts[0].node.onended;
+    audio.ctx.currentTime = 3.85;
+    audio.render(['new'], null, 12, {audition:{prior:{loop:false, start:0, end:1}, from:3}});
+    const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
+    if (early) {
+      audio.ctx.currentTime = 4.05;
+      finished();
+      assert.equal(audio.pending, true);
+      assert.equal(audio.playing, false);
+      assert.equal(audio.time, 3);
+    }
+    chunk(cue);
+    audio.ctx.currentTime = 4.1;
+    finished();
+    assert.equal(audio.pending, false);
+    assert.equal(audio.playing, true);
+    assert.equal(audio.switching, false);
+    assert.equal(audio.live.text, 'new');
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('a cached song returns to the start without a drawing callback', async t => {
+  const {audio, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.loop = false;
+  audio.render(['old'], null, 1);
+  for (let i = 0; i < 4; i++) tick();
+  await audio.play();
+  const finished = starts[0].node.onended;
+  audio.ctx.currentTime = 4.1;
+  finished();
+  assert.equal(audio.playing, false);
+  assert.equal(audio.time, 0);
+  await audio.play();
+  finished();
+  assert.equal(audio.playing, true);
+  assert.equal(starts.length, 2);
+});
+
+for (const method of ['choose', 'edit', 'reorder']) {
+  test('a muted take that ended first cannot restart the clock on ' + method, async t => {
+    const {audio, starts, tick} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['a','b'], null, 1, {take:1});
+    for (let i = 0; i < 8; i++) tick();
+    await audio.play();
+    const [muted, heard] = starts.map(x => x.node.onended);
+    audio.ctx.currentTime = 4.1;
+    muted();
+    if (method === 'choose') audio.choose(0);
+    else if (method === 'edit') audio.render(['a','b'], null, 1, {preserve:true});
+    else audio.render(['b','a'], null, 1, {take:1, preserve:true});
+    heard();
+    assert.equal(audio.playing, false);
+    assert.equal(audio.pending, false);
+    assert.equal(audio.time, 0);
+    assert.equal(starts.length, 2);
+    await audio.play();
+    muted();
+    heard();
+    assert.ok(audio.playing);
+    assert.equal(starts.length, 4);
+    assert.equal(starts[2].offset, 0);
+  });
+}
+
+for (const cached of [false, true]) {
+  test('an incoming source that cannot start leaves the ' + (cached ? 'cached' : 'streamed') + ' song audible', async t => {
+    const {audio, requests, tick, starts, errors} = fixture(t);
+    t.after(() => audio.pause());
+    audio.loop = false;
+    audio.render(['old'], null, 1);
+    if (cached) for (let i = 0; i < 4; i++) tick();
+    await audio.play();
+    if (!cached) chunk(requests.find(({data}) => data.type === 'load'));
+    const sounding = audio.heard;
+    const start = starts[0];
+    audio.ctx.currentTime = start.when + (cached ? 3.8 : .1);
+    audio.render(['next'], null, 12, {audition: {prior:{start:0, end:1, loop:false}, from:3}});
+    const cue = requests.find(({data}) => data.type === 'load' && data.from === 3);
+    const create = audio.ctx.createBufferSource.bind(audio.ctx);
+    const failure = new Error('The incoming source could not start');
+    audio.ctx.createBufferSource = () => ({...create(), start() { throw failure; }});
+    chunk(cue);
+    await Promise.resolve();
+    assert.deepEqual(errors, [failure]);
+    assert.ok(audio.switchFailed);
+    assert.equal(audio.heard, sounding);
+    assert.ok(audio.playing);
+    assert.equal(start.node.stopped, undefined);
+    assert.equal(audio.incoming, null);
+  });
+}

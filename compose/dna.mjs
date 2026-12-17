@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {table} from '../track/table.mjs';
+import {parts as ensembleParts} from './ensembles/index.mjs';
 
 // How each style writes, beyond its palette in styles.mjs: the way it thinks
 // about harmony, how its drummer plays, what its bass and comping do, what
@@ -32,10 +33,10 @@ export const dna = table({
   trap: {form: 'beat', harmony: {kind: 'loop', ext: 0}, drums: {idioms: ['trap', 'trap', 'drill'], ghost: 0, open: .3, push: .2, rolls: .5, fill: 'trap', layers: ['sn', 'r'], loose: .6},
     bass: ['slide'], comp: ['sustain'], arp: ['broken', 'alberti', 'three', 'pedal'], pad: 'hold', lead: {kind: 'sparse', colourful: .2, glide: .1, form: 'sentence'},
     roles: {drums: 'drums', bass: 'bass', keys: 'arp', pad: 'pad', lead: 'lead', vox: 'vox'}},
-  lofi: {form: 'beat', harmony: {kind: 'loop', ext: 3}, drums: {idioms: ['lofi', 'boombap', 'lofi'], ghost: .35, open: .15, push: .3, rolls: 0, fill: 'snare', layers: ['sh', 'r'], loose: 1.3},
-    bass: ['two', 'synth', 'roots', 'walk'], comp: ['push', 'charleston', 'gospel'], arp: ['broken', 'up'], pad: 'hold', lead: {kind: 'hook', colourful: .8, glide: 0, form: 'sentence'},
+  lofi: {form: 'beat', harmony: {kind: 'loop', ext: 3}, drums: {idioms: ['lofi'], ghost: .12, open: .05, push: .2, rolls: 0, fill: 'brush', layers: [], loose: .8},
+    bass: ['two', 'two', 'roots'], comp: ['push', 'charleston', 'sustain'], arp: ['broken', 'up'], pad: 'hold', lead: {kind: 'hook', colourful: .8, glide: 0, form: 'sentence'},
     roles: {drums: 'drums', bass: 'bass', keys: 'comp', gtr: 'counter', lead: 'lead', dust: 'texture'}},
-  jazz: {form: 'jazz', harmony: {kind: 'jazz', ext: 2}, drums: {idioms: ['swing', 'brush'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'brush', layers: [], loose: 1},
+  jazz: {form: 'jazz', harmony: {kind: 'jazz', ext: 2}, drums: {idioms: ['skipbeat', 'sweep'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'brush', layers: [], loose: 1},
     bass: ['walk'], comp: ['charleston', 'charleston', 'push'], arp: ['up'], pad: 'hold', lead: {kind: 'line', colourful: .9, glide: 0, form: 'period'},
     roles: {drums: 'drums', bass: 'bass', keys: 'comp', horn: 'lead', second: 'counter'}},
   bossa: {form: 'song', harmony: {kind: 'functional', ext: 2}, drums: {idioms: ['bossa', 'samba'], ghost: .1, open: 0, push: 0, rolls: 0, fill: 'perc', layers: ['sh', 'cl', 'cgh'], loose: 1},
@@ -51,8 +52,8 @@ export const dna = table({
     bass: ['eighths', 'octave', 'gallop'], comp: ['sustain'], arp: ['updown', 'up', 'phase', 'climb'], pad: 'hold', lead: {kind: 'hook', colourful: .3, glide: .25, form: 'period'},
     roles: {drums: 'drums', bass: 'bass', arp: 'arp', pad: 'pad', lead: 'lead', bells: 'counter'}},
   chiptune: {form: 'song', harmony: {kind: 'functional', ext: 0}, drums: {idioms: ['synthpop', 'rock', 'breaks'], ghost: 0, open: 0, push: .4, rolls: .1, fill: 'snare', layers: [], loose: 0},
-    bass: ['octave', 'eighths', 'gallop'], comp: ['pulse'], arp: ['up', 'updown', 'alberti'], pad: 'hold', lead: {kind: 'riff', colourful: .2, glide: .1, form: 'sentence'},
-    roles: {drums: 'drums', bass: 'bass', arp: 'arp', lead: 'lead', echo: 'counter'}},
+    bass: ['octave', 'eighths', 'gallop'], comp: ['pulse'], arp: ['chip'], pad: 'hold', lead: {kind: 'riff', colourful: .2, glide: .1, form: 'sentence'},
+    roles: {drums: 'drums', bass: 'bass', arp: 'arp', lead: 'lead'}},
   shoegaze: {form: 'song', harmony: {kind: 'loop', ext: 1}, drums: {idioms: ['rock', 'motorik', 'half'], ghost: .15, open: .4, push: .3, rolls: 0, fill: 'toms', layers: ['tb'], loose: 1},
     bass: ['eighths', 'roots'], comp: ['strum', 'pulse'], arp: ['broken', 'updown'], pad: 'hold', lead: {kind: 'long', colourful: .6, glide: .15, form: 'period'},
     roles: {drums: 'drums', bass: 'bass', wall: 'comp', gtr: 'arp', pad: 'pad', lead: 'lead'}},
@@ -92,9 +93,6 @@ export const dna = table({
   cinematic: {form: 'classical', harmony: {kind: 'mediant', ext: 1}, drums: {idioms: ['taiko', 'heartbeat'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'perc', layers: [], loose: .8},
     bass: ['pedal', 'roots'], comp: ['sustain', 'pulse'], arp: ['broken', 'alberti', 'pedal'], pad: 'swell', lead: {kind: 'long', colourful: .5, glide: 0, form: 'sentence'},
     roles: {strings: 'pad', low: 'bass', ost: 'arp', horn: 'counter', tune: 'lead', choir: 'pad2', drums: 'drums'}},
-  gamelan: {form: 'process', harmony: {kind: 'modal', ext: 0}, drums: {idioms: ['taiko', 'ticks'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'perc', layers: [], loose: .6},
-    bass: ['pedal'], comp: ['sustain'], arp: ['three', 'five', 'pedal'], pad: 'hold', lead: {kind: 'sparse', colourful: .2, glide: 0, form: 'free'},
-    roles: {one: 'arp', two: 'arp2', gong: 'bass', tune: 'lead', drone: 'pad', drums: 'drums', air: 'texture'}},
   // Styles with several feels list them: each feel names a tempo range and what it changes, from grooves
   // and part kinds to the band (`seats`: a seat id to its changes, or null to leave it out; `add`: new seats).
   latin: {form: 'band', harmony: {kind: 'loop', ext: 1}, drums: {idioms: ['cascara', 'salsa'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'conga', layers: ['bgh', 'gu', 'cb'], loose: .6},
@@ -112,21 +110,6 @@ export const dna = table({
         seats: {piano: {inst: ['accordion.vol-2', 'clean.vol-1', 'organ.vol-2']}, horn: {inst: ['accordion', 'flute', 'clarinet']}, second: {inst: ['flute.vol-2', 'accordion.vol-3']}}},
       {name: 'merengue', tempo: [132, 168], energy: .6, harmony: {kind: 'loop', ext: 0}, drums: {idioms: ['merengue', 'merengue']},
         chords: ['I,V7,V7,I', 'I,IV,V7,I', 'i,V7,V7,i', 'i,iv,V7,i'], seats: {horn: {inst: ['sax', 'altosax', 'accordion']}}}
-    ]},
-  afro: {form: 'band', harmony: {kind: 'modal', ext: 1}, drums: {idioms: ['afrobeat', 'afrobeat'], ghost: .25, open: .3, push: .2, rolls: 0, fill: 'toms', layers: ['cgh', 'cb', 'tb'], loose: .8},
-    bass: ['afro'], comp: ['palm'], arp: ['broken'], pad: 'hold', lead: {kind: 'riff', colourful: .3, glide: 0, form: 'sentence'},
-    roles: {drums: 'drums', perc: 'perc', bass: 'bass', gtr: 'comp', gtr2: 'comp2', organ: 'pad', horn: 'lead', second: 'counter'},
-    feels: [
-      {name: 'afrobeat', tempo: [100, 120], energy: .4},
-      {name: 'highlife', tempo: [108, 128], energy: .2, modes: ['maj', 'mix'], harmony: {kind: 'functional', ext: 1}, drums: {idioms: ['afro', 'afro']},
-        lead: {kind: 'hook', colourful: .4, form: 'period'}, chords: ['I,IV,I,V', 'I,vi,IV,V', 'I,IV,V,IV', 'I,I,IV,V'], bridge: ['IV,IV,I,V', 'vi,IV,V,V'],
-        seats: {horn: {inst: ['trumpet', 'sax', 'clean.dly20']}, organ: null}},
-      {name: 'amapiano', tempo: [108, 116], energy: -.1, modes: ['dor', 'min'], space: 'plate', echo: '8d.fb35', harmony: {kind: 'loop', ext: 2},
-        drums: {idioms: ['amapiano', 'amapiano'], ghost: 0, open: .2, push: 0, fill: 'clap', layers: ['cb', 'tb'], loose: .6},
-        bass: ['log'], lead: {kind: 'sparse', colourful: .7, form: 'sentence'},
-        chords: ['im9,ivm9', 'im9,im9,ivm9,bVII13', 'im11,bVImaj9,ivm9,ivm9', 'im9,bIIImaj7,bVImaj7,bVII6'], bridge: ['ivm9,ivm9,bVImaj9,bVII13', 'bVImaj7,bVImaj7,ivm9,V7s9'],
-        seats: {perc: {idioms: ['afro']}, bass: {inst: ['b808', 'b808.lp900']}, gtr: {inst: ['epiano', 'piano.vol-1', 'epiano.cho20'], comp: ['gospel', 'push']}, gtr2: null,
-          organ: {inst: ['warm.vol-3', 'airpad.vol-3', 'stringpad.vol-3'], chance: .8}, horn: {inst: ['sax.dly25', 'flute.dly25', 'voice.vowel=a.dly30']}, second: {inst: ['sax.vol-3', 'flute.vol-3']}}}
     ]},
   funk: {form: 'band', harmony: {kind: 'modal', ext: 2}, drums: {idioms: ['funk', 'strut', 'funk'], ghost: .4, open: .35, push: .3, rolls: 0, fill: 'snare', layers: ['cgh', 'tb', 'cb'], loose: .7},
     bass: ['groove', 'groove', 'funk'], comp: ['clav'], arp: ['up'], pad: 'hold', lead: {kind: 'riff', colourful: .5, glide: .05, form: 'sentence'},
@@ -153,7 +136,7 @@ export const dna = table({
           lead: {inst: ['violin.rev35', 'voice.rev45', 'cello.rev35', 'glock.vol-3.dly30']}},
         add: [{id: 'top', inst: ['glock.vol-6.dly30', 'xylo.vol-4.dly30', 'celesta.vol-3.dly30'], chance: .8}], roles: {top: 'arp2'}}
     ]},
-  hiphop: {form: 'beat', harmony: {kind: 'loop', ext: 2}, drums: {idioms: ['boombap', 'bap', 'boombap'], ghost: .2, open: .15, push: .25, rolls: 0, fill: 'snare', layers: ['sh', 'r'], loose: 1.1},
+  hiphop: {form: 'beat', harmony: {kind: 'loop', ext: 2}, drums: {idioms: ['boombap', 'bap', 'boombap'], pocket: true, ghost: .2, open: .15, push: .25, rolls: 0, fill: 'snare', layers: ['sh'], loose: .45},
     bass: ['lock', 'lock', 'two'], comp: ['push', 'stabs', 'charleston'], arp: ['broken', 'alberti', 'three'], pad: 'hold', lead: {kind: 'hook', colourful: .6, glide: 0, form: 'sentence'},
     arpRate: 8, roles: {drums: 'drums', bass: 'bass', keys: 'comp', loop: 'arp', horn: 'lead', vox: 'vox', dust: 'texture'}},
   reggae: {form: 'band', harmony: {kind: 'loop', ext: 0}, drums: {idioms: ['onedrop', 'rockers', 'onedrop'], ghost: .1, open: .1, push: .15, rolls: 0, fill: 'snare', layers: ['sh', 'r'], loose: .9},
@@ -165,12 +148,12 @@ export const dna = table({
       {name: 'ska', tempo: [76, 84], energy: .5, shuffle: null, swing: [58, 62], modes: ['maj', 'min'], harmony: {kind: 'functional', ext: 0}, drums: {idioms: ['ska', 'ska']}, bass: ['walk'],
         seats: {skank: {comp: ['offbeat']}, organ: {inst: ['piano.vol-1', 'organ.vol-2'], comp: ['offbeat']}, lead: {inst: ['trumpet', 'sax', 'trombone']}, horns: {inst: ['trombone.vol-2', 'sax.vol-2'], chance: .9}}}
     ]},
-  celtic: {form: 'tune', harmony: {kind: 'loop', ext: 0}, drums: {idioms: ['bodhran', 'bodhran'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'bodhran', layers: [], loose: .7},
+  celtic: {form: 'tune', harmony: {kind: 'loop', ext: 0}, drums: {idioms: ['bodhranreel'], ghost: 0, open: 0, push: 0, rolls: 0, fill: 'bodhran', layers: [], loose: .7},
     bass: ['pedal', 'two'], comp: ['strum', 'folk'], arp: ['broken', 'alberti', 'updown'], pad: 'hold', lead: {kind: 'line', colourful: .1, glide: 0, form: 'period'},
     arpRate: 8, roles: {drums: 'drums', gtr: 'comp', harp: 'arp', drone: 'bass', fiddle: 'lead', whistle: 'counter'},
     feels: [
       {name: 'reel', tempo: [96, 120], energy: .4},
-      {name: 'hornpipe', tempo: [80, 96], energy: .1, shuffle: [62, 66]},
+      {name: 'hornpipe', tempo: [80, 96], energy: .1, shuffle: [62, 66], drums: {idioms: ['bodhranhornpipe']}},
       {name: 'air', tempo: [80, 88], energy: -.7, form: 'classical', space: 'hall', human: 30, harmony: {kind: 'functional', ext: 0}, comp: ['ballad', 'sustain'], arp: ['broken', 'wide'],
         lead: {kind: 'hook', colourful: .2}, seats: {drums: null, gtr: {inst: ['nylon.vol-1', 'steel.vol-2']}, fiddle: {inst: ['violin', 'whistle', 'flute', 'voice']}, harp: {chance: 1}}}
     ]},
@@ -191,5 +174,6 @@ export const dna = table({
       {name: 'hardtechno', tempo: [154, 168], energy: .9, drums: {idioms: ['hardtechno'], push: .3, rolls: .15, layers: ['r']},
         bass: ['piston', 'sprint'], arp: ['pedal', 'three'], echo: '16.fb19',
         seats: {lead: {inst: ['shard.port58.warp64.hp240.vol-4']}, reply: {inst: ['pulsepluck.reg58.pan32.human0.port44.gate68.drive24.fold43.lift23.vol-3']}}}
-    ]}
+    ]},
+  ...ensembleParts
 });

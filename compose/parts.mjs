@@ -199,7 +199,11 @@ const comps = {
   folk: [[[0, 6, 'D'], [6, 2, 'D'], [8, 2, 'U'], [12, 2, 'D'], [14, 2, 'U']], [[0, 4, 'D'], [4, 2, 'D'], [6, 2, 'U'], [10, 2, 'U'], [12, 2, 'D'], [14, 2, 'U']]],
   ballad: [[[0, 8, 'D'], [8, 4, 'D'], [12, 2, 'D'], [14, 2, 'U']], [[0, 12, 'D'], [12, 4, 'U']]],
   bossa: [[[0, 3, 'x'], [3, 3, 'x'], [6, 4, 'x'], [10, 3, 'x'], [13, 3, 'x']], [[2, 2, 'x'], [6, 3, 'x'], [10, 2, 'x'], [12, 3, 'x']]],
-  skank: [[[4, 1, 'U'], [12, 1, 'U']], [[2, 1, 'U'], [6, 1, 'U'], [10, 1, 'U'], [14, 1, 'U']], [[4, 2, 'U'], [12, 2, 'U'], [14, 1, 'o']]],
+  // Cut the downstroke off the beat. A lighter return answers the
+  // second or fourth stroke without filling in the organ's whole line.
+  skank: [[[2, 1, 'D'], [6, 1, 'D'], [10, 1, 'D'], [14, 1, 'D']],
+    [[2, 1, 'D'], [6, 1, 'D'], [7, 1, 'gU'], [10, 1, 'D'], [14, 1, 'D']],
+    [[2, 1, 'D'], [6, 1, 'D'], [10, 1, 'o'], [14, 1, 'D'], [15, 1, 'U']]],
   clav: [[[0, 1, 'x'], [3, 1, 'x'], [6, 1, 'x'], [8, 1, 'o'], [10, 1, 'x'], [13, 1, 'x']], [[2, 1, 'x'], [3, 1, 'o'], [6, 1, 'x'], [9, 1, 'x'], [11, 1, 'o'], [14, 1, 'x']]],
   sustain: [[[0, 16, 'x']], [[0, 8, 'x'], [8, 8, 'x']]],
   gospel: [[[0, 4, 'x'], [6, 2, 'o'], [8, 4, 'x'], [14, 2, 'o']], [[0, 3, 'X'], [3, 5, 'x'], [10, 2, 'o'], [12, 4, 'x']]],
@@ -262,13 +266,34 @@ const cells = {
  *   kind   a cell name, or 'phase' to pick a cell that drifts against the bar
  *   rate   16 (sixteenths) or 8 (eighths)
  */
-export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false, meter = null}) {
+export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variation = 0, octaveLift = false, twoMallets = false, meter = null}) {
   const grid = meter?.grid ?? 16;
+  // On the second pulse, alternate short chord bursts with an answer
+  // in longer notes. Both share a single thirty-second-note grid.
+  if (kind === 'chip' && grid === 16) {
+    const cells = ['12343213', '32123432', '13231234', '43212312'];
+    const phase = r.pick([0, 1, 2, 3]) + variation;
+    return 'V' + joinBars(chords.map((_, bar) => {
+      const turn = (bar + phase) % cells.length;
+      const cycle = cells[turn];
+      const offset = (turn % 2) * 8;
+      const length = energy < .6 ? 4 : 8;
+      const notes = Array.from(cycle.slice(0, length), (tok, i) =>
+        ({at: offset + i, tok: (i % 2 ? 'g' : '') + tok}));
+      if (offset && energy > .6) notes.push({at: 0, len: 5, tok: cycle[4]});
+      notes.push({at: 16, len: 5, tok: cycle[3]}, {at: 22, len: 3, tok: cycle[5]},
+        {at: 26, len: bar === chords.length - 1 ? 6 : 3, tok: cycle[7]});
+      return barText(notes, 32);
+    }));
+  }
   // In a compound meter the figure falls in threes, the way a barcarolle or a gigue moves.
+  if (kind === 'chip') kind = 'updown';
   const name = meter?.compound && !['three', 'pedal'].includes(kind) ? (kind === 'alberti' ? 'pedal' : 'three')
     : kind === 'phase' ? r.pick(['three', 'five', 'seven', 'ripple']) : cells[kind] ? kind : r.pick(Object.keys(cells));
-  const cell = cells[name];
-  const per = rate === 16 && !meter?.compound ? grid : grid / 2, size = grid / per;
+  // Turn a seven-stroke figure back through the middle of the bars.
+  // On a triad, finger six can overshoot the top of a three-octave set.
+  const cell = twoMallets && name === 'seven' ? ['1','3','5','2','4','3','2'] : cells[name];
+  const size = rate === 16 && !meter?.compound ? 1 : 2, per = Math.ceil(grid / size);
   // A rhythm mask: mostly every step, with rests placed by a Euclidean pattern for character.
   const density = Math.max(.45, Math.min(1, .55 + energy * .5));
   const hits = density > .92 || meter && !meter.common ? Array(per).fill(true) : euclid(Math.round(per * density), per, Math.floor(r() * 4) + variation);
@@ -280,8 +305,10 @@ export function writeArp({kind = 'up', chords, r, energy = .7, rate = 16, variat
       if (!hits[step]) continue;
       let tok = cell[index % cell.length];
       index++;
-      if (octaveLift && step % 8 === 6) tok = tok.startsWith('u') ? tok : 'u' + tok;
-      notes.push({at: step * size, len: size, tok});
+      // A high finger may already reach into the next octave.
+      if (octaveLift && step % 8 === 6 && (!twoMallets || tok === '1' || tok === '2') && !tok.startsWith('u'))
+        tok = 'u' + tok;
+      notes.push({at: step * size, len: Math.min(size, grid - step * size), tok});
     }
     // Each new chord starts the cell again only for even cells, so odd cells keep drifting.
     if (cell.length % 2 === 0 || meter?.compound) index = 0;

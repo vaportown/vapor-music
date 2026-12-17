@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readClip} from '../track/clips.mjs';
 import {resolveScene} from '../track/parse.mjs';
@@ -10,10 +11,23 @@ import {clipFor, excerpt, performanceFor, replaceClip} from '../studio/core.mjs'
 import {demos} from '../studio/demos.mjs';
 import {playerDemos} from '../studio/player-demos.mjs';
 
-test('Surprise still reproduces the three original player scores', () => {
-  for (const {a, seed} of playerDemos) {
-    assert.equal(a, generate({...surprise(seed), instrumental: true}));
-    assert.equal(a, composeScore({seed}));
+test('Surprise keeps the original recipes and the player keeps the exact published scores', () => {
+  // Re-composing Violet Avenue places the bass and mallets in range and
+  // gives the guitar an answer. Gold Window picks from a fretboard grip.
+  const revisions = new Map([
+    [4, score => score],
+    [59, score => score
+      .replace('bass:fingerbass.lp800/', 'bass:fingerbass.lp800.reg43/')
+      .replace('loop:vibes.vol-2.lp5000.vo=rootless.n3/', 'loop:vibes.vol-2.lp5000.vo=rootless.n3.reg67/')
+      .replace(';gtr:K.,.,.,.,.,.,.,.', ';gtr:K5-------b4-------,b4---------------*2,5-------s5-------,5-------b4-------,b4---------------*2,5---------------')],
+    [121, score => score.replace('gtr:steel.rev35.vo=rootless.n3/', 'gtr:steel.rev35.vo=guitar.n3/')],
+  ]);
+  assert.deepEqual(playerDemos.map(d => d.seed), [...revisions.keys()]);
+  for (const {a, seed, published} of playerDemos) {
+    assert.equal(createHash('sha256').update(a).digest('hex'), published);
+    const expected = revisions.get(seed)(a);
+    assert.equal(generate({...surprise(seed), instrumental: true}), expected);
+    assert.equal(composeScore({seed}), expected);
   }
 });
 
@@ -147,7 +161,7 @@ test('city pop sustains a pad and roots reggae separates the guitar and organ', 
 test('answers fit the rests in the lead and preserve its written notes', () => {
   for (const [style, lead, part, seed] of [['rock', 'lead', 'answer', 4], ['latin', 'horn', 'guitar', 4],
     ['latin', 'horn', 'guitar', 252644793], ['latin', 'horn', 'guitar', 2105375601],
-    ['folk', 'tune', 'bow', 4], ['afro', 'horn', 'pluck', 5]]) {
+    ['folk', 'tune', 'bow', 4], ['amapiano', 'reed', 'pluck', 5]]) {
     const plain = performanceFor(composeScore({style, seed})).track;
     const {track, parts, events} = performanceFor(composeScore({style, seed, mix: true}));
     assert.ok(events.some(e => parts[e.part].id === part), style + ' needs a reply on ' + part);
@@ -155,6 +169,11 @@ test('answers fit the rests in the lead and preserve its written notes', () => {
       const clip = (t, id) => resolveScene(t, s.name).get(id)?.value;
       assert.equal(clip(track, lead), clip(plain, lead));
       const reply = clip(track, part);
+      // The Amapiano guitar has its own chorus when the sax rests.
+      if (style === 'amapiano' && clip(plain, part) && clip(plain, part) !== '.') {
+        assert.equal(clip(plain, part), reply);
+        continue;
+      }
       if (!reply || reply === '.') continue;
       const line = clip(track, lead);
       const notes = readClip(style === 'latin' && !line ? clip(track, 'piano') : line).bars;
@@ -170,8 +189,8 @@ test('answers fit the rests in the lead and preserve its written notes', () => {
 });
 
 test('the Amapiano palette keeps the piano, sax, and sliding log drum in their registers', () => {
-  const {track, parts, events} = performanceFor(composeScore({style: 'afro', seed: 5, mix: true}));
-  assert.deepEqual(track.swing, {grid: 16, amount: 56});
+  const {track, parts, events} = performanceFor(composeScore({style: 'amapiano', seed: 5, mix: true}));
+  assert.equal(track.swing.amount, 50);
   const played = inst => events.filter(e => parts[e.part].inst === inst);
   assert.ok(played('logdrum').some(e => e.glideFrom && e.pitch < 55));
   assert.ok(played('epiano').length && played('sax').length && played('strings').length);
@@ -212,6 +231,57 @@ test('the second guitar wall and the high strings enter after the opening', () =
         assert.ok(Number(second.params.get('swell')[0]) > 50);
         assert.ok(Number(second.params.get('pan')[0]) * Number(parts.find(p => p.id === 'wall').params.get('pan')[0]) < 0);
       }
+    }
+  }
+});
+
+test('the library lends fingerings to new chord changes without borrowing absolute pitches', () => {
+  for (const [style, parts] of [
+    ['bossa', ['thumb', 'gtr']], ['disco', ['clav', 'bass']], ['folk', ['gtr']],
+    ['rock', ['pick']], ['shoegaze', ['wall','haze','halo']],
+  ]) for (const seed of [2,13]) {
+    const {track} = performanceFor(composeScore({style, seed, mix: true}));
+    for (const scene of track.scenes) for (const field of scene.fields) {
+      if (!parts.includes(field.target) || field.sub || field.value.startsWith('~')) continue;
+      const notes = readClip(field.value).bars.flat(1).flatMap(step => step.notes ?? []);
+      assert.ok(notes.every(n => !n.name), [style, seed, scene.name, field.target].join(' '));
+    }
+  }
+});
+
+test('a slow 12/8 ternary draft keeps both statements and a playable coda', () => {
+  for (const seed of [6,10]) {
+    const explicit = performanceFor(generate({style:'impressionist',seed,tempo:72}));
+    assert.equal(explicit.track.tempo,72);
+    for (const mix of [false,true]) {
+      const p = performanceFor(composeScore({style:'impressionist',seed,mix}));
+      assert.equal(p.track.seed,seed);
+      assert.deepEqual(p.track.meter,[12,8]);
+      assert.deepEqual(p.track.form,explicit.track.form);
+      assert.ok(p.seconds <= 240 && p.seconds > 230);
+    }
+  }
+  const slow = generate({style:'impressionist',seed:6,tempo:52});
+  assert.match(slow,/\/tempo=52\//);
+});
+
+test('acoustic groups keep their own entrances and phrase endings', () => {
+  for (const style of ['bossa','celtic','folk','chamber','jazz','dub','reggae']) {
+    for (const seed of [2,4,9,22]) for (const mix of [false,true]) {
+      const p = performanceFor(composeScore({style,seed,mix}));
+      const hint = [style,seed,mix].join(' ');
+      assert.ok(!p.parts.some(part => part.hidden),hint);
+      assert.ok(!p.sections.some(s => /fill|crash|rise|build|drop/.test(s.into)),hint);
+      if (style !== 'folk' || !mix) continue;
+      const events = id => p.events.filter(e=>p.parts[e.part].id === id);
+      const pick = p.parts.find(p=>p.id === 'pick');
+      if (pick) {
+        assert.equal(pick.inst,'steel');
+        assert.ok(events('pick').length>0);
+        assert.ok(events('pick').length < p.beats);
+      }
+      assert.ok(events('bass').length <= .75 * p.beats);
+      assert.ok(events('gtr').every(e=>e.pitch >= 40 && e.pitch <= 79));
     }
   }
 });

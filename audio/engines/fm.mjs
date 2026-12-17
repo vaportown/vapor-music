@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {electricFrames, electricKeys} from './electric.mjs';
 import {adsr, clamp, sine} from '../dsp.mjs';
 
 // Frequency modulation in carrier–modulator pairs. Each pair has its own
@@ -11,11 +12,20 @@ export const defaults = Object.freeze({
   velIndex: .8, velAmp: .65, feedback: 0, stereoDetune: 0
 });
 
+const releaseTime = pairs => Math.max(...pairs.map(pair => pair.env?.r ?? .25));
+const frames = (held, release, rate) => Math.ceil((held + release * 1.6 + .02) * rate);
+
+export function maxFrames(patch, note, rate) {
+  const release = releaseTime(patch.pairs ?? defaults.pairs);
+  return patch.electric === 'reed' ? electricFrames(note.dur, release, rate) : frames(note.dur, release, rate);
+}
+
 export function render(patch, note, rate) {
   const p = {...defaults, ...patch};
-  const release = Math.max(...p.pairs.map(pair => pair.env?.r ?? .25));
+  const release = releaseTime(p.pairs);
+  if (p.electric === 'reed') return electricKeys(p, note, rate, note.dur, release);
   const longest = Math.max(...p.pairs.map(pair => (pair.env?.s ?? 0) > 0 ? note.dur : Math.min(note.dur, (pair.env?.d ?? 1) * 2.2 + (pair.env?.a ?? 0))));
-  const count = Math.ceil((longest + release * 1.6 + .02) * rate);
+  const count = frames(longest, release, rate);
   const stereo = p.stereoDetune > 0;
   const left = new Float32Array(count), right = stereo ? new Float32Array(count) : null;
   const velIndex = 1 - p.velIndex + p.velIndex * (note.vel / .7), velGain = 1 - p.velAmp + p.velAmp * note.vel;

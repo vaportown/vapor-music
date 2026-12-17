@@ -1,6 +1,8 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {tunedPitch} from './acoustic-tuning.mjs';
+
 // An adapter owns the recordings. The score and the renderer options hold no
 // paths or channel data, and an untrusted object cannot register a callback.
 const packs = new WeakMap();
@@ -98,6 +100,16 @@ function reader(audio, lo, hi, step, reverse, attack, release) {
   };
 }
 
+// A fixed one-shot can be transposed once, before its first attack.
+// The stereo reader uses the same interpolation and boundary handling as
+// the sampler. Send the mono signal to one side and leave the other at zero.
+export function resampleMono(left, step) {
+  const frames = Math.round(left.length / step);
+  const out = new Float32Array(frames);
+  reader({left}, 0, left.length, step, false, 0, 0)({at: 0, frames}, out, out, 0, frames, 0, 1, 0);
+  return out;
+}
+
 // Read directly from the recording at the requested frame. Keep readers local
 // to one part and output rate so the shared synth cache never retains a take.
 export function sampleVoices(binding, part, events, rate, total, hop, hopEnergy) {
@@ -105,7 +117,7 @@ export function sampleVoices(binding, part, events, rate, total, hop, hopEnergy)
   function add(slice, event) {
     const {audio, reverse, gain = 1} = slice;
     const lo = Math.round(slice.start * audio.rate), hi = Math.round(slice.end * audio.rate);
-    const speed = !event || kit ? 1 : 2 ** ((event.pitch - slice.root) / 12);
+    const speed = !event || kit ? 1 : 2 ** ((tunedPitch(part.patchFor[event.section], event.pitch) - slice.root) / 12);
     const step = speed * audio.rate / rate, start = Math.round((event?.t ?? 0) * rate);
     const natural = Math.round((hi - lo) / step);
     const frames = !event || kit || event.ring ? natural : Math.min(natural, Math.round(event.d * rate));

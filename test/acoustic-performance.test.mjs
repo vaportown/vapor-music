@@ -51,7 +51,7 @@ test('each guitar stroke carries a stable fundamental through the pick noise', (
 });
 
 test('repeated triads cycle through three reproducible strokes per string, including after a seek', () => {
-  for (const id of ['nylon', 'strings']) {
+  for (const id of ['nylon', 'strings', 'piano', 'upright', 'epiano', 'wurli']) {
     const score = 'v19.Test/tempo=160/human=0/g:' + id + '.strum0.vo=triad.n3/A=chords:C,C,C,C;g:x';
     const song = perform(parseTrack(score)), cache = new Map();
     renderAll(song, {rate: 12000, cache, tail: 0});
@@ -111,6 +111,21 @@ test('the log drum has a pitched attack, a short tail, and room for a glide', ()
   assert.ok(power(0) > 16 * power(12000));
   assert.ok(partial(hit, rate, 110, 3000, 2400).fraction > .65);
   assert.ok(edge(hit, 1, 1000) > edge(hit, 4000, 1000) + 3);
+});
+
+test('a hard log drum keeps the root under its knock and clears the next offbeat', () => {
+  for (const rate of [8000, 24000, 44100, 96000]) for (const pitch of [33, 40, 45]) {
+    const hz = midiHz(pitch);
+    const sound = warp => renderNote({...patches.logdrum, warp}, {
+      pitch, hz, vel: .96, dur: .7, seed: 19,
+    }, rate);
+    const hard = sound(1), soft = sound(.36), attack = Math.round(.045 * rate);
+    const root = partial(hard, rate, hz, 0, attack).fraction;
+    assert.ok(root > .27, [rate, pitch, root].join(' '));
+    assert.ok(edge(hard, 1, attack) > edge(soft, 1, attack) + 2);
+    const power = a => a.reduce((sum, x) => sum + x * x, 0);
+    assert.ok(power(hard.subarray(Math.round(.25 * rate))) < .065 * power(hard));
+  }
 });
 
 test('a drawbar lead leaves room for a soft attack and keeps the top partials below the octave', () => {

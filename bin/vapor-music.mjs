@@ -4,7 +4,9 @@
 
 import {readFile, writeFile} from 'node:fs/promises';
 import {parseArgs} from 'node:util';
+import {scoreURL} from '../track/source.mjs';
 import {stemDestination, writeStems} from './stems.mjs';
+import {agentText, parseInput} from './agent-input.mjs';
 
 const help = `vapor-music: music as a URL
 
@@ -15,8 +17,9 @@ const help = `vapor-music: music as a URL
   vapor-music produce --style trap [--seed 7]                 compose a new instrumental with the library mix
   vapor-music new [--style club] [--with jazz] [--seed 7]     write a new score, print its URL
   vapor-music excerpt <url|-> --start 5 --end 8 [--part bell]  print a URL for bars 5 through 8
-  vapor-music brief <url|-> --section 2 --part bell [--start 5 --end 8] [--lane s] --instruction "Lift the answer"   print an edit request as JSON
+  vapor-music brief <url|-> --section 2 --part bell [--start 5 --end 8] [--lane s] [--also bass,drums.k | --sound] [--with-parts] --instruction "Lift the answer"   print an edit request as JSON
   vapor-music propose <url|-> --context request.json --response take.json   print the proposed score URL
+  vapor-music set --help                                      plan and steer a DJ set
   vapor-music dj-context <url|-> [--at seconds]                 JSON context for a score at a playback position
   vapor-music new --context brief.json [--style club]          generate using the current key, tempo and meter
   vapor-music submit <url|-> --context brief.json [--id ID]    print a handoff URL for that listening session
@@ -25,6 +28,10 @@ const help = `vapor-music: music as a URL
   vapor-music inspect <url|-> [--offset N]                    JSON tokens, declarations, diagnostics and completions
   vapor-music render <url> [--out music.wav] [--rate 48000]  render a stereo WAV at 44100, 48000, or 96000 Hz
   vapor-music render <url> --stems <new-directory>           write the mix, float stems, and shared returns
+  vapor-music media stems mix.wav --out parts                split a recording into aligned WAVs
+  vapor-music media notes line.wav --out take [--bpm 96]      write MIDI, timed notes, and a score
+  vapor-music media arrange bass/notes.json drums/notes.json --out band  combine parts on one clock
+  vapor-music media doctor                                    check local analysis tools
   vapor-music pack <url|-> --take lead=line.wav [--chop bits=lead]   print a pinned local sample pack
     Add --samples pack.json to check or render with local WAVs.
     Add --voice-bank file.json to render with local syllables.
@@ -34,10 +41,19 @@ const help = `vapor-music: music as a URL
 
 Use https://vapor.town/music/v19.… or the part from v19 on.
 For a score on standard input, write - in place of its URL.
+Choose an unused output path. The default names are music.wav and music.mid.
 Count bars and sections from 1, including each repeat. The end bar is included.
 (Earlier editions: vapor-music midi --seed 21 --bars 16 --out music.mid)`;
 
 const site = 'https://vapor.town/music/';
+async function saveExport(out, bytes) {
+  try {
+    await writeFile(out, bytes, {flag:'wx', mode:0o600});
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new RangeError('That file already exists. Choose an unused path with --out.');
+    throw new Error('Could not write the export' + (error.code ? ' (' + error.code + ')' : '') + '.');
+  }
+}
 async function sourceArg(input) {
   if (!input) throw new RangeError('Give a score or - for standard input');
   if (input !== '-') return input;
@@ -46,16 +62,16 @@ async function sourceArg(input) {
   for await (const chunk of process.stdin) source += chunk;
   return source;
 }
-const contextFile = async path => JSON.parse(await readFile(path, 'utf8'));
-try {
-  const [command, ...rest] = process.argv.slice(2);
+const contextFile = async path => parseInput(await agentText(path, 'context'), 'context');
+const voiceFile = async path => parseInput(await readFile(path, 'utf8'), 'voice bank');
+async function run(command, rest) {
   const {values, positionals, tokens} = parseArgs({args: rest, tokens: true, allowPositionals: true, options: {
     style: {type: 'string'}, with: {type: 'string'}, seed: {type: 'string'}, out: {type: 'string'}, steps: {type: 'string', default: '1'},
     at: {type:'string'}, context: {type:'string'}, session: {type:'string'}, id: {type:'string'}, mix: {type:'string'},
     samples: {type: 'string'}, take: {type: 'string', multiple: true}, chop: {type: 'string', multiple: true},
     'voice-bank': {type: 'string'}, rate: {type: 'string'}, stems: {type: 'string'},
     start: {type: 'string'}, end: {type: 'string'}, section: {type: 'string'}, part: {type: 'string'},
-    lane: {type: 'string'}, instruction: {type: 'string'}, response: {type: 'string'},
+    'with-parts': {type:'boolean'}, sound: {type:'boolean'}, also: {type:'string'}, lane: {type: 'string'}, instruction: {type: 'string'}, response: {type: 'string'},
     offset: {type: 'string'}, bars: {type: 'string', default: '16'}, help: {type: 'boolean', short: 'h'}}});
   const score = positionals[0];
   // A number an option must be, or the run stops: a mistyped option is never quietly replaced by a default.
@@ -66,6 +82,8 @@ try {
     return value;
   };
   if (!command || command === 'help' || command === '--help' || command === '-h' || values.help) console.log(help);
+  else if (['propose','submit'].includes(command) && [score,values.context,values.response].filter(v => v === '-').length > 1)
+    throw new RangeError('Use standard input for only one of the score, context, or response.');
   else if (values.samples !== undefined && command !== 'check' && command !== 'render')
     throw new RangeError('Use --samples with check or render');
   else if (command !== 'pack' && (values.take || values.chop))
@@ -89,7 +107,7 @@ try {
       if (!values.out?.endsWith('.vmusic')) throw new RangeError('Choose a new .vmusic file with --out');
       await writeFile(values.out, projectFile(score), {flag:'wx', mode:0o600});
       console.log('Wrote ' + values.out);
-    } else console.log(site + selectedScore(score));
+    } else console.log(scoreURL(selectedScore(score)));
   }
   else if (command === 'pack') {
     if (positionals.length !== 1 || tokens.some(t => t.kind === 'option' && !['take', 'chop'].includes(t.name)))
@@ -103,9 +121,9 @@ try {
   else if (['excerpt', 'brief', 'propose'].includes(command)) {
     const required = {excerpt: ['start', 'end'], brief: ['section', 'part', 'instruction'], propose: ['context', 'response']}[command];
     const allowed = command === 'excerpt' ? [...required, 'part'] :
-      command === 'brief' ? [...required, 'start', 'end', 'lane'] : required;
+      command === 'brief' ? [...required, 'start', 'end', 'lane', 'with-parts', 'also', 'sound'] : required;
     const options = tokens.filter(t => t.kind === 'option').map(t => t.name);
-    if (positionals.length !== 1 || options.some(name => !allowed.includes(name) || !values[name].trim())
+    if (positionals.length !== 1 || options.some(name => !allowed.includes(name) || (typeof values[name] === 'string' && !values[name].trim()))
         || options.length !== new Set(options).size || required.some(name => !options.includes(name)))
       throw new RangeError('Give ' + command + ' one score and ' + required.map(name => '--' + name).join(' '));
     const {documentPath} = await import('../track/source.mjs');
@@ -117,23 +135,32 @@ try {
     };
     if (command === 'excerpt') {
       const {excerpt} = await import('../studio/core.mjs');
-      console.log(site + excerpt(input, {start: count('start') - 1, end: count('end'), part: values.part}));
+      console.log(scoreURL(excerpt(input, {start: count('start') - 1, end: count('end'), part: values.part})));
     } else if (command === 'brief') {
-      const {createBrief} = await import('../studio/project.mjs');
+      const {createBrief, requestIssue} = await import('../studio/project.mjs');
       const scope = {section: count('section') - 1, part: values.part};
       if (values.start !== undefined || values.end !== undefined) {
         scope.start = count('start') - 1;
         scope.end = count('end');
       }
       if (values.lane) scope.lane = values.lane;
-      const request = await createBrief(input, scope, values.instruction);
-      console.log(JSON.stringify(request, null, 2));
+      const voices = values.also?.split(',').map(name => {
+        const [part,lane,extra] = name.split('.');
+        if (!part || lane === '' || extra !== undefined)
+          throw new RangeError('Use --also with parts or drum lanes such as bass,drums.k');
+        return {part, ...(lane && {lane})};
+      });
+      const request = await createBrief(input, scope, values.instruction, {withParts:values['with-parts'],voices,sound:values.sound});
+      const text = JSON.stringify(request,null,2);
+      const issue = requestIssue(request,text + '\n');
+      if (issue) throw new RangeError(issue + (values.sound ? '' : ' Use --start and --end for a shorter range.'));
+      console.log(text);
     } else {
       const {propose} = await import('../studio/project.mjs');
-      const result = await propose(input, await contextFile(values.context), await readFile(values.response, 'utf8'));
-      console.log(site + result.score);
+      const result = await propose(input, await contextFile(values.context), await agentText(values.response, 'response', 8));
+      console.log(scoreURL(result.score));
     }
-  } else if (['start', 'end', 'section', 'part', 'lane', 'instruction', 'response'].some(name => values[name] !== undefined))
+  } else if (['start', 'end', 'section', 'part', 'lane', 'instruction', 'response', 'with-parts', 'also', 'sound'].some(name => values[name] !== undefined))
     throw new RangeError('Use selection and proposal options with excerpt, brief, or propose');
   else if (command === 'demo') {
     const {listeningSet, highlightFor} = await import('../examples/listening.mjs');
@@ -155,15 +182,18 @@ try {
         const {performanceFor} = await import('../studio/core.mjs');
         const performance = performanceFor(song.a);
         const s = performance.sections[song.section];
+        const {studies} = await import('../examples/studies.mjs');
         const passage = {name: s.name, seconds: s.start, start: s.startBar + 1, end: s.startBar + s.bars};
-        console.log(JSON.stringify({...entry(song, i), highlight: highlightFor(song, performance), passage, production: song.production}, null, 2));
+        const study = studies[song.source.style];
+        console.log(JSON.stringify({...entry(song, i), highlight: highlightFor(song, performance),
+          passage, production: song.production, study}, null, 2));
       } else if (take === 'source') {
         const {generate} = await import('../compose/index.mjs');
-        console.log(site + generate({...song.source, instrumental: true}));
+        console.log(scoreURL(generate({...song.source, instrumental: true})));
       } else if (take === 'b') {
         const {replaceClip} = await import('../studio/core.mjs');
-        console.log(site + replaceClip(song.a, song));
-      } else console.log(site + song.a);
+        console.log(scoreURL(replaceClip(song.a, song)));
+      } else console.log(scoreURL(song.a));
     }
   }
   else if (command === 'produce') {
@@ -173,7 +203,7 @@ try {
         || flags.length !== new Set(flags).size || (values.seed !== undefined && !/^\d+$/.test(values.seed)))
       throw new RangeError('Use produce --style trap [--seed 7]');
     const seed = whole('seed', Math.floor(Math.random() * 1e9), 0, 4294967295);
-    console.log(site + produce({style: values.style, seed}));
+    console.log(scoreURL(produce({style: values.style, seed})));
   }
   else if (command === 'new') {
     const {generate, surprise, styleNames} = await import('../compose/index.mjs');
@@ -184,8 +214,8 @@ try {
     const options = {style: values.style, with: values.with, seed};
     if (values.context) {
       const {generateForContext} = await import('../track/dj.mjs');
-      console.log(site + generateForContext(await contextFile(values.context), options));
-    } else console.log(site + generate(values.style ? options : surprise(seed)));
+      console.log(scoreURL(generateForContext(await contextFile(values.context), options)));
+    } else console.log(scoreURL(generate(values.style ? options : surprise(seed))));
   } else if (command === 'inspect') {
     const source = await sourceArg(score);
     const {analyzeScore, completeScore} = await import('../track/language.mjs');
@@ -217,7 +247,7 @@ try {
     else if (what === 'styles') { const {styles} = await import('../compose/styles.mjs'); for (const [id, s] of Object.entries(styles)) console.log(id.padEnd(10), s.about); }
     else if (what === 'words') {
       const {emmaWords, createVoiceBank} = await import('../voice/bank.mjs');
-      const bank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : null;
+      const bank = values['voice-bank'] ? createVoiceBank(await voiceFile(values['voice-bank'])) : null;
       console.log((bank?.words ?? emmaWords).join(' '));
     } else throw new RangeError('List instruments, effects, idioms, styles, spaces, or words');
   } else if (command === 'midi' && !score) {
@@ -227,14 +257,14 @@ try {
     while (bars.length < count) bars.push(...composer.nextPair());
     bars.length = count;
     const bytes = midiFile(bars), out = values.out ?? 'music.mid';
-    await writeFile(out, bytes);
+    await saveExport(out, bytes);
     console.log('Wrote ' + count + ' bars (' + bytes.length + ' bytes) to ' + out);
   } else {
     if (!score) throw new RangeError('Give a score URL');
     const {trackMidi} = await import('../track/index.mjs');
     const {check} = await import('../check.mjs');
     const {createVoiceBank} = await import('../voice/bank.mjs');
-    const voiceBank = values['voice-bank'] ? createVoiceBank(await contextFile(values['voice-bank'])) : undefined;
+    const voiceBank = values['voice-bank'] ? createVoiceBank(await voiceFile(values['voice-bank'])) : undefined;
     const {documentPath} = await import('../track/source.mjs');
     const input = score === '-' ? documentPath(await sourceArg(score)).score : score;
     const samples = values.samples === undefined ? undefined :
@@ -258,7 +288,7 @@ try {
         console.log(`Wrote ${destination.out} and ${count} ${count === 1 ? 'part' : 'parts'} plus shared returns in ${destination.directory}`);
       } else if (command === 'render') {
         const out = values.out ?? 'music.wav';
-        await writeFile(out, encodeWav(mix.left, mix.right, mix.rate), samples ? {flag: 'wx', mode: 0o600} : undefined);
+        await saveExport(out, encodeWav(mix.left, mix.right, mix.rate));
         console.log('Wrote ' + out);
       }
       if (warnings.length) process.exitCode = 2;
@@ -266,15 +296,27 @@ try {
       const {evolve} = await import('../compose/index.mjs');
       let text = input;
       for (let i = 0, steps = whole('steps', 1, 1, 200); i < steps; i++) { const step = evolve(text); text = step.text; console.error(step.scene + ': ' + step.about); }
-      console.log(site + text);
+      console.log(scoreURL(text));
     } else if (command === 'midi') {
       const out = values.out ?? 'music.mid', bytes = trackMidi(performance);
-      await writeFile(out, bytes);
+      await saveExport(out, bytes);
       console.log('Wrote ' + out + ' (' + bytes.length + ' bytes)');
     } else throw new RangeError('Unknown command: ' + command);
   }
+}
+
+const [command, ...rest] = process.argv.slice(2);
+try {
+  if (command === 'media') {
+    const {runMedia} = await import('./media.mjs');
+    await runMedia(rest);
+  } else if (command === 'set') {
+    const {runSet} = await import('./set.mjs');
+    await runSet(rest);
+  } else await run(command, rest);
 } catch (error) {
   console.error(error.message);
-  console.error('Run `vapor-music help` for usage.');
-  process.exitCode = 1;
+  if (command === 'media' || command === 'set') console.error('Run `vapor-music ' + command + ' --help` for usage.');
+  else console.error('Run `vapor-music help` for usage.');
+  process.exitCode ??= 1;
 }

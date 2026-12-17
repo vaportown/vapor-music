@@ -1,0 +1,151 @@
+/* Copyright (c) 2026 XTE Industries LLC
+   SPDX-License-Identifier: MIT */
+
+#recording {
+  width: min(570px, 96vw);
+}
+#recording button:not(.orange, [data-close]) {
+  color: var(--ink);
+  background-color: var(--selected);
+}
+#recording button:not(.orange, [data-close]):enabled:hover {
+  background-color: #363636;
+}
+#recording button {
+  min-height: 34px;
+}
+#recording .recRow, #recDrop {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+#recDrop {
+  align-items: center;
+}
+#recName, #recPart {
+  flex: 1;
+  min-width: 80px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#recName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#recording.dragging #recDrop {
+  outline: 1px dashed var(--hi);
+  outline-offset: 5px;
+}
+#recTools {
+  border: none;
+  padding: 0;
+  margin: 8px 0 0;
+  min-width: 0;
+}
+#recTools:disabled canvas {
+  opacity: .6;
+  pointer-events: none;
+}
+#recording canvas {
+  width: 100%;
+  height: 82px;
+  display: block;
+  border-radius: 5px;
+  background: var(--footer);
+  margin-top: 9px;
+}
+#recWave {
+  cursor: crosshair;
+  touch-action: none;
+}
+#recording .recCaption {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+#recording label {
+  display: grid;
+  flex: 1 1 80px;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+}
+#recording :is(input,select) {
+  color: var(--ink);
+  font: 13px/1.4 var(--mono);
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+}
+#recording .recAudio label {
+  flex-basis: 124px;
+}
+#recording .recOptions label:not(:nth-child(2)) {
+  flex-grow: 1.45;
+}
+#recording .recOptions, #recResult {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#recResult, #recProgress {
+  margin-top: 14px;
+}
+#recProgress {
+  justify-content: space-between;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  box-shadow: 0 8px 0 8px var(--bg);
+}
+#recProgress span {
+  color: var(--hi);
+}
+#recError {
+  color: var(--bad);
+  margin-bottom: 0;
+}
+#recError:empty {
+  display: none;
+}
+#recResult .recRow button {
+  flex: 1;
+}
+#recPlay[aria-pressed="true"] {
+  color: var(--hi);
+  outline: 1px solid var(--hi);
+}
+@media (max-width: 530px) {
+  #recording {
+    padding: 14px;
+  }
+  #recording :is(.recOptions,.recRange,.recAudio) {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  #recording .recRange {
+    row-gap: 6px;
+  }
+  #recording .recAudio label {
+    grid-area: 1/1;
+  }
+  #recording canvas {
+    height: 66px;
+  }
+}
+#recTimeline {
+  position: relative;
+}
+#recCursor {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: white;
+  pointer-events: none;
+}

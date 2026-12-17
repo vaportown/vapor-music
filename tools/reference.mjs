@@ -6,9 +6,12 @@
 //   node tools/reference.mjs --check  exit 1 if the file is out of date
 import {readFileSync, writeFileSync} from 'node:fs';
 import {instruments, families, lanes, kitIdioms, clipIdioms, transitionWords, performWords, theory} from '../track/index.mjs';
-import {insertOrder, spaces, shapers, shaperChanges, busWords} from '../audio/index.mjs';
+import {libraryMeasures} from './probe-mixes.mjs';
+import {measureShapers, sourceFor} from './probe-shapers.mjs';
+import {insertOrder, spaces, shapers, busWords} from '../audio/index.mjs';
 import {limits} from '../track/perform.mjs';
 import {styles, dna} from '../compose/index.mjs';
+import {listeningSet} from '../examples/listening.mjs';
 
 const familyAbout = {
   keys: 'Struck and blown keyboards. Read chords: `x` plays the voiced chord.',
@@ -39,20 +42,18 @@ for (const family of families) {
   table(['id', 'instrument', 'digits are'], list.map(i => ['`' + i.id + '`', i.name, {chords: 'notes of the chord', bass: 'degrees above the chord root', melody: 'degrees of the key', lanes: 'loudness of a hit', texture: 'None'}[reading(i)]]));
 }
 out.push('## Drum lanes', '', 'A kit part is written lane by lane: `drums.k:x---x---x---x---`. Step characters: `x` hit, `X` accent, `o` ghost, `1`–`9` exact loudness, `r` double, `t` triple, `f` flam, `-` or `.` nothing.', '');
+out.push('For a kit, `drums.rev:.4` plays a reverse cymbal in the second half of the bar. Use `drums.fx.rev:12~30` to raise the reverb send across the scene. On a pitched part, write `keys.rev:12~30`.', '');
 table(['lane', 'sound'], Object.entries(lanes).map(([id, l]) => ['`' + id + '`', l.name]));
 out.push('## Effects on a part', '', 'Written after the instrument: `keys:epiano.cho30.rev25`. They are applied in this order whatever order they are written in. A value can sweep across a scene: `pad.lp:400~9000`.', '');
 table(['word', 'value', 'what it does'], insertOrder.map(e => ['`' + e.name + '`', e.args, e.about]));
 out.push('## Sound design on a part', '', 'These reshape the instrument itself: `lead:saw.cut900.res40.atk80`.', '');
 table(['word', 'what it sets'], Object.entries(shapers).map(([name, s]) => ['`' + name + '`', s.about]));
+const measured = measureShapers(instruments);
 {
-  // Found by listening: each word is tried on each instrument, and the ones that change its sound are listed.
-  const groups = new Map();
-  for (const i of instruments) {
-    const words = Object.keys(shapers).filter(word => shaperChanges(i.id, word)).map(w => '`' + w + '`').join(' ') || 'none';
-    groups.set(words, [...(groups.get(words) ?? []), '`' + i.id + '`']);
-  }
-  out.push('Not every instrument has every control: a synth voice has a filter to open, a piano does not. The effects `lp`, `hp`, `cho`, and `wow` work on anything, and the check names a word that does nothing where it is written.', '');
-  table(['instruments', 'the words that change them'], [...groups].sort((a, b) => b[0].length - a[0].length).map(([words, list]) => [list.join(' '), words]));
+  const names = group => group ? group.split(' ').map(name => '`' + name + '`').join(' ') : 'none';
+  const rows = measured.map(([ids, words]) => [names(ids), names(words)]);
+  out.push('A synth can open a filter. A piano can change hammer brightness. Try the controls for each instrument below. Effects such as `lp`, `hp`, `cho`, and `wow` work on every part.', '');
+  table(['instruments', 'the words that change them'], rows.sort((a, b) => b[1].length - a[1].length));
 }
 out.push('## Performance on a part', '');
 table(['word', 'what it sets'], Object.entries(performWords).map(([name, about]) => ['`' + name + '`', about]));
@@ -64,7 +65,8 @@ const master = {
   pump: ['0–100', 0, 'Ducking depth after the kick attack'], recover: ['45–1600 ms', '0.72 beats', 'Time from each kick to full level']
 };
 table(['word', 'range', 'default', 'what it sets'], busWords.master.map(name => ['`' + name + '`', ...master[name]]));
-out.push('## Spaces', '', '`space=hall` sets the room every part sends to with `rev`. Adjust it: `space=hall.decay40.damp60` (`size` 0–120, `decay` tenths of a second, `damp` 0–98, `pre` ms, `mod` 0–100, `shim` 0–100 octave shimmer, `lo` Hz).', '');
+out.push('## Spaces', '', 'Send a part to the room with `rev`. Choose `space=hall.decay40.damp60` for a four-second decay with a darker tail.', '',
+  '`size` sets the scale of the room (5–120). `decay` sets the target decay in tenths of a second. `pre` delays the first reflections (0–240 ms). Raise `damp` to shorten the treble (0–98). Use `lo` for a low cut (20–2,000 Hz), `mod` for motion (0–100), and `shim` for an octave above the tail (0–100).', '');
 table(['space', 'character'], Object.entries(spaces).map(([name, s]) => ['`' + name + '`', oxfordAbout(s.about)]));
 out.push('## Transitions', '', 'A scene ends the way its `into:` says. Combine with dots: `into:build.drop`.', '');
 table(['word', 'what happens'], Object.entries(transitionWords).map(([name, about]) => ['`' + name + '`', about]));
@@ -80,10 +82,19 @@ out.push('## Limits', '', [
   '`check()` reports cuts at these limits.'
 ].join(' '), '');
 out.push('## Scales', '', '`key=D.dor`. A bare letter is major, `m` is minor: `key=F`, `key=Cm`.', '', Object.keys(theory.scales).map(s => '`' + s + '`').join(' '), '');
-out.push('## Styles the composer knows', '', '`vapor-music new --style club --with jazz` crosses two.', '');
-table(['style', 'bpm', 'feels', 'what it is'], Object.entries(styles).map(([id, s]) => [
-  '`' + id + '`', s.tempo.join('–'), dna[id].feels?.map(f => '`' + f.name + '`').join(' ') ?? 'None', s.about
-]));
+out.push('## Styles the composer knows', '',
+  'Use `vapor-music demo club notes` for the arrangement, the mix, and a phrase to try. ' +
+  'Use `vapor-music new --style club --with jazz` to combine two styles. ' +
+  'Tempo ranges describe the generator. Open any example to compare two takes.', '');
+const studies = new Map(listeningSet.map(s => [s.source.style, s]));
+table(['Style ID', 'BPM', 'Arrangement'], Object.entries(styles).map(([id, style]) => {
+  const {title} = studies.get(id);
+  const feels = dna[id].feels?.map(f => '`' + f.name + '`');
+  const example = '[Hear ' + title + '](https://vapor.town/music#style-' + id + ')';
+  const choice = feels ? ' Set `feel` to ' + new Intl.ListFormat('en-US', {type: 'disjunction'}).format(feels) + '.' : '';
+  const text = style.about + choice + ' ' + example;
+  return ['`' + id + '`', style.tempo.join('–'), text];
+}));
 
 // The same palette, compactly, inside the composing skill.
 const palette = [];
@@ -107,9 +118,23 @@ const start = skill.indexOf('<!-- palette:start -->'), end = skill.indexOf('<!--
 if (start < 0 || end < 0) throw new Error('skill/SKILL.md has lost its palette markers');
 const skillText = skill.slice(0, start) + '<!-- palette:start -->\n' + palette.join('\n') + '\n' + skill.slice(end);
 
-const text = out.join('\n'), path = new URL('../docs/reference.md', import.meta.url);
-if (process.argv.includes('--check')) {
-  let current = '';
-  try { current = readFileSync(path, 'utf8'); } catch { /* missing */ }
-  if (current !== text || skill !== skillText) { console.error('docs/reference.md or skill/SKILL.md is out of date; run node tools/reference.mjs'); process.exit(1); }
-} else { writeFileSync(path, text); writeFileSync(skillPath, skillText); console.log('Wrote docs/reference.md (' + text.length + ' characters) and the palette in skill/SKILL.md (' + skillText.length + ' characters)'); }
+const outputs = [
+  [new URL('../compose/library-grooves.mjs', import.meta.url), libraryMeasures(listeningSet)],
+  [new URL('../docs/reference.md', import.meta.url), out.join('\n')],
+  [skillPath, skillText],
+  [new URL('../audio/shaper-groups.mjs', import.meta.url), sourceFor(measured)],
+];
+for (const [path, text] of outputs) {
+  const name = path.pathname.split('/').slice(-2).join('/');
+  if (process.argv.includes('--check')) {
+    let current;
+    try { current = readFileSync(path, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (current !== text) {
+      console.error(name + ' is out of date. Run node tools/reference.mjs');
+      process.exitCode = 1;
+    }
+  } else {
+    writeFileSync(path, text);
+    console.log('Wrote ' + name + ' (' + text.length + ' characters)');
+  }
+}

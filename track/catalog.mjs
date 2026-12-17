@@ -46,6 +46,7 @@ export const instruments = Object.freeze([
   keys('organ', 'Drawbar organ', 16, {gate: 1}),
   keys('church', 'Pipe organ', 19, {gate: 1}),
   keys('accordion', 'Accordion', 21, {gate: 1}),
+  keys('bandoneon', 'Bandoneon', 23, {center: 64, role: 'melody', frame: 'K'}),
   keys('celesta', 'Celesta', 8, {center: 76, gate: 0, role: 'melody', frame: 'K'}),
   keys('toypiano', 'Toy piano', 8, {center: 76, gate: 0, role: 'melody', frame: 'K'}),
 
@@ -59,7 +60,10 @@ export const instruments = Object.freeze([
   mallets('bells', 'Tubular bells', 14, {center: 67}),
   mallets('steelpan', 'Steel pan', 114, {center: 67}),
   mallets('bowls', 'Singing bowls', 98, {center: 67}),
+  mallets('gong', 'Low bronze gong', 112, {center: 42}),
   mallets('gamelan', 'Bronze gamelan', 112, {center: 72}),
+  mallets('tabla', 'Tuned tabla', 116, {center: 60}),
+  mallets('balafon', 'Balafon', 12, {center: 64}),
 
   // Plucked: strings set moving by a finger or a pick.
   plucked('nylon', 'Nylon guitar', 24),
@@ -74,6 +78,13 @@ export const instruments = Object.freeze([
   plucked('sitar', 'Sitar', 104, {center: 62, gate: 0, role: 'melody', frame: 'K'}),
   plucked('banjo', 'Banjo', 105, {center: 62, gate: 0, role: 'arp'}),
   plucked('pizz', 'Pizzicato strings', 45, {center: 60, gate: 0, role: 'arp'}),
+  plucked('mandolin', 'Mandolin', 25, {center: 67, gate: .8, role: 'melody', frame: 'K'}),
+  plucked('oud', 'Oud', 24, {center: 57, gate: .95, role: 'melody', frame: 'K'}),
+  plucked('kora', 'Kora', 46, {center: 67, gate: 0, role: 'arp'}),
+  plucked('charango', 'Charango', 25, {center: 69, gate: .86}),
+  plucked('pipa', 'Pipa', 105, {center: 62, gate: .87, role: 'melody', frame: 'K'}),
+  plucked('tanpura', 'Tanpura', 104, {center: 54, gate: 0, frame: 'K', role: 'arp'}),
+  plucked('heavy', 'Palm-muted high-gain guitar', 30, {center: 45, frame: 'R', gate: .71}),
 
   // Bass: whatever holds the bottom octave, acoustic to synthetic.
   bass('ubass', 'Upright bass', 32, {gate: .85}),
@@ -94,6 +105,7 @@ export const instruments = Object.freeze([
 
   // Bowed: sustained strings, solo and section.
   bowed('violin', 'Violin', 40, {center: 74}),
+  bowed('erhu', 'Erhu', 110, {center: 69}),
   bowed('viola', 'Viola', 41, {center: 64}),
   bowed('cello', 'Cello', 42, {center: 52}),
   bowed('contrabass', 'Contrabass', 43, {center: 38, role: 'bass', frame: 'R'}),
@@ -112,7 +124,12 @@ export const instruments = Object.freeze([
   winds('flute', 'Flute', 73, {center: 76}),
   winds('clarinet', 'Clarinet', 71, {center: 67}),
   winds('oboe', 'Oboe', 68, {center: 72}),
+  winds('coranglais', 'English horn', 69, {center: 62}),
+  winds('dizi', 'Dizi', 72, {center: 76}),
+  winds('bansuri', 'Bansuri', 73, {center: 67}),
+  winds('quena', 'Quena', 77, {center: 76}),
   winds('bassoon', 'Bassoon', 70, {center: 50}),
+  winds('barisax', 'Baritone saxophone', 67, {center: 49}),
   winds('sax', 'Tenor saxophone', 66, {center: 60}),
   winds('altosax', 'Alto saxophone', 65, {center: 67}),
   winds('panflute', 'Pan flute', 75, {center: 74}),
@@ -173,8 +190,10 @@ export const instruments = Object.freeze([
   kit('k808', '808 kit', 25, '808'),
   kit('k909', '909 kit', 26, '909'),
   kit('k80s', 'Eighties machine kit', 16, 'linn'),
+  kit('chipkit', 'Chip kit', 25, 'chip'),
   kit('klofi', 'Dusty kit', 8, 'lofi'),
   kit('perc', 'Hand percussion', 0, 'hand'),
+  kit('skins', 'Frame drums and cajón', 0, 'skins'),
 
   // Field: unpitched air, water and surface noise.
   field('surf', 'Surf'),
@@ -198,7 +217,7 @@ const aliases = table({rhodes: 'epiano', ep: 'epiano', grand: 'piano', felt: 'up
   acoustic: 'steel', guitar: 'steel', electric: 'clean', egtr: 'clean', dist: 'crunch', bassguitar: 'fingerbass',
   ebass: 'fingerbass', doublebass: 'ubass', upbass: 'ubass', '808': 'b808', tb303: 'acid', '303': 'acid',
   subbass: 'sub', synthbass: 'moog', stringsection: 'strings', tremolo: 'trem', frenchhorn: 'horn',
-  tenorsax: 'sax', saxophone: 'sax', alto: 'altosax', aahs: 'choir', vox: 'voice', chops: 'chop',
+  baritonesax: 'barisax', tenorsax: 'sax', saxophone: 'sax', alto: 'altosax', aahs: 'choir', vox: 'voice', chops: 'chop',
   sawlead: 'saw', squarelead: 'square', sinelead: 'sine', lead: 'saw', pad: 'warm', warmpad: 'warm',
   strpad: 'stringpad', pwm: 'stringpad', fmbell: 'bell', arp: 'pluck', synthpluck: 'pluck', drums: 'kit',
   acoustickit: 'kit', tr808: 'k808', tr909: 'k909', linn: 'k80s', lofi: 'klofi', percussion: 'perc',

@@ -62,35 +62,62 @@ export function nearby(text, {start, end, part = ''}) {
   return results;
 }
 
-export function gainFor(p, id) {
-  return Number(p.parts.find((v) => v.id === id && !v.hidden)?.params.get('vol')?.[0] ?? 0);
+export function mixValue(p, id, word) {
+  const part = p.parts.find((v) => v.id === id && !v.hidden);
+  return Number(String(part?.params.get(word)?.[0] ?? 0).split('~')[0]);
 }
 
-export function adjustGain(text, id, delta) {
-  const {track} = performanceFor(text);
-  const part = track.parts.find((v) => v.id === id);
-  if (!part || !Number.isInteger(delta)) throw new RangeError('Choose a part and a whole dB step');
-  function move(value) {
-    return value
-      .split('~')
-      .map((db) => {
-        const next = Number(db) + delta;
-        if (!Number.isFinite(next) || next < -60 || next > 18)
-          throw new RangeError('Keep the gain between −60 and +18 dB in every scene');
-        return next;
-      })
-      .join('~');
+export function gainFor(p, id) {
+  return mixValue(p, id, 'vol');
+}
+
+// Include both ends of every ramp. One drag shifts the automation but
+// must leave each point within the score format's range.
+export function mixRange(p, id, word) {
+  const setting = p.track.parts.find((v) => v.id === id)?.params.findLast((f) => f.name === word);
+  const at = mixValue(p, id, word);
+  const amounts = [setting?.args[0] ?? '0'];
+  for (const scene of p.track.scenes) {
+    for (const f of scene.fields)
+      if (f.target === id && f.sub === word && f.value !== '.') amounts.push(f.value);
   }
-  const setting = part.params.findLast((f) => f.name === 'vol');
+  const points = amounts.flatMap((amount) => String(amount).split('~').map(Number));
+  const [min, max] = word === 'vol' ? [-60, 18] : [-100, 100];
+  return {at, min: at + min - Math.min(...points), max: at + max - Math.max(...points)};
+}
+
+export function adjustMix(text, id, word, delta) {
+  const p = performanceFor(text);
+  const {track} = p;
+  const part = track.parts.find((v) => v.id === id);
+  if (!part || !['vol', 'pan'].includes(word) || !Number.isInteger(delta))
+    throw new RangeError('Choose a part and a whole mixer step');
+  const {at, min, max} = mixRange(p, id, word);
+  if (!(at + delta >= min && at + delta <= max))
+    throw new RangeError(
+      word === 'vol'
+        ? 'Keep the gain between −60 and +18 dB in every scene'
+        : 'Keep the pan between −100 and +100 in every scene',
+    );
+  const move = (value) =>
+    String(value)
+      .split('~')
+      .map((n) => Number(n) + delta)
+      .join('~');
+  const setting = part.params.findLast((f) => f.name === word);
   if (setting) setting.args[0] = move(setting.args[0]);
-  else part.params.push({name: 'vol', args: [move('0')]});
+  else part.params.push({name: word, args: [move('0')]});
   for (const scene of track.scenes) {
     for (const f of scene.fields)
-      if (f.target === id && f.sub === 'vol' && f.value !== '.') f.value = move(f.value);
+      if (f.target === id && f.sub === word && f.value !== '.') f.value = move(f.value);
   }
   const score = formatTrack(track);
   performanceFor(score);
   return score;
+}
+
+export function adjustGain(text, id, delta) {
+  return adjustMix(text, id, 'vol', delta);
 }
 
 export function monitor(score, p, mutes, solo) {

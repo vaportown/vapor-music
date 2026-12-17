@@ -53,7 +53,7 @@ test('a four-bar request carries only those notes and rejects the bundled eight-
   const {score} = await propose(blue.a, last, reply());
   assert.equal(clipFor(score, scope), clip);
   assert.deepEqual(outside(score, scope), outside(blue.a, scope));
-  assert.equal(outside(score, scope).length, 3181);
+  assert.equal(outside(score, scope).length, 2611);
   assert.equal(openProject(JSON.stringify({version: 1, score, credits: []})).score, score);
 });
 

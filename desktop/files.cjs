@@ -5,8 +5,13 @@ const {constants, open, rename, unlink} = require('node:fs/promises');
 const {dirname, join} = require('node:path');
 const {randomUUID} = require('node:crypto');
 
+// media notes and media arrange write score.txt. Read it through the
+// same UTF-8, file-size and score checks as a .v19 file.
+const scoreExtensions = ['v19', 'vmusic', 'txt'];
 const projectLimit = 128 * 1024;
 const takeLimit = 8 * 1024;
+// The desktop bundle reads set replies before the Studio worker parses them.
+const setLimit = 32 * 1024;
 
 async function readText(path, limit, singleLink = false) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -53,4 +58,13 @@ async function saveText(path, text) {
   }
 }
 
-module.exports = {projectLimit, takeLimit, readText, saveText, scoreExtension};
+// Studio uses a fragment for large arrangements. Both score forms open
+// the same browser player. Keep its host and the native URL size bound.
+function canOpenLink(url) {
+  if (typeof url !== 'string' || url.length >= 32768) return false;
+  return /^https:\/\/vapor\.town\/music\/(?:play\/#\/)?v19[./][^?#\\\s]*$/.test(url) ||
+    /^https:\/\/vapor\.town\/music\/s\/[a-f0-9]{64}$/.test(url) ||
+    url === 'https://vapor.town/docs/getting-started';
+}
+
+module.exports = {canOpenLink, projectLimit, takeLimit, setLimit, readText, saveText, scoreExtension, scoreExtensions};

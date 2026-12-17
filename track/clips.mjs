@@ -8,9 +8,35 @@
 // is silence. Any number of steps is valid: four steps are quarter notes,
 // twelve are triplet eighths.
 
-const prefixes = new Set(['u', 'd', 'b', 's', 'a', 'g', 'p', 'n', 'q']);
+const prefixes = new Set(['u', 'd', 'b', 's', 'a', 'g', 'p', 'n', 'q', 'v', 'e', 'l']);
 
-function readNote(text, at) {
+// Fixed widths keep v0823 (degree three) unambiguous. These belong
+// to a single finger of a chord. The following step stays on the grid.
+export function articulation(note) {
+  const touch = note.velocity == null ? (note.accent ? 'a' : '') + (note.ghost ? 'g' : '')
+    : 'v' + String(note.velocity).padStart(3, '0');
+  const shift = note.offset ? (note.offset < 0 ? 'e' : 'l') + String(Math.abs(note.offset)).padStart(2, '0') : '';
+  return touch + shift + (note.glide ? 'p' : '') + (note.short ? 'q' : '');
+}
+
+function readTouch(c, text, i, note, warn) {
+  if (c === 'v') {
+    const value = text.slice(i, i + 3);
+    if (note.velocity != null || !/^\d{3}$/.test(value) || +value < 1 || +value > 127)
+      warn?.('Write one velocity from v001 to v127 before a note');
+    else note.velocity = +value;
+    if (/^\d{3}$/.test(value)) i += 3;
+  } else {
+    const value = text.slice(i, i + 2);
+    if (note.offset != null || !/^\d{2}$/.test(value))
+      warn?.('Write one timing mark in milliseconds, such as e12 or l08');
+    else note.offset = (c === 'e' ? -1 : 1) * +value;
+    if (/^\d{2}$/.test(value)) i += 2;
+  }
+  return i;
+}
+
+function readNote(text, at, warn) {
   const note = {octave: 0, alter: 0, accent: false, ghost: false, glide: false, next: false, short: false};
   let i = at;
   while (i < text.length && prefixes.has(text[i])) {
@@ -23,9 +49,12 @@ function readNote(text, at) {
     else if (c === 'g') note.ghost = true;
     else if (c === 'p') note.glide = true;
     else if (c === 'n') note.next = true;
-    else note.short = true;
+    else if (c === 'q') note.short = true;
+    else i = readTouch(c, text, i, note, warn);
   }
   const c = text[i];
+  if (note.velocity != null && (note.accent || note.ghost || c === 'o' || c === 'X'))
+    warn?.('Use one velocity, accent, or ghost for each note');
   if (c >= '1' && c <= '9') return [{...note, degree: Number(c)}, i + 1];
   if (c === 'x' || c === 'X' || c === 'o') return [{...note, all: true, accent: note.accent || c === 'X', ghost: note.ghost || c === 'o'}, i + 1];
   const absolute = /^([A-G][bs]?)(-?\d)/.exec(text.slice(i, i + 4));
@@ -43,7 +72,7 @@ function pitchedSteps(text, warn, written) {
     if (c === '.') { steps.push({rest: true}); i++; continue; }
     const notes = [];
     for (;;) {
-      const [note, next] = readNote(text, i);
+      const [note, next] = readNote(text, i, warn);
       if (note && written) note.written = text.slice(i,next);
       i = next;
       if (note) notes.push(note);
@@ -56,18 +85,32 @@ function pitchedSteps(text, warn, written) {
   return steps;
 }
 
-function drumSteps(text, warn) {
+function drumSteps(text, warn, written) {
   const steps = [];
-  for (const c of text) {
-    if (c === '-' || c === '.') steps.push({rest: true});
-    else if (c === 'x') steps.push({level: .74});
-    else if (c === 'X') steps.push({level: 1});
-    else if (c === 'o') steps.push({level: .36});
-    else if (c >= '1' && c <= '9') steps.push({level: .16 + .105 * (c - 1)});
-    else if (c === 'r') steps.push({level: .7, roll: 2});
-    else if (c === 't') steps.push({level: .7, roll: 3});
-    else if (c === 'f') steps.push({level: .8, flam: true});
-    else warn?.('Skipped “' + c + '” in a drum lane');
+  let i = 0;
+  while (i < text.length) {
+    const at = i;
+    const step = {};
+    while (text[i] === 'v' || text[i] === 'e' || text[i] === 'l') {
+      const c = text[i++];
+      i = readTouch(c, text, i, step, warn);
+    }
+    const c = text[i++];
+    if (c === '.' || c === '-' || c == null) {
+      if (step.offset != null || step.velocity != null) warn?.('Put timing and velocity before a drum hit');
+      if (c == null) break;
+      step.rest = true;
+    } else if (c === 'x') step.level = .74;
+    else if (c === 'X') step.level = 1;
+    else if (c === 'o') step.level = .36;
+    else if (c >= '1' && c <= '9') step.level = .16 + .105 * (c - 1);
+    else if (c === 'r' || c === 't') { step.level = .7; step.roll = c === 'r' ? 2 : 3; }
+    else if (c === 'f') { step.level = .8; step.flam = true; }
+    else { warn?.('Skipped “' + c + '” in a drum lane'); continue; }
+    if (step.velocity != null && !step.rest && !'xrtf'.includes(c))
+      warn?.('Use one drum velocity, accent, ghost, or level per hit');
+    if (written) step.written = text.slice(at, i);
+    steps.push(step);
   }
   return steps;
 }

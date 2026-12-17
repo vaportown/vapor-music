@@ -5,7 +5,8 @@
 // including its swing, tempo map, and humanization, is the clock for both.
 import {readFileSync} from 'node:fs';
 import {parseTrack, perform} from '../track/index.mjs';
-import {shapePatch} from '../audio/patches.mjs';
+import {sectionPatch} from '../audio/patches.mjs';
+import {tunedPitch} from '../audio/acoustic-tuning.mjs';
 import {documentPath} from '../track/source.mjs';
 
 function line(text, id) {
@@ -13,18 +14,20 @@ function line(text, id) {
   const {seconds, events, sections, parts} = perform(track);
   const part = parts.find(p => p.id === id && p.inst === 'emma');
   if (!part) throw new Error('Choose an emma part with --part');
-  const patches = sections.map(s => shapePatch('emma', [...part.params, ...Object.entries(s.params[id] ?? {})]));
+  const patches = sections.map(s => sectionPatch(part, s));
   const notes = [], attacks = new Set();
   for (const e of events) {
     if (e.part !== part.index) continue;
-    const {glide, formant, vib, bend = 0, flip} = patches[e.section];
+    const patch = patches[e.section];
+    const {glide, formant, vib, bend = 0, flip} = patch;
     if (flip) throw new Error('Use the bank renderer for reversed syllables');
     // A strum offsets sounding times. The written beat identifies the chord.
     const attack = e.section + '/' + e.beat;
     if (attacks.has(attack) || (notes.length && e.t - notes.at(-1).t < .025))
       throw new Error('Write each harmony on its own part');
     attacks.add(attack);
-    const {t, d, pitch, vel, word, glideFrom} = e;
+    const {t, d, vel, word} = e;
+    const pitch = tunedPitch(patch, e.pitch), glideFrom = tunedPitch(patch, e.glideFrom);
     notes.push({t, d, pitch, vel, word, glideFrom, glide, formant, vib, bend});
   }
   if (!notes.length) throw new Error('The selected part has no notes');

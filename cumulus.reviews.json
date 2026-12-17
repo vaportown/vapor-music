@@ -7,33 +7,51 @@
   },
   "audio.buses": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "On 84044fc with the updated tests, node --test test/skill.test.mjs passed on the installed package. The hall, echo, tape, and five delay divisions matched. At 16 kHz, pump55.recover130 dipped 128 frames after the kick on both channels, accounting for output delay. With compression and saturation off, level was 56% of dry at 40 ms and 100% at 140 ms. The default matched 360 ms at 120 bpm and 450 ms at 96 bpm. A hi-hat caused no dip. Each control clamped only outside its stated range.",
-    "fingerprint": "112b900cfba53b778b887c951c5950f5e18c638683480c1bfb673e511827f79c"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, skill, mix-edits, echo-width, and acoustic-space tests passed. describeBuses returned the hall, five divisions, tape, and glue. Pump left the first 8 ms and hat-only mix intact. At 164 bpm both channels recovered before the 183 ms offbeat. Both control limits clamped their outside neighbor. The Reply render and reference check matched the delay and room settings.",
+    "fingerprint": "b148ebada950a72097d68925a862747fe78ad940c80a20027daa2e6d3d585384"
+  },
+  "audio.live": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, element and live-player tests covered the clock crossing inside a read and before event delivery. In Chromium at 320 and 1280 px, the packed example changed bar 3. The README Pairs loop changed bar 2, rejected a stale reply, and stayed on the accepted notes after cancellation, pagehide, and restart. Revisions on that element advanced from 3 to 5.",
+    "fingerprint": "0d5a806d47fd8d2252836bd202f53a0c745a8f6d9a54d4d15656ab54670ff6d5"
   },
   "audio.playback": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 on c88dde3. The open-play and open-audio tests exercised silent loading, early and late extensions, seek, and an incoming take 1.1 seconds behind the playing clock. The muted editor played through five switches, Keep, and Undo without a silent block in 302 blocks.",
-    "fingerprint": "4c7d9c57aae8b15c2e253d9e032a1d5272531a28d40771330f51a950a15873d0"
+    "date": "2026-12-17",
+    "evidence": "Against 4272ae8 test/open-play.test.mjs and test/open-audio.test.mjs passed for load, play, early extension, and rewind on late extension. Both single and DJ playback reused a supplied destination clock. A failed connection could retry and a failed second allocation stopped the first buffer. The packaged worker resolved. TypeScript consumers passed and the embedded example edited bar 3 in Chromium.",
+    "fingerprint": "3c090188096f31456fab4e569abe07ed988e7ec24b8d156ec3de8aa504bec9be"
+  },
+  "audio.recordings": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "Against 4272ae8, the media suites, five Python tests, and media-bench passed. The quartet gave 64 timed events. The guide combined bass (8) and drums (16) with matching MIDI on both grids. The installed package verified all three model hashes, split four and six WAVs, transcribed six piano notes, and matched 26 guitar attacks within 50 ms. Tests covered occupied outputs, high vibrato, and gapless lengths including untagged MP3 at 11.025, 22.05, and 44.1 kHz. The desktop file tests read the exported scores.",
+    "fingerprint": "8fa7d65b307721d45e791538d860e7347b21ba23ceeacc41d6c936821b59dfb1"
   },
   "audio.stems": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "Installed 2.10.1. The Slip command in docs/stems.md exported 48 kHz stereo float32 parts and returns plus a stereo PCM16 mix. The skill sample used the 44.1 kHz default. The CLI rejected 22050 and a second render into an occupied directory. The stem tests reconstructed the master input and rejected oversized buffers. Matched the packaged stem writer and CLI output branch with the installed files.",
-    "fingerprint": "7b99ed0cb509ba635b4135a3926e131c92074ca260e0b36e83e72ad2819e43e8"
+    "date": "2026-12-17",
+    "evidence": "On the 2.13.0 pack from 0569597, test/stems.test.mjs and the Slip command at 48 kHz gave four stereo float32 files and a stereo PCM16 mix with 331,637 frames each. The default was 44.1 kHz. 96 kHz succeeded and 12,345 Hz failed. Retrying stem, stereo, score MIDI, and seeded MIDI exports preserved the first files by SHA-256.",
+    "fingerprint": "cbc698777dcb6d592ed6a96e650cdf06430a4bdc0fde2d58243209f575fa0b73"
   },
   "audio.swell": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The color tests sent stereo impulses through swell at 24, 44.1, and 48 kHz. The last tenth of the rise had more than five times the RMS of the first. The tail ended by 320 ms. Chaining drive after swell matched the insert output and bypass discarded the earlier tail.",
-    "fingerprint": "664a952c4d0eceb252a988e46791aac8ce51771dc7dfe60d4ad2a049aa3dd6de"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, test/color.test.mjs measured a stronger response at 200 to 300 ms than in the first 100 ms and silence after 320 ms at 44.1 and 48 kHz. Processing the rise through drive matched the chain. A silent block stayed silent after bypass and reactivation.",
+    "fingerprint": "7df51058b3d75be36cb10adede19273a15f0c3cf4f78c20555e6762a0a2d5cf4"
+  },
+  "audio.tuning": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, test/acoustic-tuning.test.mjs verified rendered frequencies after a key change, integral MIDI pitches, and fallback to the inherited table for invalid edits. The Beating test found five to six dips, zero, and one across the three sections.",
+    "fingerprint": "530cd3cb33e7cbc5937b92931d14f95870a1d9834f046e4824fcb444805e517f"
   },
   "dj.blend": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At aa65127, planTransition used two bars by default at 120 bpm. Outro used four bars at 80 bpm (12 seconds) and two at 60 bpm. From 128 bpm it blended two bars at 130 bpm (0.125 beats of drift) and one at 131. isTransitionPlan accepted 30 seconds and rejected 30.01.",
-    "fingerprint": "b333b73529f46ffbcb3e662fc56e3f44d1201d587f36f511231fc43140139710"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, test/dj.test.mjs and test/dj-pbt.test.mjs passed, including 320 generated pairs and 80 transport runs. At 120 bpm dense and sparse overlaps lasted 1 and 2 bars in soon mode and 2 and 4 in outro mode. At 124 against 120 the planner used echo. At 80 bpm four bars fit 12 seconds and at 60 it used two. The 8-bar thinning figure echoed at 10 seconds. A chord or chord-quality change, a quiet entry, or an explicit echo kept 14 seconds.",
+    "fingerprint": "43d48ad90a5ec5a517578bde87caa6b0d93f7ff9f0af65e1f0e619914b0be951"
   },
   "dj.follow": {
     "assessment": "supported",
@@ -41,11 +59,17 @@
     "evidence": "At aa65127, generateForContext with lofi, seed 29, and a 3/4 brief kept 53, 54, 102, and 103 bpm by default. Camelot kept 54 and 102 in 3/4. At 53 and 103 it chose 78 bpm in 4/4.",
     "fingerprint": "912b9bb96bf32e1687a7c4f53d4dc0047aad0ed3e18de6c985c27576736bdfbc"
   },
+  "dj.set": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, 103 DJ and 26 desktop tests passed. The installed guide, deck and terminal replays covered revision rejection, cue and pin order, skips, replacing marks, private score exclusion, seed replay, Auto fill, and a finite queue. Lift cued garage at bar 9 after techno. A mark for the intro or a fresh score kept the opening. Across eight two-track batches and two late pins the fixture reached 17 distinct styles. Three missed publications recovered without losing the queue.",
+    "fingerprint": "39e51e1ba2731e3477e931ee11e32855c2c83a7892733eb71c0234e5c7dcec25"
+  },
   "dj.submission": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The DJ tests covered the session requirement, CLI retry, 16,384-unit score, and 65,536-unit input. Both limits rejected one extra unit. Session and request IDs matched the schema at 1 and 128 ASCII characters. Empty, invalid, and 129-character IDs failed.",
-    "fingerprint": "76de46f4a6e3325a21bfe7886432b7f5ca7aedd9689b2299bbcc82f758603cfa"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, test/dj.test.mjs covered the CLI and schema. A 32,768-unit score and 65,536-unit input and URL passed. Adding one unit failed. Both IDs accepted 1, 127, or 128 permitted ASCII characters and rejected 0 or 129. Missing, repeated, and malformed fields failed.",
+    "fingerprint": "91648f41a997d4f9f7bc229e072eb3200a94ed01048f51d9f18e272c3e479c8c"
   },
   "editor.ranges": {
     "assessment": "supported",
@@ -56,8 +80,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Packed 2.12.1 from 7fbface. The open-docs tests verified the tag, tarball, and guide anchors. An offline install produced, checked, and rendered the synthwave example with seed 4. The installed keep, project, and link commands recovered a failed pin and exported the selected project and its score-only URL. A local web asset build at de377c84 matched both skill paths and five guides to the package.",
-    "fingerprint": "669fc94f25e93619aeb9da45f4c14e0412f76e54c99bf5cabace3e69279302ff"
+    "evidence": "For 2.13.0 on 0569597, test/open-docs.test.mjs found matching versions, paths, and headings. Both built website skill downloads matched skill/SKILL.md by SHA-256. The installed npm pack produced and rendered the skill's synthwave example and printed a second-scene brief. This checks local artifacts before publication.",
+    "fingerprint": "ca27f6c75d7afb2044c74d14236ffa27ed4c656bf588be9756eb3bbd0a2cdf6f"
   },
   "review.commands": {
     "assessment": "supported",
@@ -67,74 +91,98 @@
   },
   "runtime.node": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At aa65127, package.json declares Node.js >=20. After an offline installation from npm pack, both legacy modules loaded on Node.js 24.22.3. The CLI wrote 16 bars of MIDI and reported 146 notes at 118 bpm and -14.1 LUFS for First Light.",
-    "fingerprint": "66b4a1a914b79e1ac40992023cebd7b81e191abfc9eecd6d88812b56fd9b715a"
+    "date": "2026-12-17",
+    "evidence": "The 2.13.0 npm pack on 0569597 declared >=20. On Node.js 20.0.0 and 24.22.3, the installed consumer imported vapor-music/score and vapor-music/sound and reproduced the First Light report. Node.js 20.0.0 also ran produce, render, and brief for synthwave seed 4. The README, legacy page, and vocal setup specify 20+.",
+    "fingerprint": "70fc8385005dfe9d0690866f917bd979560d729d781224b1060743e58c451adf"
   },
   "samples.files": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "2.10.0 on 355ba6d. All ten sample-files.test.mjs cases passed, including truncated and non-finite audio, decoded size checks, stale hashes, symlinks, directory replacement, and slice bounds. The installed loader read a 24-bit mono take from the connected singer. Reviewed the JSON, WAV, and PCM limits in samples/ against the guide.",
-    "fingerprint": "9dd189f84fdc3e9136638f0fe5813f45c225a6fe4b5db567d3d4dbb01a5d5ff5"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, test/sample-files.test.mjs checked malformed WAVs, decoded size, slice length, names, pack counts, digest coverage, and directory replacement. readSamplePack refused an unreadable file and a WAV of 256 MiB plus one byte before decoding.",
+    "fingerprint": "f79657a2b75808618af9ccd27bac584eebfb507a4c1bcedf9f868dacc64981fa"
   },
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Packed 2.12.1 from 7fbface. The sample-cli and sample-mixer tests passed. An offline install loaded the Node sample adapter and browser entry separately. The commands from the skill rendered a generated tone with a chopped part and two stems. Changing the tempo invalidated the note hash. Replacing the WAV invalidated the file digest.",
-    "fingerprint": "eb1ccef67d5dac4623038afc92be90b1dd1c679270319929c4ce33e14d659335"
+    "evidence": "Against 4272ae8 the installed 2.13.0 package preserved 630 take-v1 hashes from 2.12.1, covering 126 instruments, mix changes, and explicit and inherited vibrato. The sample tests accepted the original pinned violin take and rejected a changed melody. The Flash example rendered a lead take and two slices to separate stems, rejected changed tempo and WAV data, and rendered 282,240 frames through the Node adapter.",
+    "fingerprint": "75cb37ff45aedb2c414ac34a7efe336b95aaa564d974bba4f6a378783ebfbc9b"
   },
   "score.duration": {
     "assessment": "supported",
-    "date": "2026-12-14",
-    "evidence": "On 2398a38 with the edited skill, node --test test/skill.test.mjs measured Glass Hours from a local install. At 120 bpm in 4/4 the performer gave 80 seconds for 10 scenes and 128 for 16, with starts four bars apart. In 3/4 the totals were 60 and 96 seconds. At 96 bpm they were 100 and 160 seconds in 4/4 and 75 and 120 in 6/8.",
-    "fingerprint": "7721d7d60d0094fb79770b986f93a4082e61a557a484a8223eb9c04f64272e80"
+    "date": "2026-12-17",
+    "evidence": "On the 2.13.0 pack from 0569597, test/skill.test.mjs and check on Glass Hours confirmed the repeated names, four bars per scene, each start, and the final fade. At 120 bpm, 10 and 16 scenes lasted 80 and 128 seconds in 4/4 and 60 and 96 seconds in 3/4 and 6/8. At 96 bpm the 4/4 form took 100 and 160 seconds before the audio tail.",
+    "fingerprint": "ede492b3b8d46f55eca59fedf9a1a2a82ca4c76d79dde9438322e71242694104"
   },
   "score.limits": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "With the scoring logic at aa65127, check() cut separate scores at 1,000 scenes, 1,800 seconds, and 120,000 notes. The open-score tests capped a written hold at 96 seconds. The gate0 event lasted 36 seconds alone and 285 seconds with stop or drop. Neither applied a mix edit. Only drop added an impact. The generated reference passed node tools/reference.mjs --check and matched the README. The 2.9.1 timing fixtures also exercise the transition clock, gate0 conversion, and the duration and ring flag passed to the event list. Changing any of those inputs reopened the limits. Strum and velocity controls stayed quiet.",
-    "fingerprint": "3734513f78d8102d981bc1449fd70d866f7d4753d69ff374a3cf7badc420c00f"
+    "date": "2026-12-17",
+    "evidence": "Against 4272ae8, node tools/reference.mjs --check and test/open-score.test.mjs passed. The installed 2.13.0 package stopped a 1,001-scene score at 1,000 and a long hold at 96 seconds. In the 20 bpm example a 36-second piano event lasted 285 seconds with stop or drop. The downbeat impact occurred only on drop.",
+    "fingerprint": "9245fa645ad593fd4f67e1ab4e5a4655be71570355944c4d071b4eda48e08e6f"
+  },
+  "score.pulse": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "Against 4272ae8 the Half Step, pulse, and section-meter tests passed. The two players met at 1.224 and 1.800 seconds and B used six eighths. MIDI kept the changes to 3/4 and 6/8. In 7/16 both swing grids placed the last note before the next downbeat. The inverse clock recovered each attack through four bars, including a pair spanning the interior bar line. Invalid rows and resets kept their expected grids.",
+    "fingerprint": "b65f51713930229c7a08eb7b3374e9fdb837a01c70edd2581fd98073bd4b9e1e"
   },
   "score.quickstart": {
     "assessment": "supported",
-    "date": "2026-12-15",
-    "evidence": "At 01d35e5, the First Light test and fresh and repeat installs of the 2.10.1 release tarball matched the full README report, including 8.1 s, 146 notes, and 118 bpm. The same score with a 164-note report failed. A heading edit passed.",
-    "fingerprint": "38dc54953539fb8872015750b05446117c80ef59d830003c071b6011b2e5b991"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, the First Light case in test/open-docs.test.mjs and the installed CLI matched all four lines at 118 bpm, 146 notes, 8.1 seconds, and -14.2 LUFS. Changing 146 to 164 failed the comparison while the score parsed. Cumulus probe selected only score.quickstart. A change to the agent heading left the comparison intact.",
+    "fingerprint": "2475123e87dd4ab03f1374e5c3eca4e7005969674e1fb820d791e81626020477"
+  },
+  "score.touch": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, the After test matched all five velocities, a 16 ms delay, a 9 ms anticipation, and two pedal lifts. MIDI carried 127, 0, 127, 0 on controller 64. Sparks placed its snares 13 and 21 ms late. The touch, drum-touch, and pedal tests covered rolls, chords, early hits, and partial pedal.",
+    "fingerprint": "1a08529f70728fc57455218f3b57d67ea8e188221b9887c3760c39c0687a2c0e"
   },
   "session.takes": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Tree a9a7be09. All four session-takes tests passed. The selected project retained its score and credits, excluded the second draft and produced a RIFF WAV. Repeating keep reused a renamed tab even in a full panel. A concurrent edit left both file IDs available. An isolated CLI round trip confirmed recovery after a lost receipt and a score-only web link.",
-    "fingerprint": "119314ff440dfa96ebad7df7a5143ee148027fa4121a862eca43c857d3e0e39e"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, node --test test/session-takes.test.mjs kept the selected score and credits without the second draft, read the RIFF header, recovered the same score for the link, and reused the tab on a second save. A concurrent tab edit kept both recoverable files and left the panel unchanged.",
+    "fingerprint": "6be2a51478f8496ea4503fb83cd4335aa1f80735b35841d031f4eaa6ae9184a0"
   },
   "studio.desktop": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Against fe442ac, node --test test/studio-*.test.mjs and npm test --prefix desktop passed. Muted Chromium replayed exact bars, a rejected reply, two alternatives, undo, project export, and a nearby cut. Full localStorage retained a 400-character prompt. An aborted IndexedDB write left the warning across songs until retry and reload. Canceling close preserved unsaved projects. Denying legacy reads during a 0.1.1 upgrade left the prior demo, credits, and imported file intact and gave a new song a separate slot.",
-    "fingerprint": "05a002ce7650048d977c49dea14ab1bb3e0a0042930975a99e96420ad3fb2b97"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, workspace, decision, transport, save, and file tests passed. A Chromium replay with a local terminal fixture covered two replies, a wider cut, Keep, Undo, a queued take, skip, and a disconnect. At 393 and 1320 px an aborted save survived a switch, canceled close, retry, and reload. Tested superseded reads, damaged history, and dismissing review during validation. Compared selected project and full WAV against monitor and draft state.",
+    "fingerprint": "cfeeb4cf183be9158356ba62d5450f86035deea13475e2c1090ade556bbf8134"
   },
   "studio.listening": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The CLI, composer, and project tests passed. For all 34 demos, checked the CLI address against A’s SHA-256, the passage against the editable scene, the highlight against the site, and seed 7 against Studio. Gold Window bars 5 through 12 rendered three distinct WAVs for source, A, and B. The desktop played all nine revised cues at both widths without changing the selection.",
-    "fingerprint": "59b6debae07baccae289e81282083d60555e8d2f7c01b3549c47d206f91bd41b"
+    "date": "2026-12-17",
+    "evidence": "The 2.13.0 package on 0569597 returned 52 demo URLs matching the SHA-256 of A. Dim Pool by number and style agreed on bar 5 and the verse through bar 12. The sketch, A, and B contained 319, 242, and 241 attacks. All 416 style and seed pairs matched the editor and the previous pack, including bossa 7 through the CLI. The studio-cli, studio-composer, and studio-project suites passed 89 tests.",
+    "fingerprint": "6e0ac1dfde29659c7e46a4928326da14ab553867b0fc52d56c8cf9792cd9cfa5"
   },
   "studio.selection": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.12.0 on 7c841a1. The Studio CLI, core, and range tests passed for multiline scores, repeats, silent bars, kit lanes, and a dependent voicing. The installed brief, propose, and excerpt commands kept the four requested bars. The editor rejected a wider reply and a stale take.",
-    "fingerprint": "17d009750d103c8a06189ecd2e8f54088a7654bf796699ca624dc2c6362664ff"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, studio-cli, studio-core, studio-ensemble, and studio-range tests passed. The multiline example retained unrelated voices, repeated scenes, and drum lanes. The CLI rejected stale input, invalid paths, and a clip over the limit. Each of the three inputs worked on stdin separately. A four-bar request fit the dense transcription.",
+    "fingerprint": "49b07fdb4ddb52f9a8ec050980d12d8143fc40dcdec8b1aac2e5565616de62c8"
+  },
+  "studio.sound": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, studio-sound, studio-buses, and studio-transport tests covered shared mix edits, room defaults, and slider cancellation during a loop. Replayed the desktop sound journey on the built Studio page with a scene sweep, preview and reset, a room change, Undo, and switching takes.",
+    "fingerprint": "384003016213aa841de4b5ff0711e52a1940ce27731fe51a1f1f6c4539ab3a70"
+  },
+  "studio.timbre": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, the packed brief and propose commands produced the guide’s guitar sweep. The sound-take and kit-send tests covered clip, range, credit, and unsupported setting checks. A browser replay at 320 to 1320 px kept the player’s bow pressure with the proposed room and chorus while looping. Saving, Undo, and restoring kept the notes and unaffected settings.",
+    "fingerprint": "34ac2b259ed3b54084476829545a43c89e09f321067821b2fa8197351d317114"
   },
   "studio.timing": {
     "assessment": "supported",
-    "date": "2026-12-16",
-    "evidence": "Vapor Music 2.11.0 review of dbb92c4. The timing and range tests passed for overlapping edits, held notes, mark order and count limits, kit lanes, MIDI, and audio. All 68 original performances matched. The web player built from the packed release reproduced all 3,192 events of the edited Blue Atlas score URL.",
-    "fingerprint": "4d556885a1cb2fb1c12d7200cb1641d993cfe2120a7b6735caa2cded95e6f8e9"
+    "date": "2026-12-17",
+    "evidence": "On 0569597 with the 2.13.0 changes, node --test test/studio-timing.test.mjs confirmed unchanged attacks and velocities in neighboring bars and drum lanes after overlapping edits, link, MIDI, and audio round trips. Invalid, repeated, and excessive marks produced warnings.",
+    "fingerprint": "c1a567e8ef968846193dfd0c15d23370e835da6f01efa8121c34d9fe90591a57"
   },
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Packed 2.12.1 from 7fbface. The Emma and instrumental tests covered MIDI lyric ordering, pitch and formant settings, missing bank labels, and the guide. The offline package exported createVoiceBank from Node only. A 24-letter word passed and 25 letters produced a warning. The generated reference matched the guide.",
-    "fingerprint": "f2dfdc5a8c40cd0c81d2f1780e6a8b5ace0611e08269c611b453f998b2e1fdfa"
+    "evidence": "On 0569597 with the 2.13.0 changes, test/instrumental.test.mjs and test/emma.test.mjs verified the browser guide, formant response, one MIDI lyric per attack, and bank fallback. A 24-letter label parsed and 25 drew a warning. Only the Node.js exports included createVoiceBank. The vocabulary tables and vocal setup matched those entry points.",
+    "fingerprint": "ef5a963e32f3cbcf9894f55cfff3f2cdb8db95d9616671fc0595ae7c719f9067"
   }
 }

@@ -123,7 +123,7 @@ test('the printed master setting passes the kick attack, dips, and recovers on b
   for (const channel of ['left', 'right']) {
     const level = (mix, ms) => Math.hypot(...mix[channel].subarray(at(ms), at(ms + 4)));
     const ratio = ms => level(wet, ms) / level(dry, ms);
-    // The bass starts at zero. Its first nonzero sample measures the limiter's lookahead delay.
+    // The bass starts at zero. Its first nonzero sample follows the attack by one frame.
     const onset = dry[channel].findIndex(v => v !== 0);
     const changed = wet[channel].findIndex((v, i) => v !== dry[channel][i]);
     assert.ok(onset >= 0 && Math.abs(changed - onset - at(attack)) <= 2, 'pump onset on ' + channel);

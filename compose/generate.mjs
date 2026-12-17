@@ -1,7 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {styleNames} from './styles.mjs';
+import {styleNames, classicNames, ensembleNames} from './styles.mjs';
 import {compose} from './compose.mjs';
 import {writeScenes} from './scenes.mjs';
 
@@ -45,7 +45,11 @@ export function surprise(seed) {
   const r = randomSource(seed * 40503 + 11);
   const roll = r();
   if (roll < .12) return {style: styleNames[0], seed};
-  const style = r.pick(styleNames);
+  // Draw an ensemble with its own roll. The older bank keeps its order
+  // and its choice of partner, including the original player examples.
+  const extra = randomSource(Math.imul(seed, 0xc2b2ae35))() < ensembleNames.length / styleNames.length;
+  const pool = extra ? ensembleNames : classicNames;
+  const style = r.pick(pool);
   if (roll < .75) return {style, seed};
-  return {style, with: r.pick(styleNames.filter(name => name !== style)), seed};
+  return {style, with: r.pick((extra ? styleNames : classicNames).filter(name => name !== style)), seed};
 }

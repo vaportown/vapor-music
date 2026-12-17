@@ -3,24 +3,10 @@
 
 import {lstat, mkdir, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
-import {encodeWav} from '../audio/wav.mjs';
+import {encodeWav, stereoFloat} from '../audio/wav.mjs';
 
-// WAVE_FORMAT_IEEE_FLOAT preserves peaks above full scale. Its fact chunk
-// counts sample frames, so a DAW can line up the tracks without scanning them.
-function floatWav({left, right, rate}) {
-  const frames = left.length, bytes = 8 * frames;
-  const wav = Buffer.alloc(58 + bytes);
-  wav.write('RIFF', 0); wav.writeUInt32LE(bytes + 50, 4); wav.write('WAVEfmt ', 8);
-  wav.writeUInt32LE(18, 16); wav.writeUInt16LE(3, 20); wav.writeUInt16LE(2, 22);
-  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(8 * rate, 28);
-  wav.writeUInt16LE(8, 32); wav.writeUInt16LE(32, 34);
-  wav.write('fact', 38); wav.writeUInt32LE(4, 42); wav.writeUInt32LE(frames, 46);
-  wav.write('data', 50); wav.writeUInt32LE(bytes, 54);
-  for (let i = 0; i < frames; i++) {
-    wav.writeFloatLE(left[i], 58 + 8 * i);
-    wav.writeFloatLE(right[i], 62 + 8 * i);
-  }
-  return wav;
+export function floatWav(audio) {
+  return Buffer.from(stereoFloat(audio).buffer);
 }
 
 // Catch common collisions before rendering. Exclusive opens also protect

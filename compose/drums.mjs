@@ -51,7 +51,8 @@ const fills = {
   // Hand drums only: conga and bongo runs into the next phrase, for styles where a taiko would be wrong.
   conga: [[['cgh', 12, 5], ['cgh', 13, 4], ['cgl', 14, 6], ['cgl', 15, 7]], [['bgh', 12, 5], ['bgl', 14, 6], ['bgh', 15, 5]], [['cgh', 10, 4], ['cgh', 12, 6], ['cgl', 13, 5], ['cgl', 14, 7], ['cgh', 15, 6]]],
   // A frame drum: a roll that swells on the low head.
-  bodhran: [[['lt', 12, 5], ['lt', 13, 5], ['lt', 14, 6], ['lt', 15, 7]], [['lt', 10, 4], ['lt', 12, 6], ['lt', 13, 4], ['lt', 14, 7], ['cgl', 15, 6]]]
+  bodhran: [[['mt', 12, 5], ['p', 13, 3], ['mt', 14, 6], ['ht', 15, 5]],
+    [['p', 10, 4], ['mt', 12, 6], ['p', 13, 4], ['lt', 14, 7], ['ht', 15, 5]]]
 };
 
 // Lanes that can be layered over a groove, with how many hits in sixteen they sound best at.
@@ -143,7 +144,9 @@ export function writeGroove({idiom, dna, bars, energy, fillEnd = true, r, sparse
       const shape = r.pick(fills[dna.fill] ?? fills.snare);
       const bar = unit - 1;
       const from = Math.min(...shape.map(([, step]) => step));
-      for (const lane of ['h', 'o', 'sh', 'rd']) if (has(lane)) for (let s = from; s < 16; s++) set(lane, bar, s, '.');
+      // The tipper moves across one head. A fill replaces these strokes.
+      const rest = dna.fill === 'bodhran' ? ['lt', 'mt', 'ht', 'p'] : ['h', 'o', 'sh', 'rd'];
+      for (const lane of rest) if (has(lane)) for (let s = from; s < 16; s++) set(lane, bar, s, '.');
       if (has('s')) for (let s = from; s < 16; s++) if (levelOf(lanes.s[bar][s]) < 4) set('s', bar, s, '.');
       for (const [lane, step, level] of shape) set(lane, bar, step, typeof level === 'number' ? charOf(level + (r() - .5)) : level);
     }
@@ -152,9 +155,34 @@ export function writeGroove({idiom, dna, bars, energy, fillEnd = true, r, sparse
     // Half-time feel: the backbeat moves to beat three.
     for (let bar = 0; bar < unit; bar++) { for (const step of [4, 12]) if (levelOf(lanes.s[bar][step]) >= 5) set('s', bar, step, '.'); set('s', bar, 8, 'X'); }
   }
-  if (!straight16 && !sparse && fillEnd && dna.fill === 'brush' && has('s')) {
+  if (!sparse && idiom === 'skipbeat') {
+    // Drop a skip, slip a left-hand tap into the space, then lead back in.
+    for (let bar = 1; bar < unit; bar += 2) {
+      if (bar === unit - 1 && fillEnd) {
+        set('rd', bar, 7, '.');
+        set('s', bar, 5, '3'); set('s', bar, 7, '5');
+      } else if (r() < .7) {
+        set('rd', bar, 3, '.');
+        set('s', bar, 3, '4');
+      }
+    }
+  }
+  if (!straight16 && !sparse && fillEnd && dna.fill === 'brush' && has('s') && idiom !== 'skipbeat') {
     const bar = unit - 1, len = lanes.s[bar].length;
     for (let s = Math.floor(len * .75); s < len; s++) set('s', bar, s, charOf(3 + (s - len * .75)));
+  }
+  if (dna.pocket && straight16 && !sparse) {
+    // The snare pushes into two and sits back on four. Swing alone shifts
+    // every part together. Drag the offbeat hats alone against the bass.
+    for (let b = 0; b < unit; b++) {
+      for (const [step, shift] of [[4, 'e11'], [12, 'l16']]) {
+        if (has('s') && levelOf(lanes.s[b][step])) set('s', b, step, shift + lanes.s[b][step]);
+      }
+      if (has('h')) for (const step of [2, 6, 10, 14]) {
+        const hit = lanes.h[b][step];
+        if (levelOf(hit)) set('h', b, step, (step % 8 === 2 ? 'l18' : 'l12') + hit);
+      }
+    }
   }
   const out = {};
   for (const lane of touched) {

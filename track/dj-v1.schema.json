@@ -33,21 +33,25 @@
         "version": {"const": 1},
         "sessionId": {"$ref": "#/$defs/id"},
         "requestId": {"$ref": "#/$defs/id"},
-        "score": {"type": "string", "maxLength": 16384},
+        "score": {"type": "string", "maxLength": 32768},
         "mix": {"type": "string"}
       }
     },
     "transition": {
       "type": "object",
+      "if": {"properties": {"strategy": {"const": "pickup"}}},
+      "then": {"required": ["pickupBars", "barSeconds"], "properties": {"duration": {"maximum": 8}}},
       "required": ["version", "strategy", "at", "duration", "incomingAt", "outgoingBpm", "incomingBpm", "reason"],
       "properties": {
         "version": {"const": 1},
-        "strategy": {"enum": ["blend", "echo", "cut"]},
+        "strategy": {"enum": ["blend", "echo", "cut", "pickup"]},
+        "pickupBars": {"enum": [1, 2, 4]},
         "at": {"$ref": "#/$defs/seconds"},
         "incomingAt": {"$ref": "#/$defs/seconds"},
         "outgoingBpm": {"$ref": "#/$defs/tempo"},
         "incomingBpm": {"$ref": "#/$defs/tempo"},
         "duration": {"type": "number", "exclusiveMinimum": 0, "maximum": 30},
+        "outgoingSeconds": {"type": "number", "exclusiveMinimum": 0},
         "barSeconds": {"type": "number", "exclusiveMinimum": 0},
         "delaySeconds": {"$ref": "#/$defs/seconds"},
         "reason": {"type": "string"}

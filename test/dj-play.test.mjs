@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {createStream} from '../audio/stream.mjs';
 import {createPlayback} from '../audio/play.mjs';
 import {createRenderer} from '../audio/mixer.mjs';
 import {perform} from '../track/perform.mjs';
@@ -237,6 +238,8 @@ test('late echo prints decaying half-beat taps from the guard even after the ori
     const tap = s.context.sources.find(source => !source.loop && source.buffer.length === Math.round(.6 * rate));
     const printed = tap.buffer.getChannelData(0);
     const i = Math.round(.12 * rate);
+    for (let k = rate / 4; k < printed.length; k += rate / 4)
+      assert(Math.abs(printed[k] - printed[k-1]) < .001, 'a tapped guard loop joins at its current phase');
     assert(Math.abs(printed[i]) > 1e-5);
     assert(Math.abs(printed[i+rate/4]/printed[i] - .58) < 1e-4);
     s.context.advance(.06 + actual.at + actual.duration + .001);
@@ -357,12 +360,344 @@ test('AudioContext interruption pauses cleanly and resumes when play() is invoke
   const s = stage('interrupt-and-resume'), p = s.playback;
   try {
     await s.start(4);
+    s.context.advance(1.643);
+    const pausedAt = p.time;
+    assert.ok(pausedAt > 1.5);
     s.context.setState('interrupted');
     assert.equal(s.interrupts, 1);
     assert.equal(p.playing, false);
-    s.workers[0].chunk(outgoing, 0, 4);
+    assert.equal(p.time, pausedAt);
+    assert.equal(s.workers[0].messages.findLast(m=>m.type === 'load').from, pausedAt);
+    s.workers[0].chunk(outgoing, pausedAt, 2);
     await p.play();
     assert.equal(p.playing, true);
+    s.context.advance(2.203);
+    assert.ok(Math.abs(p.time - (pausedAt + .5)) < 1/rate);
     s.flushTrace();
   } finally { p.dispose(); }
 });
+
+function runout(s) {
+  const p = s.playback;
+  s.context.advance(1.10);
+  const original = p.transition(next, plan('blend',{at:1.6,duration:.5}), {origin:'auto'});
+  s.context.advance(2.2);
+  s.workers[0].send('end', {at:2,epoch:0});
+  assert.equal(p.snapshotState().outState,'ended');
+  assert.equal(p.snapshotState().guardActive,true);
+  assert.equal(p.playing,true);
+  return original;
+}
+
+test('an explicit replacement retains the audible loop when the outgoing deck has ended', async()=>{
+  const s=stage('replace-under-guard'), p=s.playback;
+  try {
+    await s.start(2);
+    const original=runout(s);
+    const loop=s.context.sources.find(v=>v.loop && !v.stopped);
+    const change=p.transition(source, plan('cut',{at:1.62,duration:.4}), {replace:true,origin:'explicit'});
+    assert.equal((await original).replaced,true);
+    assert.equal(s.workers[1].terminated,true);
+    assert.equal(p.playing,true);
+    assert.ok(!loop.stopped);
+    assert.equal(s.context.sources.filter(v=>v.loop && !v.stopped).length,1);
+    assert.ok(Array.from({length:48},(_,i)=>s.context.drySample(2.21+i*.001)).some(x=>Math.abs(x)>.001));
+    assert.equal(s.ends,0);
+    s.workers[2].chunk(incoming,.25,2);
+    assert.equal(p.transitionState.phase,'scheduled');
+    const when=.06+p.transitionState.plan.at;
+    s.context.advance(when+.01);
+    assert.equal(p.transitionState.phase,'mixing');
+    s.context.advance(when+.41);
+    assert.equal((await change).status,'complete');
+    assert.equal(loop.stopped,true);
+    assert.equal(p.text,source);
+    s.flushTrace();
+  } finally {p.dispose();}
+});
+
+test('an invalid replacement leaves a previously armed transition in control',async()=>{
+  const s=stage(), p=s.playback;
+  try {
+    await s.start(2);
+    const original=runout(s);
+    const saved=p.transitionState;
+    const invalid=await p.transition(source,plan('blend',{at:NaN}),{replace:true});
+    assert.equal(invalid.status,'failed');
+    assert.equal(p.transitionState,saved);
+    assert.equal(p.playing,true);
+    p.cancelTransition();
+    assert.equal((await original).status,'cancelled');
+  } finally {p.dispose();}
+});
+
+test('a delayed blend loops the last bar instead of fading from a buffered room tail', async () => {
+  const s = stage('late-room-tail'), p = s.playback;
+  try {
+    await s.start(2);
+    const tail = new Float32Array(4 * rate);
+    s.workers[0].send('chunk', {at: 2, left: tail, right: tail, levels: [0]});
+    s.workers[0].send('end', {at: 6, epoch: 0});
+    s.context.advance(1.12);
+    const mix = p.transition(next, plan('blend', {at: 1, duration: 1, outgoingSeconds: 2}), {origin: 'auto'});
+    assert.ok(p.snapshotState().guardActive);
+    s.context.advance(2.00);
+    s.workers[1].chunk(incoming, .25, 2);
+    const cue = p.transitionState.plan;
+    assert.ok(cue.at > 2);
+    assert.equal(p.transitionState.phase, 'scheduled');
+    assert.ok(p.snapshotState().guardActive);
+    assert.ok(rms(Array.from({length: 1024}, (_, i) => s.context.drySample(2.4 + i / rate))) > .001);
+    s.context.advance(.06 + cue.at + .01);
+    s.context.advance(.06 + cue.at + cue.duration + .01);
+    assert.equal((await mix).status, 'complete');
+    assert.equal(p.snapshotState().guardActive, false);
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+for (const interrupt of [false, true]) {
+  const action = interrupt ? 'interrupt' : 'pause';
+  test(action + ' during a runout resumes at the audible beat after the original deck has ended', async () => {
+    const s = stage(action + '-under-guard'), p = s.playback;
+    try {
+      await s.start(2);
+      const mix = runout(s);
+      s.context.advance(2.55);
+      const audible = p.time;
+      assert.ok(audible > .35 && audible < .6);
+      if (interrupt) s.context.setState('interrupted');
+      else await p.pause();
+      assert.equal((await mix).status, 'cancelled');
+      assert.equal(p.playing, false);
+      assert.equal(p.ended, false);
+      assert.ok(Math.abs(p.time - audible) < 1/rate);
+      assert.equal(s.workers[0].messages.findLast(m => m.type === 'load').from, audible);
+      assert.equal(s.ends, 0);
+      s.workers[0].chunk(outgoing, audible, 1);
+      await p.play();
+      s.context.advance(2.71);
+      assert.ok(Math.abs(p.time - audible - .1) < 1/rate);
+      s.flushTrace();
+    } finally { p.dispose(); }
+  });
+}
+
+const syncopation = 'v19.In/tempo=162/human=0/drums:k808/p:piano/A=chords:Db;p:x;drums:~house;bars:8';
+const pickup = plan('pickup',{at:.5,duration:3,pickupBars:2,barSeconds:1.5,
+  incomingAt:0,outgoingBpm:160,incomingBpm:162});
+function preparePickup(worker) {
+  const turns = [];
+  const stream = createStream(m => worker.onmessage({data:m}), {ahead:4, defer:f => turns.push(f)});
+  stream.handle(worker.messages.at(-1));
+  while (turns.length) turns.shift()();
+}
+
+test('a drum pickup schedules the full band at the handoff without advancing its clock twice', async () => {
+  const s=stage('drum-pickup'), p=s.playback, ctx=s.context;
+  try {
+    await s.start(4);
+    const mix=p.transition(syncopation,pickup);
+    const worker=s.workers[1];
+    assert.deepEqual(worker.messages[0].pickup,pickup);
+    preparePickup(worker);
+    assert.equal(p.transitionState.phase,'scheduled');
+    const lead = ctx.sources.find(n => n.at === -3);
+    const downbeat = ctx.sources.find(n => n.at === 0 && n !== ctx.sources[0] && !n.stopped);
+    assert.ok(lead && downbeat);
+    assert.ok(Math.abs(downbeat.when-lead.when-3)<1/rate);
+    ctx.advance(lead.when+2);
+    assert.equal(p.text,source);
+    assert.equal(p.transitionState.phase,'mixing');
+    ctx.advance(downbeat.when+.07);
+    assert.equal((await mix).status,'complete');
+    assert.equal(p.text,syncopation);
+    assert.ok(Math.abs(p.time-.07)<1/rate);
+    assert.equal(s.workers[0].terminated,true);
+    s.flushTrace();
+  } finally { p.dispose(); }
+});
+
+test('an older worker cannot mix incompatible harmonies, and pausing retires the pickup', async () => {
+  const s=stage(), p=s.playback;
+  try {
+    await s.start(4);
+    const bad=p.transition(syncopation,pickup);
+    s.workers[1].chunk(incoming,0,4);
+    assert.equal(p.transitionState,null);
+    assert.equal((await bad).status,'failed');
+    assert.equal(p.playing,true);
+    const mix=p.transition(syncopation,pickup);
+    preparePickup(s.workers[2]);
+    s.context.advance(1);
+    assert.equal(p.transitionState.phase,'mixing');
+    await p.pause();
+    assert.equal((await mix).status,'cancelled');
+    assert.equal(p.text,source);
+    assert.ok(s.context.sources.filter(n=>n.at<0 || n.when>1).every(n=>n.stopped));
+    assert.equal(s.workers[2].terminated,true);
+  } finally { p.dispose(); }
+});
+
+for (const strategy of ['cut', 'echo', 'blend']) {
+  test('a late ' + strategy + ' allocation moves both decks to the same future beat', async (t) => {
+    const s = stage(), p = s.playback, ctx = s.context;
+    t.after(() => p.dispose());
+    await s.start(4);
+    ctx.currentTime = .32;
+    const mix = p.transition(next, plan(strategy, {at:.44, duration:.46}));
+    const make = ctx.createBuffer.bind(ctx);
+    const length = Math.round((strategy === 'echo' ? .46 : 1.5) * rate);
+    let delayed = false;
+    t.mock.method(ctx, 'createBuffer', (channels, frames, hz) => {
+      if (!delayed && frames === length) {
+        delayed = true;
+        ctx.currentTime += .37;
+      }
+      return make(channels, frames, hz);
+    });
+    s.workers[1].chunk(incoming, .25, 1.5);
+    assert.equal(delayed, true);
+    if (p.transitionState.phase === 'preparing') s.workers[1].chunk(incoming, 1.75, .25);
+    const cue = p.transitionState.plan.at;
+    assert.equal(cue, .94);
+    const at = cue + .06, end = at + .46;
+    const entry = ctx.sources.find(n => n.at === .25);
+    assert.ok(Math.abs(entry.when - at) < 1 / rate);
+    ctx.advance(at + .01);
+    assert.equal(p.transitionState.phase, 'mixing');
+    ctx.advance(end + .001);
+    assert.equal((await mix).status, 'complete');
+    assert.ok(Math.abs(p.time - (.25 + .461)) < 1 / rate);
+  });
+}
+
+test('a cancelled partial deck never connects an unstarted source to the master', async (t) => {
+  const s = stage(), p = s.playback;
+  t.after(() => p.dispose());
+  await s.start(4);
+  const mix = p.transition(next, plan('blend'));
+  const pending = s.workers[1];
+  pending.chunk(incoming, .25, .25);
+  assert.equal(p.transitionState.phase, 'preparing');
+  const partial = s.context.sources.find(source => source.buffer.length === rate / 4);
+  assert.ok(partial);
+  assert.equal(partial.when, undefined);
+  assert.equal(partial.target, undefined);
+  p.cancelTransition();
+  assert.equal((await mix).status, 'cancelled');
+  pending.chunk(incoming, .5, 2);
+  s.context.advance(1.8);
+  assert.equal(p.text, source);
+  assert.equal(partial.when, undefined);
+  assert.equal(partial.target, undefined);
+});
+
+for (const action of ['cancel', 'pause', 'seek', 'interrupt']) {
+  test(action + ' after the handoff deadline cannot bring back A while markers wait', async (t) => {
+    const s = stage(action === 'interrupt' ? 'interrupt-after-handoff' : undefined), p = s.playback, ctx = s.context;
+    t.after(() => p.dispose());
+    await s.start(4);
+    const mix = p.transition(next, plan('blend'));
+    s.workers[1].chunk(incoming, .25, 2);
+    // The audio thread has rendered both fader curves. Leave both
+    // marker callbacks in the main thread's event queue.
+    ctx.currentTime = 1.36;
+    assert.equal(p.transitionProgress.phase, 'mixing');
+    assert.ok(Math.abs(p.transitionProgress.progress - .5) < 1e-8);
+    ctx.currentTime = 1.86;
+    if (action === 'pause') await p.pause();
+    else if (action === 'interrupt') ctx.setState('interrupted');
+    else if (action === 'seek') p.seek(.64);
+    else p.cancelTransition();
+    assert.equal((await mix).status, 'complete');
+    assert.equal(p.text, next);
+    assert.equal(p.playing, action !== 'pause' && action !== 'interrupt');
+    assert.ok(Math.abs(p.time - (action === 'seek' ? .64 : 1.05)) < 1e-8);
+    assert.equal(s.workers[0].terminated, true);
+    assert.ok(!s.workers[1].terminated);
+    ctx.advance(1.96);
+    assert.equal(p.text, next);
+    assert.equal(p.transitionState, null);
+    if (action === 'interrupt') {
+      assert.equal(s.interrupts, 1);
+      const from = s.workers[1].messages.findLast(m => m.type === 'load').from;
+      assert.ok(Math.abs(from - 1.05) < 1e-8);
+      s.workers[1].chunk(incoming, from, 2);
+      await p.play();
+      ctx.advance(2.52);
+      assert.ok(Math.abs(p.time - 1.55) < 1e-8);
+      assert.equal(p.text, next);
+      s.flushTrace();
+      assert.deepEqual(s.events.map(e => e.phase), ['preparing', 'scheduled', 'complete']);
+    } else assert.deepEqual(s.events.map(e => e.phase), ['preparing', 'scheduled', 'mixing', 'complete']);
+  });
+}
+
+test('printing successive echo taps does not step the gain on a nonzero sample', async t => {
+  const s = stage(), p = s.playback;
+  t.after(() => p.dispose());
+  p.load(source);
+  const steady = new Float32Array(rate * 2).fill(.8);
+  s.workers[0].chunk([steady, steady.map(v => -v)]);
+  await p.play();
+  const done = p.transition(next, plan('echo'));
+  s.workers[1].chunk(incoming, .25, 2);
+  const printed = s.context.sources.find(n => n.buffer.length === Math.round(.6 * rate)).buffer;
+  for (const channel of [0, 1]) {
+    const tap = printed.getChannelData(channel);
+    let step = 0;
+    for (let i = 1; i < tap.length; i++) step = Math.max(step, Math.abs(tap[i] - tap[i-1]));
+    assert.ok(step < .002, 'largest sample step across all taps was ' + step);
+    assert.ok(Math.abs(tap[Math.round(.37 * rate)] / tap[Math.round(.12 * rate)] - .58) < 1e-4);
+  }
+  s.context.advance(1.7);
+  assert.equal((await done).status, 'complete');
+});
+
+for (const failure of ['start', 'clock', 'first marker', 'second marker']) {
+  test('a failed incoming ' + failure + ' never announces or retains a scheduled handoff', async () => {
+    const s = stage(), p = s.playback, ctx = s.context;
+    try {
+      await s.start(4);
+      const change = p.transition(next, plan('blend'));
+      const worker = s.workers[1];
+      const create = ctx.createBufferSource.bind(ctx);
+      const post = worker.postMessage.bind(worker);
+      let markers = 0;
+      ctx.createBufferSource = () => {
+        const node = create(), start = node.start.bind(node);
+        node.start = (...args) => {
+          if (node.buffer.length === 1) {
+            if (++markers === (failure === 'first marker' ? 1 : failure === 'second marker' ? 2 : 0))
+              throw new Error(failure);
+          } else if (failure === 'start') throw new Error(failure);
+          start(...args);
+        };
+        return node;
+      };
+      worker.postMessage = message => {
+        if (failure === 'clock' && message.type === 'clock') throw new Error(failure);
+        post(message);
+      };
+      worker.chunk(incoming, .25, 2);
+      const result = await change;
+      assert.equal(result.status, 'failed');
+      assert.equal(result.message, failure);
+      assert.deepEqual(s.events.map(e => e.phase), ['preparing','failed']);
+      assert.ok(!ctx.sources.some(v => v.onended && !v.stopped));
+      assert.ok(worker.terminated);
+      ctx.advance(1.9);
+      assert.equal(p.transitionState, null);
+      assert.equal(p.text, source);
+      assert.ok(p.playing);
+      // The outgoing voice survives, including the next cue.
+      ctx.createBufferSource = create;
+      const retry = p.transition(next, plan('cut', {at:2.5}));
+      s.workers[2].chunk(incoming, .25, 2);
+      ctx.advance(3.5);
+      assert.equal((await retry).status, 'complete');
+      assert.equal(p.text, next);
+    } finally { p.dispose(); }
+  });
+}
