@@ -223,3 +223,66 @@ test('sliced preparation and synchronous preparation produce the same steady ste
   assert.ok(turns > 1 && warm.loopReady());
   for (let i = 0; i < 8; i++) assert.deepEqual(warm(1764), normal(1764));
 });
+
+for (const effects of ['rev0.dly100', 'rev100.dly0']) {
+  test('moving a fader replaces the prepared ' + effects + ' history at the loop join', () => {
+    const song = performanceFor('v19/tempo=120/human=0/auto=off/echo=4.fb0.rev0/p:tri.' +
+      effects + '.gate100/A=chords:C*4;p:C4---------------');
+    function play(initial) {
+      const queue = [], blocks = [];
+      const send = loopStream(data => { assert.equal(data.type, 'chunk'); blocks.push(data); },
+        {cache, compile: () => song, defer: fn => queue.push(fn)});
+      send({type:'load', id:8, from:2, loop:[2,4], control:{part:0, word:'vol', delta:initial}});
+      for (let tick = 0; tick <= 65; tick++) {
+        if (tick === 15) send({type:'fader', id:8, delta:-60});
+        send({type:'clock', id:8, time:2 + tick / 25});
+        for (let turns = 0; queue.length; turns++) {
+          assert.ok(turns < 150);
+          queue.shift()();
+        }
+      }
+      return blocks.filter(block => block.at >= 4);
+    }
+    const moved = play(0), low = play(-60);
+    assert.ok(moved.length >= 12);
+    for (const [i, block] of moved.entries()) {
+      assert.equal(block.at, low[i].at);
+      for (const channel of ['left','right'])
+        assert.equal(block[channel].findIndex((value,j) => value !== low[i][channel][j]), -1);
+    }
+  });
+}
+
+test('a drag updates the current loop without rebuilding the next room on every clock tick', () => {
+  const queue = [], blocks = [];
+  const send = loopStream(data => { assert.equal(data.type, 'chunk'); blocks.push(data); },
+    {cache, compile: () => p, defer: fn => queue.push(fn)});
+  function flush() {
+    let turns = 0;
+    while (queue.length) {
+      assert.equal(queue.length, 1);
+      assert.ok(++turns < 150);
+      queue.shift()();
+    }
+    return turns;
+  }
+  send({type:'load', id:6, from:2, loop:[2,5], control:{part:0, word:'pan', delta:0}});
+  flush();
+  for (let tick = 1; tick <= 30; tick++) {
+    send({type:'clock', id:6, time:2 + tick / 25});
+    flush();
+  }
+  for (let tick = 31; tick <= 48; tick++) {
+    send({type:'fader', id:6, delta:tick});
+    send({type:'clock', id:6, time:2 + tick / 25});
+    const count = blocks.length;
+    const turns = flush();
+    assert.ok(turns <= blocks.length - count + 1, 'repeated room preparation during drag');
+  }
+  for (let tick = 49; tick <= 54; tick++) {
+    send({type:'clock', id:6, time:2 + tick / 25});
+    flush();
+  }
+  assert.ok(blocks.at(-1).loopReady);
+  send({type:'stop', id:6});
+});

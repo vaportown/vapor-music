@@ -2449,3 +2449,61 @@ test('a prepared loop lets a fader switch with 60 ms of audio left to play', asy
   assert.equal(audio.live.fader, true);
   assert.ok(Math.abs(audio.unwrapped - 73.66) < 1 / 44100);
 });
+
+test('a single retry can return to a cached prefix after a later stereo copy failed', async t => {
+  const {audio, requests, tick, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a','b'], null, 1);
+  tick();
+  tick();
+  await audio.play();
+  const src = audio.currentNode;
+  audio.ctx.currentTime = .2;
+  t.mock.method(audio.jobs[0].buf, 'copyToChannel', () => { throw new RangeError('copy failed'); }, {times:1});
+  tick();
+  for (let i = 0; requests.length && i < 20; i++) tick();
+  assert.equal(errors.length, 1);
+  assert.ok(audio.playing && audio.jobs[0].error);
+  assert.equal(src[1].gain.value, .9);
+  audio.choose(1);
+  assert.equal(audio.heard, audio.jobs[1]);
+  audio.ctx.currentTime = .65;
+  audio.choose(0);
+  tick();
+  assert.ok(audio.buffer(0));
+  assert.equal(audio.heard?.text, 'a');
+  assert.equal(audio.switching, false);
+  assert.equal(audio.currentNode[1].gain.value, .9);
+  assert.equal(audio.nodes[1][1].gain.value, 0);
+});
+
+for (const mode of ['sound','fader']) {
+  test('pause if a canceled ' + mode + ' cannot return to the cached loop', async t => {
+    const {audio, requests, tick, starts, errors} = fixture(t);
+    t.after(() => audio.pause());
+    audio.render(['dry'], null, 1);
+    tick(1000);
+    await audio.play();
+    audio.ctx.currentTime = .2;
+    if (mode === 'sound') audio.previewSound('wet');
+    else audio.previewMix({part:0, word:'vol', delta:-6});
+    const request = requests.find(r => r.data.type === 'load');
+    chunk(request);
+    assert.ok(starts[0].node.stopped);
+    const original = audio.ctx.createBufferSource.bind(audio.ctx);
+    t.mock.method(audio.ctx, 'createBufferSource', () => ({
+      ...original(), start() { throw new Error('cannot start dry'); },
+    }), {times:1});
+    if (mode === 'sound') audio.endSound();
+    else audio.endMix();
+    const count = starts.length;
+    chunk(request, .25);
+    assert.equal(starts.length, count);
+    assert.equal(audio.playing, false);
+    assert.equal(errors.length, 1);
+    await audio.play();
+    assert.ok(audio.playing);
+    assert.equal(audio.heard.text, 'dry');
+    assert.ok(!audio.live);
+  });
+}

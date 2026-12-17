@@ -110,3 +110,11 @@ test('sound changes in a different key order occupy one waiting place', async ()
   assert.equal(offer(job.waiting),2);
   assert.equal(waitingCount(job),0);
 });
+
+test('the same notes written out or repeated count as one waiting take', async () => {
+  const {job,reply,offer} = await session();
+  assert.equal(offer(await reply('G5---*2')), 0);
+  const expanded = await reply('G5---,G5---', 'Another player');
+  assert.throws(() => offer(expanded), /already waiting/);
+  assert.equal(waitingCount(job), 1);
+});

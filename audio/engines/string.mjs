@@ -241,6 +241,11 @@ function pluck(p, hz, note, rate, seed) {
   if (whole < 2) return out;
   let allpass = tune(fraction);
   const tap = moving ? slidingTap(whole, period, slide, (p.glide ?? .07) * rate) : null;
+  // At the high end of a wide downward slide, the destination's
+  // phase correction can leave fewer than three samples. That line
+  // cannot hold a single pluck harmonic. Use the variable clock for
+  // this bend and let the body filter radiate the result.
+  if (tap && tap.start < 3) return pluck({...p, resonance: 0}, hz, note, rate, seed);
   const start = tap?.start ?? whole;
   const line = new Float32Array(Math.max(start, whole));
   const noise = noiseSource(seed);

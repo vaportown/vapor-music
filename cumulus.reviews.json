@@ -164,8 +164,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "In 7e871232, studio-workspace, decisions, transport, and editor-replies tests covered drafts, save recovery, nearby cuts, and stale project reads. Replayed two accepted takes and rejected one through a local terminal fixture. A manual edit survived a waiting reply. Filled the four positions, rejected overflow, and tested skip, disconnect, and retry. A failed B kept A on the same clock through a later reply. Verified Keep, Undo, cancellation, and reopening the selected project.",
-    "fingerprint": "fe1f4a068e6c970f4d61aba6afef1bfe20ed6291115761c7b672c80cc4dc4ce1"
+    "evidence": "At 2baa0a62, studio-transport, editor-replies, and live-edit-faders exercised retry at the first playable block, failed returns from temporary sounds, equivalent phrases, and changing the mix before the loop repeats. In the built editor at 360 and 1320 px, two manual takes and four waiting replies survived an excess reply and a terminal exit. The local PTY sent the rejected file again after Skip. Studio received it once and kept playing. Project, selection, save, and Undo journeys at 7e871232 covered the other controls.",
+    "fingerprint": "0a1dafa3d59fd6cf51f33b1fb1aa4ab6eab710edb799919dd45ddf6fd1ebb5fc"
   },
   "studio.listening": {
     "assessment": "supported",

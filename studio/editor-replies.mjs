@@ -15,7 +15,9 @@ export function skipReply(job) {
 // A request fixes the selection and the source score. Ignore formatting,
 // author names, and the order in which sound controls were supplied.
 function signature(source) {
-  if (!source.sound) return source.verified.score;
+  if (source.edits)
+    return JSON.stringify(source.edits.map(({scope,clip}) => [scope.part, scope.lane, clip]));
+  if (!source.sound) return source.clip;
   return JSON.stringify(source.sound.changes.map(({word,value}) => [word,value]).sort());
 }
 

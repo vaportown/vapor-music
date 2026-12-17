@@ -6,7 +6,7 @@ const {accessSync, constants, statSync} = require('node:fs');
 const {link, lstat, mkdir, mkdtemp, open, rename, rmdir, unlink, writeFile} = require('node:fs/promises');
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
-const {readText, projectLimit, takeLimit, setLimit} = require('./files.cjs');
+const {readSnapshot, projectLimit, takeLimit, setLimit} = require('./files.cjs');
 const {searchPath, startTerminal} = require('./pty.cjs');
 
 const instructions = `# Vapor Music
@@ -190,9 +190,13 @@ function createAgentBridge({confirm, find = findExecutable, start = startTermina
     }
     const limit = job.setId ? setLimit : takeLimit;
     try {
-      const text = await readText(join(job.work, 'take.json'), limit, true);
-      return current(id) ? text : null;
+      const next = await readSnapshot(join(job.work, 'take.json'), limit, true);
+      if (!current(id) || (job.lastTake?.revision === next.revision && job.lastTake.text === next.text))
+        return null;
+      job.lastTake = next;
+      return next.text;
     } catch (error) {
+      if (error.code === 'ENOENT') job.lastTake = null;
       if (error.code === 'ENOENT' || !current(id)) return null;
       throw new Error('Use a regular UTF-8 take.json file up to ' + limit / 1024 + ' KiB.');
     }

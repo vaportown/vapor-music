@@ -90,12 +90,22 @@ export function readLoop(p, cache, [start, end], from, fader) {
     head,
     lead,
     warming,
+    target,
     ready;
   const pickup = Math.max(0, first - fade);
   // Use gaps between fader blocks to rebuild the next room. Save the
   // final 80 ms for the latest value, including its ramp and the join.
+  // The sends, feedback, and compressor remember the previous trim.
+  // A short ramp over the last block cannot remove their stored audio.
+  function invalidate() {
+    if ((ready || warming) && target !== fader.target) ready = warming = null;
+  }
   function warm() {
-    warming ??= warmRenderer(p, cache, pickup, fader.fork(), pickup - rate * .08, 2048);
+    invalidate();
+    if (!warming) {
+      target = fader.target;
+      warming = warmRenderer(p, cache, pickup, fader.fork(), pickup - rate * .08, 2048);
+    }
     const step = warming.next();
     if (step.done) {
       ready = step.value;
@@ -107,9 +117,11 @@ export function readLoop(p, cache, [start, end], from, fader) {
     // actual downbeat here would add a second attack to every iteration.
     // Pre-roll may run much farther than the overlap. Give it its own
     // ramp while the outgoing renderer finishes the current gesture.
+    invalidate();
     while (warming) {
       warm();
       yield;
+      invalidate();
     }
     head = ready ?? (yield* warmRenderer(p, cache, pickup, renderer && fader ? fader.fork() : fader));
     ready = null;
@@ -146,7 +158,10 @@ export function readLoop(p, cache, [start, end], from, fader) {
     return block;
   });
   read.remaining = () => (last - at) / rate;
-  read.loopReady = () => !!ready || !!head;
+  read.loopReady = () => {
+    invalidate();
+    return !!ready || !!head;
+  };
   read.canWarm = () => !!renderer && !read.loopReady() && read.remaining() < 1.8;
   read.warm = warm;
   return read;
@@ -163,7 +178,11 @@ export function loopStream(post, {compile, cache, defer = (fn) => setTimeout(fn,
     const cold = job.read?.remaining?.() < 0.8 && !job.read.loopReady();
     const ahead = job.prime ? 0.02 : moving ? (cold ? 0.55 : 0.12) : 2;
     const idle = () => job.at / rate - job.heard > ahead;
-    if (idle() && !(moving && job.read?.canWarm?.())) return;
+    // Let the current mix follow every drag. Speculative history only
+    // starts once the target has held for two short blocks. The join
+    // itself never waits for the gesture to end.
+    const canWarm = () => job.fader && !job.settled && job.heard >= job.warmAfter && job.read?.canWarm?.();
+    if (idle() && !canWarm()) return;
     job.scheduled = true;
     defer(() => {
       if (active !== job) return;
@@ -171,7 +190,7 @@ export function loopStream(post, {compile, cache, defer = (fn) => setTimeout(fn,
       const id = job.id;
       try {
         if (idle()) {
-          job.read.warm();
+          if (canWarm()) job.read.warm();
           return schedule(job);
         }
         if (!job.read) {
@@ -213,6 +232,7 @@ export function loopStream(post, {compile, cache, defer = (fn) => setTimeout(fn,
           from,
           at: Math.round(from * rate),
           heard: from,
+          warmAfter: from,
           fader,
           prime: control?.prime,
         };
@@ -227,7 +247,9 @@ export function loopStream(post, {compile, cache, defer = (fn) => setTimeout(fn,
         active.settled = true;
         schedule(active);
       } else if (type === 'fader') {
+        const prior = active.fader?.target;
         active.fader?.move(delta);
+        if (active.fader?.target !== prior) active.warmAfter = active.heard + .08;
         active.prime = false;
         schedule(active);
       } else if (type === 'stop') active = null;

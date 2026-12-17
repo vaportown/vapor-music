@@ -52,5 +52,5 @@ function follow(control, move) {
       }
     }
   }
-  return {part, pan, move, advance, process, fork: () => follow(control, move)};
+  return {part, pan, move, advance, process, get target() { return control.target; }, fork: () => follow(control, move)};
 }

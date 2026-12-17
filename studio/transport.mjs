@@ -413,7 +413,7 @@ export class Transport {
         else if (!this.tone) this.failedSwitch = this.jobs[this.take];
         this.incoming = null;
         live.dispose();
-        if (this.pending) this.pause();
+        if (this.pending || this.previewOutOfDate()) this.pause();
         this.endSound();
         this.pull();
         this.refresh();
@@ -624,6 +624,10 @@ export class Transport {
       this.fail(error);
     }
   }
+  previewOutOfDate() {
+    return this.live && !this.tone && !this.mixing &&
+      (this.live.fader || this.live.text !== this.heard?.text);
+  }
   syncPlayback() {
     if (!this.playing && !(this.pending && this.resumed)) return;
     const job = this.jobs[this.take];
@@ -692,7 +696,9 @@ export class Transport {
         g.disconnect();
         try { src.stop(); } catch { /* Web Audio rejects stop before start. */ }
       });
-      if (this.pending) this.pause();
+      // A canceled preview cannot stand in for its written take.
+      // If the loop cannot resume, stop the preview until Play.
+      if (this.pending || this.previewOutOfDate()) this.pause();
       else if (this.switching) this.failedSwitch = job;
       this.refresh();
       this.fail(error);
@@ -948,10 +954,10 @@ export class Transport {
     if (i < 0 || (!job.done && (ready || !this.buffer(i)))) return;
     if (i === this.take) this.releaseCue?.();
     if (job.done) this.buffers[i] = job.buf;
-    // A sounding node may loop an earlier range of this same score.
-    // Switch when the requested range fills, even if its node exists.
-    const moving = this.moveTo && i === this.take;
-    if (this.pending || (this.playing && (moving || !this.nodes[i]))) this.syncPlayback();
+    // A retry can keep a muted snapshot of this range. Restore its
+    // gain as soon as the new prefix is ready, even if the node exists.
+    const switching = i === this.take && this.switching;
+    if (this.pending || (this.playing && (switching || !this.nodes[i]))) this.syncPlayback();
     this.refresh();
   }
   async listen(text) {

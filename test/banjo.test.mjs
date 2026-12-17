@@ -132,3 +132,13 @@ test('fine tuning around an open string keeps the same gauge', () => {
     }
   }
 });
+
+test('a short starting period excites the string during a downward slide', () => {
+  for (const [rate, pitch, from] of [[8000,55,97],[44100,48,118]]) {
+    const samples = pluck(pitch, rate, 557, from);
+    assert.ok(samples.every(Number.isFinite));
+    const target = samples.subarray(Math.round(rate * .13), Math.round(rate * .31));
+    const rms = Math.sqrt(target.reduce((sum,x) => sum + x * x, 0) / target.length);
+    assert.ok(rms > .001, [rate,pitch,from,rms]);
+  }
+});
