@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installRecording} from '../studio/recording.mjs';
 
-function dialog(t, seconds = 8, rate = 16000) {
+function dialog(t, seconds = 8, rate = 16000, {plan, download, open} = {}) {
   let worker;
   const sent = [], nodes = new Map();
   const getElementById = id => {
@@ -40,8 +40,8 @@ function dialog(t, seconds = 8, rate = 16000) {
     t.after(() => saved ? Object.defineProperty(globalThis,key,saved) : delete globalThis[key]);
   }
   const audio = {};
-  const show = installRecording({audio, bind:() => ({
-    duration:4, label:'Keys', meter:[4,4], bpm:120, kind:'melody',
+  const show = installRecording({audio, download, open, bind:() => ({
+    plan, duration:4, label:'Keys', meter:[4,4], bpm:120, kind:'melody',
   })});
   const receive = (data = {}, id = sent.at(-1).id) => worker.onmessage({data:{id,...data}});
   show();
@@ -49,6 +49,42 @@ function dialog(t, seconds = 8, rate = 16000) {
   receive({rate, frames:rate * seconds, overview:new Float32Array([-.5,.5])});
   return {get, sent, worker, receive, audio};
 }
+
+for (const action of ['Try','New']) test('Save MIDI keeps the phrase until the dialog accepts ' + action, t => {
+  const midi = new Uint8Array([77,84,104,100]);
+  const take = {tempo:{bpm:120},notes:[{name:'G3'}],warnings:[],midi,score:'v19.Take/p:piano/A=chords:G;p:G3'};
+  const saved = [];
+  let accepted = false, applied = 0, opened = 0;
+  const {get, sent, receive, worker} = dialog(t, 8, 16000, {
+    download: (bytes, name) => saved.push({bytes,name}),
+    plan: (proposal, timing) => {
+      assert.equal(timing,'played');
+      assert.equal(proposal,take);
+      return {count:1,warnings:[],apply() { applied++; return accepted; }};
+    },
+    open: score => { assert.equal(score,take.score); opened++; return accepted; },
+  });
+  const modal = document.getElementById('recording');
+  get('Find').onclick();
+  assert.equal(sent.at(-1).options.timing,'played');
+  receive({take});
+  get('Midi').onclick();
+  assert.deepEqual(saved,[{bytes:midi,name:'Recording.mid'}]);
+  assert.ok(modal.open && !get('Result').hidden && !applied && !opened);
+  // Refusing a change to the project must leave the download available.
+  get('Try').onclick();
+  get('New').onclick();
+  assert.ok(modal.open && !get('Result').hidden && applied === 1 && opened === 1);
+  get('Midi').onclick();
+  assert.deepEqual(saved[1],saved[0]);
+  accepted = true;
+  get(action).onclick();
+  assert.equal(applied,action === 'Try' ? 2 : 1);
+  assert.equal(opened,action === 'New' ? 2 : 1);
+  assert.equal(modal.open,false);
+  modal.onclose();
+  assert.ok(worker.closed && get('Result').hidden);
+});
 
 test('a canceled or failed second split leaves the first range available to split again', t => {
   const {get, sent, receive} = dialog(t);

@@ -26,8 +26,8 @@
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Against 4272ae8, the media suites, five Python tests, and media-bench passed. The quartet gave 64 timed events. The guide combined bass (8) and drums (16) with matching MIDI on both grids. The installed package verified all three model hashes, split four and six WAVs, transcribed six piano notes, and matched 26 guitar attacks within 50 ms. Tests covered occupied outputs, high vibrato, and gapless lengths including untagged MP3 at 11.025, 22.05, and 44.1 kHz. The desktop file tests read the exported scores.",
-    "fingerprint": "8fa7d65b307721d45e791538d860e7347b21ba23ceeacc41d6c936821b59dfb1"
+    "evidence": "At 882a453 with the desktop instructions and recording tests revised, the media and recording tests, five Python tests, and media-bench passed. In the built Studio, Save MIDI before Try as B produced identical 109-byte files on both grids. Try as B closed the dialog while the original stayed editable. The installed 2.13.0 package verified all three model hashes, separated four and six stems, and transcribed six piano notes and 26 guitar attacks. The guide combined eight bass notes and 16 drum hits with matching MIDI.",
+    "fingerprint": "a5a9a443a730c54ad9c3bb664b9384024fd5ecf468f5e844486ba6d39381b445"
   },
   "audio.stems": {
     "assessment": "supported",
