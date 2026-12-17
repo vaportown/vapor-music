@@ -19,7 +19,7 @@ export function sceneFields(track, name) {
 
 /**
  * Differences between two scenes of a track (by name). Each entry is
- * {part, kind, text}: kind is enter | leave | notes | sound | harmony | key | tempo | energy | into,
+ * {part, kind, text}: kind is enter | leave | notes | sound | harmony | key | tempo | meter | energy | into,
  * and `part` is the part id it concerns, or null for the whole band.
  */
 export function sceneChanges(track, fromName, toName) {
@@ -32,6 +32,15 @@ export function sceneChanges(track, fromName, toName) {
     const before = from.get(key), after = to.get(key);
     if (before === after || (silent(before) && silent(after))) continue;
     const [target, sub] = key.split('.');
+    if (key === 'bars.meter') {
+      const label = value => silent(value) ? track.meter.join('/') : value.replace('.', '/');
+      if (label(before) !== label(after)) changes.push({part: null, kind: 'meter', text: 'meter ' + label(after)});
+      continue;
+    }
+    if (key === 'tempo.rubato') {
+      changes.push({part: null, kind: 'tempo', text: silent(after) ? 'return to the beat' : 'shape the beat'});
+      continue;
+    }
     if (sub === undefined && sceneWords.includes(target)) {
       if (target === 'chords') changes.push({part: null, kind: 'harmony', text: 'chords ' + (silent(after) ? '' : after).replace(/,/g, ' · ').replace(/\./g, ' ').trim()});
       else if (target === 'key') { let label = after; try { label = keyLabel(!silent(after) ? parseKey(after) : track.key); } catch { /* keep the text */ } changes.push({part: null, kind: 'key', text: 'key ' + label}); }

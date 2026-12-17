@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {clamp, sine, tau} from '../dsp.mjs';
+import {tunedPitch} from '../acoustic-tuning.mjs';
 
 // Only the Node entry points register a renderer. The browser has no takes,
 // decoder, or bank loader. Older scores keep their pitch, rhythm, and slides.
@@ -40,6 +41,7 @@ function guide(patch, note, rate) {
 }
 
 export function render(patch, note, rate) {
+  if (patch.tuning) note = {...note, pitch: tunedPitch(patch, note.pitch)};
   const bank = note.voiceBank == null ? null : local(note.voiceBank);
   const out = bank?.render(patch, note, rate) ?? guide(patch, note, rate);
   const size = out.length, flip = patch.flip ?? 0;

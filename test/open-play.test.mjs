@@ -173,3 +173,59 @@ test('preparing a second take can skip late slices and join an exact clock witho
   deck.dispose();
   assert.equal(listeners.size,0);
 });
+
+test('a lone deck reports worker failures, retires stale slices, and can load again after a bad score',async()=>{
+  for(const type of ['error','messageerror','score']) {
+    const {context,worker,chunk}=stage();
+    const bus=new EventTarget();
+    worker.addEventListener=bus.addEventListener.bind(bus);
+    worker.removeEventListener=bus.removeEventListener.bind(bus);
+    const failures=[];
+    const deck=createPlayback({worker,context,onError:e=>failures.push(e.message)});
+    try {
+      deck.load('a');
+      const id=worker.sent.at(-1).id;
+      await deck.play();
+      const fail=()=>type==='score'?worker.onmessage({data:{id,type:'error',message:'bad score'}}):bus.dispatchEvent(new Event(type));
+      fail();
+      assert.equal(deck.playing,false,type);
+      await assert.rejects(deck.play(),/worker|bad score/i);
+      chunk(id,0);
+      assert.equal(context.started.length,0);
+      assert.equal(failures.length,1);
+      if(type==='score'){
+        deck.load('b');
+        chunk(worker.sent.at(-1).id,0);
+        await deck.play();
+        assert.equal(deck.playing,true);
+        assert.equal(context.started.length,1);
+      }
+      deck.dispose();
+      fail();
+      assert.equal(failures.length,1);
+    } finally { deck.dispose(); }
+  }
+});
+
+test('resampling ends a trimmed monitor slice on the next start and never extends it during a fade', async t => {
+  t.mock.method(globalThis, 'setTimeout', close => close());
+  const {context, worker, chunk} = stage();
+  context.sampleRate = 48000;
+  const create = context.createBufferSource;
+  context.createBufferSource = () => {
+    const source = create();
+    source.stops = [];
+    source.stop = when => source.stops.push(when);
+    return source;
+  };
+  const deck = createPlayback({worker, context, stage:true, followBuffer:true});
+  deck.load('a', 113.4);
+  const {id} = worker.sent.at(-1);
+  chunk(id, 113.4);
+  chunk(id, 113.65);
+  await deck.play(2.3343356009, 113.4 + 4072 / 44100);
+  const [a, b] = context.started;
+  deck.dispose(b.when + .02);
+  assert.deepEqual(a.source.stops, [b.when]);
+  assert.deepEqual(b.source.stops, [b.when + .02]);
+});

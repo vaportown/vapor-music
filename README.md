@@ -1,9 +1,15 @@
-<p align="center"><a href="https://vapor.town/studio"><img alt="Vapor Music" src="https://vapor.town/studio-icons/music.svg" width="80" height="80" /></a></p>
+<p align="center"><a href="https://vapor.town/music"><img alt="Vapor Music" src="https://vapor.town/studio-icons/music.svg" width="80" height="80" /></a></p>
 
 <h1 align="center">Vapor Music</h1>
 
 <p align="center">
-  Write and share music as a URL. The score plays in a browser, a Worker, or Node.js 20+ with zero JavaScript dependencies.
+  Write a score with a coding agent, compare takes as the music plays, and share the result as a link.
+  <br />
+  <a href="https://vapor.town/music#listen">Hear the arrangements</a>
+  ·
+  <a href="desktop/README.md">Edit on desktop</a>
+  ·
+  <a href="https://vapor.town/music/docs#embed">Embed a player</a>
   <br /><br />
   <a href="#install">Install</a>
   ·
@@ -26,14 +32,18 @@
 https://vapor.town/music/v19.First-Light/tempo=118/key=Am/drums:k909/bass:sub/keys:epiano/A=chords:Am9,Fmaj7,C,G;drums:~house;bass:~pump;keys:~stabs
 ```
 
-Everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or swap `~house` for `~deep` and open the edited link in [Vapor Music](https://vapor.town/music).
+For this link, everything after `/music/` is the score. Change `tempo=118` to `tempo=128` or swap `~house` for `~deep` and open the edited link in [Vapor Music](https://vapor.town/music).
 
 [Play Relay](https://vapor.town/music/v19.Relay/tempo=168/key=Em/human=0/auto=off/master=glue32.pump46.recover143/drums:kimpact.comp58/bass:fuse.port72/left:glasspluck.pan-40.lift26/right:pluck.pan40.warp58.port80/lead:filament.port95.warp39.dly25/A=chords:i,bVI,bIII,bVII;drums:~digicore;bass:~sprint;left:~relay;right:~reply;lead:K.,..5-pu1-p7-;into:chop6/Break=chords:i,i;drums:~overrun;right:~upcut;right.disp:88_240~1100;into:cut/B=A;drums:~hyperpop;left:~coil;right:~spring;lead:K5-pu1-p7---,.;into:brake/form=A.Break.B) to hear two plucks trade notes across the stereo field. The drums speed up under an octave slide, then the plucks return with a note on every sixteenth. The browser builds the sound from the score without samples.
 
+Use the [desktop editor](desktop/README.md) to work on different bars with an agent. Use the [web player](https://vapor.town/music/play) to hear or edit a link without installing anything. For your own application, [try the same live edit in Vapor Music and Strudel](https://vapor.town/music/docs#strudel).
+
 ## Install
 
+The score plays in a browser. Run the CLI and the JavaScript package on Node.js 20+ with zero runtime dependencies. The [optional transcription and separation models](docs/media.md#install-the-optional-models) run in a separate Python environment.
+
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.12.1/vapor-music-2.12.1.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.13.0/vapor-music-2.13.0.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -56,7 +66,7 @@ Do not publish anything.
 
 ## Quickstart
 
-Generate a link in one of 34 styles, cross two styles, or check a handwritten score. Run these commands from the directory where you installed the package.
+Generate a link in one of 52 styles, cross two styles, or check a handwritten score. Run these commands from the directory where you installed the package.
 
 ```sh
 ./node_modules/.bin/vapor-music new --style hyperpop --seed 9
@@ -71,7 +81,7 @@ For First Light, `vapor-music check` prints the following measurements.
 First Light: 8.1 s, 146 notes, 118 bpm
 form:  A(4)
 parts: drums=k909 bass=sub keys=epiano
-mix:   -14.1 LUFS, peak -3 dB, width -18.9 dB; sub -5.7, bass -6.6, lowmid -15.5, mid -16, presence -22.4, air -18.5
+mix:   -14.2 LUFS, peak -3 dB, width -18.9 dB; sub -5.7, bass -6.5, lowmid -15.3, mid -16.8, presence -25, air -18.5
 ```
 
 In JavaScript you can also describe the track in words. The composer reads genres, instruments, keys, and tempos with a local vocabulary.
@@ -86,7 +96,35 @@ const wav = encodeWav(left, right, rate);
 const longer = evolve(text).text;                       // append one scene to the piece
 ```
 
+## Write with an agent
+
+Open [Save Me a Seat](https://vapor.town/music#style-highlife) and compare the high guitar in A and B over the same rhythm section. Which notes carry the tune after the guitar starts holding the A? Use the CLI to hear the parts on their own.
+
+```sh
+vm=./node_modules/.bin/vapor-music
+"$vm" demo highlife notes
+"$vm" demo highlife a > song.txt
+"$vm" render - --stems original < song.txt
+```
+
+In the notes, `highlight.bar` takes you to the listening cue. `passage` locates the edit. Read `study.writing` and `study.sound` with the score, then give `study.tryIt` to an agent for a fresh take. For a different example, run `"$vm" demo` and choose any `source.style`.
+
+In the desktop editor, loop a few bars and choose **Agent**. Ask for a new phrase. In **Review**, choose **Edit more parts** to include a second instrument or a drum lane. You can move a note, change the sound, or mix while the agent works. Audition its reply and keep the bars you like from either take. For a change of sound, select a scene and choose **Sound only**. Keep the bow pressure from your take and try the agent’s room send.
+
 ## Use local recordings
+
+[Split a mix or transcribe an instrument](docs/media.md) with the CLI. The built-in split gives harmonic and percussive layers. The built-in transcription follows one melody or three drum lanes. For individual instruments in a mix, use the optional Demucs models. For chords, use Basic Pitch.
+
+```sh
+./node_modules/.bin/vapor-music media stems mix.wav --out layers
+./node_modules/.bin/vapor-music media notes line.wav --timing played --out take
+```
+
+Open `take/notes.mid` in a sequencer or `take/score.txt` in Vapor Music when the notes fit a score. Compare both against the recording. For several parts with a shared start, [make a multitrack MIDI file and one editable score](docs/media.md#put-the-parts-on-one-timeline).
+
+```sh
+./node_modules/.bin/vapor-music media arrange bass/notes.json kit/notes.json --bpm 120 --out band
+```
 
 Play a whole vocal take and cut its words into a second melody. Keep the recording and [sample pack](docs/samples.md) beside your score. Share the rendered WAV to include the recording.
 
@@ -105,8 +143,17 @@ Run `vapor-music link FILE_ID` to print a web player URL for the selected score.
 
 ## CLI commands
 
+Choose an unused path with `--out`. Without it, a stereo render writes `music.wav` and a MIDI export writes `music.mid`. A stem export puts the mix in its stem directory. If the file exists, choose another name to keep both takes.
+
 | Command | Action |
 | --- | --- |
+| `vapor-music demo highlife notes` | Read the cue, production choices, exercise, and sources. Change `notes` to `source`, `a`, or `b` to print a playable link. |
+| `vapor-music produce --style tango --seed 7` | Write a new piece using the library arrangement’s mix. |
+| `vapor-music brief - --section 1 --part lead --also bass,drums.k --instruction "Answer the bass"` | Read a score from standard input and print an edit request. Add `--with-parts` for the other playing parts. |
+| `vapor-music brief - --section 8 --part lead --sound --instruction "Pull the guitar back into the room"` | Request changes to [one instrument’s sound](docs/composing.md#try-another-sound). |
+| `vapor-music propose - --context request.json --response take.json` | Check the reply against that score and print the proposed take. |
+| `vapor-music set --from club --arc lift --count 4` | Plan a desktop DJ queue. |
+| `vapor-music set --deck deck.json --count 3` | Suggest three tracks from a live session’s marks, pins, skips, and direction. |
 | `vapor-music new [--context brief.json] [--style <id>] [--with <id>] [--seed <n>]` | Generate a standalone score or continue from a copied player DJ brief, and print its URL. |
 | `vapor-music check "<link>" [--voice-bank bank.json]` | Check the score, render it, and print duration, form, warnings, and loudness. |
 | `vapor-music inspect "<link>" \| - [--offset <N>]` | Emit JSON tokens, symbols, source-range diagnostics, and optional UTF-16 cursor completions. |
@@ -124,6 +171,9 @@ Run `vapor-music link FILE_ID` to print a web player URL for the selected score.
 
 | Document | Contents |
 | --- | --- |
+| [Desktop editor](desktop/README.md) | Compare takes, edit live, change the room, or try notes from a recording |
+| [Embed a player](https://vapor.town/music/docs#embed) | Use an iframe, a custom element, or your own playback controls |
+| [`docs/media.md`](docs/media.md) | Separate a recording or recover its notes as MIDI, JSON, and a score |
 | [`docs/language.md`](docs/language.md) | Complete specification of the URL score language, scenes, chords, clips, idioms, and editor inspection |
 | [`docs/dj.md`](docs/dj.md) | Player DJ briefs, session-targeted track submissions, and two-deck blend, echo, and cut transitions |
 | [`docs/reference.md`](docs/reference.md) | Every instrument, effect, idiom, scale, and room (generated from code by `node tools/reference.mjs`) |
@@ -144,6 +194,33 @@ The score format is structured around three language-model workflows:
 
 ## Browser playback
 
+Import `vapor-music/element` in a browser bundle to put a player on your page. See the [complete example](examples/element.html) for a button that changes bar three on the next pass.
+
+```html
+<vapor-score loop score="v19.Pairs/tempo=112/key=Am/keys:epiano/A=chords:Am9,Fmaj7;keys:~stabs"></vapor-score>
+```
+
+```js
+import {defineVaporScore} from 'vapor-music/element';
+defineVaporScore();
+```
+
+For example, call this function from a button while the loop above plays. Both bars keep their rhythm. The second chord changes from F major seventh to F minor seventh on the chosen downbeat.
+
+```js
+async function changeAnswer(player) {
+  const {score, revision} = player.snapshot();
+  const reply = score.replace('Fmaj7', 'Fm7');
+  return player.edit(reply, {bar: 2, expectedRevision: revision});
+}
+```
+
+Pass `document.querySelector('vapor-score')` as `player`. Bar numbers start at 1. One edit can wait at a time. Call `cancelEdit()` before queuing a different change. In a loop, a downbeat that has passed can come around again. When asking an agent for a change, call `snapshot()` once to get the score, revision, bar, and playback time together. Save that revision for `expectedRevision`. Loading a new song on the same element invalidates the old reply.
+
+For your own controls, use `createLivePlayer` from `vapor-music/live`. It supports the same `snapshot()` and `edit()` calls. Supply `expectedRevision` to reject an answer to an older take. The promise resolves on the replacement downbeat. [Try the edit](https://vapor.town/music/docs#embed) or read the [player interface](audio/live.d.mts).
+
+For a long arrangement that grows by adding scenes, use the streaming player with a module worker.
+
 ```js
 import {createPlayback} from 'vapor-music/play';
 
@@ -159,7 +236,9 @@ playback.extend(longer);        // send the extension a few seconds before the j
 ## Limits
 
 - **Score limits.** A performance can span up to 30 minutes and 120,000 notes. `form=` accepts up to 1,000 scenes. The performer caps written holds at 96 seconds. When `into:stop` or `into:drop` damps a ringing note (`gate0`), its duration in `performance.events` can exceed that limit.
-- **DJ handoffs.** The [compact score in a submission link](docs/dj.md) can contain up to 16,384 UTF-16 code units. The complete URL can be longer.
+- **Studio edits.** Send a compact v19 score with up to four minutes of music, 20,000 notes, and 128 scenes. In a single request you can edit up to eight parts or drum lanes within one scene. Keep the request within 128 KiB, the instruction within 2,000 characters, each note or drum clip within 4,096 characters, and the whole JSON reply within 8 KiB. For a dense phrase, select fewer bars before asking.
+- **Sharing.** A score path longer than 6,144 characters after URL encoding moves to the fragment after `/music/play/#/`. Anyone with the link can read the notes. Use `scoreURL(text)` to construct the link.
+- **DJ handoffs.** The [compact score in a submission link](docs/dj.md) can contain up to 32,768 UTF-16 code units. The full link can use up to 65,536.
 - **Older scores.** The browser plays `emma` notes on a sine lead and keeps the labels in MIDI. Node.js users can pass a [local bank](docs/vocals.md#build-a-local-bank) to the renderer.
 
 <a id="verification--architecture"></a>
@@ -176,7 +255,7 @@ Three independent layers transform score text into audio samples:
 | Module | Role | Entry files |
 | --- | --- | --- |
 | `track/` | Reads and formats score text, resolves instruments and idioms, voices chords, applies swing and humanization, provides editor tokenization and completions (`language.mjs`), and plans DJ transitions (`dj.mjs`). | `parse.mjs`, `perform.mjs`, `language.mjs`, `dj.mjs` |
-| `audio/` | 126 patches across 10 engines, including a sine guide for `emma`. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
+| `audio/` | 145 patches across 10 engines, including a sine guide for `emma`. The mixer balances parts, adds shared effects, edits the last beat of a scene, and processes the master bus. | `mixer.mjs`, `patches.mjs`, `fx.mjs`, `edits.mjs` |
 | `samples/` | Load and validate local recordings for the Node.js mixer. | `index.mjs`, `files.mjs`, `wav.mjs` |
 | `voice/` | Optional Python tools build a bank with Kokoro or [sing a connected line](docs/vocals.md#record-a-connected-line) as a dry 24-bit WAV. | `build.py`, `pronounce.py`, `line.mjs`, `sing.py`, `words.json` |
 | `compose/` | Style recipes, crossover generator, context-aware continuation, melody writer, and `evolve()`, which appends one scene at a time for continuous playback. | `generate.mjs`, `evolve.mjs` |

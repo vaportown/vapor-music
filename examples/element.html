@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Copyright (c) 2026 XTE Industries LLC
+     SPDX-License-Identifier: MIT -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Change a bar with Vapor Music</title>
+<style>
+body { max-width: 36rem; margin: 8vh auto; padding: 0 1rem; font: 1rem/1.55 system-ui; }
+vapor-score { padding: 1rem; border: 1px solid; border-radius: .5rem; font: 14px monospace; }
+button { padding: .5rem 1rem; min-height: 44px; font: inherit; }
+code { overflow-wrap: anywhere; }
+</style>
+<main>
+  <h1>Change one bar</h1>
+  <p>Press Play. Raise the melody in bar three while the bass repeats. If the bar has passed, the edit waits for the next loop.</p>
+  <vapor-score loop score="v19.Courtyard/tempo=120/human=0/auto=off/bass:sub/lead:sine/A=chords:C,G,Am,F;bass:C3,G2,A2,F2;lead:E4G4A4G4,D4G4A4B4,C5B4A4G4,A4G4F4E4"></vapor-score>
+  <p><button id="edit" disabled>Raise bar 3</button></p>
+  <output id="receipt"></output>
+  <p><code id="score"></code></p>
+</main>
+<script type="module">
+  import {defineVaporScore} from '../audio/element.mjs';
+  defineVaporScore();
+  const player = document.querySelector('vapor-score');
+  const edit = document.getElementById('edit');
+  const result = document.getElementById('receipt');
+  const original = player.score;
+  const raised = original.replace('C5B4A4G4', 'E5D5C5B4');
+  function sync() {
+    edit.disabled = player.state !== 'playing' || player.pending;
+    edit.textContent = player.score === original ? 'Raise bar 3' : 'Restore bar 3';
+    document.getElementById('score').textContent = player.score;
+  }
+  for (const event of ['play', 'pause', 'stop', 'change', 'error']) player.addEventListener(event, sync);
+  edit.onclick = async () => {
+    const {score, revision} = player.snapshot();
+    const next = score === original ? raised : original;
+    edit.disabled = true;
+    result.value = 'Waiting for bar 3';
+    try {
+      const cue = await player.edit(next, {bar: 3, expectedRevision: revision});
+      result.value = 'Take ' + cue.revision + ' started on bar ' + cue.bar;
+    } catch (error) {
+      result.value = error.name === 'AbortError' ? 'Edit canceled' : error.message;
+    } finally { sync(); }
+  };
+  addEventListener('pageshow', sync);
+  sync();
+</script>
+</html>

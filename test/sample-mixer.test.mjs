@@ -227,3 +227,30 @@ test('a part named fx can use a take alongside the hidden transition kit', () =>
   assert.ok(silent(stems.get('fx').left));
   assert.ok(audible(stems.get('@fx').left));
 });
+
+test('the limiter preserves the frame of a take in the mix, including seeks inside its last window', () => {
+  const {performance} = check(score);
+  for (const rate of [8000, 16000, 44100, 48000, 96000]) {
+    const take = wave(231, 2, rate);
+    const options = {rate, tail: 0, samples: pack({v: {take}})};
+    const mix = renderStems(performance, options);
+    const dry = mix.stems.get('v');
+    const onset = channel => channel.findIndex(v => v !== 0);
+    assert.ok(onset(dry.left) <= 1);
+    for (const side of ['left', 'right']) assert.equal(onset(mix[side]), onset(dry[side]), rate + ' Hz ' + side);
+    const render = createRenderer(performance, options);
+    for (const n of [1, 4, 97, 512, render.length - 615, 1]) {
+      const at = render.position, chunk = render.render(n);
+      assert.equal(render.position, at + n);
+      assert.deepEqual(chunk[0], mix.left.slice(at, at + n));
+      assert.deepEqual(chunk[1], mix.right.slice(at, at + n));
+    }
+    assert.equal(render.render(1), null);
+    const last = createRenderer(performance, {...options, from: (render.length - 5) / rate});
+    assert.equal(last.position, render.length - 5);
+    const [tail] = last.render(8);
+    assert.equal(tail.length, 5);
+    assert.ok(tail.every(Number.isFinite) && tail.some(v => Math.abs(v) > 1e-5));
+    assert.equal(last.render(1), null);
+  }
+});

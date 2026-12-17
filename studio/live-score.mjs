@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {sceneTime, writtenBar} from '../track/pulse.mjs';
 import {lanes} from '../track/catalog.mjs';
 import {colors} from './arrangement.mjs';
 import {selectedClip} from './core.mjs';
@@ -14,7 +15,7 @@ export function scoreBar(p, bar, selected, drum) {
   const sounding = p.parts.map(() => []);
   const offset = (bar - scene.startBar) * scene.beatsPerBar;
   const first = scene.startBeat + offset;
-  const played = (beat) => scene.start + (swingBeat(p.track, beat, 'played') * 60) / scene.tempo;
+  const played = (beat) => sceneTime(beat, scene, p.track);
   const start = played(offset),
     end = played(offset + scene.beatsPerBar);
   const hits = p.parts.map(() => new Set());
@@ -43,31 +44,21 @@ export function scoreBar(p, bar, selected, drum) {
   return {scene, lines};
 }
 
-// perform() starts a new swing grid at each scene. In 6/16, for example,
-// the second bar starts halfway through a pair of swung eighth notes.
-function swingBeat({swing, meter}, beat, direction) {
-  if (swing.amount === 50 || meter[1] === 8) return beat;
-  const unit = swing.grid === 8 ? 1 : 0.5;
-  const pair = Math.floor(beat / unit);
-  const fraction = beat / unit - pair;
-  const split = swing.amount / 100;
-  const [from, to] = direction === 'written' ? [split, 0.5] : [0.5, split];
-  const mapped = fraction < from ? (fraction * to) / from : to + ((fraction - from) * (1 - to)) / (1 - from);
-  return (pair + mapped) * unit;
-}
-
 export function writtenPosition(p, time) {
   const scene = p.sections.findLast((s) => s.start <= time) ?? p.sections[0];
-  const elapsed = (Math.max(0, time - scene.start) * scene.tempo) / 60;
-  const straight = swingBeat(p.track, elapsed, 'written');
-  // Round a downbeat back onto its boundary after the seconds-to-beats conversion.
-  const position = Math.min(scene.bars - 1e-8, straight / scene.beatsPerBar + 1e-9);
-  const bar = scene.startBar + Math.floor(position);
-  const phase = position % 1;
-  const beat = Math.floor(phase * p.track.meter[0]) + 1;
-  const writtenTime = scene.start + (straight * 60) / scene.tempo;
-  const chord = scene.chords.find((c) => writtenTime < c.end - 1e-9) ?? scene.chords.at(-1);
+  const {bar: relative, phase} = writtenBar(time, scene, p.track);
+  const bar = scene.startBar + relative;
+  const beat = Math.floor(phase * scene.meter[0]) + 1;
+  const chord = scene.chords.find((c) => time < c.end - 1e-9) ?? scene.chords.at(-1);
   return {bar, phase, beat, chord};
+}
+
+// Stamp the same output frame as the visible bar. A discarded take can
+// still be reaching the device after its shortcut belongs to another score.
+export function feedbackCue(audio, pair) {
+  const {time, view} = audio.display;
+  const p = view?.performance ?? pair[audio.take];
+  return {projectId:view?.projectId, take: pair.indexOf(p), title: p.track.title || 'Untitled', time, bar: writtenPosition(p, time).bar + 1};
 }
 
 const el = (id) => document.getElementById(id);
@@ -133,15 +124,19 @@ export function createLiveScore(redraw) {
     display();
     el('review').scrollTop = 0;
   };
-  // A session can change the editor width without resizing the window.
-  new ResizeObserver(([{contentRect}]) => {
-    const wide = contentRect.width >= 980;
+  // Opening a terminal replaces the prompt column. Its space can
+  // keep the score under the instruments, even with a narrower desk.
+  const composer = el('composer');
+  const layout = new ResizeObserver(() => {
+    const wide = desk.clientWidth >= (composer.getClientRects().length ? 980 : 730);
     if (wide !== docked) {
       docked = wide;
       desk.classList.toggle('scoreDocked', wide);
       display();
     }
-  }).observe(desk);
+  });
+  layout.observe(desk);
+  layout.observe(composer);
   return (p, time, {bar: next, phase, beat, chord}, monitor) => {
     put(el('liveMeter'), panel.hidden ? next + 1 + '.' + beat : 'Beat ' + beat);
     if (panel.hidden) return;

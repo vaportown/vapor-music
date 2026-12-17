@@ -1,6 +1,10 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {chipHit} from './chip-kit.mjs';
+import {padHit} from './drum-memory.mjs';
+import {bongo, clave, conga, cowbell, crossStick, cymbal, frame, guiro, kick, snare,
+  tom as acousticTom} from './acoustic-kit.mjs';
 import {biquad, clamp, noiseSource, section, tau} from '../dsp.mjs';
 
 // Drum and percussion synthesis. Every kit answers the same lane names; the
@@ -82,11 +86,10 @@ function modes(out, rate, list, level = 1) {
     for (let i = 0; i < end; i++) { out[i] += y1; const y = a * y1 - b * y2; y2 = y1; y1 = y; }
   }
 }
-function finish(out, rate, {lp, hp, drive, crush, fade = .004} = {}) {
+function finish(out, rate, {lp, lpQ = .7, hp, drive, fade = .004} = {}) {
   if (hp) section(biquad('highpass', hp, rate, .7)).block(out);
   if (drive) { const g = 1 + drive * 6, n = Math.tanh(g); for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * g) / n; }
-  if (crush) { const hold = Math.max(1, Math.round(rate / crush)); for (let i = 0; i < out.length; i++) if (i % hold) out[i] = out[i - (i % hold)]; }
-  if (lp) section(biquad('lowpass', lp, rate, .7)).block(out);
+  if (lp) section(biquad('lowpass', lp, rate, lpQ)).block(out);
   const tail = Math.min(out.length, Math.round(fade * rate));
   for (let i = 0; i < tail; i++) out[out.length - 1 - i] *= i / tail;
   return out;
@@ -98,29 +101,20 @@ const pieces = {
     const s = {
       808: {len: 1.2, from: 140, to: 47, fall: .04, decay: .45, hold: .02, click: .1, drive: .22, knock: .25},
       909: {len: .6, from: 280, to: 52, fall: .02, decay: .21, hold: .022, click: .45, drive: .45, knock: .5, start: .2},
-      acoustic: {len: .5, from: 150, to: 58, fall: .022, decay: .15, hold: .01, click: .65, shell: true, knock: .6},
-      brush: {len: .4, from: 110, to: 58, fall: .025, decay: .12, hold: .006, click: .2, shell: true, soft: true, knock: .2},
-      linn: {len: .45, from: 200, to: 60, fall: .016, decay: .14, hold: .012, click: .7, drive: .3, knock: .5},
-      lofi: {len: .55, from: 150, to: 52, fall: .028, decay: .2, hold: .012, click: .3, drive: .8, lp: 3200, knock: .3},
       hand: {len: .7, from: 110, to: 62, fall: .04, decay: .3, click: .25}
     }[style];
     const out = buffer(s.len, rate);
     // A harder hit starts higher and knocks harder.
     sweep(out, rate, {from: s.from * (.88 + .24 * v), to: s.to, fall: s.fall, decay: s.decay * (.9 + .15 * v), hold: s.hold ?? 0, drive: s.drive ?? 0,
       knock: (s.knock ?? 0) * (.4 + .6 * v), start: s.start ?? 0});
-    if (s.click) noise(out, rate, seed, {type: 'bandpass', hz: s.soft ? 1200 : 3000, q: .6, decay: .0035, level: s.click * (.4 + v)});
-    if (s.shell) modes(out, rate, [[112, .25, .09], [176, .12, .06]]);
-    return finish(out, rate, {lp: s.lp, hp: 24});
+    noise(out, rate, seed, {type: 'bandpass', hz: 3000, q: .6, decay: .0035, level: s.click * (.4 + v)});
+    return finish(out, rate, {hp: 24});
   },
   // ---- snares
   s(style, v, rate, seed) {
     const s = {
       808: {len: .4, tones: [[178, .7, .07], [331, .4, .05]], hz: 5200, type: 'highpass', decay: .13, noise: .7},
       909: {len: .45, tones: [[196, .8, .06], [372, .3, .04]], hz: 3400, type: 'highpass', decay: .16, noise: 1, snap: true},
-      acoustic: {len: .5, tones: [[188, .7, .1], [292, .35, .07], [410, .2, .05], [565, .12, .04]], hz: 4200, type: 'bandpass', q: .5, decay: .15, noise: .9, wires: true, crack: .5},
-      brush: {len: .45, tones: [[190, .25, .08]], hz: 3600, type: 'bandpass', q: .5, decay: .14, noise: .7, attack: .012},
-      linn: {len: .5, tones: [[205, .8, .08], [340, .3, .05]], hz: 2800, type: 'highpass', decay: .3, noise: 1.1, gate: .17, crack: .3},
-      lofi: {len: .4, tones: [[182, .7, .08], [300, .3, .05]], hz: 2600, type: 'bandpass', q: .5, decay: .12, noise: .9, lp: 4800, crush: 14000, drive: .5},
       hand: {len: .3, tones: [[330, .6, .05], [520, .3, .03]], hz: 3000, type: 'bandpass', q: .7, decay: .06, noise: .5}
     }[style];
     const out = buffer(s.len, rate);
@@ -128,22 +122,19 @@ const pieces = {
     const [[hz, gain, decay], ...overtones] = s.tones;
     sweep(out, rate, {from: hz * (1.3 + .2 * v), to: hz, fall: .011, decay: decay * .9, level: gain * (.5 + .5 * v), start: .1});
     modes(out, rate, overtones, .5 + .5 * v);
-    noise(out, rate, seed, {type: s.type, hz: s.hz, q: s.q ?? .7, decay: s.decay * (.7 + .5 * v), level: s.noise * (.4 + .6 * v), attack: s.attack ?? .0007, gateAt: s.gate ?? 0});
-    if (s.wires) noise(out, rate, seed + 1, {type: 'bandpass', hz: 6200, q: 1, decay: .18 * (.8 + .4 * v), level: .32 * v, start: .003, second: ['highpass', 2500]});
+    noise(out, rate, seed, {type: s.type, hz: s.hz, q: s.q ?? .7, decay: s.decay * (.7 + .5 * v), level: s.noise * (.4 + .6 * v), attack: .0007});
     if (s.snap) noise(out, rate, seed + 2, {type: 'highpass', hz: 1500, decay: .012, level: .6});
-    // The stick's crack: a few milliseconds of bright noise, stronger the harder the hit.
-    if (s.crack) noise(out, rate, seed + 3, {type: 'bandpass', hz: 2600, q: .8, decay: .005, level: s.crack * v * v});
-    return finish(out, rate, {hp: 110, lp: s.lp, crush: s.crush, drive: s.drive});
+    return finish(out, rate, {hp: 110});
   },
   c(style, v, rate, seed) {
-    const out = buffer(.5, rate), lofi = style === 'lofi', hz = style === '808' ? 1100 : style === 'acoustic' || style === 'brush' ? 1700 : 1300;
+    const out = buffer(.5, rate), hz = style === '808' ? 1100 : style === 'acoustic' || style === 'brush' ? 1700 : 1300;
     for (const [start, level] of [[0, .8], [.011, .7], [.023, .75], [.034, 1]])
       noise(out, rate, seed + Math.round(start * 1000), {type: 'bandpass', hz, q: 1.4, decay: start > .03 ? .11 : .008, level: level * (.5 + .5 * v), start});
-    return finish(out, rate, {hp: 300, lp: lofi ? 5000 : undefined});
+    return finish(out, rate, {hp: 300});
   },
   r(style, v, rate, seed) {
     const out = buffer(.12, rate);
-    if (style === '808' || style === 'linn' || style === '909') modes(out, rate, [[455, .7, .012], [1667, .5, .008]]);
+    if (style === '808' || style === '909') modes(out, rate, [[455, .7, .012], [1667, .5, .008]]);
     else modes(out, rate, [[520, .6, .02], [1210, .5, .012], [2200, .25, .008]]);
     noise(out, rate, seed, {type: 'highpass', hz: 3000, decay: .004, level: .5});
     return finish(out, rate, {hp: 200});
@@ -249,21 +240,21 @@ const pieces = {
 };
 
 function hat(style, v, rate, seed, kind) {
-  const machine = style === '808' || style === '909' || style === 'linn';
+  const machine = style === '808' || style === '909';
   const decay = {closed: machine ? .032 : .04, pedal: .06, open: machine ? .32 : .42}[kind] * (.8 + .4 * v);
   const out = buffer(kind === 'open' ? 1.4 : .25, rate);
   if (machine) {
     metal(out, rate, {scale: style === '909' ? 1.35 : 1, decay, level: 1, hp: style === '909' ? 7200 : 6400, bp: style === '808' ? 8400 : null});
     if (style !== '808') noise(out, rate, seed, {type: 'highpass', hz: 8000, decay: decay * .9, level: .5});
   } else {
-    noise(out, rate, seed, {type: 'highpass', hz: style === 'brush' ? 5200 : 6800, decay, level: .9, attack: style === 'brush' ? .006 : .0008});
+    noise(out, rate, seed, {type: 'highpass', hz: 6800, decay, level: .9, attack: .0008});
     metal(out, rate, {scale: 2.2, decay: decay * .8, level: .35, hp: 7500});
     modes(out, rate, [[8400, .08, decay], [11200, .06, decay * .8]]);
   }
-  return finish(out, rate, {lp: style === 'lofi' ? 7000 : undefined, crush: style === 'lofi' ? 16000 : undefined});
+  return finish(out, rate);
 }
 function tom(style, v, rate, seed, hz) {
-  const machine = style === '808' || style === '909' || style === 'linn';
+  const machine = style === '808' || style === '909';
   const out = buffer(.9, rate);
   sweep(out, rate, {from: hz * (machine ? 1.9 : 1.5), to: hz, fall: machine ? .035 : .025, decay: machine ? .3 : .22});
   if (!machine) { modes(out, rate, [[hz * 1.59, .3, .12], [hz * 2.14, .15, .08]]); noise(out, rate, seed, {type: 'bandpass', hz: 2500, q: .7, decay: .01, level: .5 * v}); }
@@ -289,6 +280,26 @@ function sweepNoise(rate, seed, seconds, up) {
   }
   return finish(out, rate, {fade: .03});
 }
+
+// Open the acoustic filter gradually through the middle dynamics.
+// Filter before the terminal fade so the last sample reaches zero.
+function acousticStroke(make, hp) {
+  return (style, v, rate, seed) => {
+    const open = clamp((v - .5) * 4, 0, 1);
+    const lp = open < 1 ? (2500 + 16000 * v) * (1 - open) + rate * .49 * open : undefined;
+    return finish(make(style, v, rate, seed), rate, {hp, lp, lpQ: .6});
+  };
+}
+
+const plate = lane => acousticStroke((style, v, rate, seed) => cymbal(lane, style, v, rate, seed));
+const tunedTom = hz => acousticStroke((style, v, rate, seed) => acousticTom(style, v, rate, seed, hz), 42);
+const acoustic = {
+  k: (style, v, rate, seed) => finish(kick(style, v, rate, seed), rate, {hp: 24}),
+  lt: tunedTom(103), mt: tunedTom(137), ht: tunedTom(181),
+  s: acousticStroke(snare, 94), r: acousticStroke(crossStick, 145),
+  h: plate('h'), p: plate('p'), o: plate('o'),
+  rd: plate('rd'), rb: plate('rb'), cr: plate('cr')
+};
 
 // Impact. The closed hat dies within a sixteenth at 165 BPM. The open hat
 // rings through the offbeat unless another hat chokes it.
@@ -359,26 +370,145 @@ const impact = {
   rb(style, v, rate, seed) { return impactMetal(v, rate, seed, 784, .095); }
 };
 
+// Strike the same cajón at the bass port or the top edge. The slap
+// excites the plate modes and two wire bursts as the panel springs back.
+function box(v, rate, seed, slap) {
+  const out = buffer(slap ? .32 : .52, rate), rand = noiseSource(seed);
+  const low = 89 + rand() * 3;
+  sweep(out, rate, {from: low * (1.12 + .16 * v), to: low, fall: .009,
+    decay: slap ? .037 : .092, level: slap ? .22 : .93});
+  modes(out, rate, [[163, .51, .042], [264, .69, .036], [413, .35, .026],
+    [758, .31, .019], [1172, .2, .012]], (slap ? .63 : .32) * (.7 + .4 * v));
+  noise(out, rate, seed, {hz: 780 + rand() * 100, q: .7, decay: .005, level: .35 + .26 * v});
+  for (const start of [.001, .008 + rand() * .002])
+    noise(out, rate, seed + (start * rate | 0), {type: 'highpass', hz: 1650, decay: .023 + .008 * v,
+      level: (slap ? .57 : .072) * (.28 + v), start, second: ['lowpass', 7400]});
+  return finish(out, rate, {hp: 46});
+}
+
+// The centre, half-open, rim, and muted strokes share the same head.
+// The two hat lanes let a player mute the jingles or let them ring.
+const frameHit = stroke => (_, v, rate, seed) => finish(frame(v, rate, seed, stroke), rate, {hp: 57});
+const frameStrokes = {
+  lt: frameHit({edge: .08, decay: .096}), mt: frameHit({edge: .5, decay: .061}),
+  ht: frameHit({edge: .86, decay: .052}), p: frameHit({edge: .39, decay: .022}),
+  h: frameHit({jingle: 'closed'}), o: frameHit({jingle: 'open'}),
+};
+
+const handHit = (stroke, hp, high) => (_, v, rate, seed) => finish(stroke(v, rate, seed, high), rate, {hp});
+const handStrokes = {
+  cgh: handHit(conga, 41, true), cgl: handHit(conga, 41, false),
+  bgh: handHit(bongo, 103, true), bgl: handHit(bongo, 103, false),
+  cb: handHit(cowbell, 154), cl: handHit(clave, 320), gu: handHit(guiro, 139),
+};
+
+const skins = {
+  ...pieces,
+  k: (_, v, rate, seed) => box(v, rate, seed, false),
+  s: (_, v, rate, seed) => box(v, rate, seed, true),
+  r(_, v, rate, seed) {
+    const out = buffer(.115, rate);
+    modes(out, rate, [[441, .32, .017], [1120, .59, .013], [1930, .49, .011], [3150, .28, .008]]);
+    noise(out, rate, seed, {hz: 2540, q: .6, decay: .005, level: .53 + .31 * v});
+    return finish(out, rate, {hp: 245});
+  },
+  c(_, v, rate, seed) {
+    // Move from cupped palms to an open finger strike. The vent between
+    // the palms sets a Helmholtz resonance. The grooves between adjacent
+    // fingers sound as shorter, closed-end pipes (PhysRevResearch.7.013259).
+    const out = buffer(.10, rate), rand = noiseSource(seed), air = noiseSource(seed + 293);
+    const x = clamp((v - .30) * 1.63 + .035 * rand(), 0, 1);
+    const open = x * x * (3 - 2 * x);
+    const volume = (34 - 20 * open + 2.4 * rand()) * 1e-6; // cubic metres
+    const vent = (57 + 38 * open + 9 * rand()) * 1e-6;
+    const depth = .016 + .002 * rand();
+    const cavity = 343 / tau * Math.sqrt(vent / (volume * depth));
+    const groove = 343 / (4 * (.064 + .006 * rand() - .006 * open));
+    const cup = section(biquad('bandpass', cavity, rate, 3.2));
+    const fingers = section(biquad('bandpass', groove, rate, 6));
+    const venting = section(biquad('bandpass', Math.min(2650 + 2200 * open, rate * .38), rate, .71));
+    // Each fingertip expels a short pressure pulse followed by a jet.
+    // No room tail here. Let the score place the hands in the room.
+    const offset = .00025 * (1 + rand());
+    let at = offset;
+    for (let k = 0; k < 4; k++) {
+      const start = Math.round(at * rate), span = .00051 - open * .00026 + .000067 * rand();
+      const strength = (1 - .18 * k) * (1 + .10 * rand());
+      const decay = (6.6 + 1.5 * rand()) / 1000;
+      const fade = Math.exp(-1 / (rate * decay));
+      let level = Math.sqrt(rate / 44100);
+      for (let i = start; i < out.length; i++) {
+        const phase = (i - start) / (span * rate);
+        const push = phase < 1 ? Math.sin(Math.PI * phase) : 0;
+        const flow = air() * Math.min(1, phase) * level;
+        level *= fade;
+        out[i] += strength * (push + (.51 + .19 * open) * flow);
+      }
+      at += .0026 + .00145 * rand() - .00097 * open;
+    }
+    for (let i = 0; i < out.length; i++) {
+      const drive = out[i];
+      out[i] = cup.run(drive) * (1.32 - .78 * open)
+        + fingers.run(drive) * (.43 + .91 * open)
+        + venting.run(drive) * (.27 + .61 * open);
+    }
+    return finish(out, rate, {hp: 247, lp: Math.min(4900 + 4600 * open, rate * .45)});
+  },
+};
+
 // Each side has its own noise. The amount blends them back towards the
 // centre (1 gives identical sides). Omitted pieces are mono.
 const spread = {cr: .55, rd: .35, o: .3, c: .35, sh: .45, tb: .4, gu: .3};
 const impactSpread = {...spread, c: .23};
 
+// The mixer can share one hit across subdivisions unless its envelope
+// follows the written duration. The impact has a fixed tail.
+export function usesDuration(lane) {
+  return lane === 'rise' || lane === 'fall' || lane === 'rev' || lane === 'nz';
+}
+
+// Rotate the sticks and hands independently on each instrument.
+// Machine kits and transitions follow the full event sequence.
+function rotatingStroke(style, lane) {
+  if (style === 'hand' && Object.hasOwn(handStrokes, lane)) return handStrokes[lane];
+  if (style === 'skins' && lane === 'c') return skins.c;
+  if ((style === 'acoustic' || style === 'brush') && Object.hasOwn(acoustic, lane)) return acoustic[lane];
+  return null;
+}
+
+export function rotatesByLane(style, lane) {
+  return rotatingStroke(style, lane) !== null;
+}
+
 /** Render one hit. `lane` is a catalog lane id, `style` a kit style, `seconds` the written length for transition sounds. */
 export function render(patch, note, rate) {
   const style = patch.style ?? 'acoustic', vel = clamp(note.vel, 0, 1);
-  const make = (style === 'impact' ? impact : pieces)[note.lane] ?? pieces.wb;
-  const out = make(style, vel, rate, note.seed, note.dur);
+  if (style === 'lofi' || style === 'linn') {
+    const hit = padHit(note.lane, style, rate, vel, pieces.c);
+    if (hit) return hit;
+  }
+  if (style === 'chip') {
+    const hit = chipHit(note.lane, vel, rate, note.seed);
+    if (hit) return hit;
+  }
+  // The acoustic strokes shape their own response to velocity.
+  const stroke = rotatingStroke(style, note.lane)
+    ?? (style === 'skins' && Object.hasOwn(frameStrokes, note.lane) ? frameStrokes[note.lane] : null);
+  const make = stroke ?? (style === 'impact' ? impact : style === 'skins' ? skins : pieces)[note.lane] ?? pieces.wb;
+  const seed = stroke ? note.seed ?? 1 : note.seed;
+  const out = make(style, vel, rate, seed, note.dur);
   let result = out;
   const width = (style === 'impact' ? impactSpread : spread)[note.lane];
   if (width) {
-    const other = make(style, vel, rate, note.seed + 7919, note.dur), angle = width * Math.PI / 4, near = Math.cos(angle), far = Math.sin(angle);
+    // Keep each side distinct from the next stroke in the mixer's rotation.
+    const offset = stroke ? 286333 : 7919;
+    const other = make(style, vel, rate, seed + offset, note.dur);
+    const angle = width * Math.PI / 4, near = Math.cos(angle), far = Math.sin(angle);
     const left = new Float32Array(out.length), right = new Float32Array(out.length);
     for (let i = 0; i < out.length; i++) { const a = out[i], b = other[i] ?? 0; left[i] = a * near + b * far; right[i] = b * near + a * far; }
     result = [left, right];
   }
-  // Soft hits are duller as well as quieter.
-  if (note.vel < .5 && !['k', 'imp', 'rise', 'fall', 'rev'].includes(note.lane))
+  if (!stroke && note.vel < .5 && !['k', 'imp', 'rise', 'fall', 'rev'].includes(note.lane))
     for (const channel of Array.isArray(result) ? result : [result]) section(biquad('lowpass', 2500 + 16000 * note.vel, rate, .6)).block(channel);
   return result;
 }

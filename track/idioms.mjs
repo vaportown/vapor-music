@@ -70,6 +70,12 @@ export const kitIdioms = table({
   rockers: {k: 'x-------x-------', r: '--------x-------', h: 'x-xxx---x-xxx---', o: '------x-------x-'},
   ska: {k: 'x-------x-------', s: '----x-------x---', h: '--x---x---x---x-', p: 'x---x---x---x---'},
   bodhran: {lt: '8-3-6-3-7-3-6-36', cgl: '--4---4---4-4-4-'},
+  // One tipper on a frame drum. Centre, shoulder, rim, and damped strokes alternate.
+  bodhranreel: {lt: '8-------7-------', mt: '----6-------6---', p: '--3---4---3---4-'},
+  bodhranhornpipe: {lt: '8-------7-----6-', mt: '----5-------5---', p: '---4--3----4---3'},
+  // These eighths follow the score's swing control. Keep explicit triplets separate.
+  skipbeat: {rd: '7-857-84', p: '--6---6-', k: '2---2---'},
+  sweep: {s: '43534353', p: '--6---6-', k: '2-------'},
   // Swing and compound time (twelve or six steps to the bar)
   swing: {rd: 'x--x-xx--x-x', p: '---x-----x--', k: '2-----2-----'},
   brush: {s: '4-34-34-34-3', p: '---x-----x--', k: '2-----------'},

@@ -3,7 +3,8 @@
 
 import {createHash} from 'node:crypto';
 import {isFloat32Array} from 'node:util/types';
-import {shapePatch} from '../audio/patches.mjs';
+import {patches, sectionPatch} from '../audio/patches.mjs';
+import {tunedPitch} from '../audio/acoustic-tuning.mjs';
 import {registerSamples} from '../audio/sources.mjs';
 import {reservedPartNames} from '../track/parse.mjs';
 import {readManifest, sampleDirectory} from './files.mjs';
@@ -14,16 +15,16 @@ export function takeHash(performance, partId) {
   const part = performance?.parts?.find(p => !p.hidden && p.id === partId);
   if (!part) throw new RangeError('Choose a score part for the take hash');
   const {seconds, sections, events} = performance;
-  const shapes = sections.map(section => {
-    const params = [...part.params, ...Object.entries(section.params[partId] ?? {})];
-    const {glide, formant, vib, bend = 0, flip = 0} = shapePatch(part.inst, params);
-    return [glide, formant, vib, bend, flip];
-  });
+  const sectionPatches = sections.map(section => sectionPatch(part, section));
+  const shapes = sectionPatches.map(({glide, formant, vib, bend = 0, flip = 0}) => [glide, formant, vib, bend, flip]);
   const hash = createHash('sha256').update(JSON.stringify(['take-v1', partId, part.inst, seconds]));
   for (const event of events) {
     if (event.part !== part.index) continue;
     const {t, d, pitch, vel, word, glideFrom, lane, ring, section} = event;
-    hash.update(JSON.stringify([t, d, pitch, vel, word, glideFrom, lane, ring, shapes[section]]));
+    const patch = sectionPatches[section];
+    hash.update(JSON.stringify([t, d, tunedPitch(patch, pitch), vel, word, tunedPitch(patch, glideFrom), lane, ring, shapes[section]]));
+    if (patch.skin && (event.short || patch.pressure !== patches.tabla.pressure))
+      hash.update(JSON.stringify([event.short, patch.pressure]));
   }
   return hash.digest('hex');
 }

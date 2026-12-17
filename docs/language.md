@@ -1,12 +1,14 @@
 # The score language
 
-A Vapor Music score is URL-safe ASCII text that fits in a link. Open the URL and it plays.
+A Vapor Music score is text you can put in a link. Open this one and press **Play**.
 
 ```
 https://vapor.town/music/v19.First-Light/tempo=118/key=Am/drums:k909/bass:sub/keys:epiano/A=chords:Am9,Fmaj7,C,G;drums:~house;bass:~pump;keys:~stabs
 ```
 
-Everything after `/music/` is the score. It is a list of lines separated by `/`. There are four kinds of line, told apart by how they begin:
+In this short link, the score begins after `/music/`. For longer arrangements, `scoreURL(text)` from `vapor-music` puts the score after `/music/play/#/`. Anyone with either link can read the notes.
+
+Each `/` starts a new line in the score. The opening word tells you what the line does.
 
 | Line | Example | Meaning |
 |---|---|---|
@@ -31,12 +33,25 @@ Run `vapor-music check "<url>"` to catch unknown words, parts, and syllables. A 
 | `human` | `human=20` | looseness of timing and touch, 0–100 | 12 |
 | `seed` | `seed=7` | varies the performance's small choices | 1 |
 | `space` | `space=plate`, `space=hall.decay40` | the room parts send to with `rev` | hall |
-| `echo` | `echo=8d.fb45` | the delay parts send to with `dly`: a note length (`4 8 8d 8t 16`), then `fb` feedback, `tone`, `ping` (ping-pong), `wow` | 8d.fb42 |
+| `echo` | `echo=8d.fb45` | send a part with `dly`. Choose a note length (`4 8 8d 8t 16`), then set `fb`, `tone`, `ping`, `wow`, `lo`, and `rev` | 8d.fb42 |
 | `cloud` | `cloud=size140.dens55` | the granular cloud parts send to with `grain`: `size` ms, `dens`, `scatter`, `pitch` semitones, `fb`, `spread` | None |
 | `master` | `master=glue40.pump55.recover135` | whole-mix processing with `glue`, `sat`, `air`, `low`, `wide`, `tape`, `ceil`, `gain`, `pump`, and `recover` | glue35.sat12 |
 | `form` | `form=Intro.A.A.B.A` | the order scenes play in | each scene once, in the order written |
 | `auto` | `auto=off` | whether a player may keep composing past the end | on |
 | `by` | `by=Ada` | who wrote it | None |
+
+### Fill a rest with an echo
+
+[Play Reply](https://vapor.town/music/v19.Reply/tempo=96/key=Am/human=0/space=chamber/echo=8d.fb55.ping35.wow8.rev22/g:nylon.rev16.dly68/A=chords:Am,F;g:A3-E4B3....,C4-E4A3....). Let the three guitar notes ring into the second half of each bar. Compare headphones with one speaker.
+
+<!-- watch[audio.buses] -->
+```text
+v19.Reply/tempo=96/key=Am/human=0/space=chamber/echo=8d.fb55.ping35.wow8.rev22/g:nylon.rev16.dly68/A=chords:Am,F;g:A3-E4B3....,C4-E4A3....
+```
+
+`dly68` sends the guitar to a dotted eighth delay. `fb55` feeds 55% of each repeat back through the tape model. `ping35` moves the repeats from side to side at 35% width. Try `ping2` through `ping100`. Omitting `ping` or writing `ping` or `ping1` gives full width. Use `ping0` to keep the left and right repeats on their own sides.
+
+`rev16` sends the guitar to the chamber. `rev22` on the echo sends the repeats there, too. Give the repeats their own low cut with `lo240`. To move the whole performance to a larger room, change `space=chamber` to `space=scoring.pre28.decay34`. Listen for the gap before the reflections and the way the last chord fades. See [room settings](reference.md#spaces).
 
 ### Duck the mix on each kick
 
@@ -74,6 +89,18 @@ An edit can change how many notes play before the next bar. A scene field such a
 
 Use `p` on the destination in `K1-p5-pu1-p1-` to glide from the preceding pitch. `port85` sets the glide time in milliseconds. On analog synth patches such as `fuse`, `shard`, `filament`, and `prism`, `bend-2` drops the pitch two semitones over the second half of each note. `warp55` adds phase modulation that fades as the note rings.
 
+### Tune an interval by ear
+
+[Play Beating](https://vapor.town/music/v19.Beating/key=D/tempo=96/human=0/auto=off/a:sine.vib0.rev0.dly0.gate94.pan0/b:sine.vib0.rev0.dly0.gate94.pan0.tune=0_0_0_0_-14_0_0_2_0_0_0_0/A=chords:D;a:Fs4---;b:Fs4---/B=A;b.tune:0_0_0_0_0_0_0_0_0_0_0_0/C=A;a:A4---;b:A4---). In A, two parts play F sharp. The second sits 14 cents below the first. Count about three pulses per second as the waves add and cancel. B brings the parts into unison. In C, the two A notes differ by two cents. Listen for one slow dip.
+
+```text
+v19.Beating/key=D/tempo=96/human=0/auto=off/a:sine.vib0.rev0.dly0.gate94.pan0/b:sine.vib0.rev0.dly0.gate94.pan0.tune=0_0_0_0_-14_0_0_2_0_0_0_0/A=chords:D;a:Fs4---;b:Fs4---/B=A;b.tune:0_0_0_0_0_0_0_0_0_0_0_0/C=A;a:A4---;b:A4---
+```
+
+Give `tune` twelve whole numbers from −100 to 100 cents, separated by underscores. Count chromatically from the scene tonic. In D, the fifth number sets F sharp and the eighth sets A. A key change moves the table with the tonic.
+
+Use `b.tune:0_0_0_0_0_0_0_0_0_0_0_0` for equal temperament in one scene or `b.tune:.` to return to the part’s tuning. WAV renders include the offsets. MIDI exports keep the written pitches.
+
 ### Shape the attack and tail
 
 | Setting | What to listen for |
@@ -105,6 +132,8 @@ The fields of a scene:
 | `bars` | `bars:8` | play the scene's chords and clips round until it has lasted this many whole bars, 1–256 |
 | `key` | `key:Fm` | this scene's key; scenes built on it keep it, and `key:.` returns to the track's |
 | `tempo` | `tempo:140` | this scene's tempo, in the same way |
+| `bars.meter` | `bars.meter:6.8` | change meter for this scene and scenes that inherit it. Use `bars.meter:.` for the song meter. |
+| `tempo.rubato` | `tempo.rubato:-36_24` | move the inside beats of a bar together for every player. Use `tempo.rubato:.` to clear it. |
 | `energy` | `energy:60` | how hard everyone plays, percent |
 | `into` | `into:fill` | End the scene with `crash fill build rise drop stop fall fade chop brake cut`. Join several with dots. |
 
@@ -117,6 +146,19 @@ Break=A;drums:.;bass:.;pad.lp:500~8000
 ```
 
 `B` is `A` with other chords and a lead on top. `Break` is `A` without drums and bass (a clip of `.` is silence). This is what keeps a long piece short to write.
+
+### Move a beat for everyone
+
+Play the first two bars of [Half Step](https://vapor.town/music/v19.Half-Step/tempo=100/meter=3.4/key=Dm/human=0/auto=off/keys:upright.strum0.gate68/b:ubass/d:brushes/A=chords:Dm,Gm;keys:v086D4v064F4v092A4,Bb4A4G4;b:D2..,G2..;d.p:x.x;tempo.rubato:-36_24,18_-12/B=A;bars.meter:6.8;tempo.rubato:.;keys:D4F4A4C5Bb4A4,G4F4E4D4--). At 100 quarter notes per minute, three beats take 1.8 seconds. The piano plays F 36 ms early and A 24 ms late. The pedal hi-hat follows it onto beat three. Both players meet the bass at the next downbeat.
+
+<!-- watch[score.pulse] -->
+```text
+v19.Half-Step/tempo=100/meter=3.4/key=Dm/human=0/auto=off/keys:upright.strum0.gate68/b:ubass/d:brushes/A=chords:Dm,Gm;keys:v086D4v064F4v092A4,Bb4A4G4;b:D2..,G2..;d.p:x.x;tempo.rubato:-36_24,18_-12/B=A;bars.meter:6.8;tempo.rubato:.;keys:D4F4A4C5Bb4A4,G4F4E4D4--
+```
+
+In `tempo.rubato:-36_24,18_-12`, the comma starts the next bar. Give one signed offset in milliseconds for every beat after the first. The row repeats if you supply fewer rows than bars. The limit in either direction is 120 ms or one sixth of the beat, whichever is shorter. The player interpolates between those beats.
+
+In B, `bars.meter:6.8` gives the pianist six eighth notes in the same time as three quarters. Clear the inherited rubato or write five offsets. To change the speed as well, add `tempo:90`. The MIDI file carries the changes in time signature and tempo.
 
 ### Edit the final beat
 
@@ -181,7 +223,27 @@ Letters before a note change it:
 | `b` | a semitone flat | `p` | glide into this note from the last |
 | | | `n` | take this note from the *next* chord (an anticipation or approach) |
 
-A note can also be named outright: `Eb4`, `Fs3`, `C5`. Notes joined by `+` sound together: `1+5`, `C4+Eb4+G4`.
+Name a note by letter and octave (`Eb4`, `Fs3`, `C5`). Join notes with `+` to sound them together (`1+5`, `C4+Eb4+G4`).
+
+On `tabla`, `q` also changes how the hand strikes the drum. In [Two Hands](https://vapor.town/music/v19.Two-Hands/tempo=84/human=0/low:tabla.pressure79/high:tabla.pressure87/A=chords:C;low:C3.qC3.;high:.C4.qC4), play Ge, Tin, Ke, and Na in turn.
+
+```text
+v19.Two-Hands/tempo=84/human=0/low:tabla.pressure79/high:tabla.pressure87/A=chords:C;low:C3.qC3.;high:.C4.qC4
+```
+
+Below E3, `C3` lets the bass head ring and `qC3` stops it with the palm. From E3 up, `C4` strikes farther in and `qC4` brings out the rim. Raise `pressure` to bend the bass on accents or damp the lowest tone on the treble head. Shortening `gate` alone leaves the attack intact.
+
+### Play one note behind the beat
+
+In [After](https://vapor.town/music/v19.After/tempo=90/key=F/human=0/auto=off/keys:piano.strum0.gate52/A=chords:F,Bb;keys:v064C4+v092A4--v071l16G4,v047e09D4+v085F4---;keys.pedal:9900,9990), the pianist lifts the pedal halfway through bar one. The G arrives 16 ms late and the lower note of the next chord anticipates the upper one by 9 ms.
+
+```text
+v19.After/tempo=90/key=F/human=0/auto=off/keys:piano.strum0.gate52/A=chords:F,Bb;keys:v064C4+v092A4--v071l16G4,v047e09D4+v085F4---;keys.pedal:9900,9990
+```
+
+- Write three digits after `v`, from `v001` to `v127`. A written velocity replaces the automatic accent. The part level, scene energy, and humanization can change the result. Use `a` or `g` instead of a velocity for a relative accent or ghost.
+- Write `e09` for 9 ms early or `l16` for 16 ms late. The two digits move one attack without moving the grid. In a chord, give each finger its own marks. The first attack can never precede time zero.
+- On `piano` or `upright`, each digit of `keys.pedal:9900,9990` sets the damper pedal for one equal division of a bar. `9` holds it down, `0` lifts it, and `1` through `8` give intermediate depths. The second bar lifts on beat four. For a repeating part setting, use `keys:piano.pedal=9900,9990`. Write 1 to 24 digits per bar and up to 256 bars. MIDI carries the changes on controller 64.
 
 ### Drums
 
@@ -192,6 +254,14 @@ drums.k:x---x---x---x---;drums.c:----x-------x---;drums.h:x-x-x-x-x-x-x-x-;drums
 ```
 
 `x` is a hit, `X` an accent, `o` a ghost, digits `1`–`9` set the loudness exactly, `r` is a double, `t` a triple, `f` a flam. Lanes: `k` kick, `s` snare, `c` clap, `r` rim, `h` closed hat, `o` open hat, `p` pedal hat, `lt mt ht` toms, `rd` ride, `rb` ride bell, `cr` crash, `sh` shaker, `tb` tambourine, `cb` cowbell, `cl` clave, `wb` woodblock, `tr` triangle, `cgl cgh` congas, `bgl bgh` bongos, `gu` guiro, `sn` snap, `tk` taiko.
+
+Delay each snare separately with `l13v084x` and `l21v095x`. For written drum velocities, put `v` plus three digits before `x`, `r`, `t`, or `f`. The numbered hits already specify loudness.
+
+```text
+v19.Sparks/tempo=105/human=0/auto=off/drums:kit/A=bars:2;drums.k:x...x...;drums.s:..l13v084x...l21v095x.;drums.h:7.5.7.5.;drums.rev:.,.4;drums.fx.rev:12~30
+```
+
+On a kit, `drums.rev:.,.4` plays a reverse cymbal halfway through bar two. Use `drums.fx.rev:12~30` to turn up the kit’s room send over the scene. For pitched parts, use `keys.rev:12~30`.
 
 ### Idioms
 
@@ -223,7 +293,7 @@ A language model can read the same request into the same shape. Give it `intentI
 
 `drafts` writes several versions and keeps the one with the fewest faults. `critique` counts grinding semitones, tune notes off the chord, a crowded low register, aimless or stuck melodies, and flat arcs.
 
-The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.12.1/README.md).
+The package is three layers that can be used alone: `vapor-music/track` (text ↔ notes), `vapor-music/audio` (notes → samples), `vapor-music/compose` (ideas → text). See the [README](https://github.com/vaportown/vapor-music/blob/v2.13.0/README.md).
 
 ### Editors and agent authors
 

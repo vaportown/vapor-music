@@ -167,7 +167,9 @@ test('drum entrances quote their groove, keep its downbeat and leave room for a 
     const notes = p.events.filter(e => p.parts[e.part].id === 'drums');
     const anticipations = notes.filter(e => e.section === 0);
     assert.ok(anticipations.length && anticipations.every(e => e.lane === lane && e.t >= end - halfBar - .02 && e.t < end));
-    assert.ok(notes.some(e => e.section === 1 && e.lane === 'k' && Math.abs(e.t - end) < .02), 'first kick is intact');
+    const lag = Number(p.parts.find(part => part.id === 'drums').params.get('lag')?.[0] ?? 0) / 1000;
+    assert.ok(notes.some(e => e.section === 1 && e.lane === 'k' && e.beat === p.sections[1].startBeat &&
+      Math.abs(e.t - end - lag) < .002), 'first kick is intact, including the drummer’s time feel');
   }
   for (const ending of ['none', 'stop', 'pickup', 'crash']) assert.ok(endings.has(ending), ending);
   assert.ok(pickupLanes.size >= 3, 'several voices can foreshadow the groove');
@@ -415,5 +417,17 @@ test('the plan grammar names every rule it uses and starts at a plan', async () 
     const used = new Set([...text.replace(/"(?:[^"\\]|\\.)*"/g, '').replace(/\[[^\]]*\]/g, '').matchAll(/\b([a-z][A-Za-z]*)\b/g)].map(m => m[1]));
     for (const name of used) assert.ok(defined.has(name), `undefined rule ${name}`);
     assert.match(text, /^root ::= (plan|continuation)$/m);
+  }
+});
+
+test('anticipate individual fingers of the next voiced chord within and across scenes', () => {
+  for (const ending of ['C,F;a:V1.3.n1.n3.,x---', 'C;a:V1.3.n1.n3./B=chords:F;a:Vx---']) {
+    const p = perform(parseTrack('v19.Pickup/a:piano.vo=triad.n3/A=chords:'+ending));
+    const pitches = beat => p.events.filter(e=>e.beat===beat).map(e=>e.pitch).sort((a,b)=>a-b);
+    const next = pitches(4);
+    assert.deepEqual(next,[57,60,65]);
+    assert.deepEqual(pitches(0),[55]);
+    assert.deepEqual(pitches(2),[next[0]]);
+    assert.deepEqual(pitches(3),[next[2]]);
   }
 });

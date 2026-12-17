@@ -29,6 +29,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: node tools/reference.mjs --check
+      - name: Test note decoding without model weights
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/decoder"
+          python="$RUNNER_TEMP/decoder/bin/python"
+          echo 'numpy==2.5.4 --hash=sha256:fbde6962867ee75b48b0ee29b2b9372ec5d617799dbaf38e82dc0596f2f7738a' > "$RUNNER_TEMP/decoder.txt"
+          "$python" -m pip install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/decoder.txt"
+          "$python" -IB test/media_test.py
       - name: Run unit, property, and audio tests with trace capture
         env:
           VAPOR_MUSIC_TRACE_DIR: ${{ runner.temp }}/dj-traces
@@ -42,6 +49,10 @@ jobs:
           mkdir "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
           npm install --offline --ignore-scripts --no-audit "$RUNNER_TEMP"/vapor-music-*.tgz
+          cp "$GITHUB_WORKSPACE"/test/{consumer.mts,browser.mts,tsconfig.json} .
+          tsc="$GITHUB_WORKSPACE/node_modules/.bin/tsc"
+          "$tsc" --project tsconfig.json
+          "$tsc" --strict --noEmit --target ES2022 --module ESNext --moduleResolution Bundler browser.mts
           node "$GITHUB_WORKSPACE/tools/check-packed-takes.mjs" "$PWD"
           node --input-type=module -e "await Promise.all([import('vapor-music/score'), import('vapor-music/sound')])"
           ./node_modules/.bin/vapor-music midi --seed 14 --bars 16 --out ballad.mid

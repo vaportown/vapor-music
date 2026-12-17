@@ -315,3 +315,125 @@ test('a late finish cannot mark a newer edit safe or change the last project', a
   assert.deepEqual(fresh.load('3'), book);
   assert.deepEqual(fresh.load(demo.published), documentFor([b]));
 });
+
+test('bar choices survive a restart while session state stays private to its request', async () => {
+  const storage = disk();
+  const files = storage.open();
+  const book = documentFor([a]);
+  const request = Symbol('active request');
+  const shared = {...option(b), conflicts: [1]};
+  addTake(book, {...shared, [request]: {tag: 42, raw: 'temporary reply'}});
+  assert.ok(await files.save('3', book));
+  assert.deepEqual(storage.open().load('3').history[0].takes, [shared]);
+  assert.doesNotMatch(files.read(sessionKey + '.3'), /temporary reply/);
+  for (const conflicts of [[], [0], [2], [1, 1], [1.125], '1']) {
+    const bad = documentFor([a]);
+    addTake(bad, {...option(b), conflicts});
+    const id = 'bad-' + JSON.stringify(conflicts),
+      key = sessionKey + '.' + id;
+    const raw = JSON.stringify(bad);
+    storage.setItem(key, raw);
+    assert.equal(files.load(id), null);
+    assert.equal(files.canRetry(id), false);
+    assert.equal(await files.save(id, book), false);
+    assert.equal(storage.getItem(key), raw);
+  }
+});
+
+test('only a supplied example carries its replaceable status through a restart', async () => {
+  const storage = disk();
+  const files = storage.open();
+  for (const [id, extra] of [['demo', {example: true}], ['reply', {}], ['local', {manual: true}]]) {
+    const book = documentFor([a]);
+    addTake(book, {...option(b), ...extra});
+    assert.ok(await files.save(id, book));
+    const [take] = storage.open().load(id).history[0].takes;
+    assert.equal(take.example, extra.example);
+    assert.equal(take.manual, extra.manual);
+  }
+});
+
+test('an edit from A cannot replace a local alternative while the other one is playing', () => {
+  const book = documentFor([a]);
+  const manual = project => ({...option(project), manual: true});
+  const next = openProject(a.score.replace('D4', 'G4'));
+  addTake(book, manual(b));
+  addTake(book, option(c));
+  const takes = book.history[0].takes;
+  assert.equal(addTake(book, manual(next), 2), 0);
+  assert.deepEqual(takes, [manual(b), option(c)]);
+  assert.equal(addTake(book, manual(next)), 2);
+  assert.equal(addTake(book, option(c)), 0);
+  assert.equal(addTake(book, manual(c)), 0);
+  assert.deepEqual(takes, [manual(b), manual(next)]);
+  assert.equal(addTake(book, manual(c), 1), 1);
+  assert.deepEqual(takes, [manual(c), manual(next)]);
+});
+
+test('the picker reads the last title without accepting an unreadable earlier revision', async () => {
+  const storage = disk();
+  const earlier = {...a,score:a.score.replace('p:piano','p:missing')};
+  const latest = openProject(c.score.replace('River','River-Bend'));
+  const raw = JSON.stringify(documentFor([earlier,latest]));
+  storage.setItem(sessionKey+'.3',raw);
+  const files = storage.open();
+  const projects = library([demo],files.read,files.ids());
+  assert.match(projects.slots.get('3').title,/River Bend/);
+  assert.equal(projects.restore('3'),null);
+  assert.equal(files.load('3'),null);
+  assert.throws(() => files.open('3'), /saved project/);
+  assert.equal(files.open('new'),null);
+  assert.equal(files.canRetry('3'),false);
+  assert.equal(await files.save('3',documentFor([latest])),false);
+  assert.equal(storage.getItem(sessionKey+'.3'),raw);
+  assert.notEqual(projects.create('Other'),'3');
+});
+
+test('a background history read cannot replace a newer edit or authorize a write to a damaged project', async () => {
+  const {restore} = await import('../studio/workspace.mjs');
+  const storage = disk();
+  const original = {...documentFor([a,b]),scoreDraft:'A'.repeat(65536)};
+  for (const id of ['keep','read','bad','later']) assert.ok(await storage.open().save(id,original));
+  const files = storage.open();
+  const parse = async raw => restore(raw);
+  assert.equal(files.prepare('missing',parse),undefined);
+  const waiting = files.prepare('keep',parse);
+  const next = documentFor([c]);
+  assert.ok(await files.save('keep',next));
+  await waiting;
+  assert.equal(files.load('keep'),next);
+  assert.equal(files.prepare('keep',parse),undefined);
+  await files.prepare('read',parse);
+  assert.deepEqual(files.load('read'),original);
+  await files.prepare('later',async () => undefined); // interruption
+  assert.deepEqual(files.load('later'),original);
+  await files.prepare('bad',async () => null); // failed validation
+  assert.equal(files.load('bad'),null);
+  assert.throws(() => files.open('bad'), /saved project/);
+  assert.equal(files.canRetry('bad'),false);
+  assert.equal(await files.save('bad',next),false);
+  assert.deepEqual(storage.open().load('bad'),original);
+});
+
+test('switching songs retires a pending reader and a worker crash returns to local validation', async () => {
+  const {projectReader} = await import('../studio/project-reader.mjs');
+  const sent = [], closed = [];
+  const reader = projectReader(() => ({
+    postMessage(data) { sent.push({worker:this,data}); },
+    terminate() { closed.push(this); },
+  }));
+  const slow = reader.read('one'), current = reader.read('two');
+  assert.equal(await slow,undefined);
+  assert.deepEqual(sent.map(r=>r.data),[{type:'history',raw:'one'},{type:'history',raw:'two'}]);
+  sent[0].worker.onmessage({data:{book:'late'}});
+  sent[1].worker.onmessage({data:{book:'new'}});
+  assert.equal(await current,'new');
+  const interrupted = reader.read('three');
+  sent[2].worker.onerror({});
+  assert.equal(await interrupted,undefined);
+  const cancel = reader.read('four');
+  reader.cancel();
+  assert.equal(await cancel,undefined);
+  assert.deepEqual(closed,sent.map(r=>r.worker));
+  assert.equal(await projectReader(()=>{ throw Error('no worker'); }).read('five'),undefined);
+});

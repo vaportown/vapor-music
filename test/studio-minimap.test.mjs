@@ -92,12 +92,13 @@ test('the overview follows display density, CSS resizing, and pointer cancellati
     }
     observe() {}
   };
-  let canceled, committed;
+  let canceled, committed, previewed;
   const minimap = createMinimap({
     begin: () => 8,
-    preview() {},
+    preview: (sec) => (previewed = sec),
     cancel: (offset) => (canceled = offset),
     commit: (sec) => (committed = sec),
+    requested: () => committed,
   });
   minimap.draw(
     {
@@ -134,4 +135,32 @@ test('the overview follows display density, CSS resizing, and pointer cancellati
   map.onpointerdown(event);
   map.onpointerup(event);
   assert.equal(committed, 8);
+  // Two key presses can arrive before the first cue reaches the speakers.
+  const step = {key: 'ArrowRight', preventDefault() {}};
+  map.onkeydown(step);
+  assert.equal(committed, 12);
+  map.onkeydown(step);
+  assert.equal(committed, 16);
+
+  // Switching takes can reuse the same compiled music. A stale release
+  // must neither seek the new take nor resume the previous position.
+  const score = {seconds: 24, parts: [{index: 0}], sections: [], events: []};
+  const first = {}, second = {};
+  minimap.draw(score, grid, first);
+  canceled = committed = undefined;
+  map.onpointerdown(event);
+  minimap.draw(score, grid, second);
+  const later = {...event, clientX: 75};
+  map.onpointermove(later);
+  map.onpointerup(later);
+  assert.equal(previewed, 8);
+  assert.equal(committed, undefined);
+  map.onpointerdown(event);
+  minimap.draw(score, grid, first);
+  map.onlostpointercapture(event);
+  assert.equal(canceled, undefined);
+  map.onpointerdown(event);
+  minimap.draw(score, grid, first);
+  map.onpointerup(later);
+  assert.equal(committed, 16);
 });

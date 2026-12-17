@@ -4,7 +4,11 @@
 import {listeningSet} from '../examples/listening.mjs';
 import {instrument} from '../track/catalog.mjs';
 import {readClip, splitBars} from '../track/clips.mjs';
-import {formatTrack, parseParams, parseTrack, resolveScene} from '../track/parse.mjs';
+import {mod, parseChord} from '../track/theory.mjs';
+import {formatParams, formatTrack, parseParams, parseTrack, resolveScene} from '../track/parse.mjs';
+import {baseOf, pitchToken} from './counterpoint.mjs';
+import {writers} from './ensembles/index.mjs';
+import {fitPlayers} from './register.mjs';
 import {generate} from './generate.mjs';
 
 // Composer roles and the player carrying that part in the published mix.
@@ -17,14 +21,13 @@ const seats = {
   club: {top: 'lead', vox: 'lick'},
   disco: {strings: 'lead', clav: 'gtr', keys: 'clav'},
   citypop: {top: 'gtr'},
-  chiptune: {echo: 'two'},
+  chiptune: {arp: 'two'},
   reggae: {lead: 'reed', horns: 'horn'},
   rock: {gtr: 'left', gtr2: 'right'},
   jazz: {horn: 'guitar'},
   funk: {clav: 'keys'},
   latin: {horn: 'flute'},
-  afro: {gtr: 'pluck', gtr2: 'keys', organ: 'pad'},
-  folk: {gtr: 'thumb', tune: 'line'},
+  folk: {gtr: 'thumb', tune: 'line', pick: 'treble', drone: 'air'},
   celtic: {whistle: 'flute'},
   gamelan: {one: 'left', two: 'right', tune: 'center'},
 };
@@ -76,6 +79,37 @@ function answer(line, seed, shapes, minimum = 3) {
   return replies.every(bar => bar === '.') ? '.' : 'V' + replies.join(',');
 }
 
+// Play thirds on the upper strings, leaving the low register to the
+// bass. The guitar can answer a held piano note but skips its attack.
+function salsaGuitar(track, clip) {
+  const tune = clip('horn');
+  if (!tune || tune === '.') return '.';
+  const piano = readClip(clip('piano')).bars;
+  const changes = clip('chords').split(',').map(c => parseChord(c, track.key));
+  const part = track.parts.find(p => p.id === 'guitar');
+  const base = baseOf(part.inst + '.' + formatParams(part.params), track.key);
+  const name = midi => pitchToken(midi, base, track.key);
+  const bars = readClip(tune).bars.map((bar, i) => {
+    const keys = piano[i % piano.length];
+    const free = at => !bar.some(n => !n.rest && n.at <= at / 8 && n.at + n.span > at / 8)
+      && !keys.some(n => !n.rest && !n.hold && n.at === at / 8);
+    const slots = (i % 2 ? [0, 4, 2, 6] : [3, 5, 1, 6]).filter(free);
+    if (!slots.length) return '.';
+    const reply = Array(8).fill('.');
+    for (const [j, at] of slots.slice(0, 2).entries()) {
+      // Beat four belongs to the next harmony, as in the bass.
+      const {root, tones} = changes[(i + (at === 6 ? 1 : 0)) % changes.length];
+      const lower = (track.seed + i + j) % 2 ? 1 : 3;
+      const low = 55 + mod(root + tones[lower] - 55, 12);
+      const high = low + tones[lower + 2] - tones[lower];
+      reply[at] = j ? 'v074' + name(high)
+        : 'v082' + name(low) + '+v093' + name(high);
+    }
+    return reply.join('');
+  });
+  return bars.every(b => b === '.') ? '.' : 'K' + bars.join(',');
+}
+
 // Keep the written ornaments and alternate players every two bars.
 function trade(line, first) {
   const frame = /^[KRV]/.test(line) ? line[0] : '';
@@ -85,7 +119,7 @@ function trade(line, first) {
 
 // Keep the written harmony and form. Use chord degrees for new lines so
 // the rhythm works across keys. Clear answers when a scene inherits a rest.
-function arrange(track, style, mix, amapiano) {
+function arrange(track, style, mix) {
   const players = new Map(mix.parts.map((p) => [p.id, p]));
   const layers = {
     trap: ['pick', 'zip', 'pin'],
@@ -102,7 +136,6 @@ function arrange(track, style, mix, amapiano) {
     folk: ['bow', 'viola'],
     celtic: ['drone'],
     cinematic: ['celli', 'violas', 'violins'],
-    afro: amapiano ? ['pluck', 'bows'] : [],
   }[style];
   for (const id of layers ?? []) {
     if (!track.parts.some((p) => p.id === id)) track.parts.push(players.get(id));
@@ -114,9 +147,14 @@ function arrange(track, style, mix, amapiano) {
     track.parts = track.parts.filter((p) => p.id !== 'arp');
     for (const scene of track.scenes) scene.fields = scene.fields.filter((f) => f.target !== 'arp');
   }
-  if (amapiano || ['club', 'disco', 'citypop'].includes(style)) track.swing = mix.swing;
+  if (['club', 'disco', 'citypop'].includes(style)) track.swing = mix.swing;
   if (style === 'citypop') track.tempo -= 6;
+  // Only the unpitched kit lanes transfer literally across keys.
   const pattern = (scene, lane) => resolveScene(mix, scene).get(lane).value;
+  // An inherited scene must hear its own response, including a rest
+  // after a sax break. Save the composed guitar parts before writing any.
+  const plucks = style === 'amapiano' && new Map(track.scenes.map(s =>
+    [s, resolveScene(track, s.name).get('pluck')?.value]));
   for (const scene of track.scenes) {
     const sounding = resolveScene(track, scene.name);
     const clip = (id) => sounding.get(id)?.value;
@@ -160,17 +198,27 @@ function arrange(track, style, mix, amapiano) {
       write('keys', null, groove ? '...x--....x-....,......x--..o..x-' : '..x-----,.....x--');
       write('palm', 'c', groove ? pattern('Room', 'palm.c') : '.');
       for (const lane of ['cgh', 'cgl']) write('hand', lane, groove ? pattern('Room', 'hand.' + lane) : '.');
-    } else if (style === 'disco' && groove) {
-      for (const lane of ['k', 'o', 'c']) write('drums', lane, pattern('Intro', 'drums.' + lane));
-      write('drums', 'cb', '.');
-      write('clav', null, pattern(peak ? 'Chorus' : 'Intro', 'gtr'));
-      if (peak) write('bass', null, pattern('Intro', 'bass'));
+    } else if (style === 'disco') {
+      if (groove) {
+        // Take both hat lanes from one player. The handclaps have their own seat in the study.
+        for (const lane of ['k', 'h', 'o']) write('drums', lane, pattern('Chorus', 'drums.' + lane));
+        write('drums', 'c', pattern('Intro', 'claps.c'));
+        write('drums', 'cb', '.');
+        write('clav', 'vol', '-2');
+        write('clav', null, peak
+          ? 'V.ov088D...v082D-.o.v094Uv072D...,..v086D-.o.v073U.v080U.ov085D...'
+          : 'V..v084D...v077D-...v089U....,..v086D-.o.v073U....v079D...');
+        if (peak) write('bass', null, 'Rv1031--v087u1.v0745-.v0957-v0755..v0803-v066bn1,v0981--v084u1..v0775v083p6v0941--g1.v0725v0783.');
+      }
     } else if (style === 'reggae') {
       write('swell', null, peak ? 'x,..x-' : '.');
       if (groove) write('drums', 'hi', '-3');
       if (groove && clip('organ')) write('organ', null, '.o.x.o.x.o.x..x.,.o.x..x..o.x.o.x');
     } else if (style === 'citypop') {
       write('pad', null, peak || !groove ? 'x' : '.');
+      if (clip('drums') && clip('drums') !== '.') {
+        for (const lane of ['h', 'o']) write('drums', lane, pattern('Skyline', 'air.' + lane));
+      }
       if (clip('lead')) {
         write('lead', 'reg', '60');
         write('lead', 'vol', '1');
@@ -178,39 +226,80 @@ function arrange(track, style, mix, amapiano) {
       if (groove) {
         write('keys', null, 'x-----...x----..,x--------..o--..');
         if (clip('gtr') && clip('gtr') !== '.') write('gtr', null, 'V.,......3--.2--1-.');
-        if (clip('top')) write('top', 'vol', '-9');
+        if (clip('top')) {
+          write('top', 'vol', '-9');
+          write('top', 'reg', '60');
+        }
       }
     } else if (style === 'bossa') {
-      write('thumb', null, groove ? pattern(peak ? 'Chorus' : 'Verse', 'thumb') : '.');
+      // Keep one low string under the moving hand even when the study
+      // uses written pitches in a different key.
+      write('thumb', 'reg', '55');
+      const thumb = peak ? 'R1---gd5-..,1-......,1---gd5--.,1---....' : 'R1---d5---,1---gd5--.,1---....,1---..n1-';
+      write('thumb', null, groove ? thumb : '.');
       if (groove) {
-        write('gtr', null, pattern(peak ? 'Chorus' : 'Verse', 'gtr'));
+        write('gtr', null, peak
+          ? 'VD-.2+e083-.1+2-,.3-..D-g2+3,1+2.3D-.2+3.,.2+3-.D-.2'
+          : 'VD-.2+3-.1+2-,.1+2-.Dv0762+3-.,D-.2+3-.1+2-,.2+3-.D-..');
         write('thumb', 'vol', peak ? '-5' : '-7');
       }
     } else if (style === 'latin') {
-      // The Latin jazz head can run straight through the solo. Answer
-      // the piano in the opening bars before the soloist enters.
-      const line = clip('horn') ?? clip('piano');
-      write('guitar', null, groove ? answer(line, track.seed, [['2+3', '4'], ['3', '1+3']], 2) : '.');
+      write('guitar', null, groove ? salsaGuitar(track, clip) : '.');
     } else if (style === 'rock') {
       const verse = groove && !peak;
-      write('pick', null, verse ? pattern('Verse', 'pick') : '.');
+      if (clip('lead')) write('lead', 'reg', '64');
+      write('pick', null, verse
+        ? 'Vv096e041+v0823---.v064q1v0792-v0913---.v0572v0741-,v0911+v078l053-------..v0722-v084p3-..'
+        : '.');
       write('answer', null, verse ? answer(clip('lead'), track.seed, [['2', 'p3'], ['3', 'p1']]) : '.');
       if (groove) {
         write('gtr', 'vol', peak ? '0' : '-7');
         write('gtr', 'lp', peak ? '5000' : '1400~2900');
       }
     } else if (style === 'shoegaze') {
-      write('haze', null, groove && scene.name !== 'Bridge' ? pattern(peak ? 'Chorus' : 'Verse', 'haze') : '.');
-      write('halo', null, peak ? pattern('Chorus', 'halo') : '.');
+      write('halo', 'vo', 'close');
+      write('haze', 'vo', 'close');
+      const swell = peak
+        ? 'Vv090e151+v0783+v0864-----v0742+v0884---------,v085e162+v0914------..v0751+v0833------'
+        : 'Vv081e121+v0864------..v0742+v0803------,..v0672+v0824-----v0741+v0793-------';
+      write('haze', null, groove && scene.name !== 'Bridge' ? swell : '.');
+      // A violin bottoms out at G3. Raise phrases that reach below the tonic.
+      const lead = clip('lead');
+      if (lead) write('lead', 'reg', lead.includes('d') ? '70' : '65');
+      write('halo', null, peak ? 'Vv0722+v0844-------,..v0743-v0814---,v0732+v0854-------,v0773---..v0604-' : '.');
       if (groove) {
-        write('wall', null, pattern(peak ? 'Chorus' : 'Verse', 'wall'));
+        write('wall', null, peak
+          ? 'Vv099D-----v076U-v090D-----v079U-,v096D------v068Uv087D---v082D---'
+          : 'Vv090D------..v068U----..,v087D---------..v072U---');
         write('wall', 'vol', peak ? '0' : '-4');
         write('haze', 'lp', peak ? '5100' : '2200~4200');
       }
     } else if (style === 'folk') {
       write('bow', null, groove ? answer(clip('tune'), track.seed, [['2', '1'], ['1', '2']]) : '.');
       write('viola', null, peak ? 'V.,..3---2-,1-----..,....2---' : '.');
-      if (groove) write('gtr', null, pattern(peak ? 'Orchard' : 'Verse', 'thumb'));
+      if (clip('pick') && clip('pick') !== '.') {
+        write('pick', 'reg', '64');
+        write('pick', 'vo', 'guitar');
+        write('pick', 'n', '3');
+        write('pick', 'vol', peak ? '-4' : '-6');
+        write('pick', null, peak
+          ? 'V..v0772-v0583--.,....v0632v081p3v0591-,.v0542v0693---..,....v0722-v0581-'
+          : 'V.,.....v0672v0553-,.v0713---v0591-.,.....v0612v0511-');
+      }
+      if (clip('drone') && clip('drone') !== '.') {
+        write('drone', null, 'V3-----..,.,....2---,.');
+        write('drone', 'vol', '-11');
+      }
+      if (groove) {
+        write('bass', null, peak
+          ? 'Rv0771---.v0585-.,v0731---v0615--.,v0791---.v0585-.,v0751-----v052n5.'
+          : 'Rv0751---.v0545-.,v0711-----..,v0741---v0555--.,v0701-----..');
+        // The pinches have individual finger delays written into the clip.
+        write('gtr', 'strum', '0');
+        write('gtr', null, peak
+          ? 'Vv0881+v076l104-v0683-v0702-v0764-v0841-v0643-v0682-v0745-,v0841+v069l115---v0682-v0714-v0791---v0632-v0583-'
+          : 'Vv0841+v069l104---v0642-v0613-v0781---v0652-v0624-,v0801---v0612-v0734-v0781+v067l085---v0622---');
+      }
     } else if (style === 'celtic') {
       const tune = clip('fiddle');
       if (!clip('drone') && tune) write('drone', null, 'K1+5---,1---5---,1+5---,1-----..');
@@ -230,10 +319,10 @@ function arrange(track, style, mix, amapiano) {
       }
       write('strings', 'vol', motion ? peak ? '-3' : '-7~-3' : '-9');
       if (clip('ost')) write('ost', 'vol', peak ? '-7' : '-4');
-    } else if (amapiano) {
-      write('pluck', null, groove ? answer(clip('horn'), track.seed, [['2', '3'], ['3', '2+3']]) : '.');
-      write('bows', null, peak ? 'V1------2,3-----2-,1---2---,3-----..' : '.');
-      if (groove) write('drums', 'sh', pattern('Step', 'drums.sh'));
+    } else if (style === 'amapiano') {
+      const written = plucks.get(scene);
+      if (!written || written === '.')
+        write('pluck', null, answer(clip('reed'), track.seed, [['2', '3'], ['3', '2+3']]));
     } else if (style === 'dub') {
       write('aux', 's', groove ? '.*3,...........5....' : '.');
       if (clip('skank')) write('skank', 'dly', groove ? '14~48' : '39~112');
@@ -253,21 +342,18 @@ export function produce({style, seed = 1} = {}) {
   const track = parseTrack(generate({style, seed, instrumental: true}));
   const mix = parseTrack(song.a);
   for (const bus of ['space', 'echo', 'cloud', 'master']) track[bus] = mix[bus];
-  // The Afro recipe can write highlife, Afrobeat, or Amapiano. Only the
-  // last uses piano voicings in the guitar seat and a sliding bass line.
-  const amapiano = style === 'afro' && track.scenes.some(s => resolveScene(track, s.name).get('drums')?.value === '~amapiano');
-  const roles = amapiano ? {gtr: 'keys', organ: 'pad', horn: 'reed', second: 'top'} : seats[style];
+  const roles = seats[style];
   for (const part of track.parts) {
-    if (style === 'afro' && !amapiano && part.id === 'bass') continue;
     const id = roles?.[part.id] ?? part.id;
     const voice = mix.parts.find((p) => p.id === id);
     if (voice) {
       // The low industrial riff, horn section, and guitar voicings depend
       // on the range written for their new instruments.
-      seat(part, voice, amapiano || ['industrial', 'reggae', 'disco', 'citypop', 'club'].includes(style));
+      seat(part, voice, ['industrial', 'reggae', 'disco', 'citypop', 'club'].includes(style));
     } else if (['glasspluck', 'bell', 'celestial', 'musicbox', 'glock'].includes(part.inst))
       seat(part, {inst: 'sinepluck', params: parseParams('lp3500.rev28.gate73.vol-3')});
   }
-  arrange(track, style, mix, amapiano);
+  arrange(track, style, mix);
+  if (!writers[style] && style !== 'latin') fitPlayers(track, style);
   return formatTrack(track);
 }

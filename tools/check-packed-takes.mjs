@@ -78,13 +78,25 @@ try {
     const link = run(['link', take.project]);
     assert.equal(link, 'https://vapor.town/music/' + saved.score);
     assert.deepEqual(openProject(link), {...saved, credits: []});
-    run(['render', link, '--rate', '44100', '--out', 'player.wav']);
-    assert.ok(read('player.wav').equals(read(take.wav)), 'The player score must reproduce this take');
+    const file = take.project + '.wav';
+    run(['render', link, '--rate', '44100', '--out', file]);
+    assert.ok(read(file).equals(read(take.wav)), 'The player score must reproduce this take');
   }
   assert.deepEqual(JSON.parse(read('panel.json')), after);
   assert.deepEqual(read(project), bytes);
   assert.deepEqual(first, selected);
-  console.log('Recovered the first take, kept a Studio edit separately and reproduced both previews from score links.');
+
+  // Large takes must use the same fragment link as the score library.
+  const longURL = run(['demo', 'gospel', 'a']);
+  const longScore = new URL(longURL).hash.slice(2);
+  assert.ok(longScore.startsWith('v19.') && longScore.length > 6144);
+  const longBytes = JSON.stringify({version: 1, score: longScore, credits: []});
+  const id = 'f_' + createHash('sha256').update(longBytes).digest('hex').slice(0, 26);
+  writeFileSync(join(root, id), longBytes, {flag: 'wx'});
+  const link = run(['link', id]);
+  assert.equal(new URL(link).pathname, '/music/play/');
+  assert.equal(link, longURL);
+  console.log('Recovered the first take, kept a Studio edit separately, reproduced both previews, and linked a long score.');
 } finally {
   rmSync(root, {force: true, recursive: true});
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {table} from '../track/table.mjs';
+import {palettes as ensembleStyles} from './ensembles/index.mjs';
 // Styles are recipes, not code: a tempo range, a palette of keys, a band, and
 // banks of progressions and patterns to draw from. The generator reads them;
 // so can a person or a model looking for how a genre is put together. To add
@@ -21,9 +22,9 @@ import {table} from '../track/table.mjs';
 
 const seat = (id, inst, rest = {}) => ({id, inst: [].concat(inst), ...rest});
 
-export const styles = table({
+const original = {
   club: {
-    name: 'Club', about: 'Deep house built on interlocking arpeggios, a muted bass and a slow pad. The house style.',
+    name: 'Club', about: 'Deep house. Keep four kicks under two crossing arpeggios. Let the bass release as the organ enters on the offbeat.',
     tempo: [118, 125], modes: ['min', 'dor'], tonics: ['A', 'C', 'D', 'F', 'G', 'E', 'Fs'], space: 'hall', echo: '8d.fb42',
     seats: [
       seat('drums', ['k909', 'k909.lp9000'], {clip: ['~house', '~deep', '~house'], in: 'gbp'}),
@@ -38,7 +39,7 @@ export const styles = table({
     bridge: ['ivm9,bVII13,bIIImaj9,bVImaj7', 'bVImaj9,bVII6,vm7,i9', 'ivm9,ivm9,bVImaj7,bVII6']
   },
   ambient: {
-    name: 'Ambient', about: 'No pulse. Long pads, a few plucked notes, bowls and weather.',
+    name: 'Ambient', about: 'Let a plucked note ring into a pad until the two become hard to separate. Change the harmony before the weather clears.',
     tempo: [54, 72], modes: ['lyd', 'maj', 'dor'], tonics: ['E', 'D', 'C', 'F', 'A', 'G'], space: 'shimmer', echo: '4d.fb55', human: 30,
     seats: [
       seat('pad', ['warm', 'airpad', 'glass', 'choirpad'], {clip: ['x'], in: 'gibkp'}),
@@ -52,7 +53,7 @@ export const styles = table({
     bridge: ['vi9,IVmaj9,ii9,Vsus', 'IVmaj7s11,iii7,vi9,Imaj9']
   },
   citypop: {
-    name: 'City pop', about: 'Late-seventies Tokyo: electric piano, slap and contour bass, bright sevenths and a lead that sings.',
+    name: 'City pop', about: 'Electric piano sevenths move above a singing bass line. Trade the chorus between a clipped guitar and a longer synth phrase.',
     tempo: [98, 114], modes: ['maj'], tonics: ['F', 'C', 'Eb', 'Bb', 'G', 'D', 'A'], space: 'plate', echo: '8d.fb30',
     seats: [
       seat('drums', ['k80s', 'kit'], {clip: ['~citypop', '~pop', '~disco']}),
@@ -67,22 +68,22 @@ export const styles = table({
     bridge: ['vi9,II9,ii9,V7b9', 'bVImaj7,bVII6,Imaj9,Imaj9', 'iii7,VI7b9,ii9,V13sus']
   },
   lofi: {
-    name: 'Lo-fi', about: 'Dusty swung drums, a felt piano or electric piano, tape wobble, vinyl underneath.',
+    name: 'Lo-fi piano', about: 'Leave the upright close to the listener. Give the bass two beats to a note and place the brush a shade behind the keys.',
     tempo: [70, 86], modes: ['maj', 'dor', 'min'], tonics: ['C', 'F', 'Eb', 'D', 'G', 'Bb'], space: 'room', echo: '8d.fb25', shuffle: [56, 62],
     master: 'tape35', human: 26,
     seats: [
-      seat('drums', ['klofi'], {clip: ['~lofi', '~boombap']}),
-      seat('bass', ['ubass', 'sub.vol-1', 'fingerbass'], {clip: ['1--.1-5-,1--.3-bn1-', '1-----5-,1---.-n1-', '~two']}),
-      seat('keys', ['upright.wow30.lp3800', 'epiano.wow25', 'wurli.wow25.lp4500'], {clip: ['x-------,x---x---', 'x--x----,.x---x--', '~charleston'], in: 'gibkp'}),
+      seat('drums', ['brushes.lag21.vol-8.lp5700'], {clip: ['~lofi']}),
+      seat('bass', ['ubass.vol-3.hp44', 'fingerbass.vol-3.lp1440'], {clip: ['1--.1-5-,1--.3-bn1-', '1-----5-,1---.-n1-', '~two']}),
+      seat('keys', ['upright.wow23.action78.bright33.pedal=07640540.lp4400', 'upright.wow17.action59.bright41.pedal=06500440.lp5100'], {clip: ['x-------,x---x---', 'x--x----,.x---x--', '~charleston'], in: 'gibkp'}),
       seat('gtr', ['jazzgtr.vol-2.wow20', 'nylon.vol-2'], {write: 'sparse', in: 'gbp', chance: .6}),
-      seat('lead', ['vibes.vol-2', 'flute.vol-2.wow20', 'kalimba'], {write: 'hook', in: 'bp', chance: .6}),
+      seat('lead', ['vibes.vol-3', 'flute.vol-3.vib8.wow13', 'nylon.vol-2.lp3800'], {write: 'hook', in: 'bp', chance: .6}),
       seat('dust', ['vinyl'], {clip: ['x'], in: 'gibkp'})
     ],
     chords: ['ii9,V13,Imaj9,vi9', 'Imaj9,vi9,ii9,V7b9', 'IVmaj7,iii7,ii9,Imaj9', 'i9,ivm9,bVIImaj7,bIIImaj9', 'ii9,bII7,Imaj9,Imaj9'],
     bridge: ['IVmaj9,ivm6,iii7,VI7b9', 'vi9,II9,ii9,V13']
   },
   synthwave: {
-    name: 'Synthwave', about: 'Gated snare, an eighth-note ladder bass, pulse arpeggios and a saw lead over wide string pads.',
+    name: 'Synthwave', about: 'Start a ladder of eighths in the bass. Let a small pulse figure grow into the lead line above a gated snare.',
     tempo: [86, 108], modes: ['min', 'dor'], tonics: ['A', 'E', 'D', 'C', 'Fs', 'B'], space: 'plate', echo: '8d.fb45',
     seats: [
       seat('drums', ['k80s'], {clip: ['~synthpop', '~motorik', '~pop']}),
@@ -96,7 +97,7 @@ export const styles = table({
     bridge: ['iv,bVII,bIII,bVI', 'bVI,bVII,v7,i', 'iv9,V7,i9,bVII']
   },
   techno: {
-    name: 'Techno', about: 'One chord, a hard kick and a filter that never stops moving.',
+    name: 'Techno', about: 'Keep one chord and a hard kick. Move the accents in a short synth figure one step at a time as the filter opens.',
     tempo: [128, 136], modes: ['min', 'phr'], tonics: ['A', 'F', 'G', 'D', 'C'], space: 'dark', echo: '8d.fb50',
     seats: [
       seat('drums', ['k909.drive15'], {clip: ['~techno', '~four'], in: 'gbp'}),
@@ -110,7 +111,7 @@ export const styles = table({
     bridge: ['bVImaj7,bVImaj7,i,i', 'iv,iv,i,i']
   },
   dnb: {
-    name: 'Drum and bass', about: 'Fast broken drums against half-speed harmony: a Reese bass, glassy pads, a bell line.',
+    name: 'Drum and bass', about: 'Let a fast break run against a slow change of harmony. Cut a hole in the Reese bass for the last snare of the phrase.',
     tempo: [168, 176], modes: ['min', 'dor'], tonics: ['F', 'G', 'A', 'E', 'D'], space: 'hall', echo: '4d.fb40',
     seats: [
       seat('drums', ['k909.lp12000', 'klofi'], {clip: ['~dnb', '~jungle', '~breaks'], in: 'gbp'}),
@@ -124,7 +125,7 @@ export const styles = table({
     bridge: ['ivm9,bVII13,bIIImaj9,bVImaj7', 'bVImaj7,bVImaj7,vm7,vm7']
   },
   trap: {
-    name: 'Trap', about: 'Half-time: rolling hats, a clap on three, a long sliding 808 and a bare minor-key melody.',
+    name: 'Trap', about: 'Place the clap on three and break the hats into short rolls. Let the low 808 slide across the root change.',
     tempo: [132, 150], modes: ['min', 'phr', 'hm'], tonics: ['C', 'D', 'F', 'G', 'A', 'E'], space: 'dark', echo: '8d.fb35',
     seats: [
       seat('drums', ['k808'], {clip: ['~trap', '~drill', '~half'], in: 'gbp'}),
@@ -138,12 +139,12 @@ export const styles = table({
     bridge: ['iv,iv,bVI,V7', 'bVI,bVII,i,i']
   },
   jazz: {
-    name: 'Jazz', about: 'A swinging quartet: brushes, walking bass, rootless piano comping and a horn.',
+    name: 'Jazz', about: 'Walk the bass towards each new chord. Keep the ride steady while the piano answers the soloist with rootless voicings.',
     tempo: [112, 168], modes: ['maj'], tonics: ['Bb', 'F', 'Eb', 'C', 'Ab', 'G'], space: 'studio', swing: [62, 67], human: 24,
     seats: [
-      seat('drums', ['brushes', 'kit.vol-3'], {clip: ['~swing', '~brush'], in: 'gibkp'}),
-      seat('bass', ['ubass'], {clip: ['~walk'], in: 'gibkp'}),
-      seat('keys', ['piano', 'epiano'], {clip: ['~charleston', 'x-....x-....,......x-....', '.-.x-.x-.-.-'], in: 'gibkp'}),
+      seat('drums', ['brushes.vol-7.lp9000', 'kit.vol-4.lp10400'], {clip: ['~skipbeat', '~sweep'], in: 'gibkp'}),
+      seat('bass', ['ubass.vol-2.pick26'], {clip: ['~walk'], in: 'gibkp'}),
+      seat('keys', ['piano.hp125.pan-19.vol-1', 'epiano.hp125.pan-19.vol-2'], {clip: ['~charleston', 'x-....x-....,......x-....', '.-.x-.x-.-.-'], in: 'gibkp'}),
       seat('horn', ['sax', 'trumpet', 'mutetrumpet', 'vibes', 'altosax', 'flute', 'jazzgtr'], {write: 'line', in: 'gbp'}),
       seat('second', ['trombone.vol-2', 'vibes.vol-2', 'clarinet.vol-2'], {write: 'long', in: 'p', chance: .4})
     ],
@@ -151,7 +152,7 @@ export const styles = table({
     bridge: ['iv9,bVII13,Imaj9,Imaj9', 'III7,VI7,II7,V7', 'vm7,I7,IVmaj9,IVmaj9']
   },
   bossa: {
-    name: 'Bossa nova', about: 'Nylon guitar comping against a soft clave, an upright bass on one and five, a breathy melody.',
+    name: 'Bossa nova', about: 'Anchor the nylon guitar with a thumb on the root and fifth. Let the fingers anticipate a change while the melody floats across it.',
     tempo: [118, 138], modes: ['maj', 'dor'], tonics: ['F', 'C', 'D', 'G', 'A', 'Eb'], space: 'studio', human: 22,
     seats: [
       seat('drums', ['brushes.vol-2', 'perc'], {clip: ['~bossa', '~samba'], in: 'gbp'}),
@@ -165,7 +166,7 @@ export const styles = table({
     bridge: ['ivm9,bVII13,Imaj9,Imaj9', 'iii7,bIIIdim7,ii9,V13']
   },
   shoegaze: {
-    name: 'Shoegaze', about: 'A wall of overdriven guitar and reverb with a soft melody buried in it.',
+    name: 'Shoegaze', about: 'Hide a slow melody inside two overdriven guitars. Let the swell on one side overlap the pick attack on the other.',
     tempo: [92, 132], modes: ['maj', 'lyd', 'mix'], tonics: ['E', 'D', 'A', 'G', 'B'], space: 'cathedral', echo: '4.fb45',
     seats: [
       seat('drums', ['kit.rev25'], {clip: ['~rock', '~motorik', '~half'], in: 'gbp'}),
@@ -179,7 +180,7 @@ export const styles = table({
     bridge: ['vi7,IVmaj7,I,V', 'bVImaj7,bVII,I,I']
   },
   folk: {
-    name: 'Folk', about: 'A strummed steel-string, an upright bass and one plain tune.',
+    name: 'Folk', about: 'Keep a thumb pattern under a tune you can sing. Move an inner string line against the bass between phrases.',
     tempo: [84, 116], modes: ['maj', 'mix', 'dor'], tonics: ['G', 'D', 'C', 'A', 'E'], space: 'room', human: 24,
     seats: [
       seat('gtr', ['steel'], {clip: ['~strum', '~folk', '~ballad'], in: 'gibkp'}),
@@ -193,7 +194,7 @@ export const styles = table({
     bridge: ['IV,I,IV,V', 'vi,iii,IV,V']
   },
   chamber: {
-    name: 'Chamber', about: 'Independent lines for strings and winds over a moving bass, in the manner of a baroque trio.',
+    name: 'Chamber', about: 'Pass a phrase from flute to clarinet. Keep the bass moving while the players exchange the upper and lower parts.',
     tempo: [60, 96], modes: ['maj', 'min', 'hm'], tonics: ['F', 'D', 'G', 'C', 'A', 'Bb'], space: 'hall', human: 20,
     seats: [
       seat('high', ['violin', 'flute', 'oboe'], {write: 'line', in: 'gibp'}),
@@ -206,7 +207,7 @@ export const styles = table({
     bridge: ['vi,ii7,V7,I', 'IV,V,iii,vi', 'iv,bVII7,bIII,V7']
   },
   baroque: {
-    name: 'Baroque', about: 'Bach and Handel: a fugue, an invention or a dance, voices that imitate each other over a walking continuo bass.',
+    name: 'Baroque', about: 'Answer a short subject in a second voice over a walking continuo. Vary the distance between entries as the cadence approaches.',
     tempo: [66, 108], modes: ['min', 'maj'], tonics: ['D', 'G', 'C', 'A', 'F', 'E', 'Bb'], space: 'hall', human: 14, master: 'glue20',
     seats: [
       seat('lead', ['violin', 'flute', 'oboe', 'violin.vol-1'], {write: 'line', in: 'gibkp'}),
@@ -219,7 +220,7 @@ export const styles = table({
     bridge: ['vi,ii,V,I', 'bIII,bVII,iv,V']
   },
   classical: {
-    name: 'Classical', about: 'Haydn and Mozart: a singing tune in balanced phrases over an Alberti bass, a sonata, a minuet and trio, a rondo.',
+    name: 'Classical', about: 'Write a question and answer over broken chords. Contrast the middle episode by changing key, then let a new instrument finish the refrain.',
     tempo: [72, 132], modes: ['maj', 'maj', 'min'], tonics: ['C', 'G', 'D', 'F', 'Bb', 'Eb', 'A'], space: 'hall', human: 16, master: 'glue20',
     seats: [
       seat('lead', ['violin', 'flute', 'piano.vol1', 'oboe'], {write: 'hook', in: 'gibkp'}),
@@ -232,7 +233,7 @@ export const styles = table({
     bridge: ['V,V7,I,V', 'II7,V,II7,V']
   },
   romantic: {
-    name: 'Romantic', about: 'Chopin and Schumann: a singing melody over wide arpeggios, chromatic harmony, a nocturne or a song without words.',
+    name: 'Romantic', about: 'Sing across the bar line while the bass descends under wide arpeggios. Delay a resolution with a chromatic inner voice.',
     tempo: [52, 96], modes: ['min', 'maj', 'min'], tonics: ['Db', 'Eb', 'Ab', 'C', 'F', 'B', 'E'], space: 'hall.decay60', human: 26, master: 'glue20.tape15',
     seats: [
       seat('lead', ['piano.vol2', 'cello.oct1', 'violin', 'clarinet', 'horn'], {write: 'long', in: 'gibkp'}),
@@ -245,7 +246,7 @@ export const styles = table({
     bridge: ['bVI,IV,iv,V7', 'bVI,bII,V7,i']
   },
   impressionist: {
-    name: 'Impressionist', about: 'Debussy and Ravel: parallel ninth chords, whole steps and modes, harp and flute in a soft haze.',
+    name: 'Impressionist', about: 'Slide a ninth chord in parallel over a held bass. Spread the chord across the harp while a wind carries one pitch into the next bar.',
     tempo: [50, 84], modes: ['lyd', 'maj', 'dor', 'mix'], tonics: ['Db', 'E', 'Gb', 'A', 'F', 'B'], space: 'cathedral', human: 24, echo: '4d.fb30',
     seats: [
       seat('lead', ['flute', 'oboe', 'clarinet', 'violin.vol-1'], {write: 'long', in: 'gibkp'}),
@@ -258,7 +259,7 @@ export const styles = table({
     bridge: ['bVImaj7,bVIImaj9,IVmaj7,Vsus']
   },
   renaissance: {
-    name: 'Renaissance', about: 'Palestrina and Byrd: four voices in modal polyphony, points of imitation, suspensions at the cadence.',
+    name: 'Renaissance', about: 'Pass a point of imitation through four voices. Let one singer hold across the change and resolve down by step against the next entry.',
     tempo: [56, 84], modes: ['dor', 'min', 'maj', 'mix'], tonics: ['D', 'G', 'F', 'A', 'C', 'E'], space: 'cathedral', human: 18,
     seats: [
       seat('sop', ['choir', 'flute', 'choir.vol1'], {write: 'long', in: 'gibkp'}),
@@ -271,7 +272,7 @@ export const styles = table({
     bridge: ['bIII,bVII,iv,V']
   },
   process: {
-    name: 'Process', about: 'Reich, Glass and Pärt: interlocking ostinatos on mallets and piano, slow harmony, a long line floating above.',
+    name: 'Process', about: 'Repeat an ostinato and change one rule at a time. Add a beat or shift an accent under a long melody.',
     tempo: [96, 144], modes: ['maj', 'min', 'dor', 'lyd'], tonics: ['A', 'E', 'D', 'C', 'F', 'B'], space: 'hall', human: 6,
     seats: [
       seat('one', ['marimba', 'piano.vol-1', 'vibes'], {clip: ['~broken'], in: 'gibkp'}),
@@ -285,7 +286,7 @@ export const styles = table({
     bridge: ['IV,IV,V,V']
   },
   minimal: {
-    name: 'Minimal', about: 'Mallets and pianos repeating short cells that slip against each other.',
+    name: 'Minimal', about: 'Repeat two short patterns of different lengths. Follow the tune that their coincident attacks produce.',
     tempo: [104, 132], modes: ['maj', 'lyd', 'dor', 'mix'], tonics: ['D', 'E', 'A', 'B', 'G', 'F'], space: 'studio', echo: '8.fb20', human: 8,
     seats: [
       seat('one', ['marimba', 'piano', 'vibes'], {clip: ['~phase3', '~phase5'], in: 'gibkp'}),
@@ -299,7 +300,7 @@ export const styles = table({
     bridge: ['IVmaj9,IVmaj9,vi9,vi9', 'ii9,ii9,Vsus,Vsus']
   },
   dub: {
-    name: 'Dub', about: 'A one-drop, a heavy melodic bass, organ on the offbeat, and everything thrown into the echo.',
+    name: 'Dub', about: 'Pull the band away from a one-drop beat and melodic bass. Send a single chord or rim hit into the echo, then leave room for its repeats.',
     tempo: [66, 82], modes: ['min', 'dor'], tonics: ['A', 'G', 'D', 'E', 'C'], space: 'dark', echo: '8d.fb62.tone35', shuffle: [54, 58],
     seats: [
       seat('drums', ['kit.rev18', 'k80s.rev15'], {clip: ['~onedrop', '~steppers'], in: 'gbp'}),
@@ -313,7 +314,7 @@ export const styles = table({
     bridge: ['ivm7,ivm7,vm7,vm7', 'bVImaj7,bVII,im7,im7']
   },
   disco: {
-    name: 'Disco', about: 'Four on the floor with open hats, octave bass, clavinet, string lines and brass stabs.',
+    name: 'Disco', about: 'Hold four kicks under an octave bass. Put a clipped guitar between the hats and let the strings connect the phrases.',
     tempo: [112, 124], modes: ['min', 'dor', 'maj'], tonics: ['A', 'D', 'E', 'C', 'F', 'G'], space: 'plate', echo: '8d.fb25',
     seats: [
       seat('drums', ['kit', 'k80s'], {clip: ['~disco', '~funk']}),
@@ -328,7 +329,7 @@ export const styles = table({
     bridge: ['bVImaj7,bVII,im7,im7', 'ivm9,bVII13,bIIImaj9,V7s9']
   },
   cinematic: {
-    name: 'Cinematic', about: 'Strings, horns and choir over low drums: slow harmony that swells.',
+    name: 'Cinematic', about: 'Let a single voice introduce the theme. Bring it back on horns under high strings, then leave the answering phrase to a reed.',
     tempo: [60, 92], modes: ['min', 'dor', 'lyd'], tonics: ['D', 'C', 'E', 'G', 'A', 'F'], space: 'cathedral',
     seats: [
       seat('strings', ['strings', 'trem.vol-2'], {clip: ['x'], in: 'gibkp'}),
@@ -343,35 +344,20 @@ export const styles = table({
     bridge: ['bVI,bVII,i,i', 'iv,bIII,bVI,V']
   },
   chiptune: {
-    name: 'Chiptune', about: 'Three square waves and a noise channel.',
+    name: 'Chiptune', about: 'A triangle bass, two pulse voices, and a drum kit built from noise and falling pitches.',
     tempo: [120, 156], modes: ['maj', 'min', 'mix'], tonics: ['C', 'G', 'D', 'A', 'F'], space: 'room', echo: '16.fb20', human: 0,
     seats: [
-      seat('drums', ['k80s.crush55.hp150', 'k808.crush60'], {clip: ['~synthpop', '~rock', '~breaks']}),
-      seat('bass', ['tri.oct-2.vol2', 'square.oct-2.crush30'], {clip: ['~octaves', '~eighths', '~gallop']}),
-      seat('arp', ['chip', 'square.vol-2'], {clip: ['1234123412341234', '1313242413132424', '~up'], in: 'gibkp'}),
-      seat('lead', ['chip.vib8', 'pulse', 'square'], {write: 'hook', in: 'gbp'}),
-      seat('echo', ['blip.vol-3'], {write: 'sparse', in: 'p', chance: .5})
+      seat('drums', ['chipkit.vol-5.hp45', 'chipkit.vol-5.lp8500'], {clip: ['~synthpop', '~rock', '~breaks']}),
+      seat('bass', ['tri.oct-2.vib0.rel10.atk1.dly0.rev1', 'tri.oct-2.vib0.rel9.atk1.dly0.rev3.drive14'], {clip: ['~octaves', '~eighths', '~gallop']}),
+      seat('arp', ['chip.vol-4.pan22.rel8', 'square.vol-4.pan19.atk2.rel10.vib0'], {clip: ['1234123412341234', '1313242413132424', '~up'], in: 'gibkp'}),
+      seat('lead', ['chip.vib8.pan-14', 'pulse.rel11.pan-12.pw40', 'square.rel10.pan-15'], {write: 'hook', in: 'gbp'})
     ],
     chords: ['I,V,vi,IV', 'I,IV,V,IV', 'i,bVII,bVI,V', 'vi,IV,I,V', 'I,iii,IV,V'],
     bridge: ['IV,V,iii,vi', 'bVI,bVII,I,I']
   },
-  gamelan: {
-    name: 'Bronze', about: 'Paired bronze, bowls and kalimba in a five-note scale, struck in interlocking patterns.',
-    tempo: [72, 108], modes: ['pelog', 'hira', 'insen', 'yo', 'ryukyu'], tonics: ['D', 'E', 'A', 'C', 'G'], space: 'hall', human: 16,
-    seats: [
-      seat('one', ['gamelan', 'steelpan'], {clip: ['K1.3.2.5.3.5.2.3.', 'K1231.231.3212.31', 'K5.3.5.2.3.1.2.3.'], in: 'gibkp'}),
-      seat('two', ['gamelan.oct1.vol-3', 'kalimba', 'glock.vol-5'], {clip: ['K.3.5.3.1.5.1.3.5', 'K..5...3...2...1.', 'K.2.1.2.3.2.5.3.2'], in: 'gbp'}),
-      seat('gong', ['bowls.oct-1', 'bells.oct-1.vol-3'], {clip: ['K1-------,--------,5-------,--------', 'K1-------,--------'], in: 'gibkp'}),
-      seat('tune', ['koto', 'shakuhachi', 'ocarina', 'sitar.vol-2'], {write: 'sparse', in: 'bp'}),
-      seat('drone', ['drone.vol-3', 'hum.vol-2'], {clip: ['~drone'], in: 'kp', chance: .6}),
-      seat('drums', ['perc.vol-2'], {clip: ['~taiko', '~ticks'], in: 'p', chance: .5}),
-      seat('air', ['insects', 'brook', 'rain'], {clip: ['x'], in: 'gibkp', chance: .5})
-    ],
-    chords: ['isus2', 'isus2,isus2,ivsus2,ivsus2'],
-    bridge: ['ivsus2', 'vsus2,vsus2,isus2,isus2']
-  },
+  gamelan: ensembleStyles.gamelan,
   latin: {
-    name: 'Latin', about: 'Salsa, son, cumbia, merengue and latin jazz: the clave, a piano montuno, a tumbao bass that anticipates the chord, congas and bell, brass mambos.',
+    name: 'Latin', about: 'Choose a dance pulse before writing the bass. In salsa, keep the two sides of the clave distinct as the piano and bass anticipate a chord.',
     tempo: [88, 200], modes: ['min', 'maj'], tonics: ['C', 'G', 'D', 'A', 'F', 'Bb', 'E'], space: 'studio', echo: '8d.fb18', human: 14,
     seats: [
       seat('drums', ['perc', 'perc.vol-1'], {clip: ['~salsa', '~cascara', '~son', '~cumbia'], in: 'gibkp'}),
@@ -383,24 +369,9 @@ export const styles = table({
     chords: ['i,iv,V7,iv', 'im7,ivm7,bVII7,bIIImaj7', 'i.iv,V7.iv', 'im7,V7,V7,im7', 'iim7b5,V7b9,im7,im7', 'I.IV,V7.IV', 'ii7,V7,Imaj7,Imaj7', 'I,IV,V7,IV', 'I,vi7,ii7,V7'],
     bridge: ['iv,iv,V7,V7', 'bVI7,V7,i,i', 'IV,IV,V7,V7', 'ivm7,bVII7,bIIImaj7,V7b9']
   },
-  afro: {
-    name: 'Afro', about: 'Afrobeat, highlife and amapiano: interlocking guitars over polyrhythmic drums and percussion, a hypnotic bass, horn riffs or a log-drum bass.',
-    tempo: [96, 128], modes: ['dor', 'min'], tonics: ['E', 'A', 'D', 'G', 'C', 'F'], space: 'room', echo: '8d.fb28', human: 14,
-    seats: [
-      seat('drums', ['kit', 'kit.vol-1'], {clip: ['~afrobeat', '~afro', '~amapiano']}),
-      seat('perc', ['perc.vol-5'], {clip: ['~afro'], in: 'gbp', idioms: ['afro']}),
-      seat('bass', ['fingerbass', 'pickbass.lp2200', 'fingerbass.lp1200'], {clip: ['1-.1..5-7-.u1-.5-']}),
-      seat('gtr', ['clean.vol-1', 'muted', 'clean.cho20.vol-1'], {clip: ['..32..x.3.23..x.'], in: 'gibkp'}),
-      seat('gtr2', ['muted.vol-1', 'clean.vol-2'], {clip: ['X.ox..xo..xo..x.'], comp: ['scratch', 'palm']}),
-      seat('organ', ['organ.vol-3', 'epiano.vol-2'], {clip: ['x'], in: 'bkp', chance: .6}),
-      seat('horn', ['brass', 'sax', 'trumpet', 'altosax'], {write: 'riff', in: 'gbp'}),
-      seat('second', ['sax.vol-2', 'trombone.vol-2', 'trumpet.vol-3'], {write: 'long', in: 'p', chance: .6})
-    ],
-    chords: ['im7', 'im9,im9,bVII9,bVII9', 'im7,im7,vm7,vm7', 'im7,bVII', 'im11,im11,bIIImaj7,bVII'],
-    bridge: ['bVII,bVII,im7,im7', 'bIIImaj7,bVII,im7,im7', 'vm7,vm7,bVII,bVII']
-  },
+  afro: ensembleStyles.afro,
   funk: {
-    name: 'Funk', about: 'A sixteenth-note groove on the one: ghosted snare, slap or finger bass, clavinet, a choppy muted guitar and horn stabs.',
+    name: 'Funk', about: 'Meet on the one. Let the bass pull away from the kick in sixteenths while a muted guitar and clavinet fill different gaps.',
     tempo: [92, 118], modes: ['dor'], tonics: ['E', 'A', 'D', 'G', 'C', 'F', 'Bb'], space: 'studio', echo: '16d.fb15', human: 10,
     seats: [
       seat('drums', ['kit', 'kit.drive10'], {clip: ['~funk', '~strut']}),
@@ -415,7 +386,7 @@ export const styles = table({
     bridge: ['bVImaj7,bVII9,im7,im7', 'IV9,IV9,bVII9,bVII9', 'bIIImaj7,IV9,bVII9,bVII9']
   },
   rock: {
-    name: 'Rock', about: 'Drums, electric bass and guitars: anthems with power chords, indie with ringing picked lines, ballads, and post-rock that builds slowly to a wall.',
+    name: 'Rock', about: 'Lock two guitars to the backbeat. Let one keep the low riff while the other opens into ringing chords or a high answer.',
     tempo: [70, 160], modes: ['maj', 'min', 'mix', 'dor'], tonics: ['E', 'A', 'D', 'G', 'C', 'B'], space: 'room', echo: '8d.fb22', human: 14,
     seats: [
       seat('drums', ['kit', 'kit.drive15'], {clip: ['~rock', '~anthem', '~indie', '~postrock']}),
@@ -429,11 +400,11 @@ export const styles = table({
     bridge: ['IV,V,vi,vi', 'bVI,bVII,I,I', 'ii,IV,vi,V', 'bVI,bVII,i,i']
   },
   hiphop: {
-    name: 'Hip hop', about: 'Boom bap: hard swung drums, a looped phrase of keys or horns that sounds sampled, and a deep bass on the kick.',
+    name: 'Boom bap', about: 'The snare pushes into beat two and hangs back on four. Cut a short loop of keys or horns over the bass and kick.',
     tempo: [80, 98], modes: ['min', 'dor'], tonics: ['C', 'D', 'F', 'G', 'A', 'Eb', 'Bb'], space: 'room', echo: '8d.fb20', shuffle: [57, 63], human: 18,
     master: 'tape25',
     seats: [
-      seat('drums', ['kit.drive25.lp9000', 'klofi', 'kit.drive15'], {clip: ['~boombap', '~bap']}),
+      seat('drums', ['klofi', 'kit.drive21.lp9000', 'klofi.drive12'], {clip: ['~boombap', '~bap']}),
       seat('bass', ['sub', 'ubass.lp900', 'fingerbass.lp800'], {clip: ['1------1--1-----']}),
       seat('keys', ['epiano.wow20', 'piano.lp3500.wow20', 'wurli.wow20.lp4000'], {clip: ['x-----x---------,--x-----x-------'], in: 'gibkp'}),
       seat('loop', ['vibes.vol-2.lp5000', 'harp.vol-2.lp4000', 'jazzgtr.vol-2', 'strings.vol-3.wow25'], {clip: ['~broken', '~alberti'], in: 'gibp', chance: .7}),
@@ -445,7 +416,7 @@ export const styles = table({
     bridge: ['bVImaj7,bVImaj7,V7b9,V7b9', 'ivm9,ivm9,bVII13,bVII13']
   },
   reggae: {
-    name: 'Reggae', about: 'The skank on the off-beat, a one-drop or rockers beat, a melodic bass with room on the one, and the organ bubble.',
+    name: 'Reggae', about: 'Place guitar chords on the offbeats. Leave space around the bass entry and let the organ fill the half beats between strokes.',
     tempo: [64, 84], modes: ['maj', 'min'], tonics: ['A', 'G', 'D', 'C', 'F', 'E'], space: 'room', echo: '8d.fb35', shuffle: [53, 58], human: 16,
     seats: [
       seat('drums', ['kit', 'kit.rev15'], {clip: ['~onedrop', '~rockers', '~steppers', '~ska']}),
@@ -459,14 +430,14 @@ export const styles = table({
     bridge: ['IV,V,IV,V', 'vi,V,IV,IV', 'ivm7,ivm7,V7,V7']
   },
   celtic: {
-    name: 'Celtic', about: 'Irish and Scottish tunes: reels and hornpipes on fiddle and whistle over a bodhran and a strummed guitar, or a slow air over harp.',
+    name: 'Celtic', about: 'Turn a reel around one beat on the fiddle and let the flute pick it up. For a slow air, leave more space between the tune and harp.',
     tempo: [80, 180], modes: ['dor', 'mix', 'maj', 'min'], tonics: ['D', 'G', 'A', 'E'], space: 'room', human: 20,
     seats: [
-      seat('drums', ['perc', 'perc.vol-1'], {clip: ['~bodhran'], in: 'gbp'}),
+      seat('drums', ['skins.vol-3.lp2000', 'skins.vol-4.lp1700'], {clip: ['~bodhranreel', '~bodhranhornpipe'], in: 'gbp'}),
       seat('gtr', ['steel', 'steel.vol-1', 'nylon'], {clip: ['~strum', '~folk'], in: 'gibkp'}),
       seat('harp', ['harp', 'harp.vol-1'], {clip: ['~broken', '~alberti'], in: 'gibkp', chance: .7}),
       seat('drone', ['accordion.vol-5', 'drone.vol-4', 'cello.vol-3'], {clip: ['~pedal'], in: 'gibkp', chance: .7}),
-      seat('fiddle', ['violin', 'whistle', 'flute'], {write: 'line', in: 'gbp'}),
+      seat('fiddle', ['violin', 'whistle.vol-2', 'flute'], {write: 'line', in: 'gbp'}),
       seat('whistle', ['whistle.vol-2', 'flute.vol-2', 'accordion.vol-2'], {write: 'long', in: 'bp', chance: .7})
     ],
     chords: ['i,bVII,i,bVII', 'I,bVII,I,bVII', 'I,IV,I,V', 'i,i,bVII,bVII', 'I,V,IV,I', 'i,bIII,bVII,i', 'I,I,IV,V'],
@@ -501,8 +472,11 @@ export const styles = table({
     ],
     chords: ['i,i,i,bII', 'i,i,bII,i', 'i,i,i,bVI', 'i,i,i,i', 'i,bVII,i,i'],
     bridge: ['bII,bII,i,i', 'bVI,bVII,bVI,bVII', 'iv,iv,i,i']
-  }
-});
+  },
+};
+export const styles = table({...original,...ensembleStyles});
 
 /** Styles in the order a menu should show them. The first is the default. */
+export const classicNames = Object.freeze(Object.keys(original));
+export const ensembleNames = Object.freeze(Object.keys(ensembleStyles).filter(id => !Object.hasOwn(original,id)));
 export const styleNames = Object.freeze(Object.keys(styles));

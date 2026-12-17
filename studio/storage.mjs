@@ -1,7 +1,11 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {sessionKey} from './library.mjs';
+// The first release used positions 0–2 for the demos and 3 for opened files.
+// Read the original positions, but give the new history its own keys so
+// opening the previous version cannot replace edits or delete drafts.
+export const legacyKey = 'vapor-music.projects.1';
+export const sessionKey = 'vapor-music.projects.2';
 
 // Keep the active project and its history in one transaction. A completed
 // request alone does not mean the transaction committed.

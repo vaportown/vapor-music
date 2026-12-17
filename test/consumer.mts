@@ -101,3 +101,101 @@ const take = check('v19/keys:piano/A=chords:C,G', {samples});
 const keyboard = renderStems(take.performance, {samples});
 const disk = render('v19/keys:piano/A=chords:C,G', {samples:await readSamplePack('pack.json')});
 void [keyboard, disk, manifest.sha256['piano.wav']];
+
+import {createLivePlayer, type LiveCue, type LivePlayer, type LiveSnapshot} from 'vapor-music/live';
+async function liveScore(context: AudioContext, a: string, b: string) {
+  const player: LivePlayer=createLivePlayer({context, loop:true, onTick(time,bar){void [time,bar];}});
+  try {
+    const cue: LiveCue=await player.play(a);
+    const frame: LiveSnapshot = player.snapshot();
+    if (frame.revision === cue.revision) await player.edit(b,{bar:3,expectedRevision:frame.revision});
+    return [player.score, player.time, player.revision, player.bar];
+  } finally { player.dispose(); }
+}
+void liveScore;
+
+import {arrangeTranscriptions, decodeWav, encodeFloatWav, splitRecording, transcribeRecording, type DetectedNote} from 'vapor-music/recording';
+const played = decodeWav(encodeFloatWav({rate:44100, left}));
+const {harmonic, percussive} = await splitRecording(played, {from:0, to:2, signal:new AbortController().signal});
+const observed = await transcribeRecording(harmonic, {kind:'bass', patch:'ubass', grid:8, timing:'played', minConfidence:.2});
+const hits: DetectedNote[] = (await transcribeRecording(percussive, {kind:'drums', grid:3, beats:3})).notes;
+const band=arrangeTranscriptions([observed,{kind:'drums',notes:hits,offset:.4}],{bpm:104, meter:[7,8]});
+const recordedPart: string | undefined = band.tracks[0].notes[0].part;
+const takeMidi: Uint8Array = observed.midi;
+const takeScore: string | null = observed.score;
+const stereoRight: Float32Array = percussive.right;
+
+import {defineVaporScore, type VaporScoreElement} from 'vapor-music/element';
+async function element(a: string, b: string) {
+  defineVaporScore();
+  const tag: VaporScoreElement = document.createElement('vapor-score');
+  tag.loop = true;
+  tag.score = a;
+  document.body.append(tag);
+  await tag.play({bar:1});
+  const {score, revision} = tag.snapshot();
+  const text: string = score;
+  const change: LiveCue = await tag.edit(b || text, {bar:3, expectedRevision:revision});
+  tag.pause();
+  tag.stop();
+  tag.remove();
+  return change;
+}
+void element;
+
+// Use the same score for the streaming player, offline mix, and DJ handoff.
+import {evolve, generate, trackMidi, type Performance as PlayedScore} from 'vapor-music';
+import {perform, sceneTime, writtenBar, theory} from 'vapor-music/track';
+import {createRenderer, renderAll} from 'vapor-music/audio';
+import {check as checkText} from 'vapor-music/check';
+import {compose} from 'vapor-music/compose';
+import {createPlayback} from 'vapor-music/play';
+import {listeningSet, studies, highlightFor} from 'vapor-music/examples';
+import {chooseSet, makeBrief, parseSet, applySet, librarySlot} from 'vapor-music/set';
+
+const entry = listeningSet[0];
+const {track, performance: heard, warnings} = checkText(entry.a);
+const checked: PlayedScore = check(generate({style: entry.source.style})).performance;
+const notes: number[] = checked.events.map(e => e.pitch);
+const bar: number = highlightFor(entry, heard).bar;
+const title: string = studies[entry.source.style].sources[0].title;
+const scene = heard.sections[0];
+const position: number = writtenBar(sceneTime(2, scene, track), scene, track).phase;
+const exported: Uint8Array = trackMidi(perform(parseTrack(entry.a)));
+const hzA: number = theory.frequency(69);
+const renderer = createRenderer(heard, {rate: 44100});
+const slice: Float32Array | undefined = renderer.render(512)?.[0];
+const rendered: RenderMix = renderAll(heard);
+const warning: string | undefined = warnings.at(0);
+const generatedSong = compose({style: 'bossa', seed: 71, drafts: 2});
+const longer = evolve(generatedSong.text);
+const longerStill = await evolve(longer.track, {choose: async moves => moves.findIndex(m => m.move === 'Break')});
+const oneDeck = createPlayback({worker: new Worker('synthesis.mjs', {type: 'module'})});
+oneDeck.load(generatedSong.text);
+oneDeck.extend(longer.text);
+oneDeck.dispose();
+const createWorker = () => new Worker('synthesis.mjs', {type: 'module'});
+const dual = createPlayback({worker: createWorker(), createWorker});
+dual.load(entry.a);
+const handoff = planTransition(heard, checked, {at: dual.time, mode: 'outro'});
+async function changeDeck() {
+  await dual.play();
+  const result = await dual.transition(longerStill.text, planTransition(heard, check(longerStill.text).performance, {at: dual.time}));
+  if (result.status === 'failed') console.log(result.message);
+  dual.dispose();
+}
+const opening = librarySlot('disco');
+const suggestion = chooseSet(opening, {arc:'ease', seed:8});
+const brief = makeBrief({...opening, setId:'dance'}, 'Keep the bass', [librarySlot('club','manual')]);
+const reply = parseSet(JSON.stringify(brief.example), brief.example.setId);
+const order = applySet(reply.tracks, [], {active: opening});
+void [bar, title, notes, position, exported, slice, rendered, warning, hzA, handoff, changeDeck, suggestion, order];
+
+// @ts-expect-error The second deck needs the first deck's worker, too.
+createPlayback({createWorker});
+// @ts-expect-error Render a performed score with renderAll().
+render(heard);
+// @ts-expect-error Only a dual-deck transport can schedule a transition.
+oneDeck.transition(longer.text, handoff);
+// @ts-expect-error A writer result carries changes alongside its text.
+oneDeck.extend(longer);

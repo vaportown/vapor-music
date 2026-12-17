@@ -15,7 +15,7 @@ const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 // Read exactly the size we approved, even if a file grows. Reject replacement
 // or modification of a selected file during the read.
-async function read(path, folder, limit, message) {
+async function read(path, folder, limit, message, label = basename(path)) {
   try {
     const before = await lstat(path, attributes);
     if (!before.isFile()) throw new RangeError('Choose a regular file without a symbolic link');
@@ -24,7 +24,7 @@ async function read(path, folder, limit, message) {
     try {
       const current = await lstat(dirname(path), attributes);
       if (!current.isDirectory() || !sameFile(folder, current))
-        throw new RangeError('The sample pack directory changed. Open the pack again');
+        throw new RangeError('The directory changed. Select the file again');
       if (!unchanged(before, await handle.stat(attributes))) throw new RangeError('File changed before reading');
       const bytes = Buffer.alloc(Number(before.size));
       let offset = 0;
@@ -40,16 +40,36 @@ async function read(path, folder, limit, message) {
       await handle.close();
     }
   } catch (error) {
-    if (error.code) throw new Error('Cannot read ' + basename(path) + ' (' + error.code + ')');
+    if (error.code) throw new Error('Cannot read ' + label + ' (' + error.code + ')');
     throw error;
   }
 }
 
-function localPath(path) {
+function localPath(path, kind = 'sample pack') {
   if (typeof path !== 'string' || !path || path.includes('\0') || Buffer.byteLength(path) > 4096 ||
     /^[\\/]{2}/.test(path) || (!isAbsolute(path) && /^[a-z][a-z0-9+.-]*:/i.test(path)))
-    throw new RangeError('Choose a local sample pack path');
+    throw new RangeError('Choose a local ' + kind + ' path');
   return resolve(path);
+}
+
+/** Read a local recording once, before choosing a decoder. */
+export async function readRecording(path, limit = maxBytes, kind = 'recording') {
+  return readLocalFile(path, limit, kind, 'Choose a smaller local file');
+}
+
+/** Read a bounded snapshot of the selected file without following an alias. */
+export async function readLocalFile(path, limit, kind, message) {
+  const selected = localPath(path, kind);
+  const label = 'the selected ' + kind;
+  let directory, folder;
+  try {
+    directory = await realpath(dirname(selected));
+    folder = await lstat(directory, attributes);
+  } catch (error) {
+    throw new Error('Cannot read ' + label + ' (' + error.code + ')');
+  }
+  if (!folder.isDirectory()) throw new RangeError('Choose a ' + kind + ' in a local directory');
+  return read(join(directory, basename(selected)), folder, limit, message, label);
 }
 
 /** Use the same directory and read limits when loading and pinning a pack. */

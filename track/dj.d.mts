@@ -7,11 +7,12 @@ export interface DjPerformance {
   seconds: number;
   sections: {
     name: string; index: number; into: string | null; start: number; end: number; bars: number; startBar: number;
-    tempo: number; beatsPerBar: number; key: {tonic: number; scale: string; steps: number[]};
+    tempo: number; beatsPerBar: number; meter?: number[]; key: {tonic: number; scale: string; steps: number[]};
     playing: string[]; chords: {end: number; root: number; name: string; symbol: string}[];
   }[];
   events: {t: number; d: number; vel: number}[];
 }
+export const scoreLimit: 32768;
 export interface DjContext {
   version: 1; score: string; title: string; at: number; seconds: number; scene: string; bar: number;
   tempo: number; key: string; meter: number[]; energy: number; chord: string | null; parts: string[];
@@ -19,9 +20,11 @@ export interface DjContext {
   sessionId?: string;
 }
 export interface DjTransition {
-  version: 1; strategy: 'blend' | 'echo' | 'cut'; at: number; duration: number; incomingAt: number;
+  version: 1; strategy: 'blend' | 'echo' | 'cut' | 'pickup'; at: number; duration: number; incomingAt: number;
+  /** Number of incoming drum measures printed over two outgoing bars before incomingAt. */
+  pickupBars?: 1 | 2 | 4;
   /** Length of an outgoing bar at the cue. */
-  barSeconds?: number; delaySeconds?: number; outgoingBpm: number; incomingBpm: number; reason: string;
+  outgoingSeconds?: number; barSeconds?: number; delaySeconds?: number; outgoingBpm: number; incomingBpm: number; reason: string;
 }
 export interface DjSubmission {
   version: 1; sessionId: string; requestId: string; score: string; mix?: string;
@@ -29,7 +32,8 @@ export interface DjSubmission {
 export function planTransition(
   outgoing: DjPerformance,
   incoming: DjPerformance,
-  options: {at: number; leadSeconds?: number; mode?: 'soon' | 'outro'},
+  options: {at: number; leadSeconds?: number; mode?: 'soon' | 'outro'; drums?: boolean;
+    entryBar?: number; mix?: 'auto' | 'drums' | 'echo' | 'cut'},
 ): DjTransition;
 export function djContext(score: string, performance: DjPerformance, at: number): DjContext;
 export function generateForContext(

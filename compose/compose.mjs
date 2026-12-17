@@ -3,13 +3,16 @@
 
 import {styles, styleNames} from './styles.mjs';
 import {dna} from './dna.mjs';
+import {writers} from './ensembles/index.mjs';
+import {salsaFor} from './ensembles/salsa.mjs';
+import {performEnsemble} from './ensembles/parts.mjs';
 import {interpret, mergeIntent} from './prompt.mjs';
 import {writeHarmony} from './harmony.mjs';
 import {writeGroove, kickSteps} from './drums.mjs';
 import {writeBass, writeComp, writeArp, writePad} from './parts.mjs';
 import {writeEnding} from './transitions.mjs';
 import {critique} from './critic.mjs';
-import {perform} from '../track/perform.mjs';
+import {editLimits, perform} from '../track/perform.mjs';
 import {makeMotif, writeMelody, harmonise, guideTones} from './motif.mjs';
 import {rng, clamp, joinBars} from './write.mjs';
 import {writeScenes} from './scenes.mjs';
@@ -19,6 +22,7 @@ import {splitBars} from '../track/clips.mjs';
 import {instrument} from '../track/catalog.mjs';
 import {planOptions} from './plan.mjs';
 import {meterOf, fitChords, meterGroove} from './meter.mjs';
+import {fitPlayers} from './register.mjs';
 import {planSection, arrange} from './devices.mjs';
 import {choosePeriodForm, periodForm, roleHarmony} from './classical.mjs';
 
@@ -105,23 +109,47 @@ export function plan(options = {}) {
   const intent = options.intent ? mergeIntent(interpret(options.intent.prompt ?? options.prompt ?? ''), options.intent) : interpret(options.prompt ?? '');
   const seed = (options.seed >>> 0) || 1;
   const r = rng(seed * 2654435761 + 97);
-  const blend = chooseBlend(intent, r, options.style, options.with);
+  // Earlier callers selected these ensembles by a feel on the Afro recipe.
+  const feelName = [].concat(options.feel ?? intent.feel ?? []).find(f => f === 'amapiano' || f === 'highlife');
+  const style = options.style === 'afro' && feelName ? feelName : options.style;
+  const blend = chooseBlend(intent, r, style, options.with);
   const rhythmName = blend[0].style;
   // Harmony and voices come from a second style when it has real weight in the blend.
   const colourName = blend[1] && blend[1].weight >= .2 ? blend[1].style : rhythmName;
   const accentName = blend[2] && blend[2].weight >= .12 ? blend[2].style : null;
   let rhythm = styles[rhythmName], colour = styles[colourName], rd = dna[rhythmName], cd = dna[colourName];
   const m = intent.mood;
-  // A style with several feels (salsa or cumbia, one-drop or rockers) plays one of them.
-  const feel = chooseFeel(rd.feels, options.feel ?? intent.feel, options.tempo ?? intent.tempo, m.energy, r);
+  const requestedTempo = options.tempo ?? intent.tempo;
+  const asked = options.planned?.meter ?? options.meter ?? intent.meter ?? null;
+  // New follows the salsa study. Keep the other Latin feels available by
+  // name or tempo and leave custom bands, meters, and forms to the general writer.
+  const latin = rhythmName === 'latin' && blend.length === 1 && !options.planned && !intent.form
+    && !intent.half && !intent.only && intent.exclude.every(role => role === 'vox')
+    && (!asked || (asked[0] === 4 && asked[1] === 4));
+  const salsa = latin && salsaFor(intent.include);
+  const salsaFeel = salsa && rd.feels.find(f => f.name === 'salsa');
+  const fallback = salsaFeel && (!requestedTempo || requestedTempo >= salsaFeel.tempo[0]) ? salsaFeel.name : null;
+  const feel = chooseFeel(rd.feels, options.feel ?? intent.feel ?? fallback, requestedTempo, m.energy, r);
   if (feel) {
     [rhythm, rd] = applyFeel(feel, rhythm, rd);
     if (colourName === rhythmName) [colour, cd] = [rhythm, rd];
   }
 
+  // Keep the Hip hop × Lo-fi player arrangement. The sampler follows
+  // the shuffled grid and the electric keys answer without sustain pedal.
+  if (rhythmName === 'hiphop' && colourName === 'lofi') {
+    [rhythm, rd] = applyFeel({drums: {pocket: false, layers: ['sh', 'r'], loose: 1.1}, seats: {
+      drums: {inst: ['kit.drive25.lp9000', 'klofi', 'kit.drive15']}
+    }}, rhythm, rd);
+    [colour, cd] = applyFeel({comp: ['push', 'charleston', 'gospel'], seats: {
+      keys: {inst: ['upright.wow30.lp3800', 'epiano.wow25', 'wurli.wow25.lp4500']},
+      lead: {inst: ['vibes.vol-2', 'flute.vol-2.wow20', 'kalimba']}
+    }}, colour, cd);
+  }
+
   // Tempo: the rhythm style's range, leaned by energy and any speed words.
   const [lo, hi] = rhythm.tempo;
-  let tempo = options.tempo ?? intent.tempo;
+  let tempo = requestedTempo;
   if (!tempo) {
     const lean = clamp(.5 + .35 * m.energy + .3 * intent.tempoLean + (r() - .5) * .35, 0, 1);
     tempo = Math.round(lo + (hi - lo) * lean + intent.tempoLean * (hi - lo) * .25);
@@ -142,11 +170,16 @@ export function plan(options = {}) {
       const want = m.valence > .25 ? bright : m.valence < -.25 ? dark : null;
       const fitting = want ? modes.filter(x => want.includes(x)) : modes;
       mode = r.pick(fitting.length ? fitting : modes);
-      if (want && !fitting.length && !['pelog', 'hira', 'insen', 'yo', 'ryukyu'].includes(modes[0])) mode = m.valence > 0 ? 'maj' : 'min';
+      if (want && !fitting.length && !writers[colourName]) mode = m.valence > 0 ? 'maj' : 'min';
     }
     keyText = r.pick(colour.tonics) + (mode === 'maj' ? '' : mode === 'min' ? 'm' : '.' + mode);
   }
 
+  const key = parseKey(keyText);
+  if (salsaFeel && feel === salsaFeel && ['maj', 'min'].includes(key.scale)) {
+    rhythm = colour = {...rhythm, ...salsa.style};
+    rd = cd = {...rd, roles: salsa.roles, write: salsa.write};
+  }
   // The band: the rhythm section from the rhythm style, everything else from the colour style.
   // The two alternating lines form a single rhythm. Keep them together in blends.
   const isRhythm = role => role === 'drums' || role === 'perc' || role === 'bass' || (pairedArps(rhythmName) && (role === 'arp' || role === 'reply'));
@@ -182,7 +215,7 @@ export function plan(options = {}) {
   // Instruments the listener named take over the seat of their role, or join.
   for (const name of intent.include) {
     // Preserve the timing and placement of an instrument already in the band.
-    const match = band.find(s => pairedArps(s.from) && s.inst.split('.')[0] === name);
+    const match = band.find(s => (pairedArps(s.from) || writers[s.from] || rd.write) && s.inst.split('.')[0] === name);
     if (match) { match.named = true; continue; }
     const entry = instrument(name), role = roleForInstrument(entry);
     if (!role) continue;
@@ -246,14 +279,14 @@ export function plan(options = {}) {
   const warm = m.warmth > .45;
   const titleWord = intent.title.length ? r.pick(intent.title) : null;
   // A concert style chooses its form first, since the form brings its meter (a minuet is in three).
-  const asked = options.planned?.meter ?? options.meter ?? intent.meter ?? null;
   const period = choosePeriodForm(rd, seed, asked, intent.form);
   const title = options.title ?? (titleWord ? (r() < .5 ? r.pick(titleWords.first) + ' ' + titleWord : titleWord + ' ' + r.pick(titleWords.second)) : r.pick(titleWords.first) + ' ' + r.pick(titleWords.second));
   return {
-    intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, feel: feel?.name ?? null, tempo, keyText, key: parseKey(keyText), band: kept,
+    intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, feel: feel?.name ?? null, tempo, keyText, key, band: kept,
     space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: pairedArps(rhythmName) ? rhythm.master : colour.master ?? (warm ? 'glue35.tape25' : null), title,
+    fixedTempo: requestedTempo != null,
     half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m,
-    planned: options.planned ?? null, meter: asked ?? period?.meter ?? null, periodForm: period?.form ?? null
+    planned: options.planned ?? null, meter: asked ?? period?.meter ?? (blend.length === 1 ? rhythm.meter : null) ?? null, periodForm: period?.form ?? null
   };
 }
 
@@ -292,7 +325,15 @@ function formFor(p) {
     for (const s of sections) if (s.energy >= .45) s.roles.add('drums');
   // Stretch toward a target duration: about two and three-quarter minutes, longer for slow, spacious forms.
   const beats = p.meter ? p.meter[0] * 4 / p.meter[1] : 4;
-  const seconds = sections.reduce((t, s) => t + s.bars * beats * 60 / p.tempo, 0);
+  const pulses = sections.reduce((n, s) => n + s.bars * beats, 0);
+  // Keep the entire form, including the return in a slow 12/8 piece.
+  // Choose the next whole tempo inside the edit window. Tempo and
+  // length supplied by a writer take precedence over fitting a draft.
+  if (!p.fixedTempo && p.length === 1 && !p.formHint) {
+    const minimum = Math.floor(pulses * 60 / editLimits.seconds) + 1;
+    if (minimum <= p.rhythm.tempo[1]) p.tempo = Math.max(p.tempo, minimum);
+  }
+  const seconds = pulses * 60 / p.tempo;
   const target = 165 * p.length * (p.rd.form === 'ambient' ? 1.2 : 1);
   if (seconds < target * .85) {
     // Grow the sections that carry the piece, choruses and solos first, eight bars at a time.
@@ -463,9 +504,17 @@ export function compose(options = {}) {
 
 function draft(options) {
   const p = plan(options);
+  const performance = performEnsemble(p, p.rd.write ?? writers[p.rhythmName]);
+  if (performance) return {text: performance.text, plan: describe(p, performance.sections)};
   const {r, band, key} = p;
   const kitParts = band.filter(s => instrument(s.inst.split('.')[0])?.kind === 'kit');
   const sections = formFor(p);
+  // The named drummer supplies the turnaround in these groups. Leave
+  // the space alone when the arrangement has no drummer.
+  const playerEndings = p.blend.length === 1 &&
+    ['folk','celtic','bossa','chamber','jazz','dub','reggae'].includes(p.rhythmName);
+  if (playerEndings) for (const section of sections)
+    if (section.into && !['stop','fade','none'].includes(section.into)) section.into = 'none';
   const lines = ['v' + version + '.' + p.title.replace(/[^A-Za-z0-9]+/g, '-'), 'tempo=' + p.tempo, 'key=' + p.keyText];
   const meter = meterOf(p.meter ?? [4, 4]);
   if (!meter.common) lines.push('meter=' + meter.beats + '.' + meter.unit);
@@ -531,7 +580,7 @@ function draft(options) {
     const entry = instrument(seat.inst.split('.')[0]);
     const L = key.steps.length;
     if (!entry) return [-2, 9];
-    if (entry.family === 'bass' || entry.id === 'cello' || entry.id === 'bassoon' || entry.id === 'trombone') return [-L, L];
+    if (entry.family === 'bass' || entry.id === 'cello' || entry.id === 'bassoon' || entry.id === 'barisax' || entry.id === 'trombone') return [-L, L];
     if (['glock', 'celesta', 'musicbox', 'bell', 'bells', 'xylo', 'whistle', 'toypiano'].includes(entry.id)) return [0, L + 5];
     return [-2, L + 3];
   };
@@ -603,10 +652,16 @@ function draft(options) {
         continue;
       }
       if (role === 'arp') {
+        if (p.rhythmName === 'folk' && seat.id === 'pick' && meter.common) {
+          // Pick two short answers over the downbeats. Leave the voice
+          // and the strum space between rolls, especially on the verse.
+          fields.set(seat.id, energy > .87 ? 'V1.3.231.,....2.31,1.3.213.,....32g1.' : 'V.,....2.31,.,..1.3g21.');
+          continue;
+        }
         const kinds = p.cd.arp ?? ['up'];
         const kind = kinds[(Math.floor(r.fork(29)() * kinds.length) + variation + (seat.role === 'arp2' ? 1 : 0)) % kinds.length];
         const rate = p.cd.arpRate ?? (section.type === 'intro' || energy < .4 || (entry?.family === 'plucked' && p.tempo > 110) ? 8 : 16);
-        fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9, meter}));
+        fields.set(seat.id, writeArp({kind, chords, r: rr, energy, rate: seat.role === 'arp2' ? (rate === 16 ? 8 : 16) : rate, variation, octaveLift: section.type === 'chorus' && energy > .9, twoMallets: seat.from === 'minimal', meter}));
         continue;
       }
       if (role === 'pad') {
@@ -703,6 +758,7 @@ function draft(options) {
       const d = p.rd.drums ?? dna.club.drums;
       const idiom = next.groove ?? d.idioms[Math.floor(r.fork(5)() * d.idioms.length) % d.idioms.length];
       writeEnding(fields, rs.fork(71), {kit: kit.id, groove: '~' + idiom, entering: true, lift: energy > .5, canStop: true});
+      if (playerEndings && fields.get('into') !== 'stop') fields.set('into','none');
     }
     // Staggered entrances: in a long section, a part that was not playing before may wait and come in halfway,
     // so the arrangement keeps building inside the section instead of only at its edges.
@@ -730,7 +786,9 @@ function draft(options) {
   for (const scene of scenes) for (const key of [...scene.fields.keys()]) if (!sounding.has(key.split('.')[0]) && key !== 'chords' && key !== 'bars' && key !== 'energy' && key !== 'into' && key !== 'key') scene.fields.delete(key);
   bandLines.push(...writeScenes(scenes, [], kitParts.map(s => s.id)));
   bandLines.push('form=' + scenes.map(s => s.name).join('.'));
-  const text = formatTrack(parseTrack(bandLines.join('/')));
+  const track = parseTrack(bandLines.join('/'));
+  if (p.blend.length === 1) fitPlayers(track, p.rhythmName);
+  const text = formatTrack(track);
   return {text, plan: describe(p, sections)};
 }
 

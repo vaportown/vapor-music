@@ -16,7 +16,7 @@ const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
 const {connectUpdates, guardExit} = require('./updates.cjs');
 const {createAgentBridge} = require('./agent.cjs');
-const {projectLimit, readText, saveText, scoreExtension} = require('./files.cjs');
+const {canOpenLink, projectLimit, readText, saveText, scoreExtension, scoreExtensions} = require('./files.cjs');
 
 const origin = 'studio://local/';
 const page = origin + 'index.html';
@@ -66,7 +66,7 @@ async function openScore(win) {
   const {canceled, filePaths} = await dialog.showOpenDialog(win, {
     title: 'Open a score or project',
     properties: ['openFile'],
-    filters: [{name: 'Vapor Music', extensions: ['v19', 'vmusic']}],
+    filters: [{name: 'Vapor Music', extensions: scoreExtensions}],
   });
   if (canceled) return null;
   try {
@@ -130,6 +130,8 @@ function connectEditor(win) {
   handle('resize', agent.resize);
   handle('output', agent.readOutput);
   handle('take', agent.readTake);
+  handle('selection', agent.selection);
+  handle('deck', agent.deck);
   handle('cancel', agent.cancel);
   handle('open', () => openScore(win));
   handle('save', (text) => saveScore(win, text));
@@ -141,10 +143,7 @@ function connectEditor(win) {
   contents.on('render-process-gone', () => void agent.reset());
   contents.on('will-navigate', (event) => event.preventDefault());
   contents.setWindowOpenHandler(({url}) => {
-    const score = /^https:\/\/vapor\.town\/music\/v19[./]/.test(url) && url.length < 32768;
-    const demo = /^https:\/\/vapor\.town\/music\/s\/[a-f0-9]{64}$/.test(url);
-    const install = url === 'https://vapor.town/docs/getting-started';
-    if (score || demo || install) {
+    if (canOpenLink(url)) {
       shell
         .openExternal(url)
         .catch(() => dialog.showErrorBox('Cannot open the link', 'Copy the link into your browser.'));

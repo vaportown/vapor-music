@@ -6,8 +6,9 @@ import {instrument} from '../track/catalog.mjs';
 import {splitBars} from '../track/clips.mjs';
 import {joinBars} from './write.mjs';
 import {writeArp} from './parts.mjs';
+import {voiceRange} from './register.mjs';
 import {meterPad} from './meter.mjs';
-import {baseOf, lineText, chordMap, rhythmFor, writeLine, fitCopy, faults, suspend, stepScale, dominantOf, sequenceChords, grounds, choraleChords, realiseChorale} from './counterpoint.mjs';
+import {baseOf, lineText, chordMap, rhythmFor, writeLine, fitCopy, faults, suspend, stepScale, dominantOf, sequenceChords, grounds, choraleChords, choraleRanges, realiseChorale} from './counterpoint.mjs';
 
 // Devices: what a section does with its voices, beyond who plays. A section
 // may carry `devices` (see plan-schema.mjs). The contrapuntal ones decide the
@@ -23,11 +24,6 @@ const CONTRAPUNTAL = new Set(['imitation', 'canon', 'fugue-exposition', 'stretto
   'countersubject', 'chorale', 'suspensions', 'hocket', 'call-response', 'unison', 'octave-doubling']);
 const BASS_DEVICES = new Set(['ground-bass', 'pedal-point', 'walking-bass']);
 
-// How far each instrument can sing, in MIDI.
-const compass = {violin: [55, 93], viola: [48, 81], cello: [36, 72], contrabass: [28, 60], flute: [60, 96], oboe: [58, 91], clarinet: [50, 89],
-  bassoon: [34, 72], horn: [41, 77], trumpet: [54, 82], mutetrumpet: [54, 82], trombone: [40, 72], tuba: [28, 58], choir: [40, 81], oohs: [40, 81],
-  voice: [48, 81], hum: [40, 76], harp: [24, 100], celesta: [60, 100], glock: [72, 100], vibes: [53, 89], marimba: [45, 96], xylo: [65, 100],
-  sax: [49, 81], altosax: [49, 81], ubass: [28, 55], fingerbass: [28, 55], recorder: [60, 91]};
 // Ranges for n voices, top to bottom, when the section is written as counterpoint.
 const layouts = {
   1: [[58, 82]], 2: [[60, 81], [38, 60]], 3: [[62, 81], [52, 72], [38, 59]], 4: [[62, 81], [55, 74], [48, 67], [38, 58]],
@@ -73,9 +69,7 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
     // The bass sings in the bass, however few voices are above it.
     let [lo, hi] = ownBass && seat === bassSeat ? (all.length >= 5 ? [36, 55] : [38, 59]) : layout[i] ?? layout.at(-1);
     if (!ownBass && i === all.length - 1 && all.length > 1) [lo, hi] = [Math.max(lo, 50), Math.max(hi, 70)];
-    const c = compass[entryOf(seat).id];
-    if (c) { lo = Math.max(lo, c[0]); hi = Math.min(hi, c[1]); if (hi - lo < 12) { const m = (lo + hi) / 2; lo = Math.max(c[0], Math.round(m - 7)); hi = Math.min(c[1], lo + 14); } }
-    ranges.set(seat.id, [lo, hi]);
+    ranges.set(seat.id, voiceRange([lo,hi], entryOf(seat).id));
   });
   const ownsLead = !!leadSeat && (mode === 'fugue' || mode === 'canon' || mode === 'chorale' || variation || devices.has('stretto') || devices.has('hocket') || devices.has('call-response'));
 
@@ -174,7 +168,13 @@ export function planSection({section, p, band, key, chords, meter, active, r, pe
 
     if (mode === 'chorale') {
       const parts = all.length;
-      const satb = realiseChorale({chords: harmony, key, meter, bars, r: rr});
+      // Fit the whole harmony at once. Raising an alto by an octave
+      // after writing the voices can put it above the soprano.
+      const seats = parts >= 4 ? 'SATB' : parts === 3 ? 'SAB' : parts === 2 ? 'SB' : 'S';
+      const ranges = {...choraleRanges};
+      for (const [index, name] of [...seats].entries())
+        ranges[name] = voiceRange(ranges[name], entryOf(all[index]).id);
+      const satb = realiseChorale({chords: harmony, key, meter, bars, r: rr, ranges});
       const order = parts >= 4 ? [satb.soprano, satb.alto, satb.tenor, satb.bass] : parts === 3 ? [satb.soprano, satb.alto, satb.bass] : parts === 2 ? [satb.soprano, satb.bass] : [satb.soprano];
       all.forEach((seat, i) => lines.set(seat.id, order[i] ?? satb.alto));
       if (devices.has('suspensions') && parts >= 3) {

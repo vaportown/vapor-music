@@ -27,7 +27,7 @@ function measureGenerateP99Ms() {
   let best = Infinity;
   for (let batch = 0; batch < 2; batch++) {
     const samples = [];
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < Math.max(48, styleNames.length); i++) {
       const style = styleNames[i % styleNames.length];
       const t0 = performance.now();
       check(generate({style, seed: 200 + i}));

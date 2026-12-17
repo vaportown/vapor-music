@@ -4,11 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {check} from '../check.mjs';
+import {documentPath} from '../track/source.mjs';
 import {clipFor} from '../studio/core.mjs';
 import {legacyDemos as demos} from '../studio/legacy-demos.mjs';
 
@@ -117,7 +118,10 @@ test('demo lists the listening cues and prints the sketch, published score, or o
   ]) {
     const result = run('', ['demo', ...args]);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), site + score);
+    const url = new URL(result.stdout.trim());
+    assert.equal(url.origin, 'https://vapor.town');
+    assert.ok(url.pathname.startsWith('/music/'));
+    assert.equal(documentPath(url.href).score, score);
   }
   for (const args of [['0'], [String(songs.length + 1)], ['1.0'], ['2', 'c'], ['--style', 'lofi'], ['1', 'a', 'b']]) {
     const invalid = run('', ['demo', ...args]);
@@ -133,13 +137,15 @@ test('a style ID retrieves its listening notes, the matching passage, and a fres
   const site = 'https://vapor.town/music/';
   const notes = JSON.parse(run('', ['demo', 'trap', 'notes']).stdout);
   const passage = check(trap.a).performance.sections[trap.section];
+  const {studies} = await import('vapor-music/examples');
   assert.equal(notes.production, trap.production);
+  assert.deepEqual(notes.study, studies.trap);
   assert.equal(notes.url, site + 's/' + trap.published);
   assert.deepEqual(notes.passage, {name: passage.name, seconds: passage.start,
     start: passage.startBar + 1, end: passage.startBar + passage.bars});
-  assert.equal(run('', ['demo', 'trap', 'b']).stdout.trim(), site + trap.b);
+  assert.equal(documentPath(run('', ['demo', 'trap', 'b']).stdout).score, trap.b);
   const fresh = run('', ['produce', '--style', 'trap', '--seed', '7']);
-  assert.equal(fresh.stdout.trim(), site + composeScore({style: 'trap', seed: 7, mix: true}));
+  assert.equal(documentPath(fresh.stdout).score, composeScore({style: 'trap', seed: 7, mix: true}));
   for (const args of [[], ['--style', 'unknown'], ['--style', 'trap', '--seed', ' '],
     ['--style', 'trap', '--seed', '-2'], ['--style', 'trap', '--with', 'ambient'],
     ['--style', 'trap', '--style', 'jazz'], ['--style', 'trap', '7']]) {
@@ -176,4 +182,124 @@ test('a whole snare lane includes every repetition and accepts its full-length r
   assert.equal(reply.status, 0, reply.stderr);
   const snare = {part:'d',section:1,lane:'s'};
   assert.equal(clipFor(reply.stdout.trim().slice('https://vapor.town/music/'.length),snare),'x,x,x,x');
+});
+
+test('brief --also selects a second player and one drum lane for a coordinated reply', (t) => {
+  const root = mkdtempSync(join(tmpdir(),'music-ensemble-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const score = 'v19.Duo/p:piano/b:sub/d:k909/A=chords:C,F;p:C4,E4;b:C2,F2;d.k:x...;d.h:..x.';
+  const args = ['brief','-','--part','p','--section','1','--instruction','Echo the bass'];
+  const result = run(score,[...args,'--also','b,d.k'],root);
+  assert.equal(result.status,0,result.stderr);
+  const request = JSON.parse(result.stdout);
+  assert.equal(request.accompaniment,undefined);
+  assert.deepEqual(request.example.voices.map(x=>x.clip),['C2,F2','x...,x...']);
+  const take = structuredClone(request.example);
+  take.clip = 'C4,G4';
+  take.voices[0].clip = 'E2,C2';
+  take.voices[1].clip = 'x...,..x.';
+  writeFileSync(join(root,'request.json'),result.stdout);
+  writeFileSync(join(root,'take.json'),JSON.stringify(take));
+  const out = run(score,propose,root);
+  assert.equal(out.status,0,out.stderr);
+  const received = documentPath(out.stdout.trim()).score;
+  assert.equal(clipFor(received,{section:0,part:'d',lane:'h'}),'..x.,..x.');
+  assert.equal(clipFor(received,{section:0,part:'b'}),'E2,C2');
+  for (const name of ['p','b,b','d','d.k.h','d.','d.h,','missing','d.none'])
+    assert.notEqual(run(score,[...args,'--also',name],root).status,0,name);
+  assert.notEqual(run(score,['check','-','--also','d.k'],root).status,0);
+});
+
+test('agent files fail without printing a path or leaking malformed text', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'music-private-'));
+  t.after(() => rmSync(cwd,{recursive:true,force:true}));
+  const request = run(a,brief,cwd);
+  assert.equal(request.status,0,request.stderr);
+  const context = join(cwd,'private-brief.json'), response = join(cwd,'private-take.json');
+  function reject(args, pattern) {
+    const result = run(a,args,cwd);
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+    assert.doesNotMatch(result.stderr,/private-|only-the-band|\uFFFD/);
+    assert.match(result.stderr,pattern);
+  }
+  const args = ['propose','-','--context',context,'--response',response];
+  reject(args,/context.*ENOENT/i);
+  writeFileSync(context, 'only-the-band');
+  reject(args,/context.*JSON|JSON.*context/i);
+  writeFileSync(context,request.stdout);
+  reject(args,/response.*ENOENT/i);
+  writeFileSync(response,'only-the-band');
+  reject(args,/JSON/);
+  writeFileSync(response,Buffer.from([0xfc,0x61]));
+  reject(args,/UTF-8/);
+  writeFileSync(response,'é'.repeat(4097));
+  reject(args,/8 KiB/);
+  writeFileSync(context,' '.repeat(131073));
+  reject(args,/128 KiB/);
+  reject(['set','--request',join(cwd,'private-set.json')], /request.*ENOENT/i);
+});
+
+test('the score, request, or reply can use standard input one at a time', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'music-stdin-'));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  const request = run(a,brief,cwd);
+  const {example} = JSON.parse(request.stdout);
+  const response = JSON.stringify({...example,clip:clipFor(b,example)});
+  writeFileSync(join(cwd,'take.json'),response);
+  writeFileSync(join(cwd,'request.json'),request.stdout);
+  const send = (input,score,context,take) => run(input,['propose',score,'--context',context,'--response',take],cwd);
+  for (const result of [
+    send(a,'-','request.json','take.json'),send(request.stdout,a,'-','take.json'),send(response,a,'request.json','-'),
+  ]) {
+    assert.equal(result.status,0,result.stderr);
+    assert.deepEqual(check(result.stdout).performance.events, check(b).performance.events);
+  }
+  for (const result of [send(a,'-','-','take.json'),send(request.stdout,a,'-','-'),send(a,'-','request.json','-')]) {
+    assert.equal(result.status,1);
+    assert.match(result.stderr,/standard input/);
+  }
+});
+
+test('agent requests and replies must be regular files', {skip:process.platform==='win32'}, t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'music-alias-'));
+  t.after(() => rmSync(cwd,{recursive:true,force:true}));
+  const request = run(a,brief,cwd);
+  assert.equal(request.status,0,request.stderr);
+  const valid = JSON.parse(request.stdout);
+  writeFileSync(join(cwd,'request.json'),request.stdout);
+  writeFileSync(join(cwd,'hidden.json'),JSON.stringify({...valid.example,clip:clipFor(b,valid.example)}));
+  symlinkSync('hidden.json',join(cwd,'take.json'));
+  for (const args of [propose,['set','--deck','take.json'],['set','--request','take.json']]) {
+    const result = run(a,args,cwd);
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+    assert.doesNotMatch(result.stderr,/hidden|music-alias-/);
+    assert.match(result.stderr,/regular file/i);
+  }
+});
+
+test('request a short playable edit from a dense transcription before sending it to an agent', async t => {
+  const {arrangeTranscriptions} = await import('vapor-music/recording');
+  const {score} = arrangeTranscriptions(['bass','piano'].map((kind,i) => ({
+    kind, notes:Array.from({length:700},(_,j) => ({
+      start:j/8,end:j/8+.1,pitch:36+i*24+j%12,velocity:81,confidence:.96,
+    })),
+  })),{bpm:120,grid:8});
+  const cwd = mkdtempSync(join(tmpdir(), 'music-long-'));
+  t.after(() => rmSync(cwd,{recursive:true,force:true}));
+  const args = ['brief','-','--section','1','--part','piano','--instruction','Soften the first attack'];
+  const whole = run(score,args,cwd);
+  assert.equal(whole.status,1);
+  assert.match(whole.stderr,/4,096.*--start.*--end/);
+  assert.equal(whole.stdout,'');
+  const request = run(score,[...args,'--start','1','--end','4'],cwd);
+  assert.equal(request.status,0,request.stderr);
+  const {example,format} = JSON.parse(request.stdout);
+  assert.match(format,/8 KiB.*4,096/);
+  writeFileSync(join(cwd,'request.json'),request.stdout);
+  writeFileSync(join(cwd,'take.json'),JSON.stringify({...example,clip:example.clip.replace('v081','v060')}));
+  const reply = run(score,propose,cwd);
+  assert.equal(reply.status,0,reply.stderr);
+  assert.match(reply.stdout,/v060/);
 });

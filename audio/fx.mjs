@@ -1,9 +1,12 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {biquad, clamp, dbToGain, delayLine, noiseSource, section, sine, svf, tau} from './dsp.mjs';
+import {biquad, clamp, dbToGain, delayLine, noiseSource, section, sine, softClipper, svf, tau} from './dsp.mjs';
 import {table} from '../track/table.mjs';
 import {makeDisperser, makeFold, makeLift, makeRing, makeSwell} from './color.mjs';
+import {lineDamping} from './feedback.mjs';
+import {makeRotary} from './rotary.mjs';
+import {geometry, rooms, springFilter} from './rooms.mjs';
 
 // Effects. Every processor works on a pair of buffers in place, a block at a
 // time, and takes its amounts fresh on each block so a score can sweep them.
@@ -27,12 +30,14 @@ export const insertOrder = Object.freeze([
   {name: 'tone', args: '-100..100', about: 'tilt: negative is darker and warmer, positive brighter and thinner'},
   {name: 'ring', args: 'mix_Hz', about: 'ring modulation, 0 to 100 percent. The default carrier is 317 Hz'},
   {name: 'swell', args: '0..100', about: 'reverse reverb before drive, from dry to a 300 ms rise'},
+  {name: 'tape', args: '0..100', about: 'tape saturation with high-frequency compression'},
   {name: 'drive', args: '0..100', about: 'saturation, from tape warmth to fuzz'},
   {name: 'fold', args: '0..100', about: 'fold peaks back into the wave for a hollow buzz'},
   {name: 'crush', args: '0..100', about: 'bit and sample-rate reduction'},
   {name: 'disp', args: 'mix_Hz', about: 'delay a band of each attack, 0 to 100 percent. Sweep the centre with disp90_200~1200'},
   {name: 'comp', args: '0..100', about: 'compression; evens out a dynamic part'},
   {name: 'lift', args: '0..100', about: 'three-band compression. Bring up quiet detail and restrain peaks'},
+  {name: 'double', args: '0..100', about: 'two short, independently drifting copies above the bass register'},
   {name: 'cho', args: '0..100', about: 'chorus; thickens and widens'},
   {name: 'pha', args: '0..100', about: 'phaser; slow swirling notches'},
   {name: 'fla', args: '0..100', about: 'flanger; metallic jet sweep'},
@@ -72,6 +77,38 @@ function makeShelf(rate, type, hz, q = .7) {
     for (let i = 0; i < n; i++) { L[i] = sections[0].run(L[i]); R[i] = sections[1].run(R[i]); }
   };
 }
+function makeTape(rate) {
+  // A record head emphasizes fast changes before saturation. The playback
+  // filter rolls them back, so a strong transient loses more edge than a soft one.
+  const pre = 1 - Math.exp(-tau * 2400 / rate);
+  const channel = () => {
+    const clip = softClipper();
+    let low = 0, replay = 0;
+    return (samples, n, depth, drive) => {
+      const makeup = 1 / Math.sqrt(drive);
+      const last = n ? samples[n - 1] : 0;
+      for (let i = 0; i < n; i++) {
+        const input = samples[i];
+        low += (input - low) * pre;
+        const magnetized = clip((input + .62 * (input - low)) * drive);
+        replay += (magnetized - replay) * pre;
+        const wet = (.58 * magnetized + .42 * replay) * makeup;
+        samples[i] = input + depth * (wet - input);
+      }
+      return Math.abs(last) + Math.abs(low) + Math.abs(replay) > 1e-7;
+    };
+  };
+  const left = channel(), right = channel();
+  return {
+    pending: false,
+    process(L, R, n, amount) {
+      const depth = clamp(amount / 100, 0, 1), drive = 1 + depth * 3.2;
+      const l = left(L, n, depth, drive), r = right(R, n, depth, drive);
+      this.pending = l || r;
+    }
+  };
+}
+
 function makeDrive() {
   let dcL = 0, dcR = 0, pL = 0, pR = 0;
   return (L, R, n, amount) => {
@@ -167,6 +204,32 @@ function makeChorus(rate) {
     }
   };
 }
+function makeDouble(rate, seed) {
+  const time = rate * .001, delay = delayLine(time * 36);
+  const random = noiseSource(seed), a = random(), b = random();
+  const hp = section(biquad('highpass', 185, rate, .64));
+  const lp = section(biquad('lowpass', 6900, rate, .7));
+  let pending = 0;
+  return {
+    get pending() { return pending > 0; },
+    process(L, R, n, amount, ctx) {
+      const depth = clamp(amount / 100, 0, 1), wet = .54 * depth;
+      const start = Math.round(ctx.time * rate);
+      for (let i = 0; i < n; i++) {
+        const t = (start + i) / rate;
+        const l = 16.2 + 2.8 * sine(.39 * t + a) + .42 * sine(1.23 * t + b);
+        const r = 28.6 + 3.6 * sine(.29 * t + b) + .63 * sine(1.41 * t + a);
+        const x = lp.run(hp.run((L[i] + R[i]) * .5));
+        delay.write(x);
+        if (Math.abs(x) > 1e-6) pending = Math.ceil(36 * time);
+        else if (pending) pending--;
+        L[i] += wet * (delay.read(l * time) - .24 * L[i]);
+        R[i] += wet * (delay.read(r * time) - .24 * R[i]);
+      }
+    }
+  };
+}
+
 function makePhaser(rate) {
   const state = [new Float32Array(6), new Float32Array(6)], feedback = [0, 0];
   let phase = 0;
@@ -205,26 +268,6 @@ function makeFlanger(rate) {
         feedback[ch] = y;
         if (ch) R[i] = input + y * wet; else L[i] = input + y * wet;
       }
-    }
-  };
-}
-function makeRotary(rate) {
-  const lines = [delayLine(rate * .01), delayLine(rate * .01)];
-  let phase = 0, drum = 0;
-  return (L, R, n, amount, ctx) => {
-    const a = clamp(amount / 100, 0, 1), fast = a > .6, hornStep = (fast ? 6.6 : .85) / rate, drumStep = (fast ? 5.7 : .7) / rate;
-    const depth = (.15 + .35 * a) * rate / 1000;
-    phase = ctx.time * hornStep * rate % 1; drum = ctx.time * drumStep * rate % 1;
-    for (let i = 0; i < n; i++) {
-      phase += hornStep; drum += drumStep;
-      if (phase >= 1) phase -= 1;
-      if (drum >= 1) drum -= 1;
-      const mono = (L[i] + R[i]) * .5;
-      lines[0].write(mono); lines[1].write(mono);
-      const s = lfo(phase), low = 1 + .12 * a * lfo(drum);
-      const l = lines[0].read(rate * .0012 + depth * s) * (1 + .3 * a * lfo(phase + .25)) * low;
-      const r = lines[1].read(rate * .0012 - depth * s) * (1 - .3 * a * lfo(phase + .25)) * low;
-      L[i] = l; R[i] = r;
     }
   };
 }
@@ -273,9 +316,10 @@ function makeStutter(rate) {
 }
 function makeAutoPan() {
   return (L, R, n, depth, bars, ctx) => {
-    const d = clamp(depth / 100, 0, 1), per = 1 / ((bars || 2) * ctx.beatsPerBar);
+    const d = clamp(depth / 100, 0, 1), per = 1 / (bars || 2);
+    const start = ctx.bar ?? ctx.beat / ctx.beatsPerBar, step = ctx.beatStep / ctx.beatsPerBar;
     for (let i = 0; i < n; i++) {
-      const x = d * sine((ctx.beat + i * ctx.beatStep) * per), mono = (L[i] + R[i]) * .5;
+      const x = d * sine((start + i * step) * per), mono = (L[i] + R[i]) * .5;
       // Move the centre image and leave the width alone.
       L[i] = L[i] - mono * x; R[i] = R[i] + mono * x;
     }
@@ -322,7 +366,7 @@ export function createInserts(rate, seed = 1) {
   const made = {};
   const get = (name, factory) => made[name] ??= factory();
   return {
-    get pending() { return made.swell?.pending ?? false; },
+    get pending() { return !!(made.swell?.pending || made.double?.pending || made.tape?.pending || made.rotary?.pending); },
     /** Process a block in place. */
     process(L, R, n, value, ctx) {
       let v;
@@ -339,6 +383,8 @@ export function createInserts(rate, seed = 1) {
       if ((v = value('ring')) && (v[0] > 0 || ctx.ring?.change)) get('ring', () => makeRing(rate))(L, R, n, v[0], v[1], ctx);
       if ((v = value('swell')) && v[0] > 0) get('swell', () => makeSwell(rate)).process(L, R, n, v[0]);
       else made.swell = null;
+      if ((v = value('tape')) && v[0] > 0) get('tape', () => makeTape(rate)).process(L, R, n, v[0]);
+      else made.tape = null;
       if ((v = value('drive')) && v[0] > 0) get('drive', makeDrive)(L, R, n, v[0]);
       if ((v = value('fold')) && v[0] > 0) get('fold', makeFold)(L, R, n, v[0]);
       else made.fold = null;
@@ -348,10 +394,13 @@ export function createInserts(rate, seed = 1) {
       if ((v = value('comp')) && v[0] > 0) get('comp', () => makeComp(rate))(L, R, n, v[0]);
       if ((v = value('lift')) && v[0] > 0) get('lift', () => makeLift(rate))(L, R, n, v[0]);
       else made.lift = null;
+      if ((v = value('double')) && v[0] > 0) get('double', () => makeDouble(rate, seed)).process(L, R, n, v[0], ctx);
+      else made.double = null;
       if ((v = value('cho')) && v[0] > 0) get('cho', () => makeChorus(rate))(L, R, n, v[0], ctx);
       if ((v = value('pha')) && v[0] > 0) get('pha', () => makePhaser(rate))(L, R, n, v[0], ctx);
       if ((v = value('fla')) && v[0] > 0) get('fla', () => makeFlanger(rate))(L, R, n, v[0], ctx);
-      if ((v = value('rotary')) && v[0] > 0) get('rotary', () => makeRotary(rate))(L, R, n, v[0], ctx);
+      if ((v = value('rotary')) && (v[0] > 0 || ctx.rotary?.slope)) get('rotary', () => makeRotary(rate)).process(L, R, n, v[0], ctx);
+      else if (made.rotary) made.rotary = null;
       if ((v = value('wow')) && v[0] > 0) get('wow', () => makeWow(rate, seed))(L, R, n, v[0], ctx);
       if ((v = value('trem')) && v[0] > 0) get('trem', makeTremolo)(L, R, n, v[0], v[1], ctx);
       if ((v = value('stut')) && v[0] > 0) get('stut', () => makeStutter(rate))(L, R, n, v[0], v[1], ctx);
@@ -369,6 +418,10 @@ export function createInserts(rate, seed = 1) {
     }
   };
 }
+
+export const echoDefaults = table({time: '8d', fb: 42, tone: 55, ping: true, wow: 12, lo: 180});
+export const cloudDefaults = table({size: 140, dens: 55, scatter: 120, pitch: 0, mix: 0, fb: 0, spread: 80});
+export const masterDefaults = table({glue: 35, sat: 12, air: 0, low: 0, wide: 100, tape: 0, ceil: -1, gain: 0});
 
 /** The words each bus setting understands. */
 export const busWords = table({
@@ -388,7 +441,8 @@ export const spaces = table({
   cathedral: {size: 100, decay: 60, damp: 50, pre: 40, mod: 35, early: 30, about: 'very long stone tail; ambient and choral'},
   dark: {size: 85, decay: 34, damp: 82, pre: 20, mod: 30, early: 30, about: 'a long tail with no top; dub, lo-fi, deep house'},
   shimmer: {size: 90, decay: 48, damp: 35, pre: 20, mod: 45, early: 20, shim: 45, about: 'a hall whose tail climbs an octave; ambient, post-rock'},
-  bloom: {size: 95, decay: 80, damp: 60, pre: 60, mod: 60, early: 10, about: 'a slow swelling wash that all but freezes; drones'}
+  bloom: {size: 95, decay: 80, damp: 60, pre: 60, mod: 60, early: 10, about: 'a slow swelling wash that all but freezes; drones'},
+  ...rooms
 });
 
 // Pitch shifter for the shimmer: two read heads sweep through a short delay at the shifted speed,
@@ -410,14 +464,6 @@ function pitchShifter(rate, ratio, seconds = .085) {
 
 const isPrime = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return n > 1; };
 const nearestPrime = n => { for (let d = 0; ; d++) { if (isPrime(n + d)) return n + d; if (isPrime(n - d)) return n - d; } };
-// Damping for one feedback line: a one-pole low-pass whose loss at `hz` makes the high end die in `highT60` while the lows take `t60`.
-function lineDamping(length, t60, highT60, hz, rate) {
-  const g = 10 ** (-3 * length / (t60 * rate)), r = 10 ** (-3 * length / (highT60 * rate)) / g;
-  if (r >= .9999) return [g, 0];
-  const c = Math.cos(tau * hz / rate), r2 = r * r, k = 1 - r2 * c, q = 1 - r2;
-  return [g, (k - Math.sqrt(Math.max(0, k * k - q * q))) / q];
-}
-
 /**
  * The shared room. Sound sent here passes a pre-delay, a cluster of early reflections and four
  * all-pass diffusers into eight feedback delay lines of prime lengths, mixed by a Hadamard matrix
@@ -430,23 +476,30 @@ export function createSpace(rate, settings = {}) {
   const size = clamp(s.size / 100, .05, 1.2), t60 = clamp(s.decay / 10, .15, 30), damp = clamp(s.damp / 100, 0, .98);
   const pow2 = samples => 1 << Math.ceil(Math.log2(Math.max(4, samples + 2)));
   const scale = (.5 + 1.1 * size) * rate / 1000;
-  const base = Int32Array.from([29.7, 34.3, 39.1, 43.7, 48.9, 54.1, 60.7, 67.3], ms => nearestPrime(Math.round(ms * scale)));
+  const preDelay = Math.round(clamp(s.pre, 0, 240) * rate / 1000);
+  const earlyAmount = clamp((s.early ?? 30) / 100, 0, 1);
+  const image = geometry(s.type, size, rate, preDelay, earlyAmount);
+  const lengths = image?.lines ?? [29.7, 34.3, 39.1, 43.7, 48.9, 54.1, 60.7, 67.3];
+  const base = Int32Array.from(lengths, ms => nearestPrime(Math.round(ms * scale)));
+  const springs = s.type === 'spring' ? [springFilter(rate, 2830), springFilter(rate, 3630)] : null;
   const modDepth = clamp(s.mod / 100, 0, 1) * 11 * rate / 44100;
   // Every delay here shares one write position; each line has a power-of-two slice of one buffer.
   const T = pow2(base[7] + modDepth * 2 + 4), tMask = T - 1, tank = new Float32Array(8 * T);
   // Highs decay over a fraction of the tail that shrinks as the room gets more damped.
-  const highT60 = t60 * clamp(.03 + .6 * (1 - damp) ** 1.5, .03, 1);
-  const damping = Array.from(base, length => lineDamping(length, t60, highT60, 6000, rate));
-  const gains = Float64Array.from(damping, d => d[0]), poles = Float64Array.from(damping, d => d[1]), lowpass = new Float64Array(8);
+  const highT60 = t60 * (image ? .08 + .76 * (1 - damp) ** 1.3 : .03 + .6 * (1 - damp) ** 1.5);
+  const damping = Array.from(base, length => lineDamping(length, t60, highT60, Math.min(6000, rate * .4), rate));
+  // In a short, dark room the requested high-frequency loss can round the
+  // pole to one, silencing a whole line. Keep its corner above the low cut.
+  const lowCut = clamp(s.lo ?? 160, 20, 2000), maxPole = Math.exp(-tau * lowCut / rate);
+  const gains = Float64Array.from(damping, d => d[0]), poles = Float64Array.from(damping, d => Math.min(d[1], maxPole));
   const rates = [.11, .17, .23, .29, .37, .43, .53, .61].map(hz => hz * (.6 + .8 * clamp(s.mod / 100, 0, 1)));
   const offsets = new Float64Array(8), steps = new Float64Array(8);
   // Pre-delay, then early reflections tapped from the same line: sparse, panned and falling away over about 70 ms of a large room.
   const P = pow2(rate * .4), pMask = P - 1, preL = new Float32Array(P), preR = new Float32Array(P);
-  const preDelay = Math.round(clamp(s.pre, 0, 240) * rate / 1000);
-  const earlyAmount = clamp((s.early ?? 30) / 100, 0, 1), earlyScale = (.25 + .9 * size) * rate / 1000;
+  const earlyScale = (.25 + .9 * size) * rate / 1000;
   const earlyMs = [[3.1, .9], [8.3, -.7], [14.9, .6], [23.3, -.45], [34.1, .32], [49.7, -.2]];
-  const earlyAt = Int32Array.from(earlyMs.flatMap(([ms]) => [preDelay + Math.round(ms * earlyScale), preDelay + Math.round(ms * 1.17 * earlyScale)]));
-  const earlyGain = Float64Array.from(earlyMs.flatMap(([, g], j) => [g, j % 3 ? g : -g]).map(g => g * earlyAmount * .38));
+  const earlyAt = image?.tap ?? Int32Array.from(earlyMs.flatMap(([ms]) => [preDelay + Math.round(ms * earlyScale), preDelay + Math.round(ms * 1.17 * earlyScale)]));
+  const earlyGain = image?.gain ?? Float64Array.from(earlyMs.flatMap(([, g], j) => [g, j % 3 ? g : -g]).map(g => g * earlyAmount * .38));
   const diffScale = (.55 + .45 * size) * rate / 29761;
   const diffusers = [[142, .72], [107, .72], [379, .62], [277, .62]];
   const diffTap = Int32Array.from(diffusers.flatMap(([len]) => [Math.round(len * diffScale), Math.round((len * 1.07 + 3) * diffScale)]));
@@ -458,10 +511,13 @@ export function createSpace(rate, settings = {}) {
   const makeFeed = () => [0, 1].map(() => [section(biquad('highpass', 300, rate, .7)), section(biquad('lowpass', 4500, rate, .7))]);
   let feed = makeFeed();
   // The send loses its rumble and its sizzle before it reaches the room.
-  const [cb0, cb1, cb2, ca1, ca2] = biquad('highpass', clamp(s.lo ?? 160, 20, 2000), rate, .7);
+  const [cb0, cb1, cb2, ca1, ca2] = biquad('highpass', lowCut, rate, .7);
   const top = 1 - Math.exp(-tau * clamp(16000 * (1 - damp) ** .7, 2500, 16000) / rate);
   // A longer tail piles up more energy; trim it so every space returns about the same loudness.
   const level = .57 * (2.8 / t60) ** .35 * (s.shim ? Math.sqrt(1 - perTrip) : 1);
+  // A short path makes more trips per second. Scale its late energy
+  // separately from the first reflections so moving a wall preserves the send.
+  const tail = image ? Math.sqrt(meanLength / (.060 * rate)) * (s.type === 'courtyard' ? .52 : 1) : 1;
   const norm = 1 / Math.sqrt(8), wrapBase = Math.max(T, P, D), wrap = wrapBase - 1;
   // The room may stop working once every buffer it reads from holds only near-silence: the send
   // and everything written into the lines must stay under `tiny` for longer than the longest buffer.
@@ -483,6 +539,7 @@ export function createSpace(rate, settings = {}) {
     lp0 = lp1 = lp2 = lp3 = lp4 = lp5 = lp6 = lp7 = 0;
     z1L = z2L = z1R = z2R = topL = topR = upL = upR = 0;
     if (shimmer) { shimmer[0].clear(); shimmer[1].clear(); feed = makeFeed(); }
+    if (springs) { springs[0].clear(); springs[1].clear(); }
     asleep = true;
   };
   return {
@@ -547,10 +604,13 @@ export function createSpace(rate, settings = {}) {
         // Fast Hadamard transform: every line feeds every other with equal energy.
         const a0 = y0 + y1, a1 = y0 - y1, a2 = y2 + y3, a3 = y2 - y3, a4 = y4 + y5, a5 = y4 - y5, a6 = y6 + y7, a7 = y6 - y7;
         const b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3, b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
-        tank[tw] = (b0 + b4) * norm + l; tank[T + tw] = (b1 + b5) * norm + r;
-        tank[T2 + tw] = (b2 + b6) * norm - l; tank[T3 + tw] = (b3 + b7) * norm - r;
-        tank[T4 + tw] = (b0 - b4) * norm + l; tank[T5 + tw] = (b1 - b5) * norm - r;
-        tank[T6 + tw] = (b2 - b6) * norm - l; tank[T7 + tw] = (b3 - b7) * norm + r;
+        // In natural row order, traversing two even lines in either direction
+        // reinforces the left output. Permuting the rows breaks that symmetry
+        // while preserving the transform's energy and the first arrivals.
+        tank[tw] = (b3 - b7) * norm + l; tank[T + tw] = (b0 - b4) * norm + r;
+        tank[T2 + tw] = (b1 + b5) * norm - l; tank[T3 + tw] = (b2 - b6) * norm - r;
+        tank[T4 + tw] = (b2 + b6) * norm + l; tank[T5 + tw] = (b3 + b7) * norm - r;
+        tank[T6 + tw] = (b1 - b5) * norm - l; tank[T7 + tw] = (b0 + b4) * norm + r;
         lw++;
         if (shimmer) {
           lupL = clamp(shimmer[0].run(feed[0][1].run(feed[0][0].run(wetL)), clock), -4, 4);
@@ -559,7 +619,9 @@ export function createSpace(rate, settings = {}) {
         const still = Math.abs(xl) + Math.abs(xr) + Math.abs(hl) + Math.abs(hr) + Math.abs(ltopL) + Math.abs(ltopR) + Math.abs(l) + Math.abs(r)
           + Math.abs(y0) + Math.abs(y1) + Math.abs(y2) + Math.abs(y3) + Math.abs(y4) + Math.abs(y5) + Math.abs(y6) + Math.abs(y7) + Math.abs(lupL) + Math.abs(lupR);
         lquiet = still < tiny ? lquiet + 1 : 0;
-        outL[i] += (wetL + el) * level; outR[i] += (wetR + er) * level;
+        const roomL = (wetL * tail + el) * level, roomR = (wetR * tail + er) * level;
+        outL[i] += springs ? springs[0].run(roomL) : roomL;
+        outR[i] += springs ? springs[1].run(roomR) : roomR;
       }
       w = wrapBase + (lw & wrap); upL = lupL; upR = lupR; quiet = lquiet;
       z1L = lz1L; z2L = lz2L; z1R = lz1R; z2R = lz2R; topL = ltopL; topR = ltopR;
@@ -585,11 +647,15 @@ export function divisionBeats(word) {
  * repeats cross from side to side, and they step back while the sound feeding them is playing.
  */
 export function createEcho(rate, settings = {}) {
-  const s = {time: '8d', fb: 42, tone: 55, ping: true, wow: 12, lo: 180, ...settings};
+  const s = {...echoDefaults, ...settings};
   const len = 1 << Math.ceil(Math.log2(Math.max(4, rate * 3 + 2))), mask = len - 1;
   const d0 = new Float32Array(len), d1 = new Float32Array(len);
   let w = 0;
   const feedback = clamp(s.fb / 100, 0, .95), ping = Boolean(s.ping);
+  // Keep ping0 and ping1 as switches. For widths of 2 to 100 percent,
+  // scale the stereo difference at the return so every repeat keeps
+  // its mono level and the same signal reaches the feedback loop.
+  const cross = s.ping > 1 ? Math.max(0, (100 - s.ping) / 200) : 0;
   const [lb0, lb1, lb2, la1, la2] = biquad('lowpass', 700 * 2 ** (clamp(s.tone, 0, 100) / 100 * 4.2), rate, .6);
   const [hb0, hb1, hb2, ha1, ha2] = biquad('highpass', s.lo, rate, .7);
   let lz1L = 0, lz2L = 0, lz1R = 0, lz2R = 0, hz1L = 0, hz2L = 0, hz1R = 0, hz2R = 0;
@@ -647,7 +713,8 @@ export function createEcho(rate, settings = {}) {
         const duck = 1 / (1 + level * 4);
         const still = Math.abs(mono) + Math.abs(l) + Math.abs(r) + Math.abs(lastL) + Math.abs(lastR) + Math.abs(hl) + Math.abs(hr) + Math.abs(vl) + Math.abs(vr);
         quiet = still < tiny ? quiet + 1 : 0;
-        outL[i] += lastL * .9 * duck; outR[i] += lastR * .9 * duck;
+        const side = (lastL - lastR) * cross;
+        outL[i] += (lastL - side) * .9 * duck; outR[i] += (lastR + side) * .9 * duck;
       }
     }
   };
@@ -655,20 +722,68 @@ export function createEcho(rate, settings = {}) {
 
 // ------------------------------------------------------------------ cloud
 
+// Grain starts use five xorshift draws (interval, speed, scatter, pan,
+// and direction). Xorshift is linear over the input bits. Four byte
+// lookups advance all five draws in one step when seeking late in a song.
+const grainStep = new Uint32Array(4 * 256);
+for (let byte = 0; byte < 4; byte++) {
+  const base = byte * 256;
+  for (let bit = 1; bit < 256; bit *= 2) {
+    const noise = noiseSource(bit << (8 * byte));
+    for (let k = 1; k < 5; k++) noise();
+    const word = (noise() + 1) * 0x80000000;
+    for (let j = 0; j < bit; j++) grainStep[base + bit + j] = grainStep[base + j] ^ word;
+  }
+}
+
+// At the end of a reversed grain the input can be one grain older than
+// the initial read position. Reserve enough tape for the longest grain
+// two octaves up, in reverse, at maximum scatter. Shorter grains can
+// transpose farther within the same bound.
+export function grainWindow(rate, s) {
+  const maxSize = 900, maxScatter = 400;
+  const size = clamp(Number.isFinite(s.size) ? s.size : cloudDefaults.size, 15, maxSize);
+  const grainLength = Math.max(1, Math.round(size * rate / 1000));
+  const scatter = clamp(Number.isFinite(s.scatter) ? s.scatter : cloudDefaults.scatter, 0, maxScatter);
+  const maxTravel = Math.ceil(rate * maxSize / 1000) * 5 + (maxScatter - scatter) / 100 * rate;
+  const pitch = Number.isFinite(s.pitch) ? s.pitch : cloudDefaults.pitch;
+  const ratio = 2 ** Math.min(pitch / 12, Math.log2(maxTravel / grainLength - 1));
+  const frames = grainLength * (1 + Math.max(1, ratio)) + scatter / 100 * rate;
+  return {grainLength, scatter, ratio, frames};
+}
+
 /** Granular smear: what is sent here comes back as a scatter of overlapping fragments, optionally transposed. */
-export function createCloud(rate, settings = {}, seed = 9) {
-  const s = {size: 140, dens: 55, scatter: 120, pitch: 0, mix: 0, fb: 0, spread: 80, ...settings};
-  const length = 1 << Math.ceil(Math.log2(rate * 5)), mask = length - 1;
+export function createCloud(rate, settings = {}, seed = 9, first = 0) {
+  const s = {...cloudDefaults, ...settings};
+  // Invalid density must never produce a non-advancing seek clock.
+  for (const name of Object.keys(cloudDefaults)) {
+    if (!Number.isFinite(s[name])) s[name] = cloudDefaults[name];
+  }
+  const {grainLength, scatter, ratio, frames} = grainWindow(rate, s);
+  const length = 1 << Math.ceil(Math.log2(Math.max(rate * 5, frames + 2))), mask = length - 1;
   const bufL = new Float32Array(length), bufR = new Float32Array(length);
-  const random = noiseSource(seed), u = () => (random() + 1) / 2;
   const grains = [];
   // `pitch` chooses the transposition of some grains: 12 an octave up, -12 down, 7 a fifth; `mix` is the share of grains transposed.
-  const ratio = 2 ** (s.pitch / 12), share = s.pitch ? clamp((s.mix || 50) / 100, 0, 1) : 0;
-  const grainLength = Math.round(clamp(s.size, 15, 900) * rate / 1000);
+  const share = s.pitch ? clamp((s.mix || 50) / 100, 0, 1) : 0;
   const interval = Math.max(24, Math.round(grainLength / (.5 + clamp(s.dens, 1, 100) / 100 * 7)));
   // What the grains return is fed back in, bounded: a feedback the score sets too high saturates instead of running away.
   const feedback = clamp(s.fb, 0, 100) / 250;
-  let write = 0, until = 0;
+  // Skip only the grain starts before this cut. Grains born before the
+  // recording began can only read silence. Bound the work to one hour.
+  const start = Number.isSafeInteger(first) ? clamp(first, 0, rate * 3600) : 0;
+  let write = start & mask, until = 1 - start, random = noiseSource(seed);
+  if (start) {
+    let word = (random() + 1) * 0x80000000;
+    for (;;) {
+      until += Math.ceil(interval * (.6 + .8 * word / 0x100000000));
+      if (until > 0) break;
+      word = (grainStep[word & 255] ^ grainStep[256 + (word >>> 8 & 255)] ^
+        grainStep[512 + (word >>> 16 & 255)] ^ grainStep[768 + (word >>> 24)]) >>> 0;
+    }
+    random = noiseSource(word);
+    for (let k = 1; k < 5; k++) random();
+  }
+  const u = () => (random() + 1) / 2;
   return {
     settings: s,
     process(inL, inR, outL, outR, n) {
@@ -677,7 +792,7 @@ export function createCloud(rate, settings = {}, seed = 9) {
         if (--until <= 0) {
           until = interval * (.6 + .8 * u());
           if (grains.length < 28) {
-            const speed = u() < share ? ratio : 1, back = grainLength * Math.max(1, speed) + u() * clamp(s.scatter, 0, 400) / 100 * rate;
+            const speed = u() < share ? ratio : 1, back = grainLength * Math.max(1, speed) + u() * scatter / 100 * rate;
             const pan = .5 + (u() - .5) * clamp(s.spread, 0, 100) / 100;
             grains.push({position: write - back, speed, age: 0, gl: Math.cos(pan * Math.PI / 2), gr: Math.sin(pan * Math.PI / 2), reverse: u() < .12});
           }
@@ -746,7 +861,7 @@ const softClip = x => x <= -3 ? -1 : x >= 3 ? 1 : x * (27 + x * x) / (27 + 9 * x
  * look-ahead limiter whose gain is already down when a peak arrives.
  */
 export function createMaster(rate, settings = {}) {
-  const s = {glue: 35, sat: 12, air: 0, low: 0, wide: 100, tape: 0, ceil: -1, gain: 0, ...settings};
+  const s = {...masterDefaults, ...settings};
   // Every setting has a range, so no score can turn the master into a wall of limiting.
   s.gain = clamp(s.gain, -24, 12); s.wide = clamp(s.wide, 0, 200); s.low = clamp(s.low, -12, 12); s.air = clamp(s.air, -12, 12); s.glue = clamp(s.glue, 0, 100);
   const [sb0, sb1, sb2, sa1, sa2] = biquad('highpass', 120, rate, .7);
@@ -783,6 +898,8 @@ export function createMaster(rate, settings = {}) {
   const recovery = s.recover == null ? null : clamp(s.recover, 45, 1600) / 1000;
   return {
     settings: s,
+    // One frame for the peak estimate and look - 1 in the delay line.
+    latency: look,
     get reduction() { return reduction; },
     process(L, R, n, ctx = null) {
       if (pump && ctx?.kicks) {

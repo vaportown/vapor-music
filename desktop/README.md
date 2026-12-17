@@ -27,24 +27,64 @@ Drag over bars 9 through 12 of the Blue Atlas lead. Open **Agent**, choose Codex
 
 Choose **Review**. Check the instrument, bars, and prompt. **Request data** shows the clip, timing, chords, and any mix notes. For drums, choose a lane such as Snare. If you cross a scene boundary, choose one of the displayed ranges for the edit. You can loop or share across scenes.
 
+For a change to the rhythm section, open **Edit more parts** and select the bass and kick in the same bars. A request can cover up to eight parts or drum lanes. To give the agent the notes under the melody, choose **Include other playing parts as read-only context**. The agent can only propose changes to the parts you selected.
+
 1. Install [Vapor](https://vapor.town/docs/getting-started) and configure your subscription. Start the session and confirm the provider. The app looks for the `vapor` executable on your path and in common local install directories.
 2. Read replies, respond to permission prompts, and type follow-ups in the terminal beside the score. Drag its left edge to resize it. **Shift+A** outside the terminal hides or shows it. Hiding the pane leaves the session running.
-3. Choose **Hear B** to listen. Orange marks changed notes and outlines show the notes they replaced. A reply waits for you to select it. Ask for another pass, then compare B1 and B2 with **2** and **3** outside the terminal. The editor retains two proposals per revision and protects the take you are hearing when another arrives. Use the two **Hear** buttons in the session to switch between them.
-4. **Keep** makes the selected proposal your working score and ends the session. **End session** stops Vapor and closes the terminal. You can hear both proposals after disconnecting. Model names are self-reported.
+3. Choose **Hear B** to listen. Orange marks changed notes and outlines show the notes they replaced. A reply waits for you to select it. Ask for another pass, then compare B1 and B2 with **2** and **3** outside the terminal. The editor retains two proposals per revision and protects the take you are hearing when another arrives. Use the two **Hear** buttons in the session to switch between them. Choose a bar number to hear the latest take from that bar.
+4. Keep playing while you edit notes or change the mix. **Keep** makes the selected take your working score. The terminal stays open for another pass. **Undo** restores the previous score and its proposals. **End session** stops Vapor and closes the terminal. You can hear both proposals after disconnecting. Model names are self-reported.
+
+The agent works from the clip you sent. **Copy current A** copies those bars from your latest score for you to paste into a follow-up. Studio combines changes to different bars and leaves your mix in place. If both of you changed the same bar, audition the proposal and choose **Review**. Pick A or B for each shared bar. Use **Hear** to compare A, B, and your combined selection during playback. In **Selection**, each pick updates the mix. Choose **Keep selection** to commit it, or **Cancel** to return to the proposal. A pitch frame applies to a whole clip, so choose one version when the frames differ. If a manual take and the take you’re hearing occupy both slots, keep or discard one, then choose **Try waiting take**. Or choose **Skip reply** to keep both takes and ask for another change.
+
+When a take changes several parts, choose **Review B** to compare them. Use the parts menu to show the bass alone. Pick the bass notes from B but keep A’s kick, then choose **Selection** to hear the two players together. **All A** and **All B** apply to the visible changes. **Keep selection** saves one revision. **Undo** and **Redo** move between revisions.
+
+To work on the sound, select a scene name above the ruler. In **Review**, choose **Sound only**. Try “Give the bow more bite, then let the violin recede into the hall.” The agent can suggest up to eight controls for this instrument. For a drum lane, the sound applies to the whole kit. The notes and the shared mix stay fixed.
+
+Choose **Review B** to pick a value for each control. When you and the agent changed the same control, A starts selected. Use **Selection** to hear your combination. Moving a slider in the editor applies your value to all takes. **Copy current A** includes the current settings for a sound request.
+
+For the next phrase, select its bars and choose **New request** in the session. Review the clips from A, describe the change, and choose **Add to session**. Copy the prompt and paste it into the terminal when the agent is ready. The editor saves a separate request file and checks new replies against it. You can keep working while the agent reads it.
 
 You can also choose **Copy request**, paste it into another session, and use **Paste a reply from another session** to try its JSON reply.
 
-The [launcher](agent.cjs) writes the request and instructions into a temporary folder. The client can send the request to its provider and use its own tools, permissions, and network access. Vapor starts with automatic approvals and automatic follow-ups off. The [editor](../studio/project.mjs) checks each `take.json` against the request ID, the working score's SHA-256, the scene, the bars, the part, and any selected drum lane. A failed check leaves the score untouched. You can ask the agent to correct the file in the same session. Closing the session removes the request files. A crash or additional files written by the client can leave temporary data behind.
+The [launcher](agent.cjs) writes the request and instructions into a temporary folder. The client can send the request to its provider and use its own tools, permissions, and network access. Vapor starts with automatic approvals and automatic follow-ups off. The [editor](../studio/project.mjs) checks each `take.json` against the request ID, the SHA-256 of the score you sent, the scene, the bars, the part, and any selected drum lane. Studio checks the changed bars against your latest score before offering a take. A failed check leaves the score untouched. You can ask the agent to correct the file in the same session. Closing the session removes the request files. A crash or additional files written by the client can leave temporary data behind.
+
+## Shape a performance
+
+Loop the same bars while you listen to the sound and phrasing. Select a note and adjust **Velocity** or **Timing**. Try a delay of 12 ms on the upper note of a chord. A negative value anticipates the beat. On a drum kit, use the hit editor to change a single strike.
+
+Select a piano and choose **Ped.** to set when the dampers lift. Give the first chord a long pedal and release it before the bass changes. For other instruments, try leaving the last step of the phrase empty. Compare the rest against a held note.
+
+Choose **Sound** or press **T**. In **Scene**, pick **Room send**, choose **Sweep**, and make the end wetter than the start. The bar range shows which scene you’re editing. **Reset** restores the part setting for that scene.
+
+In **Mix**, pick **Room decay** and listen to the space between phrases. The room, echo, grain cloud, and master settings apply to every part and take. **Reset** restores one control to its default. Choosing a **Room** preset replaces all its custom settings.
+
+While the loop plays, hold the slider at a new position to hear it. Release to save one edit across your takes or press **Escape** before releasing to cancel. Try the **Echo send** in **Scene**, then set **Echo time** and **Echo width** in **Mix**. Listen for the [repeats in the rests](../docs/language.md#fill-a-rest-with-an-echo).
+
+## Try a recording in the song
+
+1. Select the destination bars and choose **Import recording** in the folder menu. Open a WAV. Drag on the waveform to select the passage or enter the times in seconds. **Fit bars** uses your selection and the recording tempo.
+2. For a mixed recording, try **Split layers**. Choose the harmonic or percussive layer and press **Listen**. Use **Save WAV** to keep that layer. See [instrument separation](../docs/media.md#separate-instruments-with-demucs) for more sources.
+3. Choose a part and use **Find notes**. Listen to the detected phrase in context with **Try as B**. This brings the notes into the selected bars at the song tempo. The original recording stays outside the project. Check repeated notes, rests, and the beginning of the phrase before keeping it.
+4. **Save MIDI** keeps the measured timing. **New project** opens the transcribed score separately when one fits. For a chordal part, try the [polyphonic transcription guide](../docs/media.md#transcribe-chords-with-basic-pitch).
+
+For several instruments, [combine two or more transcriptions](../docs/media.md#put-the-parts-on-one-timeline). Choose **Open** in the folder menu and select `band/score.txt` to edit the parts together.
+
+## Play a set
+
+Open **DJ set**, choose **Pin next**, and start **Play set**. Use **More like this** or **Less like this** to mark a bar. Choose **Refill** to hear how the marks change the automatic picks. Review the direction and choose an agent to take over the unpinned queue. Read [Direct a set on desktop](../docs/dj.md#direct-a-set-on-desktop) for cue points, transitions, and a way to paste a queue without a session.
 
 ## Edit and share
 
 - Open the folder menu to create a song, edit score A, save a `.vmusic` project, or export MIDI or WAV. **New song** offers a style, a seed, and a four-bar starter. Each song you create or open has its own undo history.
-- **Save project** and **Share** name the selected take. Saving B writes its score and credits and leaves A in place. The editor keeps up to 12 revisions, unkept alternatives, and unfinished edits locally. Clip drafts, unsent prompts, and score drafts stay out of project files and links. Open **Clip drafts** in the folder menu to copy an unfinished phrase. If a save fails, **Review saves** lists every unsaved project, even after you switch songs. Open the project and choose **Retry save** when available. If you cannot save locally, save each take to a file and copy your drafts before closing.
+- You can keep listening while Studio opens a large project. Press **Escape** to cancel the switch. Picking another song or editing the current one also cancels it. If Studio can’t read the saved history, it leaves the song you’re editing open.
+- **Save project** and **Share** name the selected take. Saving B writes its score and credits and leaves A in place. The editor keeps up to 12 revisions, unkept alternatives, and unfinished edits locally. Clip drafts, unsent prompts, and score drafts stay out of project files and links. Open **Clip drafts** in the folder menu to copy an unfinished phrase.
+- If a save fails, **Review saves** lists every unsaved project, even after you switch songs. Open the project and choose **Retry save** when available. If you cannot save locally, save each take to a file and copy your drafts before closing.
+- Press **P** to play or pause while a note has keyboard focus. **Follow** or **Y** brings the playhead back into view after an edit elsewhere in the song.
 - Drag in the overview to seek. With the overview focused, use the arrow keys to move one bar, Shift with an arrow to move four, and Home or End to reach the first or last bar. **Loop** returns to your selected bars. Click the elapsed time to copy the song, take, time, and bar.
 - Select a note and use Up or Down to change pitch. Left and Right move a step. Shift with Left or Right changes length. Double-click an empty step to add a note. Delete removes the selected note. Moving or resizing a chord affects every note in the step. **Clip** lets you edit ties, upstrokes, and anticipated chords as text.
 - For a kit, choose a bar. Click to toggle a hit, Shift-click to change its accent, or drag it to an empty step. Edits preview one occurrence, even on a repeating pattern. When a tie or glide crosses the selected bars, include the affected bar or use a different ending.
-- **−** and **+** change the part gain across the song by one dB per click. **Mute** and **Solo** affect playback. Reset the monitor and let the render finish to export the full mix as WAV.
-- Drag in a track and choose **Share selection** to preview an excerpt. **All parts** includes the other instruments. If a cut fails, preview a nearby range and choose **Use cut** to review its link. The original selection stays in place. **Save score** writes a `.v19` file. **Open player** sends the score in the URL to your browser. Anyone with the link can read the score.
+- Drag a gain or pan fader while the song plays. Each drag is one edit. Press **Escape** during a drag to cancel it. **−** and **+** change the part gain across the song by one dB per click. The faders shift the part’s automation across all scenes. **Mute** and **Solo** affect playback. Reset the monitor and let the render finish to export the full mix as WAV.
+- During full-song playback, drag in a track to edit without moving the playhead. Drag over the ruler to loop your selection. Choose **Share selection** to preview an excerpt. **All parts** includes the other instruments. If a cut fails, preview a nearby range and choose **Use cut** to review its link. The original selection stays in place. **Save score** writes a `.v19` file. **Open player** sends the score in the URL to your browser. Anyone with the link can read the score.
 
 ## Build and test
 

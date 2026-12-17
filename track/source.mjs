@@ -1,7 +1,36 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {scoreStart} from './parse.mjs';
+import {isOpenScore, scoreStart} from './parse.mjs';
+
+export function scorePath(score) {
+  // URL parsers collapse both literal and escaped dot segments.
+  return scoreStart(score) === 0 && isOpenScore(score) && !score.includes('\\') &&
+    !score.split('/').some(line => /^(?:\.|%2e){1,2}$/i.test(line));
+}
+
+/** Keep short scores readable in the path. The browser reads a long
+ * score from the fragment, so its notes never enter the HTTP request. */
+export function scoreURL(source, origin = 'https://vapor.town') {
+  const {score} = documentPath(source);
+  if (!scorePath(score)) throw new RangeError('Choose a text score starting with v19 or later.');
+  const url = new URL('/music/', origin);
+  url.pathname += score;
+  if (url.pathname.length > 6144) {
+    url.hash = url.pathname.slice('/music'.length);
+    url.pathname = '/music/play/';
+  }
+  return url.href;
+}
+
+/** A sharp typed in the path starts a fragment in the middle of a chord. */
+export function addressScore(path, hash = '') {
+  if (path === '/music/play/' || path === '/music/play') {
+    if (!hash.startsWith('#/')) return null;
+    return hash.slice(2);
+  }
+  return path.startsWith('/music/') ? path.slice('/music/'.length) + hash : null;
+}
 
 export function documentPath(source) {
   let path = '';

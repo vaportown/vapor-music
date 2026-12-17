@@ -42,7 +42,11 @@ test('a matching mix sends its style guidance with the edit and leaves other cli
   const fresh = composeScore({style: 'trap', seed: 7, mix: true});
   for (const score of [trap.a, trap.b, fresh]) {
     const brief = await createBrief(score, {part: 'lead', section: 2}, 'Leave a breath.');
-    assert.deepEqual(brief.mixReference, {style: trap.style, production: trap.production});
+    const {studies} = await import('vapor-music/examples');
+    const {writing, sound} = studies.trap;
+    assert.deepEqual(brief.mixReference, {style: trap.style, production: trap.production,
+      example: {title: trap.title, writing, sound}});
+    assert.ok(!JSON.stringify(brief).includes(studies.trap.tryIt));
     assert.ok(!('mixReference' in brief.example));
     assert.ok(!JSON.stringify(brief).includes('boot:kimpact'));
   }

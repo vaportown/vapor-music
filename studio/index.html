@@ -28,6 +28,8 @@
         <div id="commands" popover>
           <button id="new">New song <kbd data-key="N"></kbd></button>
           <button id="open">Open… <kbd data-key="O"></kbd></button>
+          <button id="importRecording">Import recording…</button>
+          <button id="djMenu">DJ set</button>
           <button id="saveProject">
             <span id="saveLabel">Save project A…</span> <kbd data-key="S"></kbd>
           </button>
@@ -83,13 +85,23 @@
             <path d="M2 2v12M14 2L5 8l9 6Z" stroke-linejoin="round" />
           </svg>
         </button>
-        <button id="play" aria-keyshortcuts="Space" class="primary" disabled>Play</button>
+        <button id="play" aria-keyshortcuts="Space P" class="primary" disabled>Play</button>
         <button id="loop" title="Loop selection · L" aria-pressed="true">Loop</button>
         <output id="clock" title="Bar and beat"></output>
       </div>
       <div class="actions">
-        <button id="undo" title="Undo the last edit" aria-label="Undo" class="icon">&#xebb0;</button>
+        <button id="undo" title="Undo" aria-label="Undo" class="icon" aria-keyshortcuts="Control+Z Meta+Z">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path id="undoPath" d="M7 3L3 7l4 4M3 7h9a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/>
+          </svg>
+        </button>
+        <button id="redo" title="Redo" aria-label="Redo" class="icon" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <use href="#undoPath" transform="translate(20) scale(-1 1)"/>
+          </svg>
+        </button>
         <button id="share">Share A</button>
+        <button id="djSet">DJ set</button>
         <button id="agentToggle" aria-expanded="true" title="Show or hide agent · Shift+A">
           <i aria-hidden="true">&#xea85;</i> Agent<span id="liveDot" hidden></span>
         </button>
@@ -145,11 +157,18 @@
             <button id="mix" title="Include every part in the shared selection">All parts</button>
             <button id="send">Share selection</button>
             <div class="zoom">
+              <button id="follow" title="Follow playback in the arrangement · Y" aria-pressed="true" aria-keyshortcuts="Y">Follow</button>
               <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
               <button id="fit" title="Fit song to the window">Fit</button>
               <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
             </div>
           </div>
+        </div>
+        <div id="writing" class="line" hidden>
+          <span id="writingName"></span>
+          <progress id="writingBar" aria-label="WAV export"></progress>
+          <span id="writingPercent"></span>
+          <button id="cancelWav" aria-label="Cancel WAV export">Cancel</button>
         </div>
         <p id="error" role="alert"></p>
         <div id="review">
@@ -162,34 +181,71 @@
             <div class="line partTitle">
               <h2 id="which"></h2>
               <small id="where"></small>
+              <button id="toneToggle" aria-expanded="false" aria-keyshortcuts="T" aria-controls="tonePanel" title="Shape the instrument, effects, and room · T">
+                Sound
+              </button>
               <button id="syntax" title="Edit clip text" aria-expanded="false" aria-controls="textEdit">
                 Clip
               </button>
             </div>
             <div id="mixer" class="line">
-              <button
-                id="lower"
-                aria-label="Lower part gain by one dB"
-                title="Lower this part across the song"
-              >
-                −
-              </button>
-              <output id="gain" title="Part gain across the song"></output>
-              <button
-                id="raise"
-                aria-label="Raise part gain by one dB"
-                title="Raise this part across the song"
-              >
-                +
-              </button>
+              <div class="fader">
+                <button id="lower" aria-label="Lower part gain by one dB" title="Lower gain">−</button>
+                <input id="level" type="range" aria-label="Part gain in dB" title="Gain across the song" />
+                <output id="gain" for="level" title="Part gain across the song"></output>
+                <button id="raise" aria-label="Raise part gain by one dB" title="Raise gain">+</button>
+              </div>
+              <div class="fader">
+                <label for="balance">Pan</label>
+                <input id="balance" type="range" aria-label="Part pan" title="Pan across the song" />
+                <output id="pan" for="balance"></output>
+              </div>
               <button id="mute" aria-pressed="false" title="Mute this part during playback">Mute</button>
               <button id="solo" aria-pressed="false" title="Hear this part alone · S">Solo</button>
               <button id="unmute" hidden>Reset monitor</button>
               <select id="drum" hidden aria-label="Drum lane"></select>
+              <button id="hitMode" aria-pressed="false" hidden title="Select a drum hit to change its timing or velocity">Edit hits</button>
               <select id="beatBar" hidden aria-label="Drum bar"></select>
+            </div>
+            <div id="tonePanel" hidden>
+              <div class="line">
+                <div id="soundScope" class="line" role="group" aria-label="Apply sound changes to">
+                  <button id="soundScene" aria-pressed="true">Scene</button>
+                  <button id="soundMix" aria-pressed="false">Mix</button>
+                  <span id="soundSpan"></span>
+                </div>
+                <select id="soundWord" aria-label="Sound control" aria-describedby="soundSpan"></select>
+                <button id="sweep" aria-pressed="false" title="Move between two levels over this scene">Sweep</button>
+                <button id="inheritSound" title="Use the part setting in this scene">Reset</button>
+              </div>
+              <div class="line" id="echoClock" hidden>
+                <label for="echoTime">Note length</label>
+                <select id="echoTime"></select>
+              </div>
+              <div id="movement">
+                <div class="fader">
+                  <label id="amountLabel" for="soundFrom">Level</label>
+                  <input type="range" id="soundFrom" />
+                  <output for="soundFrom" id="soundFromValue"></output>
+                </div>
+                <div class="fader" id="endFader" hidden>
+                  <label for="soundTo">End</label>
+                  <input type="range" id="soundTo" />
+                  <output for="soundTo" id="soundToValue"></output>
+                </div>
+              </div>
+              <div id="roomRow" class="line">
+                <label for="roomPreset">Room</label>
+                <select id="roomPreset" aria-describedby="roomScope" title="Replace the room preset for every part and take"></select>
+                <span id="roomScope">All parts and takes</span>
+              </div>
             </div>
             <div id="split" hidden></div>
             <div id="detail" aria-label="Selected music"></div>
+            <div id="pedalLane" role="group" aria-label="Piano sustain pedal" hidden>
+              <button id="editPedal" aria-label="Edit sustain pedal" aria-controls="pedalEditor" title="Edit sustain pedal">Ped.</button>
+              <div id="pedalBars"></div>
+            </div>
             <div id="noteTools" class="line">
               <span id="tip"></span>
               <div class="line" id="noteActions" hidden>
@@ -199,6 +255,14 @@
                 <button id="up" title="Raise one semitone · Up" aria-label="Raise pitch">+</button>
                 <button id="shorter" title="Shorten one step · Shift+Left">Shorter</button>
                 <button id="longer" title="Extend one step · Shift+Right">Longer</button>
+                <span class="touchPair">
+                  <label class="touch" title="1 to 127 before part and scene dynamics. Clear to follow the accent of the beat.">
+                    Velocity <input id="velocity" type="number" min="1" max="127" placeholder="Auto" aria-label="Note velocity" />
+                  </label>
+                  <label class="touch" title="Move this note up to 99 ms. Negative plays early. Positive plays late.">
+                    Timing <input id="offset" type="number" min="-99" max="99" aria-label="Note timing in milliseconds" /> ms
+                  </label>
+                </span>
                 <button id="removeNote" title="Remove note · Delete">Delete</button>
               </div>
             </div>
@@ -258,8 +322,27 @@
             <p id="caption"></p>
           </section>
         </div>
+        <section id="lesson" aria-label="Listening guide" hidden>
+          <div class="line">
+            <h2 id="lessonTitle"></h2>
+            <div class="line lessonTopics" role="group" aria-label="Read about the arrangement">
+              <button data-topic="writing" aria-pressed="true">Writing</button>
+              <button data-topic="sound" aria-pressed="false">Sound</button>
+              <button data-topic="tryIt" aria-pressed="false">Try it</button>
+              <button data-topic="sources" aria-pressed="false">Sources</button>
+            </div>
+            <div class="line lessonTravel">
+              <select id="lessonScene" aria-label="Choose a scene to hear"></select>
+              <button id="lessonHear" title="Play this scene from the current take">Hear</button>
+              <button id="lessonCopy" title="Copy the full guide with sources">Copy notes</button>
+              <button id="lessonClose" aria-label="Close listening guide">×</button>
+            </div>
+          </div>
+          <div id="lessonText" tabindex="0"></div>
+        </section>
         <footer>
           <div id="listen" hidden>
+            <button id="lessonToggle" aria-expanded="false" aria-controls="lesson">Guide</button>
             <button id="playCue" title="Play highlight · H" aria-keyshortcuts="H">
               <i aria-hidden="true">&#xeb2c;</i> Highlight</button
             ><span id="cue"></span>
@@ -291,31 +374,111 @@
             &#xea76;
           </button>
         </div>
-        <div id="sessionScope"></div>
+        <div class="line sessionTarget">
+          <span id="sessionScope"></span>
+          <button id="newSelection" title="Review another part or bar range with this agent" hidden>New request</button>
+        </div>
+        <div id="nextNotice" hidden>
+          <div class="line">
+            <textarea id="nextPrompt" aria-label="Prompt for the current selection" rows="2" readonly></textarea>
+            <button id="copyNext">Copy prompt</button>
+          </div>
+          <span id="nextHelp" role="status"></span>
+        </div>
+        <div id="sessionSource" hidden>
+          <div class="line">
+            <span>The agent has the original clip.</span>
+            <button id="copyCurrent" title="Copy the requested bars from A for a follow-up">Copy current A</button>
+          </div>
+          <input id="currentClip" aria-label="Requested bars from the current score" readonly hidden />
+        </div>
         <div id="terminal" aria-label="Interactive session"></div>
         <div class="sessionBottom">
           <p id="sessionStatus" role="status"></p>
+          <div class="line" id="sessionChanges" hidden>
+            <span id="changeLabel"></span>
+            <div id="changeBars" role="group" aria-label="Hear changed bars"></div>
+          </div>
+          <p id="overlapStatus" hidden></p>
           <div class="line">
             <button id="inspectTake" hidden>Hear B</button>
             <button id="otherTake" hidden>Hear B1</button>
+            <button id="retryTake" hidden>Try waiting take</button>
+            <button id="skipReply" hidden title="Skip this reply and keep your takes">Skip reply</button>
             <button id="focusAgent">Focus terminal</button><button id="stop">End session</button>
           </div>
         </div>
       </aside>
+      <form id="pedalEditor" popover aria-label="Sustain pedal">
+        <div class="line">
+          <label for="pedalBar">Pedal</label>
+          <select id="pedalBar" aria-label="Pedal bar"></select>
+          <button type="button" id="closePedal" aria-label="Close pedal editor">×</button>
+        </div>
+        <div class="line">
+          <label for="pedalSteps">Steps</label>
+          <input id="pedalSteps" aria-describedby="pedalHint" autocomplete="off" inputmode="numeric"
+            pattern="[0-9]{1,24}" required title="Enter 1 to 24 digits" />
+        </div>
+        <div class="line" id="pedalPresets">
+          <button type="button" data-row="0">Up</button>
+          <button type="button" data-row="4">Half</button>
+          <button type="button" data-row="9">Down</button>
+          <button type="button" data-row="9990">Lift late</button>
+        </div>
+        <p id="pedalHint">Each digit takes an equal share of the bar. Use 0 for up and 9 for down.</p>
+        <label><input type="checkbox" id="linkPianos" /> All piano parts</label>
+        <label><input type="checkbox" id="repeatPedal" /> All selected bars</label>
+        <div class="line">
+          <small>Applies to all takes</small>
+          <button type="submit" id="setPedal" class="primary">Apply</button>
+        </div>
+        <div id="pedalError" role="alert"></div>
+      </form>
+      <dialog id="overlap" aria-labelledby="reviewTitle" aria-describedby="overlapHint">
+        <div class="line dialog-title">
+          <h2 id="reviewTitle">Choose shared bars</h2>
+          <button data-close>Cancel</button>
+        </div>
+        <p id="overlapHint"></p>
+        <div class="line">
+          <strong id="overlapScope"></strong>
+          <select id="reviewVoice" aria-label="Choose parts to review" hidden></select>
+          <span class="allBars"><button id="useAllA">All A</button><button id="useAllB">All B</button></span>
+        </div>
+        <div id="reviewBars"></div>
+        <div id="reviewListen" class="line" role="group" aria-label="Hear before keeping">
+          <span>Hear</span>
+          <button id="listenA" aria-label="Hear A">A</button>
+          <button id="listenB">B</button>
+          <button id="listenSelection" aria-label="Hear selection">Selection</button>
+          <button id="reviewPlay" aria-keyshortcuts="P" title="Play or pause · P">Play</button>
+        </div>
+        <p id="reviewIncoming" role="status" hidden>A newer reply is waiting.</p>
+        <p id="overlapError" role="alert"></p>
+        <div class="line">
+          <span id="reviewClock" title="Bar and beat"></span>
+          <button class="primary" id="mergeTake">Keep selection</button>
+        </div>
+      </dialog>
       <dialog id="shortcuts" aria-labelledby="keysTitle">
         <div class="line dialog-title">
           <h2 id="keysTitle">Keyboard shortcuts</h2>
           <button data-close>Close</button>
         </div>
         <dl>
-          <dt>Space</dt>
+          <dt>Space / P</dt>
           <dd>Play or pause</dd>
+          <dt>Y</dt>
+          <dd>Follow playback in the arrangement</dd>
           <dt>Home</dt>
           <dd>Go to start</dd>
           <dt>L</dt>
           <dd>Loop selection</dd>
           <dt>H</dt>
           <dd>Play highlight</dd>
+          <dt>T</dt>
+          <dd>Show or hide sound controls</dd>
           <dt>1 / 2 / 3</dt>
           <dd>Compare A, B1, and B2</dd>
           <dt>F</dt>
@@ -326,15 +489,105 @@
           <dd>Previous or next demo</dd>
           <dt>− / + / 0</dt>
           <dd>Zoom out, zoom in, or fit</dd>
+          <dt data-key="Z"></dt>
+          <dd>Undo a take or score edit</dd>
+          <dt data-key="Shift+Z"></dt>
+          <dd>Redo the edit</dd>
           <dt>Shift+A</dt>
           <dd>Show or hide the agent</dd>
           <dt data-key="Enter"></dt>
           <dd>Review the edit in the prompt</dd>
         </dl>
         <p>
-          Drag over the ruler to loop bars. Drag in a track to select one part. The agent edits one scene at a
+          Drag over the ruler to loop bars. During song playback, drag in a track to edit without moving the
+          playhead. The agent edits one scene at a
           time.
         </p>
+      </dialog>
+      <dialog id="recording" aria-labelledby="recTitle">
+        <div class="line dialog-title">
+          <h2 id="recTitle">Import recording</h2>
+          <button data-close>Close</button>
+        </div>
+        <input type="file" id="recInput" accept=".wav,audio/wav" hidden />
+        <div id="recDrop">
+          <button id="recChoose" autofocus>Choose WAV…</button>
+          <span id="recName">or drop a file here</span>
+        </div>
+        <p id="recIntro">
+          Separate sustained sounds from percussion. Turn one melody, bass line, or drum
+          part into MIDI or an editable score. Audio stays on this device.<br />
+          Mono or stereo WAV · up to 256 MiB decoded · 8–96 kHz
+        </p>
+        <fieldset id="recTools" hidden>
+          <legend class="recCaption" id="recLength"></legend>
+          <div id="recTimeline" aria-hidden="true">
+            <canvas id="recWave" title="Drag to select a range or move either edge"></canvas>
+            <span id="recCursor" hidden></span>
+          </div>
+          <div class="recRow recRange">
+            <label>From (s)<input id="recFrom" type="number" inputmode="decimal" min="0" step="any" /></label>
+            <label>To (s)<input id="recTo" type="number" inputmode="decimal" min="0" step="any" /></label>
+            <button id="recFit">Fit bars</button>
+            <button id="recAll">Full clip</button>
+          </div>
+          <div class="recRow recAudio">
+            <button id="recSplit">Split layers</button>
+            <label>Source
+              <select id="recSource">
+                <option value="original">Original</option>
+                <option value="harmonic" disabled>Harmonic</option>
+                <option value="percussive" disabled>Percussive</option>
+              </select>
+            </label>
+            <button id="recPlay">Listen</button>
+            <button id="recWav">Save WAV</button>
+          </div>
+          <p class="recCaption" id="recInfo"></p>
+          <div class="recRow recOptions">
+            <label>Listen for
+              <select id="recKind">
+                <option value="melody">Melody</option>
+                <option value="bass">Bass</option>
+                <option value="drums">Drums</option>
+                <option value="vocals">Vocals</option>
+                <option value="guitar">Guitar</option>
+                <option value="piano">Piano</option>
+              </select>
+            </label>
+            <label>BPM<input type="number" inputmode="decimal" id="recBpm" min="20" max="300" step="any" placeholder="Auto" /></label>
+            <label>Steps / beat
+              <select id="recGrid">
+                <option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option>
+              </select>
+            </label>
+            <label>Timing
+              <select id="recTiming">
+                <option value="played">As played</option>
+                <option value="grid">On grid</option>
+              </select>
+            </label>
+          </div>
+          <div class="recRow recActions">
+            <button id="recFind" class="orange">Find notes</button>
+            <span id="recPart"></span>
+          </div>
+          <section id="recResult" hidden aria-label="Detected notes">
+            <div id="recSummary" role="status"></div>
+            <canvas id="recNotes" aria-hidden="true"></canvas>
+            <p class="recCaption" id="recDetail"></p>
+            <div class="recRow">
+              <button id="recTry" class="orange">Try as B</button>
+              <button id="recNew">New project</button>
+              <button id="recMidi">Save MIDI</button>
+            </div>
+          </section>
+        </fieldset>
+        <div class="line" id="recProgress" hidden>
+          <span role="status" id="recStatus"></span>
+          <button id="recCancel">Cancel</button>
+        </div>
+        <p role="alert" id="recError"></p>
       </dialog>
       <dialog id="newProject" aria-labelledby="newTitle">
         <div class="line dialog-title">
@@ -417,32 +670,61 @@
           <h2 id="briefTitle">Review edit</h2>
           <button data-close>Close</button>
         </div>
-        <p id="summary"></p>
-        <blockquote id="instruction"></blockquote>
-        <p id="disclosure">
-          Vapor starts a session in a temporary folder. The agent receives this instruction, the working clip,
-          chords, timing, and any matching mix notes. Its tools and permissions apply.
-        </p>
-        <p id="install" hidden>
-          <a href="https://vapor.town/docs/getting-started" target="_blank" rel="noopener noreferrer"
-            >Install Vapor</a
-          >
-          to start a session here, or copy the request to your agent.
-        </p>
-        <details id="requestData">
-          <summary>Request data</summary>
-          <textarea id="payload" aria-label="Request JSON" readonly rows="7"></textarea>
-        </details>
-        <div class="line">
-          <button id="launch" class="primary">Start session</button
-          ><button id="copyBrief">Copy request</button>
+        <div id="reviewBody">
+          <p id="summary"></p>
+          <code id="reviewClip"></code>
+          <blockquote id="instruction"></blockquote>
+          <label id="nextInstruction" hidden>Ask for a take
+            <textarea id="nextText" maxlength="2000" rows="3" placeholder="Describe an edit to these bars of A"></textarea>
+          </label>
+          <label class="line requestChoice" id="soundRequest">
+            <input type="checkbox" id="askSound" aria-describedby="soundHelp" />
+            <span id="soundLabel">Sound only</span>
+          </label>
+          <p id="soundHelp"></p>
+          <details id="arrange">
+            <summary id="arrangeTitle">Edit more parts</summary>
+            <p>Choose up to seven more parts or drum lanes in these bars. Review each change before keeping it.</p>
+            <div id="voices"></div>
+          </details>
+          <label class="line requestChoice" id="addAccompaniment">
+            <input type="checkbox" id="withParts" />
+            Include other playing parts as read-only context
+          </label>
+          <p id="otherParts" hidden></p>
+          <p id="disclosure">
+            Vapor starts a session in a temporary folder. The agent receives this instruction, the selected clips,
+            chords, timing, and any matching mix notes. Its tools and permissions apply.
+          </p>
+          <p id="nextDisclosure" hidden>
+            The agent can read this request in the session folder. Paste the prompt when the agent is ready.
+            Your takes stay in B. New replies must match this request.
+          </p>
+          <p id="install" hidden>
+            <a href="https://vapor.town/docs/getting-started" target="_blank" rel="noopener noreferrer"
+              >Install Vapor</a
+            >
+            to start a session here, or copy the request to your agent.
+          </p>
+          <details id="requestData">
+            <summary>Request data</summary>
+            <textarea id="payload" aria-label="Request JSON" readonly rows="7"></textarea>
+          </details>
+          <details id="manual">
+            <summary>Paste a reply from another session</summary>
+            <textarea id="reply" aria-label="Take JSON" rows="4" spellcheck="false"></textarea>
+            <button id="import">Try reply</button>
+          </details>
         </div>
-        <details id="manual">
-          <summary>Paste a reply from another session</summary>
-          <textarea id="reply" aria-label="Take JSON" rows="4" spellcheck="false"></textarea>
-          <button id="import">Try reply</button>
-        </details>
-        <p id="briefError" role="alert"></p>
+        <div id="requestActions">
+          <p id="briefError" role="alert"></p>
+          <p id="copyStatus" role="status"></p>
+          <div class="line">
+            <button id="placeRequest" class="primary" hidden>Add to session</button>
+            <button id="launch" class="primary">Start session</button
+            ><button id="copyBrief">Copy request</button>
+          </div>
+        </div>
       </dialog>
       <dialog id="editor" aria-labelledby="scoreTitle">
         <div class="line dialog-title">

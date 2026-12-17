@@ -3,15 +3,18 @@
 
 // The DJ handoff is a normal, complete score. Browser ownership and audio
 // scheduling live with the player; the same musical plan runs in Node or a tab.
+import {entryTime, mixNames} from './entry.mjs';
+import {audiblePart, drumPickup} from './pickup.mjs';
 import {maxTransitionSeconds} from './dj-contract.mjs';
-import {documentPath} from './source.mjs';
+import {addressScore, documentPath, scorePath, scoreURL} from './source.mjs';
 import {formatKey, mod, parseChord, parseKey} from './theory.mjs';
-import {isOpenScore, parseTrack} from './parse.mjs';
+import {parseTrack} from './parse.mjs';
 import {generate, randomSource, surprise} from '../compose/generate.mjs';
 import {styleNames, styles} from '../compose/styles.mjs';
 import {interpret} from '../compose/prompt.mjs';
 
-const scoreLimit = 16384;
+export const scoreLimit = 32768;
+const inputLimit = 65536;
 const idPattern = /^[A-Za-z0-9._-]{1,128}$/;
 const barSeconds = section => section.beatsPerBar * 60 / section.tempo;
 const eps = 1e-6;
@@ -60,7 +63,7 @@ export function djContext(score, performance, at) {
   const {section, bar} = position(performance, at);
   const chord = section.chords[chordIndex(section.chords, at)];
   return {version: 1, score, title: performance.track.title, at, seconds: performance.seconds, scene: section.name,
-    bar: section.startBar + bar + 1, tempo: section.tempo, key: formatKey(section.key), meter: [...performance.track.meter],
+    bar: section.startBar + bar + 1, tempo: section.tempo, key: formatKey(section.key), meter: [...(section.meter ?? performance.track.meter)],
     energy: energy(performance, section, section.start + bar * barSeconds(section)),
     chord: chord?.name ?? null, parts: [...section.playing]};
 }
@@ -107,6 +110,42 @@ function audible(intervals, start, duration) {
   }
   return left < len && starts[left] < start + duration;
 }
+// A written bass pitch or an inversion can differ from the chord root.
+// Merge the two event clocks once per candidate. Keeping the last release
+// per pitch also handles chords and tied notes crossing the cue.
+const bassHold = .25;
+function heldBass(performance, from, to) {
+  const notes = [];
+  if (!Array.isArray(performance.parts) || !performance.parts.some(p => p?.role === 'bass')) return notes;
+  for (const e of performance.events) {
+    if (e.t >= to) break;
+    if (e.d >= bassHold && e.t + e.d > from && Number.isInteger(e.pitch) &&
+        performance.parts[e.part]?.role === 'bass' && audiblePart(performance, e)) notes.push(e);
+  }
+  return notes;
+}
+
+function bassClash(left, right, at, incomingAt, duration) {
+  if (!left.length || !right.length) return false;
+  const out = [], into = [];
+  let i = 0, j = 0;
+  while (i < left.length || j < right.length) {
+    const x = i < left.length ? left[i].t - at : Infinity;
+    const y = j < right.length ? right[j].t - incomingAt : Infinity;
+    const event = x <= y ? left[i++] : right[j++];
+    const t = Math.min(x, y);
+    // Ignore passing tones and the quiet ends of the crossfade.
+    const until = Math.max(t, duration * .2) + bassHold;
+    if (until > duration * .8) break;
+    if (t + event.d < until) continue;
+    const own = x <= y ? out : into, other = x <= y ? into : out;
+    const p = event.pitch;
+    if (other[p - 1] >= until || other[p + 1] >= until) return true;
+    own[p] = Math.max(own[p] ?? 0, t + event.d);
+  }
+  return false;
+}
+
 const compatibleRootMask = (1 << 0) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 9);
 function scaleMask({tonic, steps}) {
   let mask = 0;
@@ -147,9 +186,13 @@ function harmonyMatches(a, b, duration) {
 /**
  * Seconds on each deck's natural clock; the outgoing plan starts at a downbeat when available.
  * `mode: 'soon'` mixes at the next musical cue after `at + leadSeconds`.
+ * `entryBar` fixes a one-based bar of the performed form.
+ * `mix` requests auto, drums, echo, or cut. A stop or runout takes priority.
+ * `drums: true` permits two bars of the next drummer before the next score starts.
  * `mode: 'outro'` schedules ahead of time at the natural ending phrase of `outgoing`.
  */
-export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode = 'soon'}) {
+export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode = 'soon', drums = false, entryBar, mix = 'auto'}) {
+  if (typeof mix !== 'string' || !Object.hasOwn(mixNames,mix)) throw new RangeError('Choose a mix from auto, drums, echo, or cut.');
   const current = position(outgoing, at).section;
   if (!outgoing.events.length || !incoming.events.length) throw new RangeError('A DJ transition needs two audible scores');
   if (!Number.isFinite(leadSeconds) || leadSeconds < 0) throw new RangeError('Preparation time must be nonnegative');
@@ -170,15 +213,30 @@ export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode
     : earliest + Math.min(8, 3 * barSeconds(current));
   const outgoingCues = cues(outgoing, windowStart, windowEnd);
   // Jump directly to the first sounding bar, including after a long composed rest.
-  const firstSound = incoming.events[0].t;
+  const fixed = entryBar !== undefined;
+  const firstSound = fixed ? entryTime(incoming,entryBar) : incoming.events[0].t;
   const {section: opening, bar: firstBar} = position(incoming, Math.min(incoming.seconds, firstSound));
   const firstAt = opening.start + firstBar * barSeconds(opening);
-  const incomingCues = cues(incoming, firstAt, firstAt + Math.min(8, 4 * barSeconds(opening)))
+  const incomingCues = cues(incoming, firstAt, fixed ? firstAt : firstAt + Math.min(8, 4 * barSeconds(opening)))
     .filter(c => audible(soundingIn, c.at, barSeconds(c.section)));
   const first = incomingCues[0] ?? {at: firstAt, section: opening, energy: 0, phrase: firstBar % 4 === 0};
-  const sameMeter = outgoing.track.meter[0] === incoming.track.meter[0] && outgoing.track.meter[1] === incoming.track.meter[1];
-  let best, rank = -Infinity;
-  for (const a of outgoingCues) for (const b of incomingCues) {
+  // The mixer starts an into:fade halfway through the scene. In an
+  // eight-bar fade its last downbeat is already 24 dB down. Start
+  // the handoff while the outgoing pulse can carry the new drums.
+  const inFade = outro && fadesOut && mix === 'auto';
+  const fadeCue = inFade && lastSection.bars > 4
+    ? outgoingCues.find(c => c.at + eps >= (lastSection.start + lastSection.end) / 2 &&
+        audible(soundingOut, c.at - lastBar, lastBar))
+    : undefined;
+  let best, rank = -Infinity, leftBass, rightBass;
+  const layer = mix === 'auto' || mix === 'drums';
+  for (const a of layer ? outgoingCues : []) for (const b of incomingCues) {
+    // A harmonic match after the beat has faded is worse than a
+    // pickup or echo at the start of that fade.
+    if (fadeCue && a.at > fadeCue.at) continue;
+    const left = a.section.meter ?? outgoing.track.meter;
+    const right = b.section.meter ?? incoming.track.meter;
+    if (left[0] !== right[0] || left[1] !== right[1]) continue;
     const length = barSeconds(a.section), incomingLength = barSeconds(b.section);
     // A natural-speed mix may drift at most an eighth of a beat throughout.
     // Outro transitions can breathe up to 4 bars when energy allows; dense arrangements stay concise.
@@ -189,18 +247,26 @@ export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode
     const fitBars = Math.min(maxBars, Math.floor((available + eps) / length));
     for (const bars of fitBars >= 4 ? [4, 2, 1] : fitBars >= 2 ? [2, 1] : fitBars === 1 ? [1] : []) {
       const duration = bars * length;
-      if (!duration || !sameMeter || a.section.beatsPerBar !== b.section.beatsPerBar ||
+      if (!duration || a.section.beatsPerBar !== b.section.beatsPerBar ||
           duration * Math.abs(a.section.tempo - b.section.tempo) / 60 > .125 ||
           duration > b.section.end - b.at + eps || !harmonyMatches(a, b, duration)) continue;
       if (!audible(soundingOut, a.at, Math.min(duration, length * 2)) || !audible(soundingIn, b.at, duration)) continue;
       const timingPenalty = outro
         ? Math.max(0, outgoing.seconds - (a.at + duration)) / (2 * length)
         : (a.at - earliest) / length;
+      // Prefer an overlap with the beat still present at its midpoint.
+      const span = lastSection.end - lastSection.start;
+      const remaining = inFade ? Math.min(1, 2 * (lastSection.end - a.at - duration / 2) / span) : 1;
       const quality = (a.phrase ? 3 : 0) + (b.phrase ? 2 : 0) + Math.min(2.5, duration / length)
-        - Math.abs(a.energy - b.energy) / 35 - timingPenalty - (b.at - firstAt) / incomingLength;
+        - Math.abs(a.energy - b.energy) / 35 - timingPenalty - (b.at - firstAt) / incomingLength
+        - 2 * (1 - remaining * remaining);
       if (quality > rank) {
+        leftBass ??= heldBass(outgoing, windowStart, windowEnd + maxTransitionSeconds);
+        rightBass ??= heldBass(incoming, firstAt, incomingCues.at(-1).at + maxTransitionSeconds);
+        if (bassClash(leftBass, rightBass, a.at, b.at, duration)) continue;
         rank = quality;
         best = {version: 1, strategy: 'blend', at: a.at, duration, incomingAt: b.at, barSeconds: length,
+          outgoingSeconds: outgoing.seconds,
           outgoingBpm: a.section.tempo, incomingBpm: b.section.tempo,
           reason: 'Aligned downbeats and compatible harmony over ' + Math.round(duration / length) + (duration > length + eps ? ' bars' : ' bar')};
       }
@@ -213,9 +279,9 @@ export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode
   // for the tail instead of keeping the submitted track waiting for that bar.
   const targetAt = outro ? Math.max(earliest, outgoing.seconds - Math.min(8, Math.max(lastBar, 1.5))) : earliest;
   const atLead = sectionAt(outgoing, Math.min(targetAt, outgoing.seconds));
-  const meterBeat = 60 / atLead.tempo * 4 / outgoing.track.meter[1];
+  const meterBeat = 60 / atLead.tempo * 4 / (atLead.meter ?? outgoing.track.meter)[1];
   const nextBeat = Math.min(atLead.end, atLead.start + Math.ceil((targetAt - atLead.start - eps) / meterBeat) * meterBeat);
-  const fallbackCue = outro ? outgoingCues.at(-1)?.at : outgoingCues[0]?.at;
+  const fallbackCue = outro ? (fadeCue ?? outgoingCues.at(-1))?.at : outgoingCues[0]?.at;
   const quantized = fallbackCue ?? (nextBeat < outgoing.seconds - .12 ? nextBeat : null);
   const start = quantized ?? Math.max(at, Math.min(targetAt, outgoing.seconds - .12));
   const section = sectionAt(outgoing, start), bpm = section.tempo, beat = 60 / bpm;
@@ -224,14 +290,44 @@ export function planTransition(outgoing, incoming, {at, leadSeconds = 1.25, mode
   const previous = outgoing.sections[section.index - 1];
   const ending = Math.abs(start - section.start) < eps ? previous?.into : undefined;
   const drop = /(?:^|\.)(?:drop|stop)\d*(?:\.|$)/.test(ending ?? '');
+  if (best && !drop && mix === 'auto') return best;
+  if (!drop && ((drums && mix === 'auto') || mix === 'drums')) {
+    const pickup = (fadeCue && drumPickup(outgoing, incoming, [fadeCue], first, false)) ||
+      drumPickup(outgoing, incoming, outgoingCues, first, outro);
+    if (pickup) return pickup;
+  }
   if (best && !drop) return best;
-  const echo = !drop && quantized !== null && room >= Math.max(.3, Math.min(1.5 * beat, 2)) &&
+  const echo = !drop && mix !== 'cut' && quantized !== null && room >= Math.max(.3, Math.min(1.5 * beat, 2)) &&
     audible(soundingOut, Math.max(0, start - beat), beat * 2);
-  return {version: 1, strategy: echo ? 'echo' : 'cut', at: start,
+  // An echo samples the previous half-beat and releases the score in 90 ms.
+  // Let a drumless dominant resolve before sampling the final chord.
+  const closing = lastSection.chords?.at(-1), prior = lastSection.chords?.at(-2);
+  const drumless = p => Array.isArray(p.parts) && !p.parts.some(part => part?.kind === 'kit');
+  const cadence = echo && outro && mix === 'auto' && !fixed && !lastSection.into &&
+    section === lastSection && section.meter?.[0] === 4 && section.meter[1] === 4 &&
+    Math.abs(outgoing.seconds - start - lastBar) < eps && Math.abs(closing?.start - start) < eps &&
+    closing.root === section.key.tonic && prior?.root === mod(closing.root + 7, 12) &&
+    drumless(outgoing) && drumless(incoming) &&
+    // Keep a short final attack on its downbeat. Only move a sustained cadence.
+    soundingOut.ends.some((end, i) => end >= start + 2.5 * beat && soundingOut.starts[i] <= start + 1.5 * beat);
+  // A thinning ostinato can leave only a pair of isolated attacks
+  // before a full band enters. Take the echo while the line has a pulse.
+  // Leave chord changes, written endings, rests, and quiet arrivals alone.
+  let echoAt = start;
+  if (echo && outro && mix === 'auto' && !fixed && !lastSection.into && lastSection.bars >= 8 &&
+      drumless(outgoing) && closing?.name && lastSection.chords.every(chord => chord.name === closing.name)) {
+    const [body, thinner, a, b] = outgoingCues.slice(-4);
+    if (body?.section===lastSection && b && a.energy && b.energy && first.energy>=body.energy &&
+        body.energy>thinner.energy && thinner.energy>Math.max(a.energy,b.energy) &&
+        3*Math.max(a.energy,b.energy)<=body.energy && audible(soundingOut,thinner.at-beat,beat))
+      echoAt=thinner.at;
+  }
+  return {version: 1, strategy: echo ? 'echo' : 'cut', at: cadence ? start + 2 * beat : echoAt,
     duration: echo ? Math.min(2 * beat, 2, room) : Math.min(.12, beat / 4, room),
-    incomingAt: first.at, barSeconds: barSeconds(section), outgoingBpm: bpm, incomingBpm: first.section.tempo,
+    incomingAt: first.at, outgoingSeconds: outgoing.seconds, barSeconds: barSeconds(section), outgoingBpm: bpm, incomingBpm: first.section.tempo,
     reason: echo ? 'Let the outgoing pulse echo over the new downbeat'
-      : drop ? 'The written drop gives the new downbeat room' : 'Short handoff with limited room to overlap'};
+      : drop ? 'The written drop gives the new downbeat room'
+      : mix === 'cut' ? 'Switch tracks on the beat' : 'Short handoff with limited room to overlap'};
 }
 
 function camelotNeighborKey(keyText, r) {
@@ -330,9 +426,9 @@ function checkedMix(mix) {
   return mix;
 }
 function checkedScore(input) {
-  if (typeof input !== 'string' || input.length > scoreLimit * 4) throw new RangeError('Score input is too long');
+  if (typeof input !== 'string' || input.length > inputLimit) throw new RangeError('Score input is too long');
   const {score} = documentPath(input);
-  if (score.length > scoreLimit || !isOpenScore(score) || !score.startsWith('v') || score.split('/').some(line => /^(?:\.|%2e){1,2}$/i.test(line)) || score.includes('\\'))
+  if (score.length > scoreLimit || !scorePath(score))
     throw new RangeError('Submit a compact v19 or later score of at most ' + scoreLimit + ' characters');
   parseTrack(score);
   return score;
@@ -340,8 +436,7 @@ function checkedScore(input) {
 
 /** Opening the link addresses one listening session. A plain listening URL has no submit command. */
 export function submissionURL(source, {sessionId, requestId = globalThis.crypto.randomUUID(), mix} = {}) {
-  const score = checkedScore(source), url = new URL('https://vapor.town');
-  url.pathname = '/music/' + score;
+  const url = new URL(scoreURL(checkedScore(source)));
   url.searchParams.set('submit', '1');
   url.searchParams.set('session', checkedId(sessionId, 'Session ID'));
   url.searchParams.set('id', checkedId(requestId, 'Request ID'));
@@ -353,12 +448,14 @@ export function submissionURL(source, {sessionId, requestId = globalThis.crypto.
 /** Return a bounded versioned request, or null for an ordinary or malformed link. */
 export function readSubmission(input) {
   try {
-    if (String(input).length > 4 * scoreLimit) return null;
+    if (String(input).length > inputLimit) return null;
     const url = new URL(input, 'https://vapor.town'), q = url.searchParams;
     if (!['https:', 'http:'].includes(url.protocol) || !url.pathname.startsWith('/music/') || q.get('submit') !== '1' ||
         ['submit','session','id','mix'].some(key => q.getAll(key).length > 1)) return null;
     const sessionId = checkedId(q.get('session'), 'Session ID'), requestId = checkedId(q.get('id'), 'Request ID');
-    const score = checkedScore(url.pathname.slice('/music/'.length) + url.hash);
+    const raw = addressScore(url.pathname, url.hash);
+    if (!raw || !scorePath(raw)) return null;
+    const score = checkedScore(raw);
     const mix = checkedMix(q.get('mix'));
     return {version: 1, sessionId, requestId, score, ...(mix ? {mix} : {})};
   } catch { return null; }

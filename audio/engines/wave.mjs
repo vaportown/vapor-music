@@ -1,7 +1,14 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
-import {adsr, biquad, clamp, noiseSource, section, sine, tau} from '../dsp.mjs';
+import {adsr, biquad, clamp, midiHz, noiseSource, section, sine, tau} from '../dsp.mjs';
+import {sing} from './singing.mjs';
+import {tonewheel} from './tonewheel.mjs';
+import {bowStroke} from './bow.mjs';
+import {brass, lipTone} from './brass.mjs';
+import {freeReeds} from './free-reed.mjs';
+import {contact, isFreeReed} from './contact.mjs';
+import {bowTilt, radiation, resonate} from './radiation.mjs';
 
 // A harmonic series shaped by a spectral envelope: the method behind bowed
 // strings, brass, reeds, flutes, organs and sung vowels. The source sets how
@@ -30,86 +37,261 @@ const wavetableCache = new Map();
 const LN2_OVER_1200 = Math.LN2 / 1200;
 const INV_2P31 = 1 / 2147483648;
 
-function table(p, hz, rate, tilt, formants) {
-  const body = p.bow && !p.vowels;
-  const key = (body ? 'bow|' : '') + (p.id ?? '') + '|' + Math.round(hz * 100) + '|' + rate + '|' + tilt + '|' + p.slope + '|' + p.odd + '|'
+// Approximate native dB/octave of each source. The patch's radiation
+// curve adds the remaining roll-off before the body resonances.
+const rollOff = {bow: 6, cylinder: 6.25, double: 4.8, cone: 5.6, jet: 11, boehm: 11, membrane: 9, free: 3, octave: 3, harp: 3, lip: 7.15};
+
+function table(p, hz, rate, tilt, formants, firm, highest, forte = false) {
+  const kind = !p.vowels && (p.bow ? 'bow' : Object.hasOwn(rollOff, p.reed) && p.reed);
+  const resonance = p.resonance === undefined ? 1 : p.resonance * 2;
+  const top = Math.min(72, Math.floor(rate * .44 / highest));
+  const lip = kind === 'lip';
+  const pressure = forte ? 1 : firm ? 0 : -1;
+  const state = lip ? pressure + '|' + !!p.mute : firm;
+  const key = (kind ? kind + '|' + state + '|' + resonance + '|' + top + '|' : '')
+    + (p.radiator ?? p.id ?? '') + '|' + hz + '|' + rate + '|' + tilt + '|' + p.slope + '|' + p.odd + '|'
     + (p.drawbars ? JSON.stringify(p.drawbars) : '') + '|' + JSON.stringify(formants);
   const hit = wavetableCache.get(key);
   if (hit) { wavetableCache.delete(key); wavetableCache.set(key, hit); return hit; }
-  const data = new Float32Array(size + 1);
-  const top = Math.min(72, Math.floor(rate * .44 / hz));
+  // Take alternate samples where three brass cycles fit in less
+  // space than two. Keep the full sine table's phase resolution.
+  const tone = lip && lipTone(p, hz, pressure);
+  const compact = tone && tone.compact;
+  const length = compact ? size / 2 : size;
+  const data = new Float32Array(length + 1);
+  const source = kind && contact(kind, firm || lip, hz);
+  const aperture = lip && !forte && contact(kind, false, hz);
+  // Align the harmonics at both pressures so a changing aperture
+  // can move the spectral dips without cancelling partials.
+  const reed = isFreeReed(kind);
+  const alto = p.radiator === 'altosax';
+  const sax = kind === 'cone' && (alto || p.radiator === 'sax');
+  const phases = !firm && (reed || sax) ? contact(kind, true, hz).phase : source?.phase;
+  if (kind === 'bow') tilt += bowTilt(p.radiator, hz);
+  if (kind === 'boehm') tilt -= 2.15 * clamp(Math.log2(523 / hz), 0, 1);
+  // Kergomard et al., Formants in Saxophone Sounds, fig. 2. Approximate
+  // the beating time by a round trip through the cone's missing apex.
+  // A fixed time moves the spectral dips between harmonics as pitch rises.
+  const baritone = p.radiator === 'baritone';
+  let width = 0, amount = 0;
+  if (baritone) {
+    width = Math.PI * Math.min(.33, hz * (firm ? .00186 : .00169));
+    amount = clamp(1.01 - hz * .0025, .19, .87);
+    tilt -= clamp(1.87 * Math.log2(hz / 91), 0, 2.43);
+  } else if (sax) {
+    const travel = alto ? .00087 : .00124;
+    width = Math.PI * Math.min(.47, hz * travel * (firm ? 1 : .91));
+    amount = alto ? (firm ? .68 : .42) : (firm ? .84 : .59);
+    if (alto && firm) tilt -= clamp(6.1 * Math.log2(hz / 438), -.85, 4);
+  }
   for (let h = 1; h <= top; h++) {
     let gainDb;
     if (p.drawbars) {
       gainDb = p.drawbars[h] !== undefined ? 20 * Math.log10(Math.max(1e-4, p.drawbars[h])) : -90;
     } else {
-      gainDb = -(p.slope + tilt) * Math.log2(h);
-      if (p.odd && h % 2 === 0) gainDb -= p.odd * 24;
+      gainDb = ((source ? rollOff[kind] : 0) - p.slope - tilt) * Math.log2(h);
+      if (p.odd && kind !== 'cylinder' && h % 2 === 0) gainDb -= p.odd * 24;
     }
     const f = h * hz;
-    let phase = 0;
-    for (const [center, gain, q] of formants) {
+    if (p.radiator) gainDb += radiation(p.radiator, f);
+    let phase = phases ? phases[h] : 0;
+    let magnitude = source ? source.magnitude[h] : 1;
+    if (lip) {
+      if (aperture) magnitude += (aperture.magnitude[h] - magnitude) * (firm ? .30 : .72);
+      gainDb += tone.level(h, f);
+      phase += tone.phase(h);
+    }
+    if (sax && width) {
+      // Mix power here. The pulse changes sign across a dip, which
+      // can cancel a nearby harmonic as the player changes pressure.
+      const pulse = Math.sin(h * width) / (h * Math.sin(width));
+      magnitude = Math.sqrt((1 - amount) * magnitude ** 2 + amount * pulse ** 2);
+    } else if (baritone) {
+      // Add the rectangular pressure pulse to the reed solution in
+      // phase at the fundamental, before filtering by the vocal tract.
+      const pulse = Math.sin(h * width) / (h * Math.sin(width));
+      const a = magnitude * (1 - amount);
+      const real = a * Math.cos(phase) + amount * pulse * Math.cos((h - 1) * Math.PI / 2);
+      const imag = a * Math.sin(phase) + amount * pulse * Math.sin((h - 1) * Math.PI / 2);
+      phase = Math.atan2(imag, real);
+      magnitude = Math.hypot(real, imag);
+    }
+    for (const [center, db, q, range = 0] of formants) {
+      // Reed players also shape resonances upstream. The optional
+      // fourth value gives the dB change between the two tract shapes.
+      const gain = (db + (firm ? .5 : -.5) * range) * resonance;
       const x = (f - center) / (center / q);
       gainDb += gain / (1 + x * x);
       // Across a body resonance the upper partials lag the lower ones.
       // Derive the phase of the peak filter once, at table construction.
-      if (body) phase += Math.atan2(x, 10 ** (gain / 20)) - Math.atan(x);
+      if (source) phase += Math.atan2(x, 10 ** (gain / 20)) - Math.atan(x);
     }
-    const amp = 10 ** (gainDb / 20);
+    if (kind === 'cylinder' && h % 2 === 0) {
+      // Above the tone-hole lattice cutoff the impedance minima no
+      // longer track the even harmonics. Ease out of the closed-pipe
+      // cancellation into a declining reed spectrum across the break.
+      magnitude += (firm ? 1 : .6) / (h * (1 + (1380 / f) ** 5));
+    }
+    const amp = 10 ** (gainDb / 20) * magnitude;
     if (amp < 1e-4) continue;
     const shift = Math.round(phase * size / tau);
-    for (let i = 0; i <= size; i++) data[i] += amp * sinTable[(h * i + shift) & sizeMask];
+    const step = compact ? 2 * h : h;
+    for (let i = 0; i <= length; i++) data[i] += amp * sinTable[(step * i + shift) & sizeMask];
   }
-  let peak = 1e-9;
-  for (let i = 0; i <= size; i++) peak = Math.max(peak, Math.abs(data[i]));
-  const invPeak = 1 / peak;
-  for (let i = 0; i <= size; i++) data[i] *= invPeak;
+  // Equalize energy across pressure changes. A sharp bow slip or
+  // tongue crossing can give the firm pressure a high crest factor.
+  const match = kind === 'bow' || reed || lip || sax;
+  let peak = 1e-9, energy = 0;
+  for (let i = 0; i < length; i++) {
+    peak = Math.max(peak, Math.abs(data[i]));
+    if (match) energy += data[i] ** 2;
+  }
+  const rms = lip ? tone.rms : sax ? .385 : .33;
+  const scale = match ? Math.min((sax ? 1 : 1.3) / peak, rms * Math.sqrt(length / energy)) : 1 / peak;
+  for (let i = 0; i <= length; i++) data[i] *= scale;
   wavetableCache.set(key, data);
   if (wavetableCache.size > 512) wavetableCache.delete(wavetableCache.keys().next().value);
   return data;
 }
 
-// Each player takes a separate bow. Update the speed, pressure, and
-// intonation together every four milliseconds, then interpolate between
-// those points. A section shares the room but not the same bow changes.
-function bowStroke(p, note, rate, dark, light, left, right, voices) {
+// Each player takes a separate breath. Update pressure and intonation
+// every four milliseconds, then interpolate between those points.
+function stroke(p, note, rate, dark, light, left, right, voices) {
   const random = noiseSource(note.seed);
   const block = Math.max(1, Math.round(rate * .004)), scale = (1 - p.velAmp + p.velAmp * note.vel) / Math.sqrt(voices);
-  const from = note.glideFrom ? 440 * 2 ** ((note.glideFrom - 69) / 12) : note.hz;
+  const glide = p.glide ?? .07;
+  const slur = glide > 0 && note.glideFrom != null;
+  const from = slur ? midiHz(note.glideFrom) : note.hz;
+  const slide = 1200 * Math.log2(from / note.hz);
+  const concert = p.reed === 'boehm';
+  const alto = p.radiator === 'altosax';
+  const sax = p.reed === 'cone' && (alto || p.radiator === 'sax');
+  const vibratoDepth = sax ? p.vib * (.36 + .64 * note.vel) : p.vib;
+  const jet = concert || p.reed === 'jet' || p.reed === 'membrane';
+  // Let a long high note open more gradually. Keep the tongued
+  // entrance for quick figures and the heavier low register.
+  const upper = concert ? clamp((note.hz - 600) / 260, 0, 1) * clamp((note.dur - .4) / .65, 0, 1) : 0;
+  const accent = concert && !slur ? .14 * (1 - upper) : 0;
+  const wind = jet || p.reed === 'cone' || p.reed === 'cylinder' || p.reed === 'double';
+  const movement = jet ? .41 : p.reed === 'cylinder' ? .13 : .24;
+  // A tongue transient dies away in the first quarter second. Only
+  // instruments with sustained air need a full-length noise buffer.
+  const airLength = p.breath ? left.length : Math.min(left.length, Math.ceil(rate * .25));
+  const air = wind && (p.chiff || p.breath) ? new Float32Array(airLength) : null;
+  const turbulence = air && noiseSource(note.seed ^ 0x9e3779b9);
   for (let v = 0; v < voices; v++) {
     const position = voices > 1 ? 2 * v / (voices - 1) - 1 : 0;
     const angle = (1 + p.spread * position) * Math.PI / 4;
     const gl = right ? Math.cos(angle) : 1, gr = Math.sin(angle);
     const cents = position * p.detune + (voices > 1 ? random() * 2 : 0);
     const start = voices > 1 ? Math.floor(.012 * rate * (1 + random())) : 0;
-    const attack = p.env.a * (1 - .4 * (note.vel - .7) + .13 * random());
+    const length = Math.max(.01, note.dur - start/rate);
+    const attackTime = wind ? clamp(.28 + length * 1.12, .36, 1.32) : 1;
+    // A soft alto entrance takes longer to speak. Keep the fast
+    // attack for passing notes and changes under one breath.
+    const airy = alto && !slur ? clamp((.54 - note.vel) * 4.1, 0, 1) * clamp((length - .23) * 1.6, 0, 1) : 0;
+    const attack = p.env.a * attackTime * (1 + 1.65 * airy)
+      * (1 - .4 * (note.vel - .7) + .13 * random()) * (slur ? .37 : 1);
     const envelope = adsr({...p.env, a: attack}, Math.max(0, note.dur - start / rate));
     const vibrato = p.vibRate * (1 + .09 * random());
     const delay = p.vibDelay * (1 + .4 * random());
-    const bowRate = .58 + .19 * random(), offset = random(), turn = random();
-    const pressure = .53 + p.velBright * (note.vel - .65) + .055 * random();
+    const strokeRate = .43 + .19 * random(), offset = random(), turn = random();
+    const turnAt = wind ? .46 + .12 * random() : .5;
+    const pressure = (p.pressure ?? .53) + p.velBright * (note.vel - .65) + .055 * random();
+    // A short figure can start with a tongue accent or end with
+    // the tongue damping the reed. Leave a slurred onset alone.
+    const quick = sax ? clamp((.72 - length) * 1.9, 0, 1) : 0;
+    const bite = sax && !slur ? quick * clamp((note.vel - .45) * 1.7 + .53 * turn, 0, 1) : 0;
+    const damp = sax ? quick * clamp(.35 - turn, 0, 1) : 0;
+    const scoop = sax ? (11 + 13 * note.vel + 22 * quick) * (1 + .87 * random()) :
+      wind ? (p.reed === 'cone' ? 48 : 21) * (1 + .48 * random()) : 12;
+    const taper = wind ? clamp((length - .28) * 1.6, 0, 1) * (.62 + .36 * random()) : 0;
     let phase = (random() + 1) * size / 2, vibratoPhase = random(), wander = 0;
-    let step = from * size / rate, gain = 0, colour = 0;
+    let step = from * size / rate, gain = 0, colour = 0, edge = 0, airLevel = 0;
     for (let i = start; i < left.length; i += block) {
       const end = Math.min(i + block, left.length), n = end - i, t = (end - start) / rate;
-      const stroke = sine(offset + t * bowRate) + .34 * sine(turn + t * 1.63);
+      const motion = sine(offset + t * strokeRate) + .34 * sine(turn + t * 1.63);
       const level = envelope(t);
       const tremolo = p.trem ? 1 - p.trem * (.5 + .5 * sine(p.tremRate * t + offset)) : 1;
-      const nextGain = level * scale * tremolo * (1 + .09 * stroke);
-      const bite = .2 * Math.exp(-t / .055);
-      const nextColour = clamp(pressure + .15 * stroke + bite, 0, 1) * (.46 + .54 * level);
       wander += .09 * (random() - wander);
-      vibratoPhase += vibrato * (1 + .05 * stroke) * n / rate;
-      const depth = p.vib * clamp((t - delay) / .32, 0, 1) * (.85 + .15 * stroke);
-      const bend = cents + p.drift * 3 * wander + depth * sine(vibratoPhase) - 12 * Math.exp(-t / .04);
-      const hz = note.hz + (from - note.hz) * Math.exp(-t * 3 / .07);
-      const nextStep = hz * 2 ** (bend / 1200) * size / rate;
-      const ds = (nextStep - step) / n, dg = (nextGain - gain) / n, dc = (nextColour - colour) / n;
+      vibratoPhase += vibrato * (1 + .05 * motion) * n / rate;
+      const depth = vibratoDepth * clamp((t - delay) / .32, 0, 1) * (.85 + .15 * motion);
+      let bend = cents + p.drift * 3 * wander + depth * sine(vibratoPhase);
+      // A slow arch follows a long breath. Short notes have
+      // a quicker tongue and less time to swell before the release.
+      const shape = wind ? clamp(t / length, 0, 1) : 0;
+      const arch = sine(.5 * (shape + (.5-turnAt) * 4 * shape * (1-shape)));
+      let nextGain, nextColour, nextEdge = 0;
+      if (wind) {
+        // Let a long note run out of air before the written release.
+        const tail = clamp(1 - (length - t) / Math.min(.29, .32 * length), 0, 1);
+        const fade = taper * tail * tail * (3 - 2 * tail);
+        // A flute gets louder as pitch rises. A sax player's jaw can
+        // relax on the way down, opening the reed and brightening the tone.
+        const pulse = sax ? -Math.min(1, depth / 10) * sine(vibratoPhase + .02)
+          : Math.min(1, depth / 14) * sine(vibratoPhase + (concert ? -.05 : .13));
+        const support = concert ? Math.min(1, upper + t / .35) : 1;
+        const breath = (arch - .54) * Math.min(1, length) * support + .45 * motion + (sax ? .44 : .18) * pulse;
+        let force = (1 + movement * breath) * (1 - (sax ? .62 : .36) * fade);
+        if (sax && !slur) force *= 1 + .16 * (1 - quick) * Math.max(0, 1 - t / .36);
+        if (concert) force *= 1 + .21 * pulse + accent * Math.max(0, 1 - t / .32);
+        nextGain = level * scale * tremolo * force;
+        // The pressure pulse excites the upper modes after the column
+        // starts moving. A slur enters with the pipe already sounding.
+        const rise = Math.min(1, t / (.009 + (jet ? 1.45 : .83) * attack));
+        const tongue = slur ? 0 : rise * Math.exp(1 - t / (.018 + attack));
+        const voiced = slur ? 1 : .2 + .8 * rise * rise * (3 - 2 * rise);
+        const push = concert ? .47 * (breath + .32 * pulse) : (jet ? .28 : .23) * breath;
+        const drive = pressure + p.swell * level + push + (jet ? .05 : .16) * tongue;
+        if (sax) {
+          const close = damp * tail * tail;
+          const opening = drive + (.078 * pulse + (.37 * bite - .14 * quick) * tongue);
+          nextGain *= (1 + (.04 * quick + .35 * bite) * tongue) * (1 - .46 * close);
+          nextColour = clamp(opening, 0, 1) * voiced * Math.min(1, 1.16 * level * level) * (1 - .8 * fade - .48 * close);
+          bend += p.drift * quick * (1.5 * turn * (1 - tail) + 1.1 * tail);
+          bend += p.drift * (breath - .44 * pulse + .85 * fade);
+        } else {
+          nextColour = clamp(drive, 0, 1) * voiced * (.28 + .72 * level) * (1 - .4 * fade);
+          bend += p.drift * (breath - 2 * (1 - level) - 4 * fade);
+        }
+        if (jet) {
+          const roll = sine(turn + .89 * t);
+          nextEdge = (.22 + nextColour) * (concert
+            ? .09 * pulse + .36 * roll + .50 * wander
+            : .21 * pulse + .19 * roll + .27 * wander);
+        }
+        if (air && v === 0 && i < air.length) {
+          const chiff = p.chiff * (slur ? .12 : 1) * Math.exp(-t / .024 - Math.max(0, t - length) / .008);
+          const nextAir = scale * (p.breath * level * force + chiff);
+          const da = (nextAir - airLevel) / n;
+          const stop = Math.min(end, air.length);
+          for (let j = i; j < stop; j++) { air[j] = turbulence() * airLevel; airLevel += da; }
+        }
+      } else {
+        nextGain = level * scale * tremolo * (1 + .055 * motion);
+        const bite = (slur ? .03 : .2) * Math.exp(-t / .055);
+        nextColour = clamp(pressure + .15 * motion + bite + p.swell * level, 0, 1) * (.46 + .54 * level);
+      }
+      // Interpolate in cents, easing into and out of a finger slide.
+      const u = slur ? Math.max(0, 1 - t / glide) : 0;
+      const approach = slur ? slide * u * u * (3 - 2 * u) : -scoop * Math.exp(-t / .04);
+      const nextStep = note.hz * 2 ** ((bend + approach) / 1200) * size / rate;
+      const ds = (nextStep - step) / n, dg = (nextGain - gain) / n, dc = (nextColour - colour) / n, de = (nextEdge - edge) / n;
       for (let j = i; j < end; j++) {
         const k = phase | 0, f = phase - k;
         const soft = dark[k] + f * (dark[k + 1] - dark[k]);
         const firm = light[k] + f * (light[k + 1] - light[k]);
-        const x = gain * (soft + (firm - soft) * colour);
+        let tone = soft + (firm - soft) * colour;
+        if (jet) {
+          // A change in jet angle changes the split at the labium. Add
+          // opposite phases to isolate its even harmonics so they can
+          // move independently of pitch vibrato and breath intensity.
+          const other = k ^ (size >> 1);
+          const half = light[other] + f * (light[other + 1] - light[other]);
+          tone += edge * (firm + half);
+          edge += de;
+        }
+        const x = gain * tone;
         left[j] += x * gl;
         if (right) right[j] += x * gr;
         phase += step;
@@ -120,21 +302,73 @@ function bowStroke(p, note, rate, dark, light, left, right, voices) {
       }
     }
   }
+  return air;
+}
+
+const releaseTime = p => (p.env ?? defaults.env).r ?? .2;
+
+export function maxFrames(patch, note, rate) {
+  if ((patch.electric === 'tonewheel' || patch.reed === 'lip')
+    && (!(note.dur > 0 && rate > 0) || !Number.isFinite(note.dur * rate))) return 0;
+  return Math.ceil((note.dur + releaseTime(patch) * 1.6 + .03) * rate);
 }
 
 export function render(patch, note, rate) {
   const p = {...defaults, ...patch};
-  const envSpec = p.env, envA = envSpec.a ?? .005, envD = envSpec.d ?? .2, envS = envSpec.s ?? .7, envR = envSpec.r ?? .2;
+  const envSpec = p.env, envA = envSpec.a ?? .005, envD = envSpec.d ?? .2, envS = envSpec.s ?? .7, envR = releaseTime(p);
   const held = note.dur, peakAt = Math.max(1e-4, envA), invPeak = 1 / peakAt;
   const invDecay = -1 / Math.max(1e-4, envD / 3), span = 1 - envS;
   const atRelease = held <= peakAt ? held * invPeak : envS + span * Math.exp((held - peakAt) * invDecay);
   const invRel = -1 / Math.max(1e-4, envR / 4.6);
-  const count = Math.ceil((note.dur + envR * 1.6 + .03) * rate);
-  const voices = clamp(Math.round(p.voices), 1, 8), stereo = voices > 1;
+  const count = maxFrames(p, note, rate);
+  const voices = clamp(Math.round(p.voices), 1, p.singing ? 9 : 8), stereo = voices > 1;
   const left = new Float32Array(count), right = stereo ? new Float32Array(count) : null;
+  if (p.electric === 'tonewheel' && !p.vowels) {
+    tonewheel(p, note, rate, left, right, voices);
+    return stereo ? [left, right] : left;
+  }
+  // Keep the fixed vowel tables for cuts, pads, and instrument effects.
+  // A sung line moves the resonances of each singer through the vowel.
+  if (p.singing) {
+    sing(p, note, rate, left, right, voices);
+    return stereo ? [left, right] : left;
+  }
   const shapes = p.vowels ? p.vowels.map(v => vowelFormants[v] ?? vowelFormants.a) : [p.formants];
-  const dark = shapes.map(f => table(p, note.hz, rate, p.bright, f));
-  const light = shapes.map(f => table(p, note.hz, rate, 0, f));
+  const physical = (p.bow || p.reed) && !p.vowels;
+  const slur = physical && note.glideFrom != null && p.glide !== 0;
+  const sourceHz = slur ? midiHz(note.glideFrom) : note.hz;
+  const maxHz = slur ? Math.max(note.hz, sourceHz) : note.hz;
+  // Cap the accordion's two middle ranks at about 5.4 beats per
+  // second in the treble. A written detune overrides the ceiling.
+  if (p.reed === 'free' && patch.detune == null) p.detune = Math.min(10, 4670 / note.hz);
+  const highest = physical ? maxHz * 2 ** (((voices > 1 ? p.detune : 0) + p.vib) / 1200) : maxHz;
+  // With no playable harmonic, skip both the contact solve and the attack
+  // noise. Keep an invalid slide from seeding a table for another note.
+  const reed = isFreeReed(p.reed), lip = p.reed === 'lip';
+  const invalidStroke = (p.bow || reed || lip)
+    && (!(held > 0) || !Number.isFinite(rate / Math.min(note.hz, sourceHz)) || (lip && !count));
+  if (physical && (invalidStroke || !(note.hz > 0 && sourceHz > 0 && highest <= rate * .44))) {
+    return stereo ? [left, right] : left;
+  }
+  const dark = shapes.map(f => table(p, note.hz, rate, p.bright, f, false, highest));
+  const light = shapes.map(f => table(p, note.hz, rate, 0, f, true, highest));
+  if (physical && lip) {
+    const forte = table(p, note.hz, rate, 0, p.formants, true, highest, true);
+    brass(p, note, rate, left, right, voices, dark[0], light[0], forte, slur ? sourceHz : null);
+    return stereo ? [left, right] : left;
+  }
+  if (physical && p.bow) {
+    bowStroke(p, note, rate, dark[0], light[0], left, right, voices, slur ? sourceHz : null);
+    return stereo ? [left, right] : left;
+  }
+  if (physical && reed) {
+    // Band-limit the octave separately, including the top of a slide.
+    const upper = p.reed === 'octave' && 2 * highest <= rate * .44
+      ? [table(p, 2 * note.hz, rate, p.bright, p.formants, false, 2 * highest),
+        table(p, 2 * note.hz, rate, 0, p.formants, true, 2 * highest)] : null;
+    freeReeds(p, note, rate, left, right, voices, [dark[0], light[0]], upper, slur ? sourceHz : null);
+    return stereo ? [left, right] : left;
+  }
   let ns = (note.seed >>> 0) || 1;
   const nextNoise = () => { ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0; return ns * INV_2P31 - 1; };
   const velGain = 1 - p.velAmp + p.velAmp * note.vel;
@@ -154,7 +388,7 @@ export function render(patch, note, rate) {
     pGr[v] = Math.sin((pan + 1) * Math.PI / 4);
   }
   const targetHz = note.hz;
-  const from = note.glideFrom ? 440 * 2 ** ((note.glideFrom - 69) / 12) : targetHz;
+  const from = note.glideFrom == null ? targetHz : midiHz(note.glideFrom);
   const glide = Math.exp(-1 / (.07 * rate / 3));
   let hz = from;
   const scale = 1 / Math.sqrt(voices), velScale = velGain * scale;
@@ -169,8 +403,9 @@ export function render(patch, note, rate) {
   let decayExp = peakSample < heldSample ? Math.exp(((peakSample + 1) * invRate - peakAt) * invDecay) / decayStepMul : 0;
   let relExp = heldSample < count ? Math.exp((heldSample * invRate - held) * invRel) / relStepMul : 0;
 
-  if (p.bow && !multiVowel) {
-    bowStroke(p, note, rate, dark[0], light[0], left, right, voices);
+  let windAir;
+  if (physical) {
+    windAir = stroke(p, note, rate, dark[0], light[0], left, right, voices);
   } else if (!multiVowel && voices === 1) {
     const d0 = dark[0], l0 = light[0], baseRatio0 = pBaseRatio[0], vibStep0 = pVibStep[0];
     const monoGain = (pGl[0] + pGr[0]) * .707 * velScale;
@@ -321,18 +556,28 @@ export function render(patch, note, rate) {
   }
   // Air: breath or bow noise through the instrument's own resonance, strongest at the attack.
   if (p.breath || p.chiff || p.consonant) {
-    const env = adsr(p.env, note.dur);
-    const air = new Float32Array(count);
-    let onset = 1, cons = 1;
-    const onsetMul = Math.exp(-invRate / .03), consMul = Math.exp(-invRate / .012);
-    for (let i = 0; i < count; i++) {
-      const t = i * invRate;
-      ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0;
-      air[i] = (ns * INV_2P31 - 1) * (p.breath * env(t) + p.chiff * onset + p.consonant * cons) * velGain;
-      onset *= onsetMul; cons *= consMul;
+    const air = windAir ?? new Float32Array(count);
+    if (!windAir) {
+      const env = adsr(p.env, note.dur);
+      let onset = slur ? .18 : 1, cons = 1;
+      const onsetMul = Math.exp(-invRate / .03), consMul = Math.exp(-invRate / .012);
+      for (let i = 0; i < count; i++) {
+        const t = i * invRate;
+        ns ^= ns << 13; ns >>>= 0; ns ^= ns >>> 17; ns ^= ns << 5; ns >>>= 0;
+        air[i] = (ns * INV_2P31 - 1) * (p.breath * env(t) + p.chiff * onset + p.consonant * cons) * velGain;
+        onset *= onsetMul; cons *= consMul;
+      }
     }
     section(biquad('bandpass', p.breathHz, rate, 1.1)).block(air);
-    for (let i = 0; i < count; i++) { left[i] += air[i]; if (stereo) right[i] += air[i]; }
+    if (windAir) {
+      // During the first few cycles the turbulent jet excites the bore
+      // before a pitched oscillation has had time to build.
+      const mode = p.reed === 'cylinder' ? 3 : 2;
+      if (mode * targetHz < rate * .44) section(biquad('peak', mode * targetHz, rate, 7, 11)).block(air);
+    }
+    for (let i = 0; i < air.length; i++) { left[i] += air[i]; if (stereo) right[i] += air[i]; }
   }
+  if (p.radiator) resonate(left, rate, p.radiator, p.resonance);
+  if (right && p.bow && p.radiator) resonate(right, rate, p.radiator, p.resonance);
   return stereo ? [left, right] : left;
 }

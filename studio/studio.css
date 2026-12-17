@@ -142,6 +142,10 @@ i {
   height: 30px;
   color: var(--muted);
 }
+.actions .icon svg {
+  display: block;
+  margin: auto;
+}
 button.primary,
 button.orange {
   background: var(--vapor);
@@ -641,6 +645,13 @@ main {
 .zoom button {
   min-width: 28px;
 }
+#follow {
+  margin-right: 4px;
+}
+#follow[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--field);
+}
 #desk.scoreDocked {
   --rail: clamp(198px, 16cqw, 232px);
 }
@@ -817,8 +828,16 @@ body.hasSession #composer {
 #where {
   margin-left: 5px;
 }
-#syntax {
+#toneToggle {
   margin-left: auto;
+}
+#toneToggle[aria-expanded='true'],
+#tonePanel button[aria-pressed='true'] {
+  color: var(--hi);
+  background: var(--selected);
+}
+#toneToggle,
+#syntax {
   padding: 3px 7px;
   color: var(--muted);
   font-size: 12px;
@@ -838,9 +857,42 @@ body.hasSession #composer {
   min-width: 23px;
   background: var(--field);
 }
-#gain {
+#mixer .fader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 5px;
+}
+.fader label {
+  color: var(--muted);
+}
+.fader input {
+  appearance: none;
+  width: clamp(52px, 11cqw, 105px);
+  min-height: 23px;
+  background: linear-gradient(to right, #555 var(--from), var(--hi) var(--from) var(--to), #555 var(--to))
+    center / 100% 2px no-repeat;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.fader input::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.fader input:hover::-webkit-slider-thumb,
+.fader input:active::-webkit-slider-thumb {
+  background: var(--hi);
+}
+#gain,
+#pan {
   text-align: center;
-  min-width: 54px;
+  min-width: 6ch;
+}
+#pan {
+  min-width: 5ch;
 }
 #mixer button[aria-pressed='true'],
 #mixer select {
@@ -858,9 +910,36 @@ body.hasSession #composer {
   font-size: 11px;
   line-height: 1.3;
 }
+#noteTools:has(#noteActions:not([hidden])) #tip {
+  white-space: nowrap;
+}
 #noteActions {
   margin-left: auto;
   flex-wrap: wrap;
+}
+#noteActions .touchPair {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+#noteActions .touch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline: 3px;
+  font-size: 11px;
+}
+.touch input {
+  width: 55px;
+  height: 24px;
+  padding: 1px 3px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  font-variant-numeric: tabular-nums;
+}
+.touch input:invalid {
+  border-color: var(--warn, #eb945d);
 }
 #split {
   color: var(--muted);
@@ -871,6 +950,197 @@ body.hasSession #composer {
 #split button,
 #alternatives button:last-child {
   color: var(--hi);
+}
+#pedalLane,
+#pedalBars {
+  display: flex;
+  min-width: 0;
+  height: 24px;
+}
+#pedalLane {
+  margin-block: -6px;
+  flex: none;
+  font-size: 10px;
+}
+#pedalBars {
+  flex: 1;
+}
+#pedalBars button,
+#editPedal {
+  display: flex;
+  padding: 0;
+  min-width: 0;
+  background: none;
+  color: var(--quiet);
+  border-radius: 0;
+}
+#editPedal {
+  align-items: center;
+  width: 29px;
+}
+#pedalBars button {
+  flex: 1;
+  align-items: end;
+  padding-bottom: 4px;
+  border-left: 1px solid var(--line);
+}
+#pedalBars i {
+  flex: 1;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+  border-top: 1px solid;
+}
+#pedalLane button:is(:hover,:focus-visible) {
+  color: var(--hi);
+}
+#pedalEditor {
+  margin: 0;
+  inset: auto;
+  width: min(276px, 100vw - 12px);
+  max-height: calc(100dvh - 12px);
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid #414141;
+  box-shadow: 0 10px 36px #000a;
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 13px;
+}
+#pedalEditor:popover-open {
+  display: grid;
+  gap: 10px;
+}
+#pedalEditor .line {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#pedalSteps {
+  flex: 1;
+}
+#pedalEditor button {
+  padding: 4px 7px;
+}
+#pedalError {
+  color: var(--bad);
+}
+#pedalError:empty {
+  display: none;
+}
+#closePedal,
+#setPedal {
+  margin-left: auto;
+}
+#pedalHint,
+#pedalEditor small {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--muted);
+}
+#inspector.shaping :is(#detail, #pedalLane, #noteTools, #drum, #beatBar, #hitMode) {
+  display: none;
+}
+#tonePanel {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  gap: 10px;
+  background: var(--footer);
+  font-size: 12px;
+}
+#tonePanel .line {
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+#tonePanel :is(button, select) {
+  padding: 4px 7px;
+  font-size: inherit;
+  background: var(--field);
+}
+#soundSpan,
+#roomScope {
+  color: var(--muted);
+}
+#soundScope {
+  margin-right: auto;
+}
+#soundWord {
+  max-width: 20ch;
+}
+#echoClock {
+  min-height: 28px;
+}
+#movement {
+  display: flex;
+  gap: 6px 1.5em;
+  flex-wrap: wrap;
+}
+#movement .fader {
+  display: flex;
+  flex: 1 0 min(100%, 215px);
+  align-items: center;
+  gap: 10px;
+}
+#movement input {
+  flex: 1;
+  min-width: 26px;
+}
+#movement label {
+  width: 5ch;
+}
+#movement output {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--hi);
+}
+#roomRow {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+@container (width < 460px) {
+  .partTitle #which {
+    flex: 1;
+    min-width: 0;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .partTitle #where {
+    display: none;
+  }
+  #tonePanel {
+    padding: 8px;
+    gap: 7px;
+  }
+  #tonePanel .line {
+    gap: 4px;
+  }
+  #soundScope {
+    flex: 0 0 100%;
+  }
+  #soundSpan {
+    margin-left: auto;
+  }
+  #soundWord {
+    max-width: min(20ch, 48%);
+    margin-right: auto;
+  }
+  #roomScope {
+    font-size: 11px;
+  }
+  #roomPreset {
+    max-width: 14ch;
+  }
+  #inspector.shaping {
+    gap: 6px;
+    padding-block: 7px;
+  }
+  #inspector.shaping .partTitle {
+    gap: 4px;
+  }
+  #inspector.shaping #movement .fader {
+    min-height: 22px;
+  }
 }
 #detail {
   display: flex;
@@ -929,11 +1199,15 @@ body.hasSession #composer {
   pointer-events: none;
 }
 .piano button:hover:enabled,
-.piano button[aria-pressed='true'],
+#detail .piano button[aria-pressed='true'],
 .piano button:focus-visible {
   background: #fff;
   z-index: 1;
   cursor: grab;
+}
+#detail .piano button[aria-pressed='true'] {
+  outline: 1px solid var(--hi);
+  outline-offset: 1px;
 }
 .piano button:active:enabled {
   cursor: grabbing;
@@ -956,6 +1230,17 @@ body.hasSession #composer {
 }
 .cells {
   flex: 1 0 0;
+  position: relative;
+}
+.editHead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #fff;
+  box-shadow: 0 0 3px #000b;
+  z-index: 2;
+  pointer-events: none;
 }
 .cells button {
   min-width: 10px;
@@ -977,6 +1262,27 @@ body.hasSession #composer {
 }
 .laneName[aria-pressed='true'] {
   color: var(--ink);
+}
+.cells button:is(.earlyHit, .lateHit) {
+  position: relative;
+}
+.cells button:is(.earlyHit, .lateHit)::after {
+  content: '';
+  position: absolute;
+  inset-block: 23%;
+  width: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.cells .earlyHit::after {
+  left: 2px;
+}
+.cells .lateHit::after {
+  right: 2px;
+}
+.cells .selectedHit {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
 }
 .cells .beat {
   background: #313131;
@@ -1127,8 +1433,88 @@ footer button {
   padding: 3px 0;
   font-size: 12px;
 }
-#playCue i {
+#playCue i,
+#lessonToggle[aria-expanded='true'],
+#lessonHear {
   color: var(--hi);
+}
+#lesson {
+  flex: none;
+  max-height: min(154px, 21dvh);
+  padding: 9px 16px;
+  background: var(--footer);
+  border-block: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 12px;
+}
+#lesson > .line {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+#lessonTitle {
+  font-size: inherit;
+}
+#lesson .line .line {
+  gap: 2px;
+}
+#lesson .lessonTravel {
+  margin-left: auto;
+  max-width: 100%;
+}
+#lessonScene {
+  min-width: 0;
+  max-width: 20ch;
+  padding: 3px;
+  background: var(--field);
+}
+#lesson button {
+  padding: 4px 7px;
+}
+#lesson button[aria-pressed='true'] {
+  color: var(--hi);
+  background: var(--selected);
+}
+#lessonText {
+  line-height: 1.65;
+  color: #d6d4cf;
+  margin-top: 6px;
+  user-select: text;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#lessonText span {
+  color: var(--muted);
+}
+#lessonClose {
+  color: var(--muted);
+  font-size: 16px;
+}
+@container (width < 870px) {
+  #lessonTitle {
+    display: none;
+  }
+  #lesson .line {
+    justify-content: space-between;
+  }
+  #lesson .lessonTravel {
+    margin-left: 0;
+  }
+}
+@container (width < 650px) {
+  #lesson {
+    padding: 7px 9px;
+    max-height: 28dvh;
+  }
+  #lesson > .line {
+    gap: 4px;
+  }
+  #lesson .lessonTravel {
+    width: 100%;
+  }
+  #lesson button {
+    padding: 4px 5px;
+  }
 }
 #listen {
   max-width: 65%;
@@ -1142,6 +1528,29 @@ footer button {
 #storage:before {
   content: '·';
   margin-right: 8px;
+}
+#writing {
+  padding: 4px 12px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 12px;
+}
+#writingName {
+  max-width: 50%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#writingBar {
+  flex: 1 0 34px;
+  width: 0;
+  height: 6px;
+  accent-color: var(--hi);
+}
+#writingPercent {
+  min-width: 3ch;
+  text-align: right;
 }
 #error:not(:empty),
 #composeError:not(:empty),
@@ -1257,7 +1666,8 @@ dd {
   flex-direction: column;
   border-left: 1px solid var(--line);
   flex: none;
-  width: clamp(400px, var(--sessionWidth, 44vw), 100vw - 420px);
+  /* Leave room for the score until the player drags the divider. */
+  width: clamp(400px, var(--sessionWidth, min(44vw, 100vw - 746px)), 100vw - 420px);
 }
 #grip {
   position: absolute;
@@ -1282,11 +1692,231 @@ dd {
 #expand {
   margin-left: auto;
 }
-#sessionScope {
-  padding: 0 16px 10px;
+.sessionTarget {
+  padding: 2px 14px 9px 16px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
   color: var(--muted);
-  border-bottom: 1px solid var(--line);
+}
+#sessionScope {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#newSelection, #copyNext {
+  background: var(--selected);
+  color: var(--ink);
+  flex: none;
+  padding: 5px 8px;
+}
+#nextNotice {
+  padding: 8px 14px 6px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#nextNotice .line { margin-bottom: 5px; }
+#nextPrompt { flex: 1; color: var(--ink); resize: none; line-height: 1.35; overflow: auto; }
+#brief[open] {
+  display: flex;
+  flex-direction: column;
+}
+#brief .dialog-title, #requestActions {
+  flex: none;
+  margin: 0;
+}
+#reviewBody {
+  overflow: auto;
+  padding: 0 4px;
+  margin: 0 -4px;
+  overscroll-behavior: contain;
+}
+#requestActions {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+#requestActions p { margin: 0 0 8px; padding: 0; }
+#requestActions p:empty { display: none; }
+@media (max-width: 480px), (max-height: 500px) {
+  #brief { padding: 12px; }
+  #requestActions button { padding-inline: 7px; }
+}
+#reviewClip {
+  display: block;
+  padding: 10px 12px;
+  font: 13px/1.6 var(--mono);
+  background: var(--field);
+  color: var(--hi);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  max-height: 7em;
+  overflow: auto;
+  user-select: text;
+  margin-bottom: 16px;
+}
+#reviewClip { white-space: pre-wrap; }
+#otherParts, #summary { overflow-wrap: anywhere; }
+#voices, #voices details > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 2px 8px;
+}
+#voices {
+  max-height: 27dvh;
+  overflow: auto;
+  margin: 6px 0;
+}
+#voices details { grid-column: 1 / -1; }
+#voices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 6px 4px;
+  overflow-wrap: anywhere;
+}
+#voices label:hover, #voices label:focus-within { background: var(--field); }
+#voices label:has(:checked) { color: var(--hi); }
+#voices input { margin: 0; accent-color: var(--hi); flex: none; }
+#brief .requestChoice { flex-wrap: nowrap; align-items: start; cursor: pointer; line-height: 1.5; }
+#brief .requestChoice input { flex: none; margin: 3px 0; accent-color: var(--hi); }
+#soundRequest:has(:disabled) { color: var(--muted); cursor: default; }
+#soundRequest:has(:checked) { color: var(--hi); }
+#brief #soundHelp { margin: 2px 0 12px 21px; font-size: 12px; }
+#soundHelp:empty { display: none; }
+#nextInstruction textarea { margin: 6px 0 14px; }
+#sessionSource {
+  margin: 9px 16px 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#sessionSource .line {
+  justify-content: space-between;
+}
+#copyCurrent {
+  color: var(--ink);
+  background: var(--field);
+  padding: 4px 7px;
+}
+#currentClip {
+  width: 100%;
+  margin-top: 5px;
+  user-select: text;
+}
+#sessionChanges {
+  margin-bottom: 8px;
+  flex-wrap: nowrap;
+}
+#changeLabel {
+  flex: none;
+  color: var(--ink);
+}
+#changeBars {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: auto;
+  padding: 3px 1px;
+}
+#changeBars button {
+  flex: none;
+  padding: 3px 6px;
+  min-width: 26px;
+  color: var(--ink);
+  background: var(--field);
+}
+#changeBars button:hover {
+  background: #303030;
+}
+#changeBars .sharedBar {
+  color: var(--hi);
+  box-shadow: inset 0 0 0 1px #914829;
+}
+#overlapStatus {
+  color: var(--hi);
+  margin-bottom: 8px;
+}
+#overlapScope {
+  margin-right: auto;
+}
+#reviewVoice {
+  max-width: calc(100% - 120px);
+  min-width: 0;
+  margin-right: auto;
+  text-overflow: ellipsis;
+}
+#reviewBars {
+  margin: 12px 0;
+  overflow: auto;
+  max-height: 42dvh;
+  scrollbar-gutter: stable;
+}
+#reviewBars > div {
+  display: grid;
+  grid-template-columns: 8ch minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 581px) {
+  #reviewBars.arrangement > div { grid-template-columns: 14ch minmax(0, 1fr) minmax(0, 1fr); }
+}
+#reviewBars.arrangement b { overflow-wrap: anywhere; font-size: 11px; font-weight: 400; }
+#reviewBars.arrangement b span { display: block; font-weight: 650; font-size: 12px; }
+#overlap .allBars { display: inline-flex; }
+#reviewBars .changedBoth b { color: var(--hi); }
+#reviewBars [aria-current='true'] b {
+  color: var(--hi);
+}
+#reviewListen[aria-busy='true'] button[aria-pressed='true'] {
+  color: var(--muted);
+}
+#reviewBars button {
+  display: flex;
+  align-items: baseline;
+  text-align: left;
+  gap: 1ch;
+  padding: 8px;
+  min-height: 34px;
+  background: var(--field);
+  color: var(--muted);
+}
+#reviewBars button[aria-pressed='true'] {
+  background: #3b251c;
+  color: var(--hi);
+  box-shadow: inset 0 0 0 1px #a14b29;
+}
+#reviewBars button span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  min-width: 0;
+}
+#reviewListen {
+  gap: 4px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+#reviewListen button {
+  padding-inline: 8px;
+}
+#reviewListen button[aria-pressed='true'] {
+  color: var(--hi);
+  background: var(--field);
+}
+#reviewListen span,
+#reviewClock {
+  color: var(--muted);
+  font-size: 12px;
+}
+#reviewPlay {
+  margin-left: auto;
+}
+#overlapError {
+  color: var(--bad);
+}
+#mergeTake {
+  margin-left: auto;
 }
 #terminal {
   flex: 1;
@@ -1347,6 +1977,7 @@ body.expanded #grip {
   #expand {
     display: none;
   }
+  #hideSession { margin-left: auto; }
   header {
     flex-wrap: wrap;
     gap: 6px 0;
@@ -1421,7 +2052,26 @@ body.expanded #grip {
     max-width: 42%;
   }
 }
+@media (min-width: 581px) {
+  #commands #djMenu {
+    display: none;
+  }
+}
 @media (max-width: 580px) {
+  #reviewBars > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #reviewBars b {
+    grid-column: span 2;
+  }
+  #reviewBars.arrangement b span { display: inline; margin-right: 1ch; }
+  #overlap { padding: 14px 12px; }
+  #overlap .allBars button { padding-inline: 6px; }
+  #overlapScope { font-size: 12px; }
+  #overlap .dialog-title { margin-bottom: 8px; }
+  #overlapHint { margin: 8px 0; }
+  #reviewListen { padding: 6px 0; }
+  #djSet,
   .step,
   #agentToggle i {
     display: none;
@@ -1487,6 +2137,11 @@ body.expanded #grip {
   #mixer {
     gap: 3px;
   }
+  #mixer .fader {
+    gap: 3px;
+    margin-right: 0;
+  }
+  #editPedal,
   .pianoKeys {
     width: 23px;
   }
@@ -1507,6 +2162,17 @@ body.expanded #grip {
   }
 }
 @container (width < 400px) {
+  #detail.kitGrid ~ #noteTools:has(#noteActions:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+  }
+  #detail.kitGrid ~ #noteTools #noteActions:not([hidden]) {
+    display: contents;
+  }
+  #detail.kitGrid ~ #noteTools .touchPair {
+    grid-area: 2 / 1 / auto / -1;
+    justify-content: space-between;
+  }
   .strip #range {
     flex: 1 1 auto;
     min-width: 105px;

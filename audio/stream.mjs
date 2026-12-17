@@ -4,6 +4,7 @@
 import {parseTrack} from '../track/parse.mjs';
 import {perform} from '../track/perform.mjs';
 import {createRenderer, noteCache} from './mixer.mjs';
+import {renderPickup} from './pickup.mjs';
 import {describeBuses} from './describe.mjs';
 
 // Streaming: render a score a slice at a time, a little ahead of where the
@@ -84,8 +85,17 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
       try {
         if (message.type === 'load') {
           lookahead = Number.isFinite(message.prebuffer) ? Math.max(ahead, Math.min(32, message.prebuffer)) : ahead;
-          id = message.id; epoch = 0; heard = at = Math.max(0, message.from ?? 0); ended = false; pending = null;
+          // A queued pump reads the current renderer and ID together.
+          // Retire the old renderer before validating the next cue.
+          renderer = null; pending = null;
+          id = message.id; epoch = 0; heard = at = Math.max(0, message.from ?? 0); ended = false;
+          if (!Number.isSafeInteger(Math.round(at * rate))) throw new RangeError('Choose a position in the song.');
           const performance = compile(message.text);
+          if (message.pickup) {
+            if (message.pickup.incomingAt !== at) throw new RangeError('The drum pickup must lead into the requested cue');
+            const pickup = renderPickup(performance, message.pickup, rate, cache);
+            post({type:'chunk', id, ...pickup}, [pickup.left.buffer, pickup.right.buffer]);
+          }
           renderer = at > 0 ? warmUp(performance, at) : open(performance, 0);
           at = renderer.position / rate;
           schedule();
@@ -112,7 +122,7 @@ export function createStream(post, {rate = 44100, ahead = 6, slice = .25, warm =
             } else swap(next);
           }
           schedule();
-        } else if (message.type === 'clock') { heard = message.time; schedule(); }
+        } else if (message.type === 'clock' && Number.isFinite(message.time)) { heard = message.time; schedule(); }
         else if (message.type === 'stop') { renderer = null; pending = null; }
       } catch (error) { post({type: 'error', id: message.id ?? id, message: String(error?.message ?? error)}); }
     }

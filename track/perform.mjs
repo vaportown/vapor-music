@@ -3,11 +3,13 @@
 
 import {parseChord, parseKey, degreeSemitones, chordDegreeSemitones, voiceChord, pitchClass, mod, clamp,
   displayChord, keyLabel, prefersFlats} from './theory.mjs';
-import {resolveScene, numberArg, sceneWords} from './parse.mjs';
+import {resolveScene, numberArg, sceneMeter, sceneWords, sceneParameter} from './parse.mjs';
 import {instrument as lookup, lane as laneId, lanes} from './catalog.mjs';
 import {readClip, readChords, splitBars} from './clips.mjs';
 import {expandIdiom, idiomFrame} from './idioms.mjs';
 import {table} from './table.mjs';
+import {performPedals} from './pedal.mjs';
+import {sceneTime, readRubato} from './pulse.mjs';
 
 // Performing turns the written score into sounding notes: it follows the form,
 // reads each clip against the key and the chord of the moment, voice-leads
@@ -49,6 +51,9 @@ const voicingDefaults = {
  */
 export const limits = Object.freeze({seconds: 1800, notes: 120000, held: 96, scenes: 1000});
 
+// A live edit keeps the outgoing and incoming performances in memory together.
+export const editLimits = Object.freeze({seconds: 240, notes: 20000, scenes: 128});
+
 // A timing mark names a one-based bar in an occurrence and the number of
 // preceding attacks in the original clip. Drum lanes have independent streams.
 export function readTiming(values, kit) {
@@ -75,12 +80,13 @@ function paramMap(params) {
 /** Words on a part (or in a scene, as `part.word:value`) that change how it is played rather than how it sounds. */
 export const performWords = table({
   words: 'lyric labels for local takes, one per attack. The browser plays guide notes',
+  pedal: 'piano or upright damper pedal. Divide a bar with digits from 0 (up) to 9 (down), as in pedal=9990,9900',
   human: 'variation in timing and touch, 0–100 (0 follows the grid, default follows the track)',
   vel: 'how hard it plays, percent (100)',
   oct: 'shift by octaves: oct1, oct-1',
   reg: 'the MIDI pitch its register centres on (60 is middle C)',
   gate: 'how much of each written note is held, percent; gate0 lets notes ring',
-  vo: 'chord voicing: close open shell rootless quartal power triad full cluster',
+  vo: 'voice chords with close, open, shell, rootless, quartal, power, triad, full, cluster, or guitar (one to six adjacent strings)',
   n: 'how many notes a chord voicing has, 1–8',
   strum: 'milliseconds between the notes of a strummed chord',
   lag: 'play this many milliseconds late (negative: early)',
@@ -97,7 +103,6 @@ export function seatParts(track, warn = () => {}) {
 }
 
 function layout(track, parts, warn) {
-  const bq = track.meter[0] * 4 / track.meter[1];
   const sections = [];
   let seconds = 0, beats = 0, barNumber = 0;
   let cut = false;
@@ -112,17 +117,30 @@ function layout(track, parts, warn) {
       const value = Number(word('tempo'));
       if (value >= 20 && value <= 300) tempo = value; else warn('Scene ' + name + ' has an unusable tempo', {field: fields.get('tempo')});
     }
+    let meter = track.meter;
+    try { meter = sceneMeter(track, fields); }
+    catch (error) { warn('Scene ' + name + ': ' + error.message, {field: fields.get('bars.meter')}); }
+    const bq = meter[0] * 4 / meter[1];
+    const timing = word('tempo.rubato');
+    const rubato = timing === undefined ? null : readRubato(timing, meter, tempo);
+    if (timing !== undefined && !rubato)
+      warn('Scene ' + name + ': tempo.rubato needs a millisecond offset for every beat after the downbeat, up to 120 ms or one sixth of a beat', {field: fields.get('tempo.rubato')});
     // Sort this scene's fields by part. A whole-part clip resets lanes written before it.
     const clips = new Map(parts.map(p => [p.id, {clip: null, lanes: new Map(), params: new Map()}]));
     for (const field of fields.values()) {
       if (field.sub === null && sceneWords.includes(field.target)) continue;
+      if (field.target === 'tempo' && field.sub === 'rubato') continue;
+      if (field.target === 'bars' && field.sub === 'meter') continue;
       const seat = clips.get(field.target);
       if (!seat) { warn('Scene ' + name + ' writes for a part that has no seat: ' + field.target, {field}); continue; }
       const part = parts.find(p => p.id === field.target);
       if (field.sub === null) seat.clip = field.value;
       else if (part.entry.kind === 'kit' && laneId(field.sub)) seat.lanes.set(laneId(field.sub), field.value);
-      else if (field.value === '.') seat.params.delete(field.sub);          // `.` hands the setting back to the part
-      else seat.params.set(field.sub, field.value.split('_'));
+      else {
+        const key = sceneParameter(field.sub,part.entry.kind === 'kit');
+        if (field.value === '.') seat.params.delete(key);
+        else seat.params.set(key,field.value.split('_'));
+      }
     }
     const chordBars = word('chords') ? readChords(word('chords')) : null;
     let bars = Number(word('bars'));
@@ -163,7 +181,7 @@ function layout(track, parts, warn) {
       for (let i = spans.length - 1; i >= 0; i--) { if (spans[i].start >= bars * bq) spans.splice(i, 1); else spans[i].end = Math.min(spans[i].end, bars * bq); }
     }
     const length = bars * bq * 60 / tempo;
-    sections.push({index, name, key, tempo, bars, bq, start: seconds, end: seconds + length, startBeat: beats,
+    sections.push({index, name, key, tempo, meter, rubato, bars, bq, start: seconds, end: seconds + length, startBeat: beats,
       startBar: barNumber, spans, clips, into: word('into') ?? null, energy: numberArg(word('energy'), null)});
     seconds += length; beats += bars * bq; barNumber += bars;
   });
@@ -260,18 +278,12 @@ export function perform(track, options) {
   const sections = layout(track, parts, warn);
   const events = [];
   const state = parts.map(() => ({hand: null}));
-  const swing = track.swing, straight = swing.amount === 50 || track.meter[1] === 8;
   let full = false;
 
   sections.forEach((section, s) => {
     if (full) return;
-    const {bq, tempo, spans} = section, beat = 60 / tempo;
-    const swung = at => {
-      if (straight) return at;
-      const unit = swing.grid === 8 ? 1 : .5, pair = Math.floor(at / unit + 1e-9), f = at / unit - pair, a = swing.amount / 100;
-      return (pair + (f < .5 - 1e-9 ? f * a / .5 : a + (f - .5) * (1 - a) / .5)) * unit;
-    };
-    const seconds = at => section.start + swung(at) * beat;
+    const {bq, tempo, meter, spans} = section, beat = 60 / tempo;
+    const seconds = at => sceneTime(at, section, track);
     const spanAt = at => spans.find(span => at >= span.start - 1e-9 && at < span.end - 1e-9) ?? spans.at(-1);
     const nextChord = span => spans[spans.indexOf(span) + 1]?.chord ?? sections[s + 1]?.spans[0]?.chord ?? span.chord;
     const energy = section.energy === null ? 1 : clamp(.55 + .45 * section.energy / 100, .3, 1.1);
@@ -296,8 +308,8 @@ export function perform(track, options) {
           while (list?.length && list.at(-1).bar <= bar + 1e-9) after = list.pop().after;
         }
         const jitter = (r(after) - .5) * .022 * loose * tight;
-        event.t = Math.max(0, event.t + lag + jitter);
-        event.vel = clamp(event.vel * level * (1 + (r() - .5) * .16 * loose), .02, 1);
+        event.t = Math.max(0, event.t + lag + jitter + (options?.writtenTiming ? 0 : (event.offset ?? 0) / 1000));
+        event.vel = clamp(event.vel * level * (1 + (r() - .5) * .16 * loose), event.velocity == null ? .02 : 1 / 127, 1);
         event.part = part.index; event.section = s;
         if (event.d > limits.held) { event.d = limits.held; event.ring = false; warn('A note held longer than ' + limits.held + ' seconds is cut there (' + section.name + ', ' + part.id + ')'); }
         if (events.length >= limits.notes) full = true; else events.push(event);
@@ -320,10 +332,21 @@ export function perform(track, options) {
             const at = (bar + step.at) * bq, t = seconds(at), span = seconds(at + step.span * bq) - t;
             const accent = step.at === 0 ? .04 : 0;
             const hits = step.roll ?? 1;
-            for (let i = 0; i < hits; i++) push({t: t + i * span / hits, d: span / hits, beat: section.startBeat + at,
-              lane: id, pitch: lanes[id].gm, vel: (step.level + accent) * (hits > 1 ? .62 + .38 * (i + 1) / hits : 1)}, r, tight);
-            if (step.flam) push({t: t - .028, d: .028, beat: section.startBeat + at, lane: id, pitch: lanes[id].gm,
-              vel: step.level * .5}, r, tight);
+            const strike = step.velocity == null ? step.level + accent : step.velocity / 127;
+            for (let i = 0; i < hits; i++) {
+              const event = {t: t + i * span / hits, d: span / hits, beat: section.startBeat + at,
+                lane: id, pitch: lanes[id].gm, vel: strike * (hits > 1 ? .62 + .38 * (i + 1) / hits : 1)};
+              if (step.velocity != null) event.velocity = step.velocity;
+              if (step.offset) event.offset = step.offset;
+              push(event, r, tight);
+            }
+            if (step.flam) {
+              const event = {t: t - .028, d: .028, beat: section.startBeat + at, lane: id, pitch: lanes[id].gm,
+                vel: (step.velocity == null ? step.level : strike) * .5};
+              if (step.velocity != null) event.velocity = step.velocity;
+              if (step.offset) event.offset = step.offset;
+              push(event, r, tight);
+            }
           }
         }
         continue;
@@ -341,20 +364,34 @@ export function perform(track, options) {
       // With a bass underneath, a keyboard leaves the root to it and plays thirds, sevenths and colours.
       const rootless = part.entry.family === 'keys' && bassPlays && part.entry.frame === 'V';
       const style = params.get('vo')?.[0] ?? (rootless ? 'rootless' : defaultStyle), count = clamp(number('n', defaultCount), 1, 8);
-      // gate0 lets every note ring for as long as the instrument does.
+      // gate0 lets notes ring unless the player marks a short stroke.
       const gate = !params.has('gate') ? part.entry.gate : number('gate', 100) <= 0 ? 0 : clamp(number('gate', 100) / 100, .05, 1);
       const strumTime = number('strum', part.entry.family === 'plucked' ? 22 : 0) / 1000;
       const memory = state[part.index];
       const hands = new Map();
+      const positions = frame === 'V' && options?.onAttack ? new Map() : null;
       const handFor = span => {
         if (!hands.has(span)) {
           // Voice around what the band's other chord parts already hold in this chord.
-          const held = heldIn.get(span);
-          memory.hand = voiceChord(span.chord, {style, count, center, previous: memory.hand, avoid: held?.length ? held : null});
+          const held = heldIn.get(span), previous = memory.hand;
+          memory.hand = voiceChord(span.chord, {style, count, center, previous, avoid: held?.length ? held : null});
           hands.set(span, memory.hand);
+          // Record the prefix held by earlier parts without copying it on each strike.
+          positions?.set(span, {chord: span.chord, style, count, center, previous, hand: memory.hand,
+            held, prior: held?.length, uses: 0});
           if (held) held.push(...memory.hand); else heldIn.set(span, [...memory.hand]);
         }
+        if (positions) positions.get(span).uses++;
         return hands.get(span);
+      };
+      // An early finger and an early full chord use the same hand.
+      // Within this scene, save that voicing for the following span.
+      const voicedHand = (span, early) => {
+        if (!early) return handFor(span);
+        const next = spans[spans.indexOf(span) + 1];
+        memory.hand = next ? handFor(next)
+          : voiceChord(nextChord(span), {style, count, center, previous: memory.hand});
+        return memory.hand;
       };
       const pitchOf = (note, span) => {
         if (note.name) return 12 * (note.register + 1) + pitchClass(note.name) + note.alter + 12 * note.octave;
@@ -366,7 +403,7 @@ export function perform(track, options) {
           if (part.entry.role === 'bass' && note.degree === 1) return nearest(chord.bass, center - 3) + shift;
           return nearest(chord.root, center - 3) + chordDegreeSemitones(chord, note.degree) + shift;
         }
-        const hand = handFor(span), finger = note.degree - 1;
+        const hand = voicedHand(span, note.next), finger = note.degree - 1;
         return hand[mod(finger, hand.length)] + 12 * Math.floor(finger / hand.length) + shift;
       };
       const words = part.inst === 'emma' ? (params.get('words')?.[0] || 'oh').split(',') : null;
@@ -375,30 +412,48 @@ export function perform(track, options) {
       const strike = (pitch, at, step, note, order, size, span) => {
         const t = seconds(at), strum = note.strum ?? (strumTime && size > 1 ? 1 : 0);
         const delay = strum ? strumTime * (strum > 0 ? order : size - 1 - order) : 0;
-        const onBeat = Math.abs(at / (bq / track.meter[0]) - Math.round(at / (bq / track.meter[0]))) < 1e-6;
+        const onBeat = Math.abs(at / (bq / meter[0]) - Math.round(at / (bq / meter[0]))) < 1e-6;
         let vel = note.accent ? .93 : note.ghost ? .4 : .7;
         vel += at % bq < 1e-6 ? .04 : onBeat ? .015 : -.01;
         if (size > 1) vel *= order === size - 1 ? 1.03 : .94;
         if (note.strum < 0) vel *= .88;
+        // A written velocity replaces the implicit beat accent and
+        // chord weighting. Part and scene dynamics still scale it.
+        if (note.velocity != null) vel = note.velocity / 127;
         const event = {t: t + delay, d: 0, beat: section.startBeat + at, pitch: clamp(Math.round(pitch), 0, 127), vel,
-          end: at + step.span * bq, span, note, ring: gate === 0, short: note.short};
+          end: at + step.span * bq, span, note, ring: gate === 0 && !note.short, short: note.short};
         if (options?.onAttack) event.order = order;
+        if (positions && !note.name && !note.next) event.voicing = positions.get(span);
         if (words) event.word = currentWord;
-        if (note.glide && last) { event.glideFrom = last.pitch; last.legato = true; }
+        if (note.glide && last) {
+          event.glideFrom = last.pitch;
+          // A rest keeps the pitch memory. Only adjacent fingers connect.
+          if (last.sounding && !last.short && !last.ring && Math.abs(last.end - at) < 1e-7) {
+            event.connect = last.sounding;
+            last.sounding = null;
+          }
+        }
         return event;
       };
       const close = (list, at) => {
         for (const event of list) {
           const written = seconds(Math.min(at, event.end)) - event.t;
-          event.d = Math.max(.03, written * (event.short ? .45 : event.legato || event.ring ? 1 : gate));
+          event.d = Math.max(.03, written * (event.short ? .45 : event.ring ? 1 : gate));
           // What sounds, without the writing state (built by hand: a rest pattern is slow here, on every note).
           const sounding = {t: event.t, d: event.d, beat: event.beat, pitch: event.pitch, vel: event.vel, ring: event.ring};
+          // A written q chooses the tabla stroke. A gate or a later stop changes only its release.
+          if (event.short && part.inst === 'tabla') sounding.short = true;
+          if (event.note.velocity != null) sounding.velocity = event.note.velocity;
+          if (event.note.offset) sounding.offset = event.note.offset;
           if (event.word !== undefined) sounding.word = event.word;
           if (event.glideFrom !== undefined) sounding.glideFrom = event.glideFrom;
           push(sounding, r, part.entry.role === 'bass' ? .4 : 1);
+          // Both attacks now have their performed timing, including strum and offsets.
+          if (event.connect) event.connect.d = clamp(sounding.t - event.connect.t, .03, limits.held);
+          if (event === last) event.sounding = sounding;
           // Preserve strike order and the written end for the editor. Timing,
           // strum, and gate can move both edges of the audible note.
-          options?.onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end));
+          options?.onAttack?.(sounding, event.order, section.startBeat + Math.min(at, event.end), event.voicing);
         }
       };
       for (let bar = 0; bar < section.bars && !full; bar++) for (const step of clip.bars[bar % clip.bars.length]) {
@@ -411,6 +466,8 @@ export function perform(track, options) {
             const kept = [], moved = [];
             const hand = handFor(span);
             for (const event of open) {
+              // A split hand would follow finger numbers instead of tying common tones.
+              if (event.voicing) event.voicing = {tied: true};
               if (event.note.all ? hand.includes(event.pitch) : pitchOf(event.note, span) === event.pitch) {
                 event.span = span; kept.push(event);
               } else moved.push(event);
@@ -433,19 +490,18 @@ export function perform(track, options) {
         if (words) currentWord = words[syllable++ % words.length];
         for (const note of step.notes) {
           if (note.all && frame !== 'F') {
-            // `n` before a chord plays the next chord early: an anticipation that ties into the bar line.
-            // In the voiced frame the early hand is the next chord's own hand, so the tie into the bar line holds.
-            const nextSpan = note.next ? spans[spans.indexOf(span) + 1] : null;
-            const early = note.next ? nextChord(span) : null;
-            let hand = early && frame === 'V' && nextSpan ? handFor(nextSpan)
-              : early ? voiceChord(early, {style, count, center, previous: memory.hand})
-              : frame === 'V' ? handFor(span) : voiceChord(span.chord, {style, count, center, previous: memory.hand});
-            if (early) memory.hand = hand;
+            const previous = memory.hand;
+            const chord = note.next && frame !== 'V' ? nextChord(span) : span.chord;
+            let hand = frame === 'V' ? voicedHand(span, note.next)
+              : voiceChord(chord, {style, count, center, previous});
             if (frame !== 'V') memory.hand = hand;
             // An upstroke catches only the upper strings.
             if (note.strum < 0 && hand.length > 3) hand = hand.slice(-4);
             const shift = note.alter + 12 * note.octave;
             hand.forEach((pitch, i) => open.push(strike(pitch + shift, at, step, note, i, hand.length, span)));
+            // The roll can replay the position after an earlier hand is written out.
+            if (options?.onAttack && frame !== 'V')
+              open.at(-hand.length).voicing = {chord, style, count, center, previous, hand: memory.hand};
           } else open.push(strike(pitchOf(note, span), at, step, note, open.length, step.notes.length, span));
         }
         last = open.at(-1) ?? last;
@@ -461,6 +517,7 @@ export function perform(track, options) {
     warn('The piece is cut at ' + limits.notes + ' notes');
   }
   transitions(track, sections, parts, events, warn);
+  performPedals(parts, sections, track, limits.notes, warn);
   // In time, then part, then pitch. The keys are read once into typed arrays: comparing events directly is slow,
   // because notes and drum hits are objects of different shapes. The sort is stable, so the order is the same.
   {
@@ -471,14 +528,20 @@ export function perform(track, options) {
     for (let i = 0; i < n; i++) events[i] = sorted[i];
   }
   const end = sections.at(-1)?.end ?? 0;
+  // Chords carry the same two clocks as notes. Editors need written beats
+  // to describe a selection. Decks and follow views need performed seconds.
+  function chordTime(sec, at) {
+    return Math.min(sec.end, sceneTime(at, sec, track));
+  }
   return {
     track, warnings, seconds: end, beats: sections.reduce((n, sec) => n + sec.bars * sec.bq, 0),
-    parts: parts.map(({index, id, inst, entry, params, hidden}) => ({index, id, inst, name: entry.name, family: entry.family,
+    parts: parts.map(({index, id, inst, entry, params, hidden, pedal}) => ({index, id, inst, ...(pedal && {pedal}), name: entry.name, family: entry.family,
       kind: entry.kind, role: entry.role, center: entry.center, params, hidden: !!hidden})),
     sections: sections.map(sec => ({index: sec.index, name: sec.name, start: sec.start, end: sec.end, bars: sec.bars,
-      startBar: sec.startBar, startBeat: sec.startBeat, beatsPerBar: sec.bq, tempo: sec.tempo, key: sec.key,
-      keyLabel: keyLabel(sec.key), into: sec.into,
-      chords: sec.spans.map(span => ({start: sec.start + span.start * 60 / sec.tempo, end: sec.start + span.end * 60 / sec.tempo,
+      startBar: sec.startBar, startBeat: sec.startBeat, beatsPerBar: sec.bq, meter: sec.meter, tempo: sec.tempo, key: sec.key,
+      keyLabel: keyLabel(sec.key), into: sec.into, ...(sec.rubato && {rubato: sec.rubato}),
+      chords: sec.spans.map(span => ({start: chordTime(sec, span.start), end: chordTime(sec, span.end),
+        startBeat: sec.startBeat + span.start, endBeat: sec.startBeat + span.end,
         symbol: span.chord.symbol, name: displayChord(span.chord, prefersFlats(sec.key)), root: span.chord.root})),
       params: Object.fromEntries(parts.filter(p => !p.hidden).map(p => [p.id, Object.fromEntries(sec.clips.get(p.id).params)])),
       playing: parts.filter(p => { const seat = sec.clips.get(p.id); return seat && (seat.clip || seat.lanes.size); }).map(p => p.id)})),

@@ -14,6 +14,7 @@ python3 specs/dj-deck/check.py
 | `WithoutPrematureLoopGuard.cfg` | `NoPrematureGuardLoop` | Queuing a track ahead of time arms the emergency loop before outgoing audio approaches runout. |
 | `WithoutNaturalEndSchedule.cfg` | `NaturalEndDoesNotDeadlockCue` | A cue near the outgoing score's natural end waits for nonexistent outgoing PCM instead of scheduling. |
 | `WithoutTailPlayingHold.cfg` | `PlayingReflectsAudibleOutput` | Outgoing reaches `endAt` during an active crossfade and drops `playing` to `false` while incoming sounds. |
+| `WithoutGuardTransfer.cfg` | `GuardCarriesReplacement` | A new track takes the incoming slot after the outgoing deck ends. Retiring the first worker stops the loop that carries the music. |
 | `WithoutStaleWorkerFence.cfg` | `SingleActiveIncoming` | Replacing a pre-queued auto-DJ track leaves the retired incoming worker able to mutate transport state. |
 
 ## Implementation trace conformance

@@ -25,6 +25,9 @@ test('compatible scores mix on actual grid boundaries and retain their natural c
   assert.equal(plan.strategy, 'blend');
   assert.deepEqual(planTransition(outgoing, incoming, options), plan);
   assert.equal(plan.barSeconds, 2);
+  assert.equal(plan.outgoingSeconds, outgoing.seconds);
+  assert.equal(isTransitionPlan({...plan, outgoingSeconds: NaN}), false);
+  assert.equal(isTransitionPlan({...plan, outgoingSeconds: undefined}), true);
   assert.equal(plan.at % 2, 0);
   assert.equal(plan.incomingAt % 2, 0);
   assert.ok(plan.at >= 2.5 && plan.at <= 10.5);
@@ -135,16 +138,18 @@ test('Camelot mode can leave the current tempo and meter outside the style range
 
 test('a handoff limits the compact score and the full input separately', () => {
   const options = {sessionId: 'listener', requestId: 'take-29'};
-  const score = set.replace('Late', 'Late' + 'A'.repeat(16384 - set.length));
+  const score = set.replace('Late', 'Late' + 'A'.repeat(32768 - set.length));
   const url = submissionURL(score, options);
-  assert.equal(score.length, 16384);
+  assert.equal(score.length, 32768);
   assert.ok(url.length > score.length);
   assert.equal(readSubmission(url).score, score);
   assert.throws(() => submissionURL(score + 'x', options), RangeError);
   const input = score.padEnd(65536);
   assert.equal(submissionURL(input, options), url);
   assert.throws(() => submissionURL(input + ' ', options), RangeError);
-  const padded = (url + '&extra=').padEnd(65536, 'x');
+  const [address, hash] = url.split('#');
+  assert.ok(hash.startsWith('/v19.'));
+  const padded = (address + '&extra=').padEnd(65535 - hash.length, 'x') + '#' + hash;
   assert.equal(readSubmission(padded).score, score);
   assert.equal(readSubmission(padded + 'x'), null);
 });
@@ -164,7 +169,7 @@ test('handoff links must explicitly address one session and request, and carry o
   for (const tail of ['&session=other','&submit=0','&mix=jazz','&id=second']) assert.equal(readSubmission(url + tail), null);
   for (const invalid of ['', 'bad id', 'x'.repeat(129)]) assert.throws(() => submissionURL(set,{sessionId:invalid}));
   assert.throws(() => submissionURL('v18.Legacy', options));
-  assert.throws(() => submissionURL('v19.' + 'H'.repeat(16384), options));
+  assert.throws(() => submissionURL('v19.' + 'H'.repeat(32768), options));
   assert.throws(() => submissionURL('v19/tempo=92/%2e%2e/key=C', options));
   assert.throws(() => submissionURL(set,{...options,mix:'unknown'}));
   assert.deepEqual(play(readSubmission(submissionURL(set.replace('chords:C','chords:F#m7'), options)).score).track.scenes[0].fields[1].value,'Fsm7');
@@ -209,4 +214,83 @@ test('the packaged versioned schema names each public contract and its required 
     assert.ok(type.required.every(field => Object.hasOwn(value,field)), key);
     assert.ok(Object.keys(value).every(field => Object.hasOwn(type.properties,field)), key);
   }
+});
+
+test('an entry names a performed bar and a requested cut or echo cannot be optimized away', () => {
+  const other=play(set.replace('Late','Cue').replace('bars:8','bars:2')+'/Turn=Intro;tempo:96;bars.meter:3.4');
+  const initial=play(set);
+  for (const mix of ['cut','echo']) {
+    const cue=planTransition(initial,initial,{at:1, entryBar:5, mix});
+    assert.equal(cue.strategy,mix);
+    assert.equal(cue.incomingAt,8);
+  }
+  const cue=planTransition(initial,other,{at:0,entryBar:4});
+  assert.equal(cue.incomingAt,4+3*60/96);
+  assert.equal(cue.incomingBpm,96);
+  for (const entryBar of [0,NaN,1.2,'2',5])
+    assert.throws(()=>planTransition(initial,other,{at:0,entryBar}),/bar/);
+  assert.throws(()=>planTransition(initial,other,{at:0,mix:'rush'}),/mix/);
+  const rests=play(set.replace('Intro=','Gap=bars:2;chords:C;keys:./Intro='));
+  assert.throws(()=>planTransition(initial,rests,{at:0,entryBar:1}),/sound/);
+});
+
+test('a sustained bass semitone rules out a blend even when the chord symbols agree', () => {
+  const bass = (clip, chord='C', volume='') => play(
+    'v19/tempo=120/key=C/human=0/b:sub' + volume + '/A=bars:8;chords:' + chord + ';b:' + clip);
+  const route = (a,b) => planTransition(a,b,{mode:'outro',at:0});
+  const low = bass('KC2---'), high = bass('KCs2---');
+  assert.equal(route(low,high).strategy,'echo');
+  assert.equal(route(high,low).strategy,'echo');
+  assert.equal(route(JSON.parse(JSON.stringify(low)),high).strategy,'echo');
+  const clockOnly = {...low,parts:undefined};
+  assert.equal(route(clockOnly,high).strategy,'blend');
+  assert.equal(route(bass('1','C_E'),bass('1','C_F')).strategy,'echo');
+  assert.equal(route(low,bass('KCs2...............')).strategy,'blend');
+  assert.equal(route(bass('KC2-..'),bass('K..Cs2-')).strategy,'blend');
+  assert.equal(route(low,bass('KCs2---','C','.vol-60')).strategy,'blend');
+  assert.equal(route(low,bass('KG2---')).strategy,'blend');
+  const later = route(low,bass('KCs2---,G2---,G2---,G2---'));
+  assert.equal(later.strategy,'blend');
+  assert.ok(later.incomingAt >= 2 || later.duration < 8);
+});
+
+test('a drumless final V to I gets two beats before the automatic echo', () => {
+  const duo = 'v19/tempo=80/key=C/human=0/p:piano/A=bars:4;chords:C;p:x/End=bars:2;chords:G7,C;p:x';
+  const next = play('v19/tempo=107/key=F/human=0/f:flute/A=bars:8;chords:F;f:x');
+  const cue = (s=duo,options={},b=next) => planTransition(play(s),b,{mode:'outro',at:0,drums:true,...options});
+  const auto = cue();
+  assert.equal(auto.strategy,'echo');
+  assert.equal(auto.at,16.5);
+  assert.equal(auto.at + auto.duration,18);
+  assert.equal(cue(duo,{mix:'echo'}).at,15);
+  assert.equal(cue(duo,{mix:'cut'}).at,15);
+  assert.equal(cue(duo,{mix:'drums'}).at,15);
+  assert.equal(cue(duo,{entryBar:3}).at,15);
+  assert.equal(cue(duo,{mode:'soon'}).at,3);
+  assert.equal(cue(duo.replace('G7,C','F,C')).at,15);
+  assert.equal(cue(duo + ';into:fade').at,15);
+  assert.equal(cue(duo + ',.').at,15);
+  assert.equal(cue(duo.replace('G7,C;p:x','G7,C;p:x.')).at,15);
+  assert.equal(cue(duo,{},play(set)).at,15);
+  assert.equal(cue(duo.replace('/p:piano','/kit:k808/p:piano')+';kit:~house').at,15);
+  assert.equal(cue(duo,{},play(duo)).strategy,'blend');
+});
+
+test('automatic echoes catch a thinning ostinato before a busy entrance', () => {
+  const line='v19/tempo=120/key=C/human=0/p:piano/A=bars:8;chords:C;p:V13131313*5,1313,1---,1---';
+  const next='v19/tempo=115/key=Db/human=0/p:piano/A=bars:8;chords:Db;p:V13131313';
+  const cue=(a=line,b=next,options={})=>planTransition(play(a),play(b),{mode:'outro',at:0,...options});
+  const auto=cue();
+  assert.equal(auto.strategy,'echo');
+  assert.equal(auto.at,10);
+  assert.equal(cue(line,next,{mix:'echo'}).at,14);
+  assert.equal(cue(line,next,{entryBar:1}).at,14);
+  assert.equal(cue(line,next,{at:10}).at,14);
+  assert.equal(cue(line,next,{mode:'soon'}).at,2);
+  assert.equal(cue(line,next.replace('13131313','1---')).at,14);
+  assert.equal(cue(line.replace('chords:C','chords:C,F')).at,14);
+  assert.equal(cue(line.replace('chords:C','chords:C,Cm')).at,14);
+  assert.equal(cue(line.replace('1313,1---,1---','1313,1---,1313')).at,14);
+  assert.equal(cue(line.replace('1---,1---','1---,.')).at,14);
+  assert.equal(cue(line,next.replace('115','120').replaceAll('Db','C')).strategy,'blend');
 });

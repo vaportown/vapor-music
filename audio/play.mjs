@@ -57,7 +57,7 @@ export function createPlayback(options = {}) {
   return options.createWorker ? createDJPlayback(options, createDeck, rate) : createDeck(options);
 }
 
-function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt}) {
+function createDeck({worker, context = null, destination = null, audio, onEnd, onError, onLevels, onBuffer, onTick, onInterrupt, clockInterval = 120, followBuffer = false, stage = false, discardBefore}) {
   let ctx = context, out = null, id = 0, epoch = 0, origin = 0, from = 0, endAt = Infinity, playing = false, loaded = false, frozen = 0;
   // `started` is false between asking for sound and the first slice of it: the clock waits there instead of running ahead.
   let text = null, started = false, sources = [], pending = [], meters = [], timer = null, ended = false;
@@ -74,7 +74,9 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
           silence();
           clearInterval(timer);
           timer = null;
-          if (target.state !== 'closed' && text !== null) request(frozen);
+          if (target.state !== 'closed' && text !== null) {
+            try { request(frozen); } catch (error) { failed(error); return; }
+          }
         }
         onInterrupt?.(target.state);
       }
@@ -88,32 +90,89 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     if (!out) { out = ctx.createGain(); out.connect(destination ?? ctx.destination); }
     return ctx;
   };
-  const now = () => !loaded ? from : !playing || !ctx || ctx.state === 'interrupted' || ctx.state === 'closed' ? frozen : !started ? from : Math.min(endAt, from + Math.max(0, ctx.currentTime - origin));
-  function place(chunk) {
+  // A statechange arrives after the device has stopped. Its sample clock
+  // still names the last frame. Freeze that position before clearing playing.
+  // A live score waits for late audio. Keep its worker clock at the
+  // last delivered frame through both the gap and the restart delay.
+  let restart = 0;
+  const now = (clock = ctx?.currentTime) => {
+    if (!loaded) return from;
+    if (!playing || !ctx) return frozen;
+    if (!started) return from;
+    const at = Math.min(endAt, from + Math.max(0, clock - origin));
+    return followBuffer ? Math.min(bufferedTo, Math.max(restart, at)) : at;
+  };
+  // A queued edit can only choose a cut after the incoming buffers are
+  // ready. A long allocation must leave the sounding deck untouched.
+  const reaches = (chunk, time) => Math.round((time - chunk.at) * rate) < (chunk.frames ?? chunk.left.length);
+  function prepare(chunk) {
     const buffer = ctx.createBuffer(2, chunk.left.length, rate);
     buffer.getChannelData(0).set(chunk.left); buffer.getChannelData(1).set(chunk.right);
     const source = ctx.createBufferSource();
-    source.buffer = buffer; source.connect(out);
+    source.buffer = buffer;
+    return source;
+  }
+  function place(chunk) {
+    const source = chunk.source ?? prepare(chunk);
+    source.connect(out);
+    const {at, first = 0, frames = source.buffer.length} = chunk;
     if (!started) {
+      restart = from;
       const targetStart = startAt !== null ? Math.max(ctx.currentTime + .005, startAt) : ctx.currentTime + .06;
-      origin = (startAt !== null ? targetStart : Math.max(ctx.currentTime + .03, targetStart)) - (chunk.at - from);
+      origin = (startAt !== null ? targetStart : Math.max(ctx.currentTime + .03, targetStart)) - (at - from);
       started = true;
     }
-    let when = origin + (chunk.at - from);
+    let when = origin + (at - from);
     // A slice that arrives late moves the clock instead of being cut short.
     const floor = startAt !== null ? ctx.currentTime : ctx.currentTime + .01;
-    if (when < floor) { origin += ctx.currentTime + .03 - when; when = origin + (chunk.at - from); }
-    source.start(when);
-    source.at = chunk.at; source.until = chunk.at + chunk.left.length / rate;
+    if (when < floor) {
+      restart = at;
+      origin += ctx.currentTime + .03 - when;
+      when = origin + (at - from);
+    }
+    if (first || frames < source.buffer.length) source.start(when, first / rate, frames / rate);
+    else source.start(when);
+    // A resampled slice can round its duration up by one device frame.
+    // Give adjacent monitor slices the same absolute boundary.
+    const prior = sources.at(-1);
+    if (followBuffer && prior && ctx.sampleRate && ctx.sampleRate !== rate) {
+      prior.stop(when);
+      prior.stopAt = when;
+    }
+    source.at = at; source.first = first; source.until = at + frames / rate;
     sources.push(source);
     if (sources.length > (audio ? 96 : 64)) sources = sources.filter(s => origin + (s.until - from) > ctx.currentTime - (audio ? 12 : 1));
   }
   const stop = source => { try { source.stop(); } catch { /* already stopped */ } };
   const silence = () => { sources.forEach(stop); sources = []; pending = []; meters = []; };
-  const request = (at, prebuffer) => {
+  let pickupFrames = 0, failure, workerError;
+  function failed(error) {
+    if (disposed || failure) return;
+    failure = error;
+    frozen = now();
+    playing = started = false;
+    clearInterval(timer);
+    timer = null;
+    silence();
+    id++;
+    onError?.(error);
+  }
+  // A DJ voice already owns error handling and guard transfer.
+  function broken(event) {
+    workerError = new Error(event.message || 'Audio worker failed to load or send audio');
+    failed(workerError);
+  }
+  if (!audio) {
+    worker.addEventListener?.('error',broken);
+    worker.addEventListener?.('messageerror',broken);
+  }
+  const request = (at, prebuffer, pickup) => {
+    if (workerError) throw workerError;
+    failure = undefined;
     id++; epoch = 0; from = frozen = Math.max(0, at); endAt = Infinity; ended = false; loaded = true; started = false;
     startAt = null; bufferedTo = from;
-    worker.postMessage({type: 'load', id, text, from, ...(prebuffer ? {prebuffer} : {})});
+    pickupFrames = pickup ? Math.round(pickup.duration * rate) : 0;
+    worker.postMessage({type: 'load', id, text, from, ...(prebuffer ? {prebuffer} : {}), ...(pickup && {pickup})});
   };
   // The worker took back what it had sent from `at` on: the score grew too late for a seamless join.
   function rewind({at, jump}) {
@@ -121,7 +180,8 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     for (const chunk of pending) {
       // A waiting slice that crosses the join keeps only what comes before it.
       const keep = Math.round((at - chunk.at) * rate);
-      if (keep < chunk.left.length) { chunk.left = chunk.left.subarray(0, keep); chunk.right = chunk.right.subarray(0, keep); }
+      if (chunk.source) chunk.frames = Math.min(keep, chunk.frames);
+      else if (keep < chunk.left.length) { chunk.left = chunk.left.subarray(0, keep); chunk.right = chunk.right.subarray(0, keep); }
     }
     meters = meters.filter(meter => meter.at < at - 1e-6);
     if (jump || !playing || !started) {
@@ -137,39 +197,70 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     });
   }
   worker.onmessage = ({data}) => {
-    if (disposed || data.id !== id) return;
+    if (disposed || data?.id !== id) return;
     if (data.type === 'chunk') {
+      // A gap or duplicate would move a live cue off the score clock.
+      if (followBuffer && (!Number.isFinite(data.at) || Math.abs(data.at - bufferedTo) > 1 / rate ||
+          !data.left?.length || data.left.length !== data.right?.length))
+        return failed(new Error('The live worker sent an invalid audio slice.'));
+      // The first slice may precede the cue. place() adds its duration
+      // to origin, so the new score's clock starts on its own downbeat.
+      // Reject old workers before they layer two incompatible harmonies.
+      if (pickupFrames || data.pickup) {
+        if (!pickupFrames || !data.pickup || data.left.length !== pickupFrames || data.right.length !== pickupFrames ||
+            Math.round((from - data.at) * rate) !== pickupFrames) {
+          onError?.(new Error('The audio worker missed the requested drum pickup'));
+          return;
+        }
+        pickupFrames = 0;
+      }
       meters.push({at: data.at, levels: data.levels});
       if (meters.length > 96) meters.splice(0, meters.length - 96);
       onLevels?.(data.levels, data.at);
+      try {
+        if (playing) place(data);
+        else if (stage) {
+          // Release the worker PCM here. A trim moves the playable range
+          // inside this source without allocating a second audio buffer.
+          const time = discardBefore?.() ?? -Infinity;
+          while (pending.length && !reaches(pending[0], time)) pending.shift();
+          if (reaches(data, time)) {
+            ensure();
+            pending.push({at: data.at, first: 0, frames: data.left.length, source: prepare(data)});
+          }
+        } else pending.push(data);
+      } catch (error) { failed(error); return; }
       bufferedTo = data.at + data.left.length / rate;
-      if (playing) place(data); else pending.push(data);
       onBuffer?.();
     } else if (data.type === 'rewind') rewind(data);
     else if (data.type === 'end') {
       if ((data.epoch ?? 0) === epoch) {
-        endAt = data.at;
+        if (followBuffer && (!Number.isFinite(data.at) || data.at <= from || Math.abs(data.at - bufferedTo) > 1 / rate))
+          return failed(new Error('The live worker ended outside the delivered audio.'));
+        endAt = followBuffer ? bufferedTo : data.at;
         if (!started && !pending.length) from = frozen = Math.min(from, endAt);
         if (playing) tick();
         onBuffer?.();
       }
     }
-    else if (data.type === 'error') onError?.(new Error(data.message));
+    else if (data.type === 'error') failed(new Error(data.message));
   };
   const tick = () => {
     const time = now();
-    if (started) worker.postMessage({type: 'clock', time});
+    if (started) {
+      try { worker.postMessage({type: 'clock', time}); } catch (error) { failed(error); return; }
+    }
     if (playing) onTick?.(time);
-    if (playing && (started || Number.isFinite(endAt)) && time >= endAt - .02 && !ended) {
+    if (playing && (started || Number.isFinite(endAt)) && time >= endAt - (followBuffer ? 1e-7 : .02) && !ended) {
       ended = true; playing = false; from = frozen = endAt; started = false; sources = [];
       clearInterval(timer); timer = null; onEnd?.();
     }
   };
   /** Begin rendering `score` from `at` seconds. Sound starts on play(). */
-  function load(score, at = 0, prebuffer) {
+  function load(score, at = 0, prebuffer, pickup) {
     text = String(score);
     silence();
-    request(at, prebuffer);
+    request(at, prebuffer, pickup);
   }
   /** The score grew at its end. Keeps playing; the new scenes follow without a gap when this is called a few seconds before they begin. */
   function extend(score) {
@@ -195,19 +286,26 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
   }
   async function play(when, skipTo) {
     const requestId = ++playRequest;
+    if (failure) throw failure;
     ensure();
     if (ctx.state !== 'running') await unlock();
+    if (failure) throw failure;
     if (disposed || requestId !== playRequest || playing || text === null) return;
     if (ended) load(text, 0);
     // A second take can warm up behind the playing deck. Start it on the
     // same sample, discarding only audio the listener has already passed.
     if (!started && Number.isFinite(when) && Number.isFinite(skipTo) && skipTo > from) {
-      const first = pending.findIndex(chunk => Math.round((skipTo - chunk.at) * rate) < chunk.left.length);
+      const first = pending.findIndex(chunk => reaches(chunk, skipTo));
       if (first < 0) throw new RangeError('Wait for the requested audio before playing');
       pending.splice(0, first);
       const chunk = pending[0], trim = Math.max(0, Math.round((skipTo - chunk.at) * rate));
-      chunk.left = chunk.left.subarray(trim);
-      chunk.right = chunk.right.subarray(trim);
+      if (chunk.source) {
+        chunk.first += trim;
+        chunk.frames -= trim;
+      } else {
+        chunk.left = chunk.left.subarray(trim);
+        chunk.right = chunk.right.subarray(trim);
+      }
       chunk.at += trim / rate;
       // Carry fractional sample rounding into the start time, so repeated
       // switches cannot accumulate error against the original clock.
@@ -217,7 +315,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     startAt = Number.isFinite(when) ? when : null;
     playing = true;
     for (const chunk of pending.splice(0)) place(chunk);
-    timer ??= setInterval(tick, 120);
+    timer ??= setInterval(tick, clockInterval);
     tick();
   }
   async function pause() {
@@ -247,6 +345,7 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     get bufferedTo() { return bufferedTo; },
     get endAt() { return endAt; },
     contextTime(at) { return started ? origin + at - from : null; },
+    timeAt(clock) { return now(clock); },
     // The guard loop is cut from the exact stereo PCM that was scheduled on this deck.
     // A short crossfade at the wrap removes a discontinuity at a non-zero sample.
     captureLoop(end, seconds) {
@@ -261,7 +360,8 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
         const at = Math.round(source.at * rate);
         const a = Math.max(first, at), b = Math.min(stop, Math.round(source.until * rate));
         if (a >= b) continue;
-        for (let ch = 0; ch < 2; ch++) buffer.getChannelData(ch).set(source.buffer.getChannelData(ch).subarray(a-at, b-at), a-first);
+        const offset = source.first;
+        for (let ch = 0; ch < 2; ch++) buffer.getChannelData(ch).set(source.buffer.getChannelData(ch).subarray(a-at+offset, b-at+offset), a-first);
         copied += b-a;
       }
       if (copied !== frames) return null;
@@ -274,13 +374,33 @@ function createDeck({worker, context = null, destination = null, audio, onEnd, o
     },
     seek(at) { if (text !== null) load(text, at); },
     volume(value) { ensure(); out.gain.value = value; },
-    dispose() {
+    dispose(releaseAt, disconnect) {
       disposed = true; playRequest++;
+      if (!audio) {
+        worker.removeEventListener?.('error',broken);
+        worker.removeEventListener?.('messageerror',broken);
+      }
       watchedCtx?.removeEventListener?.('statechange', onState);
-      silence(); clearInterval(timer); timer = null; playing = false;
-      worker.postMessage({type: 'stop'}); worker.terminate();
-      out?.disconnect?.();
-      if (ctx && !context && !audio) ctx.close();
+      clearInterval(timer); timer = null; playing = false;
+      try { worker.postMessage({type: 'stop'}); } catch { /* A closed port cannot receive stop. */ }
+      worker.terminate();
+      const close = () => {
+        out?.disconnect?.();
+        disconnect?.();
+        if (ctx && !context && !audio) ctx.close();
+      };
+      // A shared clock may have a fade scheduled. End the sources on
+      // that clock, then release the graph even if the context suspends.
+      if (context && Number.isFinite(releaseAt) && releaseAt > ctx.currentTime) {
+        // A later stop replaces an earlier one, even during a fade.
+        for (const source of sources)
+          if (source.stopAt === undefined || releaseAt < source.stopAt) source.stop(releaseAt);
+        sources = []; pending = []; meters = [];
+        setTimeout(close, (releaseAt - ctx.currentTime) * 1000 + 40);
+      } else {
+        silence();
+        close();
+      }
     }
   };
 }

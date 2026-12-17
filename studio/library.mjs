@@ -3,14 +3,12 @@
 import {legacyDemos} from './legacy-demos.mjs';
 import {playerDemos} from './player-demos.mjs';
 import {previousMixes} from './previous-mixes.mjs';
+import {compactScore} from '../check.mjs';
 import {openProject} from './project.mjs';
 import {parseTrack} from '../track/parse.mjs';
 
-// The first release used positions 0–2 for the demos and 3 for opened files.
-// Read the original positions, but give the new history its own keys so
-// opening the previous version cannot replace edits or delete drafts.
-export const legacyKey = 'vapor-music.projects.1';
-export const sessionKey = 'vapor-music.projects.2';
+import {sessionKey} from './storage.mjs';
+export {sessionKey, legacyKey} from './storage.mjs';
 export const custom = '3';
 
 export function openingPart({parts, events}) {
@@ -21,7 +19,7 @@ export function openingPart({parts, events}) {
 }
 
 export function library(demos, read, ids = []) {
-  function restore(id, original) {
+  function historyFor(id, original) {
     try {
       const data = JSON.parse(read(sessionKey + '.' + id));
       // Previous releases autosaved untouched demos as one-element arrays.
@@ -35,17 +33,33 @@ export function library(demos, read, ids = []) {
       )
         return null;
       const raw = data?.version === 2 ? data.history.map((entry) => entry.project) : data;
-      if (Array.isArray(raw) && raw.length && raw.length <= 12)
-        return raw.map((v) => openProject(JSON.stringify(v)));
+      if (Array.isArray(raw) && raw.length && raw.length <= 12) return raw;
     } catch {}
     return null;
+  }
+
+  function restore(id, original) {
+    const history = historyFor(id,original);
+    try {
+      return history && history.map(v => openProject(JSON.stringify(v)));
+    } catch {
+      return null;
+    }
+  }
+  // The picker needs the active title. Compile and validate the whole
+  // history, including the other takes, only when opening that project.
+  function savedTitle(id, original) {
+    const project = historyFor(id,original)?.at(-1);
+    if (project?.version !== 1 || !Array.isArray(project.credits) || !compactScore(project.score)) return;
+    const title = project.score.split('/',1)[0];
+    return parseTrack(title).title || 'My project';
   }
 
   const slots = new Map(demos.map((demo) => [demo.published, {title: demo.title, demo}]));
   const locals = [custom, ...ids.filter((id) => /^local-[a-f0-9-]{36}$/.test(id))];
   for (const id of locals) {
-    const history = restore(id);
-    if (history) slots.set(id, {savedName: parseTrack(history.at(-1).score).title || 'My project'});
+    const savedName = savedTitle(id);
+    if (savedName) slots.set(id,{savedName});
   }
   if (!slots.has(custom)) slots.set(custom, {title: 'My project'});
   const archived = [...playerDemos, ...previousMixes];
@@ -55,9 +69,8 @@ export function library(demos, read, ids = []) {
   ];
   for (const [id, old] of retired) {
     if (slots.has(id)) continue;
-    const history = restore(id, old.a);
-    if (!history) continue;
-    slots.set(id, {savedName: parseTrack(history.at(-1).score).title || 'My project'});
+    const savedName = savedTitle(id,old.a);
+    if (savedName) slots.set(id,{savedName});
   }
 
   // A score edit or Undo can change which saved titles need a suffix.

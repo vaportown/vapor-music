@@ -1,0 +1,118 @@
+    <dialog id="dj" aria-labelledby="djHeading">
+      <div class="dj-top">
+        <h2 id="djHeading">DJ set</h2>
+        <label for="djVolume">Volume</label>
+        <input id="djVolume" type="range" min="0" max="100" value="90" />
+        <button id="djBack">Back to editor</button>
+      </div>
+      <div class="dj-grid">
+        <div class="dj-decks">
+          <section class="dj-air" aria-label="Playing deck">
+            <div class="dj-row">
+              <span id="djState">Ready</span>
+              <span id="djElapsed"></span>
+            </div>
+            <h2 id="djTitle"></h2>
+            <div id="djMeta"></div>
+            <span id="djPosition"></span>
+            <div class="dj-rail">
+              <canvas id="djNotes" aria-hidden="true"></canvas>
+              <div id="djMarks" aria-hidden="true"></div>
+              <div id="djTarget" aria-hidden="true"></div>
+              <div id="djFill"></div>
+              <input type="range" min="0" step=".05" id="djSeek" aria-label="Position in track" />
+            </div>
+            <div class="dj-row dj-controls">
+              <button id="djPlay" class="primary" autofocus>Play set</button>
+              <button id="djMix">Cue next</button>
+              <button id="djKeep" title="Stop the set and open a new project">Edit a copy</button>
+            </div>
+            <div id="djCue">
+              <div class="dj-row">
+                <b id="djNext"></b>
+                <span id="djWhen"></span>
+              </div>
+              <div id="djIncoming">
+                <div class="dj-entry-rail">
+                  <canvas id="djIncomingNotes" aria-hidden="true"></canvas>
+                  <div id="djBefore" aria-hidden="true"></div>
+                  <div id="djCursor" aria-hidden="true"></div>
+                  <input id="djBar" type="range" min="1" step="1" aria-label="Start the next track at bar" />
+                </div>
+                <div class="dj-entry-controls">
+                  <label for="djEntry">Start</label>
+                  <select id="djEntry" aria-label="Next track entry"></select>
+                  <select id="djMethod" aria-label="Mix into the next track"></select>
+                </div>
+              </div>
+              <p id="djReason"></p>
+            </div>
+            <div id="djNotice" role="status"></div>
+          </section>
+          <section class="dj-run" aria-labelledby="djRunTitle">
+            <div class="dj-row">
+              <h2 id="djRunTitle">Up next</h2>
+              <label><input type="checkbox" id="djAuto" checked /> Auto fill</label>
+              <select id="djArc" aria-label="Auto fill direction"></select>
+            </div>
+            <ol id="djQueue"></ol>
+            <div class="dj-row">
+              <select id="djLibrary" aria-label="Add a track from the library"></select>
+              <button id="djAdd">Pin next</button>
+            </div>
+            <p>Pinned tracks keep their place when the agent replans. Skip takes a track out of rotation.</p>
+            <details id="djHistory" hidden>
+              <summary>Played</summary>
+              <ol id="djPast" reversed></ol>
+            </details>
+          </section>
+        </div>
+        <section class="dj-agent" aria-labelledby="djAgentTitle">
+          <div class="dj-row">
+            <h2 id="djAgentTitle">Direct the set</h2>
+            <button id="djEnd" hidden>End session</button>
+          </div>
+          <div id="djMarksPanel">
+            <div class="dj-row">
+              <button id="djMore">More like this</button>
+              <button id="djLess">Less like this</button>
+              <button id="djUndoMark" disabled>Undo mark</button>
+              <button id="djRefill" hidden title="Use your marks to replace automatic picks">Refill</button>
+            </div>
+            <p id="djMark" role="status"></p>
+            <details id="djMarkList" hidden>
+              <summary id="djMarkCount"></summary>
+              <ul id="djMarked"></ul>
+            </details>
+          </div>
+          <div id="djCompose">
+            <label for="djAsk">What should happen next?</label>
+            <textarea id="djAsk" rows="4" maxlength="1000" placeholder="Stay near this tempo. Bring in a broken beat, then let the bass drop out."></textarea>
+            <div class="dj-row">
+              <select id="djProvider" aria-label="Choose a DJ agent"></select>
+              <button id="djReview">Review request</button>
+            </div>
+            <p id="djPrivacy">Share your direction, library, key, meter, tempo, queue, and up to eight marks with rhythm and note counts. Project scores stay in the editor.</p>
+            <div id="djReviewBox" hidden>
+              <textarea readonly id="djPayload" aria-label="DJ request in JSON" rows="5"></textarea>
+              <div class="dj-row">
+                <button id="djCopy">Copy request</button>
+                <button id="djLaunch" hidden class="primary"></button>
+              </div>
+              <p id="djDisclosure"></p>
+            </div>
+            <details id="djManual">
+              <summary>Paste a set</summary>
+              <p>Paste a reply to this request or a set from <code>vapor-music set</code>. An accepted reply replaces the unpinned queue.</p>
+              <textarea id="djReply" aria-label="Set in JSON" rows="4" placeholder='{"setId":"manual","revision":1,"tracks":[{"style":"dub"}]}'></textarea>
+              <button id="djApply">Use queue</button>
+            </details>
+          </div>
+          <div id="djLive" hidden>
+            <p>Ask for another pass here. The agent can see your marks and the playing bar. Each accepted reply updates the queue.</p>
+            <div id="djTerminal"></div>
+          </div>
+          <p id="djStatus" role="status"></p>
+        </section>
+      </div>
+    </dialog>

@@ -40,10 +40,16 @@ test('unity stems and shared returns reconstruct the input to the master through
   }
   const kicks = performance.events.filter(e => e.lane === 'k').map(e => e.t);
   const master = createMaster(mix.rate, settings(performance.track.master));
-  master.process(left, right, left.length, {time: 0, kicks, secondsPerBeat: 60 / 165});
+  const flush = channel => {
+    const padded = new Float32Array(channel.length + master.latency);
+    padded.set(channel);
+    return padded;
+  };
+  const l = flush(left), r = flush(right);
+  master.process(l, r, l.length, {time: 0, kicks, secondsPerBeat: 60 / 165});
   let error = 0;
   for (let i = 0; i < left.length; i++)
-    error = Math.max(error, Math.abs(left[i] - mix.left[i]), Math.abs(right[i] - mix.right[i]));
+    error = Math.max(error, Math.abs(l[i + master.latency] - mix.left[i]), Math.abs(r[i + master.latency] - mix.right[i]));
   assert.ok(error < 1e-5, 'maximum difference after mastering ' + error);
 });
 
@@ -63,6 +69,25 @@ test('reject partial mixes and oversized buffers before allocating stems', () =>
   for (const options of [{solo: 0}, {from: .1}, {rate: 0}, {rate: 48000.5}, {tail: -1}, {tail: NaN}])
     assert.throws(() => renderStems(performance, options), RangeError);
   assert.throws(() => renderStems(performance, {rate: 96000, tail: 1800}), /1 GiB/);
+});
+
+test('a second WAV or MIDI export leaves the first take intact', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'vapor-takes-'));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const bin = fileURLToPath(new URL('../bin/vapor-music.mjs', import.meta.url));
+  const score = 'v19.Test/tempo=240/meter=1.16/a:sub/A=chords:C;a:1';
+  for (const [file, ...args] of [
+    ['music.wav','render',score],
+    ['music.mid','midi',score],
+    ['first.mid','midi','--seed','17','--out','first.mid'],
+  ]) {
+    const full = join(dir,file);
+    await writeFile(full,'first take');
+    const result = spawnSync(process.execPath,[bin,...args],{cwd:dir,encoding:'utf8'});
+    assert.equal(result.status,1);
+    assert.match(result.stderr,/unused/);
+    assert.equal(await readFile(full,'utf8'),'first take');
+  }
 });
 
 test('CLI exports stereo float WAVs with distinct names and refuses to overwrite a take', async t => {
