@@ -114,7 +114,7 @@ export function downmix({left, right}) {
 
 // YIN's cumulative mean normalized difference. Compute all lag products
 // with one zero-padded autocorrelation, accounting for shorter overlaps.
-function detector(rate, low, high) {
+function detector(rate, low, high, bass = false) {
   const shortest = Math.floor(rate / high), longest = Math.ceil(rate / low);
   const width = Math.ceil(Math.max(longest * 2.7, rate * .04)), size = 2 ** Math.ceil(Math.log2(2 * width));
   const re = new Float64Array(size), im = new Float64Array(size);
@@ -190,10 +190,22 @@ function detector(rate, low, high) {
         if (cost < .1) break;
       }
     }
-    if (!period || minimum > .28) return;
+    if (!period || minimum > (bass ? .35 : .28)) return;
     const hz = rate / period;
     if (hz < low * .99 || hz > high * 1.01) return;
-    return {midi: 69 + 12 * Math.log2(hz / 440), level, confidence: 1 - minimum};
+    const point = {midi: 69 + 12 * Math.log2(hz / 440), level, confidence: 1 - minimum};
+    if (bass) {
+      // Reserve a weak period for a short attack only if it also beats
+      // the octave below. Two similar costs can mean a loud second partial.
+      const twice = Math.round(2 * period), halfLag = Math.round(period / 2);
+      if (minimum > .28) {
+        if (twice <= longest && values[twice] < minimum + .12) return;
+        point.weak = true;
+      }
+      if (halfLag >= shortest && values[halfLag] <= Math.min(.35, minimum + .12))
+        point.octave = 1 - values[halfLag];
+    }
+    return point;
   };
 }
 
@@ -216,12 +228,65 @@ function decimate(samples, factor) {
   return result;
 }
 
+// The pitch window spans about ten hops. A staccato note can ring
+// for less than that. Keep a weak period only on an isolated burst
+// with a stable pitch and a low enough crossing rate for a bass line.
+function resolveBass(rows, envelope, samples, hop, rate, peak) {
+  for (let i = 0; i < rows.length;) {
+    if (!rows[i]) { ++i; continue; }
+    const first = rows[i], start = i;
+    let weak = 0, strength = 0, stable = true;
+    while (rows[i]) {
+      const row = rows[i++];
+      if (row.weak) ++weak;
+      if (Math.abs(row.midi - first.midi) > .25) stable = false;
+      strength = Math.max(strength, row.level);
+    }
+    if (!weak) continue;
+    const count = i - start;
+    if (stable && count >= 5 && count <= 10 && count - weak < 5 &&
+        Math.min(envelope[start - 1] ?? 0, envelope[start - 2] ?? 0) < .1 * strength &&
+        Math.min(envelope[i] ?? 0, envelope[i + 1] ?? 0) < .1 * strength) {
+      const cycles = (count - 1) * hop * 440 * 2 ** ((first.midi - 69) / 12) / rate;
+      // Admit up to three oscillations per period for strong overtones.
+      let crossings = 0;
+      for (let n = start * hop + 1; n <= (i - 1) * hop; ++n)
+        if ((samples[n] < 0) !== (samples[n - 1] < 0)) ++crossings;
+      if (cycles >= 2 && crossings <= 6 * cycles) {
+        peak = Math.max(peak, strength);
+        continue;
+      }
+    }
+    for (let j = start; j < i; j++) {
+      if (rows[j].weak) rows[j] = undefined;
+    }
+  }
+  // A subharmonic can win the search during the attack. Only follow
+  // an octave at the release if it fits every frame and the release
+  // is too brief to be a separate note.
+  for (let i = 0; i < rows.length; ++i) {
+    const point = rows[i];
+    if (!point?.octave || rows[i - 1]) continue;
+    let j = i;
+    while (j < i + 10 && rows[j]?.octave && Math.abs(rows[j].midi - point.midi) < .4) ++j;
+    if (j - i < 5) continue;
+    let k = j;
+    while (k < j + 4 && rows[k] && Math.abs(rows[k].midi - point.midi - 12) < .4) ++k;
+    if (k - j < 3 || rows[k] || (envelope[k] ?? 0) > point.level * .2) continue;
+    for (let n = i; n < j; n++) {
+      rows[n].midi += 12;
+      rows[n].confidence = rows[n].octave;
+    }
+  }
+  return peak;
+}
+
 export async function melody(audio, kind, signal) {
   const factor = Math.max(1, Math.floor(audio.rate / 10000)), rate = audio.rate / factor;
   const samples = decimate(downmix(audio), factor);
   // Keep the top of the search above a high B's vibrato. Crossing
   // the cutoff for several frames would split one sustained attack.
-  const detect = kind === 'bass' ? detector(rate, 28, 440) : detector(rate, 48, 2150);
+  const detect = kind === 'bass' ? detector(rate, 28, 440, true) : detector(rate, 48, 2150);
   const rows = [], notes = [];
   let peak = 0;
   const hop = Math.round(rate * .01);
@@ -236,7 +301,54 @@ export async function melody(audio, kind, signal) {
     for (let i = from; i < to; ++i) power += samples[i] ** 2;
     envelope[rows.length] = Math.sqrt(power / (to - from));
     rows.push(point && power > (to - from) * point.level ** 2 * .06 ? point : undefined);
-    if (point && point.level > peak) peak = point.level;
+    if (point && !point.weak && point.level > peak) peak = point.level;
+  }
+  if (kind === 'bass') peak = resolveBass(rows, envelope, samples, hop, rate, peak);
+  // A short bend can leave fewer than five frames on the final pitch.
+  // Require an isolated run of at most 200 ms, rapid motion in one
+  // direction for the first 50 ms, then a level pitch and a release.
+  function resolveBend(i) {
+    for (let k = 1; k <= 4; k++) if (rows[i - k]) return;
+    const first = rows[i].midi;
+    if (!rows[i + 2] || Math.abs(rows[i + 2].midi - first) < .65) return;
+    // Two short notes can look like one bend. A stable first period
+    // loses confidence as the pitch window crosses the boundary.
+    if (rows[i + 2].confidence < rows[i].confidence) return;
+    const direction = Math.sign(rows[i + 2].midi - first);
+    let j = i, extreme = first;
+    while (j < i + 20 && rows[j + 1]) {
+      const prior = rows[j].midi, next = rows[j + 1].midi;
+      ++j;
+      const step = (next - prior) * direction;
+      if (Math.abs(step) > 1.6 || j <= i + 5 && step < .02) return;
+      if ((next - extreme) * direction > 0) extreme = next;
+      if ((extreme - next) * direction > .6) return;
+    }
+    if (j - i < 5 || rows[j + 1] || Math.abs(extreme - first) < 1) return;
+    if (Math.abs(rows[j - 3].midi - extreme) > .35 || (envelope[j + 1] ?? 0) > .5 * rows[j].level) return;
+    // Confirm the pitch with two overlapping periods. Time rising
+    // crossings against rising crossings and falling against falling.
+    // Extra crossings from overtones must also agree with YIN.
+    const end = Math.min(samples.length - 1, j * hop + (hop >> 1));
+    const begin = Math.max(1, Math.max(i, j - 8) * hop);
+    let near = 0, far = 0, candidate;
+    for (let n = end; n >= begin; n--) {
+      const x = samples[n - 1], y = samples[n];
+      if ((x < 0) === (y < 0)) continue;
+      const at = n - y / (y - x);
+      if (far) {
+        const value = 69 + 12 * Math.log2(rate / (far - at) / 440);
+        if (candidate !== undefined && Math.abs(candidate - value) < .35 && Math.round(candidate) === Math.round(value)) {
+          const center = (candidate + value) / 2;
+          if (Math.abs(center - extreme) > .6 || direction * (center - first) < .8) return;
+          for (let k = i; k <= j; k++) rows[k].midi = center;
+          return;
+        }
+        candidate = value;
+      }
+      far = near;
+      near = at;
+    }
   }
   // A bent bass attack can precede a stable period by more than 100 ms.
   // Limit both searches to 160 ms and stop at a rest or a pitch jump.
@@ -247,7 +359,19 @@ export async function melody(audio, kind, signal) {
     let quiet = start - 1;
     while (quiet >= lower && envelope[quiet] > .08 * strength) quiet--;
     if (quiet < lower && lower > 0) {
-      if (!previous || estimated - previous.end > .08) return estimated;
+      if (!previous) return estimated;
+      if (estimated - previous.end > .08) {
+        // A new pluck can rise over a ringing tail before its period
+        // stabilizes. Require a sharp rise sustained past one frame.
+        if (kind === 'bass') {
+          for (let j = lower + 2; j <= start; ++j) {
+            const tail = Math.max(envelope[j - 1], envelope[j - 2]);
+            if (envelope[j] > Math.max(3 * tail, .8 * strength) &&
+                envelope[j + 1] > Math.max(1.5 * tail, .45 * strength)) return (j - .5) * hop / rate;
+          }
+        }
+        return estimated;
+      }
       // Without a rest, split a short gap between periodic frames. Across
       // a semitone, the old pitch can mask the start of the transition.
       let boundary = (estimated + previous.end) / 2;
@@ -280,6 +404,7 @@ export async function melody(audio, kind, signal) {
   for (let i = 0; i < rows.length;) {
     const first = rows[i];
     if (!first || first.level < peak * .025) { ++i; continue; }
+    if (kind === 'bass') resolveBend(i);
     const previous = notes.at(-1), start = i, target = settled(i);
     // A trill can already have returned to the previous pitch by the end
     // of the search. Preserve a neighboring note when the two touch.
@@ -289,7 +414,14 @@ export async function melody(audio, kind, signal) {
     while (i < rows.length && i - last <= 3) {
       const point = rows[i];
       if (point && point.level >= peak * .012 && Math.abs(point.midi - pitch) < .76) {
-        if (hits >= 5 && point.level > 2.1 * (rows[i - 2]?.level ?? 0) && point.level > .3 * strength) break;
+        if (hits >= 5 && point.level > 2.1 * (rows[i - 2]?.level ?? 0) && point.level > .3 * strength) {
+          // A trough within one low cycle can fail the envelope test.
+          // Bridge one audible frame only if both sides remain periodic.
+          const trough = kind === 'bass' && !rows[i - 2] && envelope[i - 2] > .08 * strength &&
+            rows[i - 3]?.confidence > .95 && rows[i - 1]?.confidence > .95 &&
+            Math.abs(point.midi - rows[i - 3].midi) < .25;
+          if (!trough) break;
+        }
         strength = Math.max(strength, point.level);
         last = i;
         confidence += point.confidence;
@@ -387,6 +519,7 @@ export async function drums(audio, signal) {
       return value / (.001 * peaks[band] + floor + 1e-12);
     }));
   });
+  const attacks = [], hats = [], brightness = [], snares = [], cymbals = [];
   for (let i = 0; i < frames.length; i++) {
     if (novelty[i] < .4) continue;
     let local = 0;
@@ -424,7 +557,41 @@ export async function drums(audio, signal) {
     const hat = high > 2e-10 && high > mid * .04 &&
       (!kick || tail > high * .05 || ring > high * .1 && (bright || high > mid * .2)) &&
       (!snare || burst || high > tail * 2);
-    const active = [kick, snare, hat];
+    // Separation can lose the head of a quiet snare, particularly under
+    // a ringing kick. Measure the 800–3200 Hz wire noise independently
+    // of the head, against hats and stronger snares in this recording.
+    if (!kick && !snare && !hat) continue;
+    const hit = {i, thump, power, kick, snare, hat};
+    attacks.push(hit);
+    if (kick || high <= 2e-10 || snare && skin <= high) continue;
+    const noise = (a, b) => rise(i, a, b, 1) - rise(i, a, b, 3);
+    const floor = noise(-8, -1), start = noise(0, 5);
+    const ratio = Math.max(0, start - 1.6 * floor) / high;
+    if (snare) snares.push(ratio);
+    else {
+      hats.push(ratio);
+      brightness.push(top / high);
+      // The wires ring past the first 25 ms, then fade by 50–80 ms.
+      if (start > 8 * floor && noise(5, 10) > start / 3 && noise(10, 16) < start / 3 &&
+          tail > high * .15 && tail < high)
+        hit.ratio = ratio;
+    }
+  }
+  const median = values => values.sort((a, b) => a - b)[values.length >> 1];
+  const snareRatio = median(snares), hatRatio = median(hats), hatTop = median(brightness);
+  // A muffled kit or a narrow treble band can leave even ordinary hats
+  // stronger below 3200 Hz. Such hats are poor references for the wires.
+  const distinct = snares.length >= 2 && hats.length >= 4 && hatRatio < 1;
+  for (const [j, hit] of attacks.entries()) {
+    const {i, thump, power, kick, snare, hat, ratio} = hit;
+    const [low, mid, high, , top] = power;
+    // Require the wires to resemble the accented snare and stand out
+    // by at least 6 dB over a usual hat. Reserve nearby attacks for
+    // confidently detected notes, even if they come a few frames later.
+    const ghost = distinct && ratio !== undefined &&
+      ratio > Math.max(.25, hatRatio * 4, snareRatio / 3) && ratio < snareRatio * 3 &&
+      top / high < hatTop * 2 / 3 && (attacks[j + 1]?.i ?? Infinity) >= i + 10;
+    const active = [kick, snare || ghost, hat];
     for (let band = 0; band < 3; band++) {
       if (!active[band] || i - last[band] < 10) continue;
       const lane = ['k', 's', 'h'][band], start = i * hop / rate;
@@ -432,11 +599,53 @@ export async function drums(audio, signal) {
       const strength = band === 0 ? thump : attack(i, band);
       hits.push({
         pitch: lanes[lane].gm, lane, start, end: Math.min(audio.left.length / rate, start + .075),
-        confidence: power[band] / (low + mid + high),
+        confidence: ghost && band === 1 ? ratio / (1 + ratio) : power[band] / (low + mid + high),
         velocity: Math.max(1, Math.round(120 * (strength / (peaks[band] + 1e-12)) ** .25)),
       });
+      if (band === 2) cymbals.push({note: hits.at(-1), i, snare: snare || ghost, mid, high,
+        space: (attacks[j + 1]?.i ?? frames.length) - i});
       previous[band] = hits.at(-1);
       last[band] = i;
+    }
+  }
+  // A long ring can also be a ride. Learn the tone of short hats
+  // first, then listen for a second strike damping the open pair.
+  const closed = [], ringing = [];
+  for (const [j, cymbal] of cymbals.entries()) {
+    const {note, i, snare, mid, high, space} = cymbal;
+    if (snare || space <= 20) continue;
+    const start = rise(i, 0, 5, 2), prior = rise(i, -8, -1, 2);
+    if (prior >= .15 * start) continue;
+    const air = rise(i, 0, 5, 4) / start;
+    const late = rise(i, 15, 20, 2), tail = Math.min(rise(i, 10, 15, 2), late) - prior;
+    if (tail < .04 * start) closed.push(air);
+    // Measure how much energy remains 50 ms after the initial burst.
+    // An amplitude decay time under 100 ms fits a shorter stroke.
+    const fade = (late - prior) / (rise(i, 5, 10, 2) - prior);
+    if (mid < high && tail > .1 * start && tail < start && fade > Math.exp(-1) && fade < 1 &&
+        Math.abs(air - rise(i, 15, 20, 4) / late) < .2)
+      ringing.push({note, i, air, start, fade, next: cymbals[j + 1]?.i ?? frames.length});
+  }
+  if (closed.length < 3) return hits;
+  const closedAir = median(closed);
+  for (const {note, i, air, start, fade, next} of ringing) {
+    if (Math.abs(air - closedAir) >= .2) continue;
+    // A soft closing stroke can be hidden by the ring. Compare power
+    // 25 ms before and 110 ms after that stroke. Require at least 6 dB
+    // more loss than the earlier decay predicts over these 135 ms.
+    const limit = Math.min(i + 90, next + 3, frames.length - 25 - halfWindow);
+    for (let j = i + 20; j <= limit; j++) {
+      const flux = frames[j].flux[2];
+      // Center the seven-frame treble peak search on this strike.
+      if (flux < attack(j - 2, 2)) continue;
+      const before = rise(j, -8, -1, 2);
+      if (before > .025 * start && before < rise(j, -18, -11, 2) && flux > .25 * before &&
+          rise(j, 20, 25, 2) < before * .25 * fade ** 2.7) {
+        note.lane = 'o';
+        note.pitch = lanes.o.gm;
+        note.end = Math.min(next, j) * hop / rate;
+        break;
+      }
     }
   }
   return hits;

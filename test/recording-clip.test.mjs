@@ -111,3 +111,14 @@ test('a kit plan distinguishes imported strikes from the fill in the destination
   assert.equal(kick.count,1);
   assert.deepEqual(kick.warnings,[]);
 });
+
+test('an open hat can replace one lane without moving the closing strikes', () => {
+  const raw = 'v19/human=0/tempo=120/d:kit/A=chords:C,F,G,C;d.k:x...;d.h:xxxx;d.s:.x.x';
+  const notes = take([[46,.259,.5,'o'],[42,.5,.575,'h']],{kind:'drums'});
+  const {next,p,count} = replace(raw,{...scope,part:'d',lane:'o'},notes);
+  assert.equal(count,1);
+  const [open] = next.events.filter(e => e.lane === 'o');
+  assert.equal(open.pitch,46);
+  assert.ok(Math.abs(open.t-2.259)<.0006);
+  assert.deepEqual(next.events.filter(e => e.lane !== 'o'),p.events);
+});

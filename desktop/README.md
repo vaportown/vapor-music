@@ -68,7 +68,7 @@ While the loop plays, hold the slider at a new position to hear it. Release to s
 4. Choose **Save MIDI** before leaving the dialog. The file keeps the measured timing with either setting.
 5. Listen to the detected phrase with the band. **Try as B** closes the dialog and puts the notes in the selected bars at the song tempo. Check repeated notes, rests, and the first attack before keeping B. The recording stays outside the project.
 
-To edit the transcription on its own, choose **New project** in place of **Try as B** when the score fits. For a chordal part, try the [polyphonic transcription guide](../docs/media.md#transcribe-chords-with-basic-pitch).
+To edit the transcription on its own, expand **Key and chords for a new project**. **Use selected bars** copies the song’s key and changes. You can also enter `C.mix` and `I13,-,bVII13,-` to hold C13 for two bars and B♭13 for two. Choose **New project** when the score fits. A later agent request includes those changes. **Try as B** keeps the destination’s harmony. For a chordal part, try the [polyphonic transcription guide](../docs/media.md#transcribe-chords-with-basic-pitch).
 
 For several instruments, [combine two or more transcriptions](../docs/media.md#put-the-parts-on-one-timeline). Choose **Open** in the folder menu and select `band/score.txt` to edit the parts together.
 

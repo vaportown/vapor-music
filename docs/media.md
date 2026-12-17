@@ -9,7 +9,7 @@ vm=./node_modules/.bin/vapor-music
 score='v19.Take/tempo=120/human=0/auto=off/bass:fingerbass/piano:piano/drums:k909/A=chords:C,F;bass:C2-E2-G2-E2-,F2-A2-C3-A2-;piano:C4+E4+G4---,C4+F4+A4---;drums.k:x...x...;drums.s:..x...x.;drums.h:.x.x.x.x'
 "$vm" render "$score" --stems source
 "$vm" media stems source/mix.wav --to 4 --out layers
-"$vm" media notes source/01-bass.wav --to 4 --kind bass --patch ubass --bpm 120 --out take
+"$vm" media notes source/01-bass.wav --to 4 --kind bass --patch ubass --bpm 120 --key C --chords 'C,F' --out take
 "$vm" render - --stems playback < take/score.txt
 "$vm" brief - --section 1 --part line1 --instruction "Hold the last note" < take/score.txt
 ```
@@ -24,7 +24,7 @@ Try the drum track against the bass you recovered above. Give `media arrange` tw
 
 ```sh
 "$vm" media notes source/03-drums.wav --to 4 --kind drums --out kit
-"$vm" media arrange take/notes.json kit/notes.json --bpm 120 --grid 8 --out band
+"$vm" media arrange take/notes.json kit/notes.json --bpm 120 --grid 8 --key C --chords 'C,F' --out band
 "$vm" brief - --section 1 --part bass --instruction "Answer the snare in bar 2" < band/score.txt
 ```
 
@@ -33,6 +33,14 @@ Open `band/score.txt` from Studio’s folder menu. Solo the bass, bring the drum
 - `band/notes.mid` is a type 1 MIDI file with one track per input and a tempo track. The earliest **selection start** sets time zero. If the bass selection starts at 2 seconds and the drums at 3, the drum track starts a second later. Select matching ranges on separate files exported from the same mix. The command cannot infer where unrelated recordings start.
 - `band/arrangement.json` records each track’s offset, source and report digests, and notes on the common clock. Read `tracks[].notes[].part` to find the score part. Overlapping releases can split a piano into `piano` and `pianov2`. The command computes a new grid from the measured times, so you can change meter or tempo without analyzing the audio again.
 - Keep the reports within 32 MiB combined, the selections within one ten-minute span, and the total at or below 50,000 notes. Check `warnings` before opening the score. A score longer than four minutes can render in the CLI. Choose a shorter selection for Studio, which also limits edits to 64 KiB of score text, 20,000 notes, and 128 scenes.
+
+## Give an agent the changes
+
+Listen to the turn from C to F in bar 2. `--chords 'C,F'` puts that change in the score and in the edit request. A bass line alone can fit several harmonies. Enter the changes you know. Omitting both options gives the score a C major placeholder.
+
+Both `media notes` and `media arrange` accept `--key` and `--chords`. Set them on the combined take even if one part already has a chart. The arrangement reads only measurements and instrument settings from each input. The report includes `harmony` when you supply either option. The detected pitches, attack times, and MIDI stay the same.
+
+For a four-bar vamp, try `--key C.mix --chords 'I13,-,bVII13,-'`. Bar 4 holds B♭13 in C Mixolydian. A period divides one bar into equal parts, so `Dm7.G7,Cmaj7` gives D minor and G dominant two beats each in 4/4. See the [score language](language.md) for more chord symbols.
 
 ## Choose the passage and instrument
 
@@ -51,11 +59,17 @@ Each input file and its decoded samples must fit separately in 256 MiB. The sour
 | `--meter` | Use a time signature such as `7/8` in place of `--beats`. Count 1 to 24 units of 2, 4, 8, or 16. Choose a grid that gives a whole number of steps per bar. The tempo counts quarter notes in every meter. |
 | `--grid` | Score steps per quarter note, 2, 3, 4, 6, or 8. Use 3 for triplets or the default 4 for sixteenth notes. |
 | `--timing` | `grid` snaps each attack to the closest step. Choose `played` to keep a drummer’s push or a late guitar entry within 99 ms of that step, rounded to the nearest millisecond. The default is `grid`. |
+| `--key` | Score key such as `Dm`, `F#m`, or `C.mix`, up to 64 characters. A key on its own uses the tonic chord. |
+| `--chords` | Commas separate bars, a period splits a bar, and `-` holds a chord. Start with a chord. The pattern repeats from the start of the selection. Use up to 4,096 characters, 256 bars after expanding repeats such as `G7*2`, and 16 slots per bar. |
 | `--min-confidence` | A cutoff from 0 to 1. Defaults to 0 for built-in analysis, 0.4 for Basic Pitch, and 0.5 for Basic Pitch on bass. Lower it for missing notes or raise it to reject bleed. |
 
 For a performance with quick releases, try `--timing played --grid 8`. The finer grid separates more of the attacks. For a pitched note no longer than 70% of one step, played timing adds the short mark `q` to lift the finger partway through the step. Compare against the companion MIDI file to check the release.
 
-The built-in [YIN pitch detector](https://pubmed.ncbi.nlm.nih.gov/12002874/) follows one note at a time. Choose `--kind bass` for low fundamentals. For isolated drums, `--kind drums` estimates kick, snare, and closed hat from changes in spectral energy. Toms, cymbals, and simultaneous hits can confuse it. For overlapping pitches on one instrument, use Basic Pitch.
+The built-in [YIN pitch detector](https://pubmed.ncbi.nlm.nih.gov/12002874/) follows one note at a time. For overlapping pitches on one instrument, use Basic Pitch.
+
+For a bass line, use `--kind bass`. It looks for a steady pitch inside short, isolated notes. A lower tone at the attack can put a note an octave too low, so the tracker also checks the pitch as the note dies away. On a short bend it checks the last cycles for a stable landing. A synth’s suboscillator can sound a second pitch an octave below the part. If an octave sounds wrong, solo that bar and compare it with the bass recording.
+
+For isolated drums, `--kind drums` estimates kick, snare, and hi-hat from changes in spectral energy. It compares the rattle under a hat with stronger snare strokes in the same recording. Include a few accented hits. A hat starts on the closed lane (`h`). When its tone matches the short strokes and a later strike cuts off the ring, the tracker can mark it open (`o`, MIDI 46) and extend it to the closing stroke. Listen for missed ghost notes and open hats. Toms, cymbals, and simultaneous hits can confuse it.
 
 ## Read a take as an agent
 
@@ -64,7 +78,7 @@ Both `media stems` and `media notes` print one JSON object. `input.sha256` ident
 - `stems.json` lists each file, its SHA-256 digest, peak, and RMS. Keep the files aligned at unity gain. Stereo float samples can exceed full scale. The estimates sum to the selected input within floating-point rounding. Demucs puts unassigned audio in `other.wav`.
 - `notes.json` holds every retained note. Standard output previews up to eight. Compare `candidateCount` with `noteCount`, inspect `warnings`, and check `tempo.source` for `given`, `estimated`, or `fallback`. Confidence measures periodicity, band dominance, or model activity. Compare it within one method.
 - Each note has a MIDI `pitch`, `name`, `velocity`, `confidence`, local `start` and `end` in seconds, and `beat` and `lengthBeats` before quantization. YIN includes a cents estimate. Drums include a lane. `notes.mid` preserves the timing to the nearest tick at 480 ticks per quarter, with drums on channel 10.
-- `score.txt` uses absolute pitches, a placeholder C chord, and a fixed tempo. `step` starts at zero and `steps` gives the rounded duration. Independent releases can occupy different parts. `scoreTiming` tells you which timing mode produced the score. Check `warnings` for shifts that exceed 99 ms. A drum lane plays once per grid cell. If several hits share a cell, the strongest wins. Use a finer grid for repeated strikes. Use a note’s `part`, one-based `section`, and global one-based `bar` to locate it for an edit.
+- `score.txt` uses absolute pitches and a fixed tempo. The key and chord symbols give an agent context for later edits. `step` starts at zero and `steps` gives the rounded duration. Independent releases can occupy different parts. `scoreTiming` tells you which timing mode produced the score. Check `warnings` for shifts that exceed 99 ms. A drum lane plays once per grid cell. If several hits share a cell, the strongest wins. Use a finer grid for repeated strikes. Use a note’s `part`, one-based `section`, and global one-based `bar` to locate it for an edit.
 
 Silence or a cutoff that removes every event stops the command. Select a shorter phrase for more than 50,000 candidate notes. If the score would need more than 32 independent voices or exceed a [score limit](reference.md#limits), the command preserves MIDI and JSON, reports `score: null`, and explains the omission in `warnings`.
 
@@ -79,7 +93,7 @@ import {decodeWav, splitRecording, transcribeRecording} from 'vapor-music/record
 const audio = decodeWav(await readFile('source/01-bass.wav'));
 const {harmonic} = await splitRecording(audio, {from: 0, to: 4});
 const take = await transcribeRecording(harmonic, {
-  kind: 'bass', bpm: 120, meter: [4, 4], grid: 8, timing: 'played',
+  kind: 'bass', bpm: 120, meter: [4, 4], grid: 8, timing: 'played', key: 'C', chords: 'C,F',
 });
 console.log(take.notes.map(note => [note.name, note.start]));
 await writeFile('phrase.mid', take.midi, {flag: 'wx'});
@@ -99,7 +113,7 @@ const drums = await transcribeRecording(decodeWav(await readFile('source/03-drum
 const band = arrangeTranscriptions([
   {kind: 'bass', notes: take.notes, patch: 'ubass'},
   {kind: 'drums', notes: drums.notes},
-], {bpm: 120, grid: 8});
+], {bpm: 120, grid: 8, key: 'C', chords: 'C,F'});
 await writeFile('band.mid', band.midi, {flag: 'wx'});
 console.log(band.warnings, band.tracks.map(track => track.id));
 ```

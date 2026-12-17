@@ -5,6 +5,7 @@ import {checkLevel, decodeWav as readWav, recordingWindow} from '../samples/wav.
 import {instrument} from '../track/catalog.mjs';
 import {stereoFloat} from './wav.mjs';
 import {drums, melody, separate} from './media-dsp.mjs';
+import {recordingHarmony} from './media-harmony.mjs';
 import {patches, recordingGrid, transcribe} from './media-notes.mjs';
 
 export {arrangeTranscriptions} from './media-notes.mjs';
@@ -57,6 +58,7 @@ export async function transcribeRecording(recording, options = {}) {
   if (bpm !== undefined && (!Number.isFinite(bpm) || bpm < 20 || bpm > 300))
     throw new RangeError('Use 20 to 300 bpm');
   const clock = recordingGrid(options);
+  const harmony = recordingHarmony(options);
   if (!['grid','played'].includes(timing)) throw new RangeError('Choose grid or played timing');
   if (!Number.isFinite(minConfidence) || minConfidence < 0 || minConfidence > 1)
     throw new RangeError('Use a confidence threshold from 0 to 1');
@@ -65,5 +67,5 @@ export async function transcribeRecording(recording, options = {}) {
   const events = kit ? await drums(audio, signal) : await melody(audio, kind, signal);
   signal?.throwIfAborted();
   return {kind, engine: kit ? 'drums' : 'yin', patch:patch.id, candidateCount:events.length,
-    ...transcribe(events, {kind, patch:patch.id, bpm, ...clock, timing, minimum:minConfidence, duration:audio.left.length / audio.rate})};
+    ...transcribe(events, {kind, patch:patch.id, bpm, ...clock, timing, harmony, minimum:minConfidence, duration:audio.left.length / audio.rate})};
 }

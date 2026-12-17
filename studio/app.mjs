@@ -23,7 +23,7 @@ import {lanes} from '../track/catalog.mjs';
 import {scoreURL} from '../track/source.mjs';
 import {shelf, documentFor, addTake, commit, draftFor, editDraft, includesScope, sameScope} from './workspace.mjs';
 import {barLabel, pieces, cueFor, adjustMix, monitor, nearby} from './decisions.mjs';
-import {excerpt, selectedClip, performanceFor} from './core.mjs';
+import {excerpt, selectedClip, selectedHarmony, performanceFor} from './core.mjs';
 import {createBrief, openProject} from './project.mjs';
 import {Transport, makeWorker, timeline} from './transport.mjs';
 import {createMinimap, timestamp} from './minimap.mjs';
@@ -1465,6 +1465,7 @@ const importRecording = installRecording({
       duration:grid.starts[end] - grid.starts[start],
       label:scopeLabel(scope),
       kind:scope.lane ? 'drums' : seat().role === 'bass' ? 'bass' : 'melody',
+      harmony() { return selectedHarmony(p,scope); },
       plan(take,timing) {
         check();
         const {candidate,...result} = planRecording(original,p,scope,take,timing);

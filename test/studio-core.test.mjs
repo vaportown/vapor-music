@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {check} from '../check.mjs';
 import {formatTrack, parseTrack} from '../track/parse.mjs';
-import {clipFor, excerpt, replaceClip} from '../studio/core.mjs';
+import {clipFor, excerpt, replaceClip, selectedHarmony} from '../studio/core.mjs';
 import {legacyDemos as demos} from '../studio/legacy-demos.mjs';
 
 function events(p, start, end, part = '') {
@@ -136,4 +136,12 @@ test('a cut follows the written bar, keeps pushes and delays, and refuses a tie 
 test('a package consumer can open a published track by URL', async () => {
   const {tracks, trackUrl} = await import('vapor-music/examples');
   assert.equal(trackUrl(tracks[0]), 'https://vapor.town/music/' + tracks[0].text);
+});
+
+test('the selection carries the scene key and chart through a held change and a repeat', () => {
+  const {performance:p} = check('v19/p:piano/d:k909/A=chords:i7.IV7,-.bVII,VI,-;p:K1,2;d:~house/B=A;key:D.dor;bars:6');
+  const harmony = selectedHarmony(p,{section:1,start:5,end:10,part:'d',lane:'k'});
+  assert.deepEqual(harmony,{key:'D.dor',chords:'IV7.bVII,VI,-,i7.IV7,-.bVII'});
+  const {performance:q} = check('v19/key=Gm/p:piano/A=bars:2;p:G3,C3');
+  assert.deepEqual(selectedHarmony(q,{section:0,start:0,end:2,part:'p'}),{key:'Gm'});
 });

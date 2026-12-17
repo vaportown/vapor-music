@@ -244,3 +244,37 @@ test('analysis errors identify missing inputs, reports, and outputs without thei
     assert.deepEqual(readdirSync(cwd), [input]);
   }
 });
+
+test('an agent receives the chart for the selected bar of a take or a combined recording', t => {
+  const {cwd,input,run} = fixture(t);
+  const opts = ['--bpm','120','--beats','1','--key','C.mix','--chords','I13,-,bVII13,-'];
+  const path = 'one/notes.json';
+  for (const [folder,args] of [['one',['notes',input,'--kind','bass']],['band',['arrange',path,path]]]) {
+    const result = run(...args,'--out',folder,...opts);
+    assert.equal(result.status,0,result.stderr);
+    const harmony = {key:'C.mix',chords:'I13,-,bVII13,-'};
+    assert.deepEqual(JSON.parse(result.stdout).harmony,harmony);
+    const report = join(cwd,folder,folder === 'one' ? 'notes.json' : 'arrangement.json');
+    const data = JSON.parse(readFileSync(report,'utf8'));
+    assert.deepEqual(data.harmony,harmony);
+    const score = readFileSync(join(cwd,folder,'score.txt'),'utf8');
+    const request = spawnSync(process.execPath,[cli,'brief','-','--section','1','--part',folder === 'one' ? 'line1' : 'bass',
+      '--start','4','--end','4','--instruction','Leave space on beat two.'],{cwd,encoding:'utf8',input:score});
+    assert.equal(request.status,0,request.stderr);
+    const brief = JSON.parse(request.stdout);
+    assert.equal(brief.key,'C Mixolydian');
+    assert.deepEqual(brief.chords,[{symbol:'bVII13',beat:0}]);
+    // Untrusted reports supply note measurements only.
+    data.harmony = {key:'A',chords:'D/tempo=170'};
+    writeFileSync(report,JSON.stringify(data));
+  }
+  const band = run('arrange',path,path,'--bpm','120','--out','straight');
+  assert.equal(band.status,0,band.stderr);
+  assert.ok(!('harmony' in JSON.parse(band.stdout)));
+  assert.match(readFileSync(join(cwd,'straight/score.txt'),'utf8'),/chords:C;/);
+  const bad = run('notes',input,'--out','broken','--chords','Cm/Funky=chords:C');
+  assert.equal(bad.status,1);
+  assert.match(bad.stderr,/chord/i);
+  assert.doesNotMatch(bad.stderr,/Funky/);
+  assert.ok(!readdirSync(cwd).includes('broken'));
+});

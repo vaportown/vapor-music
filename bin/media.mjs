@@ -8,6 +8,7 @@ import {checkLevel, decodeWav} from '../samples/wav.mjs';
 import {instrument} from '../track/catalog.mjs';
 import {drums, melody, separate} from '../audio/media-dsp.mjs';
 import {doctor, localPath, recording, runModel, sha256, stageOutput, writeNew} from './media-io.mjs';
+import {recordingHarmony} from '../audio/media-harmony.mjs';
 import {arrangeTranscriptions, patches, recordingGrid, transcribe} from '../audio/media-notes.mjs';
 import {floatWav} from './stems.mjs';
 
@@ -34,15 +35,17 @@ notes  Writes notes.mid and notes.json, plus score.txt within the score limits.
        --meter 7/8         time signature in place of --beats
        --grid 2|3|4|6|8    score steps per quarter note, default 4
        --timing grid|played  snap attacks to the grid (default) or keep shifts up to 99 ms
+       --key C.mix         set the score key, default C
+       --chords "I13,-,bVII13,-"  repeat these bars under the take
        --min-confidence 0..1  default 0, Basic Pitch 0.4 or 0.5 for bass
        --model nmp.onnx    Basic Pitch for chords and overlapping notes
 
 arrange  Combine two to eight notes.json files with a common time origin.
          Writes multitrack notes.mid, arrangement.json, and a shared score.txt
-         when it fits. Accepts the tempo, meter, grid, and timing options above.
+         when it fits. Set the tempo, meter, grid, timing, key, and chords as above.
          Timing defaults to played. Use one drum kit.
 
-Use a single pitched line without a model, or --kind drums for kick, snare, and hat.
+Use a single pitched line without a model, or --kind drums for kick, snare, and open or closed hats.
 See docs/media.md for model downloads and Python setup. Audio stays local.`;
 
 function numeric(value, min, max, flag, integer = false) {
@@ -63,13 +66,13 @@ function notationOptions(values, fallback) {
   const clock = recordingGrid({beats,meter,grid});
   const timing = values.timing ?? fallback;
   if (!['grid', 'played'].includes(timing)) throw new RangeError('Choose --timing grid or played');
-  return {bpm,...clock,timing};
+  return {bpm,...clock,timing,harmony:recordingHarmony(values)};
 }
 
 function options(command, args) {
   const allowed = command === 'doctor' ? ['model'] : command === 'arrange' ? ['out'] : ['model','from','to','out'];
   if (command === 'notes') allowed.push('kind','patch','min-confidence');
-  if (command === 'notes' || command === 'arrange') allowed.push('bpm','beats','meter','grid','timing');
+  if (command === 'notes' || command === 'arrange') allowed.push('bpm','beats','meter','grid','timing','key','chords');
   const {values, positionals, tokens} = parseArgs({args, tokens: true, allowPositionals: true,
     options: Object.fromEntries(allowed.map(key => [key, {type: 'string'}]))});
   const flags = tokens.filter(token => token.kind === 'option');
@@ -142,7 +145,7 @@ async function notes(stage, signal, {input, audio}, opts) {
   const take = transcribe(events, {...opts, duration: input.frames / input.rate});
   const {tempo, warnings, notes, midi, score} = take;
   const summary = {version: 1, input, ...source, kind, patch: opts.patch, tempo, warnings,
-    scoreTiming: opts.timing, minConfidence: opts.minimum, candidateCount: events.length, noteCount: notes.length,
+    scoreTiming: opts.timing, harmony: take.harmony, minConfidence: opts.minimum, candidateCount: events.length, noteCount: notes.length,
     midi: 'notes.mid', score: score ? 'score.txt' : null, events: 'notes.json'};
   await writeNew(join(stage, summary.midi), midi);
   if (score) await writeNew(join(stage, summary.score), score + '\n');
@@ -177,10 +180,10 @@ async function arrange(stage, signal, opts) {
   if (reports.some(r=>r.end-start>600+1e-6))
     throw new RangeError('Choose parts within a shared ten-minute window');
   const {bpm, beats, grid, meter, timing} = opts;
-  const {tempo, tracks, midi, score, warnings} = arrangeTranscriptions(
+  const {tempo, tracks, midi, score, warnings, harmony} = arrangeTranscriptions(
     reports.map(r=>({...r,offset:r.start-start})),
-    {bpm,grid,timing,...(meter ? {meter} : {beats})});
-  const summary = {version:1, start, tempo, scoreTiming:timing, warnings,
+    {bpm,grid,timing,...opts.harmony,...(meter ? {meter} : {beats})});
+  const summary = {version:1, start, tempo, scoreTiming:timing, harmony, warnings,
     noteCount:tracks.reduce((total,track)=>total+track.notes.length,0),
     tracks:tracks.map(({id,kind,patch,offset,notes},i)=>({
       id,kind,patch,offset,noteCount:notes.length,inputSha256:reports[i].inputSha256,reportSha256:reports[i].reportSha256

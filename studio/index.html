@@ -576,6 +576,16 @@
             <div id="recSummary" role="status"></div>
             <canvas id="recNotes" aria-hidden="true"></canvas>
             <p class="recCaption" id="recDetail"></p>
+            <details id="recHarmony">
+              <summary>Key and chords for a new project</summary>
+              <div class="recRow">
+                <label>Key<input id="recKey" type="text" autocomplete="off" spellcheck="false" placeholder="C" /></label>
+                <label>Chords<input id="recChords" type="text" autocomplete="off" spellcheck="false" placeholder="Dm7.G7,Cmaj7,-" /></label>
+              </div>
+              <p class="recCaption">Separate bars with commas. A dot divides a bar, and a dash holds a chord.
+                The chart repeats. Try as B keeps the project’s chords.</p>
+              <button id="recCopyChords">Use selected bars</button>
+            </details>
             <div class="recRow">
               <button id="recTry" class="orange">Try as B</button>
               <button id="recNew">New project</button>

@@ -9,15 +9,16 @@ vapor-music render "$score" --rate 48000 --stems slip
 
 Use a new directory for each take. From a source checkout, replace `vapor-music` with `node bin/vapor-music.mjs`. The CLI accepts 44100, 48000, or 96000 Hz and defaults to 44100.
 
-Add `--voice-bank file.json` to use [local syllables](https://github.com/vaportown/vapor-music/blob/v2.13.1/docs/vocals.md#build-a-local-bank).
+Add `--voice-bank file.json` to use [local syllables](https://github.com/vaportown/vapor-music/blob/v2.13.2/docs/vocals.md#build-a-local-bank).
 
-Add `--samples pack.json` to [play local recordings](https://github.com/vaportown/vapor-music/blob/v2.13.1/docs/samples.md). Each whole take or set of slices uses the original part’s stem. The JavaScript equivalent is the `samples` option.
+Add `--samples pack.json` to [play local recordings](https://github.com/vaportown/vapor-music/blob/v2.13.2/docs/samples.md). Each whole take or set of slices uses the original part’s stem. The JavaScript equivalent is the `samples` option.
 
 ## Line up the tracks
 
 1. Import the numbered files together at the start of the session. Turn off automatic warping and normalization. Keep each file in stereo at 0 dB.
 2. Listen with `00-returns.wav` enabled. It carries the shared echo, granular cloud, and room, including their tails. Mute it to replace those effects.
-3. Compare your balance with `mix.wav` by listening to that file alone. It includes the master processing and the limiter’s 3 ms lookahead delay.
+3. Play `mix.wav` alone to hear the master processing. Keep its start aligned with the numbered files. The renderer compensates for the limiter’s 3 ms lookahead.
+4. If the score uses tape on the master, its delay varies around 8 ms. Set `tape0` in `master` and render again to compare attack timing.
 
 | File | Signal |
 |---|---|

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
+import {recordingHarmony, withRecordingHarmony} from '../audio/media-harmony.mjs';
 import {maxBytes, recordingFrameLimit} from '../samples/wav.mjs';
 import {makeWorker} from './transport.mjs';
 import {recordingWave} from './recording-wave.mjs';
@@ -139,6 +140,8 @@ export function installRecording({audio, download, open, bind}) {
     worker = recording = split = null;
     busy(null);
     clear();
+    get('Harmony').open = false;
+    get('Key').value = get('Chords').value = '';
     get('Intro').hidden = false;
     get('Tools').hidden = true;
     write('Name','or drop a file here');
@@ -284,6 +287,7 @@ export function installRecording({audio, download, open, bind}) {
     write('Detail',detail.join(' '));
     get('Try').disabled = !planned;
     get('New').disabled = !score;
+    get('Harmony').hidden = !score;
     get('Result').hidden = false;
     redraw();
     get('Result').scrollIntoView({block:'nearest'});
@@ -333,9 +337,27 @@ export function installRecording({audio, download, open, bind}) {
   };
   get('Wav').onclick = () => send('wav');
   get('Midi').onclick = () => download(take.midi,'Recording.mid');
-  get('New').onclick = () => {
+  get('Key').oninput = get('Chords').oninput = () => write('Error','');
+  get('CopyChords').onclick = () => {
     try {
-      if (open(take.score)) dialog.close();
+      const {key, chords} = recordingHarmony(target.harmony());
+      get('Key').value = key;
+      get('Chords').value = chords ?? '';
+      write('Error','');
+      get('Chords').focus();
+    } catch (error) { fail(error.message); }
+  };
+  get('New').onclick = () => {
+    let harmony;
+    try {
+      harmony = recordingHarmony({key:get('Key').value || undefined, chords:get('Chords').value || undefined});
+    } catch (error) {
+      get('Harmony').open = true;
+      return fail(error.message);
+    }
+    try {
+      write('Error','');
+      if (open(withRecordingHarmony(take.score, harmony))) dialog.close();
     } catch (error) { fail(error.message); }
   };
   get('Try').onclick = () => {

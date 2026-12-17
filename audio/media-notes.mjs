@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {recordingHarmony, withRecordingHarmony} from './media-harmony.mjs';
 import {articulation} from '../track/clips.mjs';
 import {instrument, lanes} from '../track/catalog.mjs';
 import {encodeMidi} from '../track/midi.mjs';
@@ -88,7 +89,7 @@ export function recordingGrid({beats, meter, grid = 4}) {
   return {beats:count, meter:[...meter], grid};
 }
 
-function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played) {
+function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, played, harmony) {
   const width = beats * grid;
   const slots = [], declarations = [], assignments = [], sections = [];
   function unavailable(reason) {
@@ -163,7 +164,7 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
     lines.push('Take' + scene + '=' + fields.join(';'));
     start += count * width;
   }
-  const score = lines.join('/');
+  const score = withRecordingHarmony(lines.join('/'), harmony);
   const checked = check(score);
   if (checked.warnings.length) return unavailable(checked.warnings[0]);
   if (checked.performance.events.length !== assignments.length - merged)
@@ -187,7 +188,7 @@ function validate(events,kind,duration) {
         !Number.isFinite(e.confidence) || e.confidence < 0 || e.confidence > 1 ||
         !Number.isFinite(e.start) || !Number.isFinite(e.end) ||
         !(e.start >= 0 && e.start < e.end && e.end <= duration + 1e-6) ||
-        (kind === 'drums' ? !['k', 's', 'h'].includes(e.lane) : e.lane !== undefined))
+        (kind === 'drums' ? !['k', 's', 'h', 'o'].includes(e.lane) : e.lane !== undefined))
       throw new RangeError('Unexpected note data. Check the recording and analysis tools');
   }
 }
@@ -215,7 +216,7 @@ function notation(chosen,tempo,played) {
   });
 }
 
-export function transcribe(events, {kind, patch = patches.get(kind), bpm, grid, beats, meter, minimum, duration, timing = 'grid'}) {
+export function transcribe(events, {kind, patch = patches.get(kind), bpm, grid, beats, meter, minimum, duration, timing = 'grid', harmony}) {
   validate(events,kind,duration);
   const chosen = events.filter(e => e.confidence >= minimum).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   if (!chosen.length) throw new RangeError('No notes detected. Check the selection, choose a matching --kind, or lower --min-confidence');
@@ -227,8 +228,8 @@ export function transcribe(events, {kind, patch = patches.get(kind), bpm, grid, 
     parts: [{id: 'take', name: kind, index: 0, inst: patch, kind: kind === 'drums' ? 'kit' : 'pitched'}],
     events: chosen.map(n => ({part: 0, pitch: n.pitch, vel: n.velocity / 127, t: n.start, d: n.end - n.start})),
   }, tempo.bpm, ...(meter ?? [beats,4]));
-  const score = scoreFor([{notes,kind,patch}],tempo,warnings,played);
-  return {tempo, notes, warnings, midi, score};
+  const score = scoreFor([{notes,kind,patch}],tempo,warnings,played,harmony);
+  return {tempo, notes, warnings, midi, score, ...(harmony && {harmony})};
 }
 
 /** Reconstruct the ensemble from measured attacks, never from a part's
@@ -242,6 +243,7 @@ export function arrangeTranscriptions(inputs, options={}) {
     throw new RangeError('Use 20 to 300 bpm');
   if (timing !== 'grid' && timing !== 'played') throw new RangeError('Choose grid or played timing');
   const grid=recordingGrid(options);
+  const harmony=recordingHarmony(options);
   const parts=[], events=[], counts=new Map();
   const tracks=Array.from(inputs,(input,index)=>{
     if (!input || !patches.has(input.kind) || !Array.isArray(input.notes) || !input.notes.length)
@@ -273,6 +275,6 @@ export function arrangeTranscriptions(inputs, options={}) {
   }))},tempo.bpm,...(tempo.meter ?? [tempo.beats,4]));
   const played=timing==='played';
   for (const track of tracks) track.notes=notation(track.notes,tempo,played);
-  const score=scoreFor(tracks,tempo,warnings,played);
-  return {tempo,tracks,warnings,midi,score};
+  const score=scoreFor(tracks,tempo,warnings,played,harmony);
+  return {tempo,tracks,warnings,midi,score,...(harmony && {harmony})};
 }

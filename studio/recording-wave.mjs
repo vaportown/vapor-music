@@ -49,7 +49,7 @@ function drawNotes(canvas, notes, seconds) {
   if (!view) return;
   const {ctx, w, h} = view;
   const kit = !!notes[0].lane;
-  const y = n => kit ? ['k','s','h'].indexOf(n.lane) : n.pitch;
+  const y = n => kit ? ['k','s','h','o'].indexOf(n.lane) : n.pitch;
   let low = Infinity, high = -Infinity;
   for (const n of notes) {
     low = Math.min(low, y(n));
