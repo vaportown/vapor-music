@@ -861,7 +861,7 @@
         {"path": "track/midi.mjs", "range": {"start": "let end = tickAt(duration);", "end": "return file(performance, tempo, tickAt, end);"}},
         {"path": "track/midi.mjs", "line": "tempo.push(...varLen(end), 0xff, 0x2f, 0);"},
         {"path": "track/midi.mjs", "line": "data.push(...varLen(Math.max(0, end - at)), 0xff, 0x2f, 0);"},
-        {"path": "audio/media-notes.mjs", "range": {"start": "const fullBars = Math.floor((duration + 1 / 8000) * bpm / (60 * beats));", "end": "let end = fullBars * width, merged = 0, clipped = false;"}},
+        {"path": "audio/media-notes.mjs", "range": {"start": "const fullBars = Math.floor((duration + 1 / 8000) * bpm / (60 * beats));", "end": "let end = fullBars * width, timed = end, merged = 0, clipped = false;"}},
         {"path": "bin/media.py", "range": {"start": "MODELS = {", "end": "def fail(message):"}},
         {"path": "bin/media.py", "range": {"start": "digest = hashlib.sha256(data).hexdigest()", "end": "model = load_pitch(data) if pitch else load_separator(data)"}},
         {"path": "bin/media.py", "line": "residual -= estimate"},

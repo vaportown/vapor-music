@@ -100,8 +100,8 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
   // whole bars of silence too. Allow a frame at the lowest sample rate
   // for rounding the selection edges, including offsets between tracks.
   const fullBars = Math.floor((duration + 1 / 8000) * bpm / (60 * beats));
-  let end = fullBars * width, merged = 0, clipped = false;
-  for (const {id,notes,kind,patch} of tracks) {
+  let end = fullBars * width, timed = end, merged = 0, clipped = false;
+  for (const {id,notes,kind,patch,measured = true} of tracks) {
     const kit = kind === 'drums', voices = [];
     if (kit) declarations.push('drums:' + patch);
     for (const note of notes) {
@@ -143,11 +143,14 @@ function scoreFor(tracks, {bpm, beats, grid, meter = [beats,4]}, warnings, playe
       slot.last = step;
       slot.end = stop;
       end = Math.max(end, stop);
+      if (measured) timed = Math.max(timed, stop);
     }
   }
   if (merged) warnings.push('Several drum hits share a score step. MIDI preserves each hit.');
   if (clipped) warnings.push('The score limits timing shifts to 99 ms. Use a finer --grid or import the MIDI.');
-  if (fullBars && end > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
+  // A part without a duration can run past the others. Its notes set the
+  // length, so only a part with a known length can blame rounding.
+  if (fullBars && timed > fullBars * width && Math.abs(duration - fullBars * beats * 60 / bpm) <= 1 / 8000)
     warnings.push('Rounding adds a bar to the score. Use the MIDI to loop the selection.');
   const lines = ['v' + version + '.Take', 'tempo=' + bpm, 'meter=' + meter.join('.'), 'human=0', 'auto=off', ...declarations];
   // Choose a cut between phrases. Cutting through a held note would
@@ -295,7 +298,7 @@ export function arrangeTranscriptions(inputs, options={}) {
       return {part:index,start:start+offset,end:end+offset,pitch,velocity,confidence,lane,cents};
     }).sort((a,b)=>a.start-b.start || a.pitch-b.pitch);
     for (const note of timed) events.push(note);
-    return {id,kind,patch:inst.id,offset,notes:timed};
+    return {id,kind,patch:inst.id,offset,notes:timed,measured:input.duration !== undefined};
   });
   events.sort((a,b)=>a.start-b.start || a.pitch-b.pitch);
   const {tempo,warnings}=tempoFor(events,{...grid,bpm});
@@ -305,5 +308,6 @@ export function arrangeTranscriptions(inputs, options={}) {
   const played=timing==='played';
   for (const track of tracks) track.notes=notation(track.notes,tempo,played,duration);
   const score=scoreFor(tracks,tempo,warnings,played,harmony,duration);
+  for (const track of tracks) delete track.measured;
   return {tempo,tracks,warnings,midi,score,...(harmony && {harmony})};
 }

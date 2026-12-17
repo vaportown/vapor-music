@@ -361,3 +361,22 @@ test('preserve the timing and touch of each chosen bar across changes in attack 
       assert.deepEqual(bar(result,i),bar(pick(i)?b:a,i),'mask ' + mask + ', bar ' + (i+1));
   }
 });
+
+test('a tie or glide that only the mix creates stays in one row with the bars it reaches', async () => {
+  for (const [a,b,groups,pick,kept] of [
+    // B rests before its tie. Beside A's first bar the tie would extend C4.
+    ['C4,D4,E4,F4','C4.,-D4,E4,A4',[[0,2],[3,4]],1,'C4,D4,E4,A4'],
+    // A glides out of a silent bar that B fills.
+    ['.,pD4.,E4,F4','C4,D4E4,E4,A4',[[0,2],[3,4]],0,'C4,D4E4,E4,F4'],
+    ['pD4.,pD4.,-,C4','.G4,D4E4,.G4,C4',[[0,3]],0,'.G4,D4E4,.G4,C4'],
+  ]) {
+    const song = openProject('v19/human=0/p:piano/A=chords:C,F,C,G;p:' + a);
+    const job = await jobFor(song);
+    const take = reconcile(song, await replyFor(job, raw(job, b)));
+    const rows = reviewBars(song,take);
+    assert.deepEqual(rows.map(r => [r.start,r.end]), groups, a);
+    // Every row can be taken alone.
+    for (const row of rows) assert.doesNotThrow(() => resolve(song,take,new Set([row.key])), a);
+    assert.equal(notes(resolve(song,take,new Set([rows[pick].key])) ?? take), kept);
+  }
+});
