@@ -21,13 +21,13 @@ export function openProject(raw) {
 
 // History validation also needs the compiled score to check clips and
 // scopes. Keep that performance only while reading the current revision.
-export function readProject(raw) {
+export function readProject(raw, onAttack) {
   if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > 131072) throw new RangeError('Choose a project under 128 KiB');
   const project = raw.trimStart().startsWith('{') ? JSON.parse(raw) :
     {version:1, score:documentPath(raw).score, credits:[]};
   if (project?.version !== 1 || typeof project.score !== 'string' || !Array.isArray(project.credits))
     throw new RangeError('Use a version 1 Vapor Music project');
-  const p = performanceFor(project.score);
+  const p = performanceFor(project.score, onAttack);
   const credits = project.credits.map(c => {
     if (!c || typeof c !== 'object' || !Number.isInteger(c.section) || !p.sections[c.section] || !p.parts.some(v => v.id === c.part)
         || c.source !== 'self-reported' || !modelName(c.model))

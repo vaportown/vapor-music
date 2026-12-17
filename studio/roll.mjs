@@ -1,6 +1,7 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import {readProject} from './project-file.mjs';
 import {instrument, lanes} from '../track/catalog.mjs';
 import {formatTrack, numberArg} from '../track/parse.mjs';
 import {voiceChord} from '../track/theory.mjs';
@@ -12,10 +13,12 @@ import {performanceFor, replaceClip, selectedClip} from './core.mjs';
 const order = new WeakMap();
 const voicings = new WeakMap();
 const strokeSources = new WeakMap();
-export const editorPerformance = (score) => performanceFor(score, (e, i, end, voicing) => {
+function recordAttack(e, i, end, voicing) {
   order.set(e, i);
   if (voicing) voicings.set(e, voicing);
-});
+}
+export const editorPerformance = (score) => performanceFor(score, recordAttack);
+export const readEditorProject = (raw) => readProject(raw, recordAttack);
 
 export const laneName = (id) => (id === 'h' ? 'Hat' : lanes[id].name);
 const names = ['C', 'Cs', 'D', 'Eb', 'E', 'F', 'Fs', 'G', 'Ab', 'A', 'Bb', 'B'];

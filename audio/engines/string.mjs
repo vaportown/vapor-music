@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import {biquad, clamp, noiseSource, section, tau} from '../dsp.mjs';
+import {membrane, slidingTap} from './membrane.mjs';
 import {playBass} from './electric-bass.mjs';
 import {amplifier} from './amplifier.mjs';
 import {archtop, electricPickup, fretRatio} from './archtop.mjs';
@@ -198,8 +199,15 @@ function pluck(p, hz, note, rate, seed) {
   const count = frames(p, note, rate, t60);
   const out = new Float32Array(count);
   const slide = p.glide !== 0 && note.glideFrom != null ? (note.glideFrom - tunedPitch(p, note.pitch)) / 12 : 0;
-  const period = rate / (slide ? hz * Math.max(1, 2 ** slide) : hz);
-  if (period < 2.2) return out;
+  const moving = slide && p.board?.membrane && p.resonance !== 0;
+  const period = rate / (slide && !moving ? hz * Math.max(1, 2 ** slide) : hz);
+  // Both endpoints size the delay line. A caller may supply pitches
+  // outside the score parser's range. Allow periods up to one second.
+  if (!(period >= 2.2 && period <= rate)) return out;
+  if (moving) {
+    const first = period / 2 ** slide;
+    if (!(first >= 2.2 && first <= rate)) return out;
+  }
   if (p.electric === 'bass') return playBass(out, p, note, rate, t60, slide, note.ring ? count : Math.round(note.dur * rate));
   // Match the quadratic loss per round trip across render rates. Then
   // subtract the actual loss-filter phase at the written pitch and tune
@@ -224,20 +232,28 @@ function pluck(p, hz, note, rate, seed) {
   // The top loads the perpendicular motion. Tune the other polarization
   // against the bare string, before compensating for the top's phase.
   const bridge = acoustic && !slide ? bridgeFilter(p, note, rate, bright) : null;
-  const exact = bare - (bridge?.delay ?? 0);
+  const head = p.board?.membrane ? membrane(p, note.pitch, hz, rate) : null;
+  const exact = bare - (head?.delay ?? bridge?.delay ?? 0);
   // A longer allpass delay at the root advances upper partials slightly.
   // Scale it with period so inharmonicity follows the string across rates.
   const dispersion = p.dispersion ? Math.sqrt(1 + (p.dispersion * period) ** 2) - .5 : 0;
-  const whole = Math.floor(exact - stretch - dispersion), fraction = exact - whole;
+  const whole = Math.floor((head ? Math.min(exact, bare) : exact) - stretch - dispersion), fraction = exact - whole;
   if (whole < 2) return out;
   let allpass = tune(fraction);
-  const line = new Float32Array(whole);
+  const tap = moving ? slidingTap(whole, period, slide, (p.glide ?? .07) * rate) : null;
+  // At the high end of a wide downward slide, the destination's
+  // phase correction can leave fewer than three samples. That line
+  // cannot hold a single pluck harmonic. Use the variable clock for
+  // this bend and let the body filter radiate the result.
+  if (tap && tap.start < 3) return pluck({...p, resonance: 0}, hz, note, rate, seed);
+  const start = tap?.start ?? whole;
+  const line = new Float32Array(Math.max(start, whole));
   const noise = noiseSource(seed);
-  excite(line, p, note.vel, hz, rate, noise);
+  excite(tap ? line.subarray(line.length - start) : line, p, note.vel, hz, rate, noise);
   const loopGain = 10 ** (-3 * period / (t60 * rate));
   const dampGain = 10 ** (-3 * period / (Math.max(.02, p.damp) * rate));
   const off = note.ring ? count : Math.round(note.dur * rate);
-  if (slide) return bend(line, out, p, slide, rate, hz, t60, bright, off, lossScale, noise);
+  if (slide && !tap) return bend(line, out, p, slide, rate, hz, t60, bright, off, lossScale, noise);
   if (p.jawari) return jawari(line, out, p.jawari, allpass, blend, loopGain, dampGain, off, note.vel);
   const buzz = p.buzz, settle = Math.round(rate * (p.palm ? .11 : acoustic ? .19 : .065));
   // At the heel of the hand the incident wave partly cancels its
@@ -256,27 +272,41 @@ function pluck(p, hz, note, rate, seed) {
   // scatters between the two paths without injecting energy. Paired
   // courses already carry two independent strings.
   const coupled = p.body || unwound || (single && !p.palm && !wound);
-  const across = coupled && !p.double && !p.pickup && !buzz ? new Float32Array(whole) : null;
+  const across = head || (coupled && !p.double && !p.pickup && !buzz) ? new Float32Array(line.length) : null;
   const coupling = (.005 + .002 * noise()) * (acoustic ? Math.min(1, 171 / hz)
-    : single ? Math.min(.46, 199 / hz) : unwound ? Math.min(.51, 148 / hz) : 1);
+    : head ? Math.min(.52, 124 / hz) : single ? Math.min(.46, 199 / hz) : unwound ? Math.min(.51, 148 / hz) : 1);
   const direct = Math.sqrt(1 - coupling * coupling);
   // A sideways pizzicato pull puts more energy into the slowly
   // decaying polarization parallel to the bridge.
   const split = acoustic ? .00189 + .00089 * noise() : p.pizzicato ? .00057
-    : single ? .0016 + .0004 * noise() : unwound ? .0017 + .0008 * noise() : .0012;
-  const transverse = tune(bare - whole + Math.min(.65, split * period));
-  const sustain = loopGain ** (p.pizzicato ? .31 : .76);
+    : head ? .00031 + .00029 * noise() : single ? .0016 + .0004 * noise() : unwound ? .0017 + .0008 * noise() : .0012;
+  // The banjo's sideways motion sustains the root as the high
+  // partials die away. Put one pole at twice the prewarped root.
+  // Its response there is .8 - .4i. Choose the shelf's DC gain
+  // for the desired magnitude and subtract its phase delay.
+  const sustain = loopGain ** (p.pizzicato ? .31 : head ? .4 : .76);
+  const high = head ? sustain * sustain : sustain;
+  const low = head ? Math.sqrt(high * (1.25 - .25 * high)) : sustain;
+  const band = 2 * tangent, shelf = low - high;
+  const rolloff = shelf / (1 + band), follow = 2 * band / (1 + band);
+  const delay = head ? Math.atan2(.4 * shelf, high + .8 * shelf) / w : 0;
+  // A very short decay can spend more phase in the shelf than
+  // remains in the fractional delay. A negative allpass delay is unstable.
+  const sideLength = bare - whole + Math.min(.65, split * period);
+  const transverse = tune(head ? Math.max(.01, sideLength - delay) : sideLength);
+  let slow = 0;
   // A fingertip damps the string as its contact area grows. Ramp
   // the pressure over the first few ms without adding a key-off click.
   const contact = acoustic || single || unwound ? rate * Math.min(p.damp * .21,
     (.012 - .004 * note.vel + .003 * noise()) * clamp(hz / 338, .21, 1)) : 0;
   const radiation = p.pizzicato ? .55 : unwound ? .38 * open : .38;
   if (across) {
-    const offset = Math.round(whole * (p.pizzicato ? .032 + .032 * noise()
-      : unwound ? .13 + .035 * noise() : .11 + .045 * noise()));
-    const amount = acoustic ? .41 + .12 * noise() : unwound ? .48 + .24 * noise()
+    const offset = Math.round(start * (p.pizzicato ? .032 + .032 * noise()
+      : head ? .058 + .032 * noise() : unwound ? .13 + .035 * noise() : .11 + .045 * noise()));
+    const amount = head ? .58 + .12 * noise() : acoustic ? .41 + .12 * noise() : unwound ? .48 + .24 * noise()
       : single ? .25 + .33 * noise() : p.pizzicato ? .75 : .23;
-    for (let i = 0; i < whole; i++) across[i] = amount * line[(i + offset) % whole];
+    const base = line.length - start;
+    for (let i = 0; i < start; i++) across[base + i] = amount * line[base + (i + offset) % start];
   }
   const {b, a1, a2, slope, smoothing} = bridge ?? {};
   let s1 = 0, s2 = 0, bass = 0;
@@ -285,8 +315,8 @@ function pluck(p, hz, note, rate, seed) {
   if (p.board || p.coils) {
     // The first force pulse straddles the join of the periodic table.
     // Starting the allpass at rest would insert a broad impulse there.
-    previous = apIn = apOut = line[whole - 1];
-    if (across) last = in2 = out2 = across[whole - 1];
+    previous = apIn = apOut = line[line.length - 1];
+    if (across) last = in2 = out2 = across[across.length - 1];
   }
   for (let i = 0; i < count; i++) {
     if (stretch && i <= settle && (!(i & 31) || i === settle)) {
@@ -300,7 +330,8 @@ function pluck(p, hz, note, rate, seed) {
         line[j] += grip * (.5 * (palm[left] + palm[right]) - palm[j]);
       }
     }
-    const current = line[index];
+    if (tap) tap.read(line, across, i, index);
+    const current = tap ? tap.main : line[index];
     let y = (1 - blend) * current + blend * previous;
     previous = current;
     const tuned = allpass * y + apIn - allpass * apOut;
@@ -309,11 +340,16 @@ function pluck(p, hz, note, rate, seed) {
       ? 1 - (1 - dampGain) * (i - off) / contact : dampGain;
     y = tuned * (i < off ? loopGain : damping);
     if (across) {
-      const x = across[index], loss = (1 - blend) * x + blend * last;
+      const x = tap ? tap.side : across[index], loss = (1 - blend) * x + blend * last;
       last = x;
       out2 = transverse * loss + in2 - transverse * out2;
       in2 = loss;
-      const z = out2 * (i < off ? sustain : damping);
+      let z = out2 * (i < off ? low : damping);
+      if (head && i < off) {
+        const fast = out2 - slow;
+        slow += follow * fast;
+        z -= rolloff * fast;
+      }
       if (bridge) {
         const input = b * y, absorbed = input + s1;
         s1 = s2 - a1 * absorbed;
@@ -323,9 +359,13 @@ function pluck(p, hz, note, rate, seed) {
         bass += smoothing * high;
         y -= slope * high;
       }
+      if (head) {
+        const velocity = head.step(y);
+        y -= 2 * velocity;
+        out[i] = head.direct * current + head.side * x + head.amp * velocity;
+      } else out[i] = current + radiation * x;
       across[index] = direct * z + coupling * y;
       line[index] = direct * y - coupling * z;
-      out[i] = current + radiation * x;
     } else {
       // A shallow bridge contacts only the near side of the string.
       // Limit the returning displacement, including hard strokes.
@@ -336,7 +376,7 @@ function pluck(p, hz, note, rate, seed) {
       line[index] = y;
       out[i] = current;
     }
-    if (++index >= whole) index = 0;
+    if (++index >= line.length) index = 0;
   }
   return out;
 }
@@ -487,8 +527,9 @@ export function render(patch, note, rate) {
   if (p.drive && !note.direct) amplifier(p, rate)(out);
   // A short string decay can leave energy in the body and tone filters.
   // Fade the guitar over at least a cycle of its low cavity mode.
-  const release = Math.min(Math.floor(out.length / 2), Math.round((acoustic ? .024 : .0025) * rate));
-  if (acoustic) {
+  const taper = acoustic || p.board?.membrane;
+  const release = Math.min(Math.floor(out.length / 2), Math.round((taper ? .024 : .0025) * rate));
+  if (taper) {
     // Advance the longer cosine taper with one multiply per sample.
     const step = 2 * Math.cos(Math.PI / release);
     let previous = step / 2, value = 1;

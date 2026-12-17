@@ -6,7 +6,7 @@ import {mixRange} from './decisions.mjs';
 const el = (id) => document.getElementById(id);
 const panLabel = (value) => (value ? (value < 0 ? 'L ' : 'R ') + Math.abs(value) : 'C');
 
-export function installFaders(audio, apply, report) {
+export function installFaders(audio, apply, report, step) {
   let drag, frame, selected, hover;
   const controls = [
     {word: 'vol', input: el('level'), output: el('gain'), label: (value) => value + ' dB'},
@@ -58,6 +58,25 @@ export function installFaders(audio, apply, report) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) interrupt();
   });
+  for (const [id, delta] of [['raise', 1], ['lower', -1]]) {
+    const button = el(id);
+    button.onpointerenter = event => {
+      if (event.pointerType !== 'mouse' || !audio.playing || drag || button.disabled) return;
+      clearTimeout(hover);
+      hover = setTimeout(() => {
+        if (!button.matches(':hover') || button.disabled || !audio.playing || drag) return;
+        try {
+          const text = step(delta);
+          if (text) audio.primeStep(text);
+        } catch {
+          // Only a deliberate click reports a rejected edit.
+          return leave();
+        }
+        hover = setTimeout(leave, 1800);
+      }, 70);
+    };
+    button.onpointerleave = leave;
+  }
   for (const control of controls) {
     const {input, word} = control;
     input.onpointerenter = () => {

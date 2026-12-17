@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decodeWav, encodeFloatWav, splitRecording, transcribeRecording} from 'vapor-music/recording';
 import {performanceFor} from '../studio/core.mjs';
+import {noiseSource} from '../audio/dsp.mjs';
 
 function sample() {
   const rate = 16000;
@@ -106,4 +107,32 @@ test('key and changes describe the harmony while measured notes and MIDI stay in
   assert.deepEqual(minor.harmony,{key:'Dm'});
   assert.deepEqual(performanceFor(minor.score).sections[0].chords.map(c => [c.root,c.symbol]), [[2,'i']]);
   await assert.rejects(transcribeRecording(sample(),{chords:'Dm7/tempo=40'}), /chord/i);
+});
+
+test('a quiet repeat of a snare survives transcription at different frame widths', async () => {
+  for (const rate of [48000, 8000, 25600, 26000, 44100]) {
+    const left = new Float32Array(Math.ceil(rate * 5.125)), noise = noiseSource(71);
+    const pulse = Float32Array.from({length:Math.floor(rate * .18)}, (_, i) => {
+      const t = i / rate, phase = hz => 2 * Math.PI * hz * t;
+      return .25 * Math.exp(-t / .031) * Math.min(1, t / .001) *
+        (Math.sin(phase(245)) + .26 * Math.sin(phase(245 * 1.58)) + .23 * Math.sin(phase(1400)) + .14 * noise());
+    });
+    // Copies about 36 dB down can match the accented template to
+    // floating-point precision. Keep confidence within the accepted range.
+    const soft = pulse.map(value => value / 64);
+    for (let i = 0; i < 10; ++i) {
+      left.set(pulse, rate * (.125 + i / 2));
+      left.set(soft, rate * (.375 + i / 2));
+    }
+    const {notes, midi, score} = await transcribeRecording({left, rate}, {kind:'drums', bpm:120, timing:'played'});
+    assert.equal(notes.length, 20, String(rate));
+    for (const [i, note] of notes.entries()) {
+      assert.equal(note.pitch, 38);
+      assert.ok(Math.abs(note.start - (.125 + i / 4)) < .015);
+      assert.ok(note.confidence >= 0 && note.confidence <= 1);
+      if (i % 2) assert.ok(note.velocity < notes[i - 1].velocity / 3);
+    }
+    assert.equal(performanceFor(score).events.length, 20);
+    assert.ok(midi.byteLength > 100);
+  }
 });

@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {patches, renderNote} from '../audio/patches.mjs';
+import {patches, renderNote, shapePatch} from '../audio/patches.mjs';
 import {midiHz, tau} from '../audio/dsp.mjs';
 import {createRenderer} from '../audio/mixer.mjs';
 import {parseTrack} from '../track/parse.mjs';
@@ -87,6 +87,27 @@ test('the singing voice holds pitch and preserves the note envelope across outpu
     const share = 2 * (a * a + b * b) / (length * power);
     assert.ok(share > .6, fs + ' Hz share ' + share);
     assert.ok(x.every(Number.isFinite) && Math.abs(x[0]) < .001 && Math.abs(x.at(-1)) < .005);
+  }
+});
+
+test('one syllable can span slurred notes without changing fresh attacks', () => {
+  for (const id of ['voice', 'choir', 'oohs', 'hum']) {
+    const phrase = (amount, vowel, from = 57, port = 75) => {
+      const patch = shapePatch(id, [['vowel', [vowel]], ['melisma', [String(amount)]], ['port', [String(port)]]]);
+      const out = sing(id, 250, patch, {dur:.48, glideFrom:from}, 12000);
+      return Array.isArray(out) ? out[0] : out;
+    };
+    const held = phrase(100, 'mo'), end = phrase(0, 'o');
+    assert.ok(held.some(x => Math.abs(x) > .01));
+    assert.ok(held.every(Number.isFinite));
+    assert.ok(held.every((v, i) => v === end[i]));
+    const original = phrase(0, 'mo');
+    assert.ok(original.some((x, i) => Math.abs(x - held[i]) > .02), id);
+    const partial = phrase(50, 'mo');
+    assert.ok(partial.some((x, i) => Math.abs(x - held[i]) > .01));
+    assert.ok(partial.some((x, i) => Math.abs(x - original[i]) > .01));
+    assert.deepEqual(phrase(100, 'mo', null), phrase(0, 'mo', null));
+    assert.deepEqual(phrase(100, 'mo', 57, 0), phrase(0, 'mo', 57, 0));
   }
 });
 

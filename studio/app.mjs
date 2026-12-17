@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 import {endSession, startSession, sessionRunning, updateSession} from './session.mjs';
 import {soundControls} from './sound-take.mjs';
-import {moveTakes, replyFor, reconcile, manualTake, offerReply, sessionTakes, keepWithAlternatives, changedBars} from './live-revision.mjs';
+import {moveTakes, replyFor, reconcile, manualTake, sessionTakes, keepWithAlternatives, changedBars} from './live-revision.mjs';
+import {admitReply, skipReply, waitingCount} from './editor-replies.mjs';
 import {rememberTake, nextEdit, recall} from './history.mjs';
 import {moveRequest, reviewRequest, waitForRequest} from './editor-request.mjs';
 import {drawPedal} from './editor-pedal.mjs';
@@ -22,7 +23,7 @@ import {library, openingPart} from './library.mjs';
 import {lanes} from '../track/catalog.mjs';
 import {scoreURL} from '../track/source.mjs';
 import {shelf, documentFor, addTake, commit, draftFor, editDraft, includesScope, sameScope} from './workspace.mjs';
-import {barLabel, pieces, cueFor, adjustMix, monitor, nearby} from './decisions.mjs';
+import {barLabel, pieces, cueFor, mixDraft, monitor, nearby} from './decisions.mjs';
 import {excerpt, selectedClip, selectedHarmony, performanceFor} from './core.mjs';
 import {createBrief, openProject} from './project.mjs';
 import {Transport, makeWorker, timeline} from './transport.mjs';
@@ -30,7 +31,7 @@ import {createMinimap, timestamp} from './minimap.mjs';
 import {createLiveScore, feedbackCue, writtenPosition} from './live-score.mjs';
 import {drawBoard, highlight} from './arrangement.mjs';
 import {drawDetail, detailClock} from './inspector.mjs';
-import {editorPerformance} from './roll.mjs';
+import {editorPerformance, readEditorProject} from './roll.mjs';
 import {exportWave} from './export.mjs';
 import {trackMidi} from '../track/midi.mjs';
 
@@ -50,7 +51,9 @@ function handle(fn, id = 'error') {
   };
 }
 function leaveSession() {
-  if (request?.waiting) return confirm('Close the session and discard the waiting reply?');
+  const waiting = waitingCount(request);
+  if (waiting) return confirm(waiting === 1 ? 'Close the session and discard the waiting reply?'
+    : 'Close the session and discard ' + waiting + ' waiting replies?');
   return !request?.id || !sessionRunning() || confirm('End the Vapor session to continue?');
 }
 const click = (id, fn, output) =>
@@ -216,12 +219,12 @@ function load(id, saved, browse = false) {
   queued = option(book.view?.queued || -1) ? book.view.queued : 0;
   render({reset: true, view: book.view, take: book.view?.take, browse});
 }
-function accept(next, {alternatives = [], take = 0, reset = false} = {}) {
+function accept(next, {alternatives = [], take = 0, reset = false, compiled} = {}) {
   commit(book, next);
   page().takes = alternatives;
   if (!reset && request?.id) request.pages.add(page());
   queued = !reset && queued && request?.id ? (sessionTakes(page(), request).find((n) => n !== take) ?? 0) : 0;
-  render({remember: !reset, reset, take});
+  render({remember: !reset, reset, take, compiled});
 }
 function menuLabels() {
   for (const item of el('tracks').options) {
@@ -229,7 +232,7 @@ function menuLabels() {
     if (saved.savedName) item.textContent = saved.title;
   }
 }
-function render({reset = false, remember = false, take = 0, view, reveal = false, background = false, browse = false} = {}) {
+function render({reset = false, remember = false, take = 0, view, reveal = false, background = false, browse = false, compiled} = {}) {
   const priorRange = browse && audio.playing && {start: audio.start, end: audio.end, loop: audio.loop};
   if (reset) {
     cancelRequest();
@@ -238,7 +241,7 @@ function render({reset = false, remember = false, take = 0, view, reveal = false
   const oldGrid = grid;
   const prior = new Map(takes.map((t, i) => [t.score, pair[i]]));
   takes = [working(), ...page().takes.map((t) => t.project)];
-  pair = takes.map((t) => prior.get(t.score) ?? editorPerformance(t.score));
+  pair = takes.map((t) => prior.get(t.score) ?? compiled?.get(t.score) ?? editorPerformance(t.score));
   if (!Number.isInteger(take) || !takes[take]) take = 0;
   const p = pair[0];
   grid = timeline(p);
@@ -674,7 +677,10 @@ click('unmute', () => {
   solo = null;
   monitorChange();
 });
-const showFaders = installFaders(audio, changeMix, report);
+const showFaders = installFaders(audio, changeMix, report, delta => {
+  if (reviewing) return;
+  return monitor(mixDraft(pair[audio.take], part, 'vol', delta), pair[audio.take], muted, solo);
+});
 const toneEditor = installSound(changeAllTakes, update, showClip, report, (edit) => {
   if (!edit) return audio.endSound();
   if (!audio.playing || reviewing) return;
@@ -682,15 +688,22 @@ const toneEditor = installSound(changeAllTakes, update, showClip, report, (edit)
   audio.previewSound(monitor(score, pair[audio.take], muted, solo));
 });
 function changeMix(word, delta) {
-  changeAllTakes(text => adjustMix(text, part, word, delta));
+  const current = new Map(takes.map((take, i) => [take.score, pair[i]]));
+  changeAllTakes(text => mixDraft(current.get(text) ?? performanceFor(text), part, word, delta));
 }
 function changeAllTakes(updateScore) {
-  const move = project => openProject(JSON.stringify({...project, score: updateScore(project.score)}));
+  // Keep only this edit's validated scores until render binds the roll.
+  const compiled = new Map();
+  const move = source => {
+    const {project, performance} = readEditorProject(JSON.stringify({...source, score: updateScore(source.score)}));
+    compiled.set(project.score, performance);
+    return project;
+  };
   const next = move(working());
   const {alternatives,take} = moveTakes(page().takes,next,move,audio.take,queued);
   if (next.score === working().score && alternatives.length === page().takes.length &&
       alternatives.every((v, i) => v.project.score === page().takes[i].project.score)) return;
-  accept(next, {alternatives,take});
+  accept(next, {alternatives,take,compiled});
 }
 click('lower', () => changeMix('vol', -1));
 click('raise', () => changeMix('vol', 1));
@@ -900,7 +913,8 @@ click('keep', () => {
     }
     reviewing = null;
     accept(next, {alternatives});
-    refreshSession('Kept in A. Ask for another pass on the original clip.');
+    refreshSession(request?.waiting ? 'Kept in A. Try or skip the oldest reply.'
+      : 'Kept in A. Ask for another pass on the original clip.');
   };
   if (take.conflicts || take.edits || take.sound) return compare(slot, take, keep);
   if (!sameScope(scope, target()) && !confirm('Keep changes to ' + scopeLabel(scope) + '?')) return;
@@ -939,7 +953,7 @@ function cancelRequest() {
   request = null;
   endSession();
 }
-function refreshSession(message) {
+function refreshSession(message, issue = false) {
   if (!request?.id) return;
   const [a, b] = sessionTakes(page(), request);
   const latest = a && option(a);
@@ -950,20 +964,22 @@ function refreshSession(message) {
     changed: request.base !== working().score,
     bars: changedBars(latest),
     conflicts: latest?.conflicts,
-    waiting: !!request.waiting,
-    message,
+    waiting: waitingCount(request),
+    message, issue,
   });
 }
 function queueReply(job, source) {
-  const n = offerReply(book, job, source, audio.take, reviewing?.slot, audio.outgoingTake);
+  const n = admitReply(book, job, source, audio.take, reviewing?.slot, audio.outgoingTake);
   el('nextNotice').hidden = true;
   if (reviewing) el('reviewIncoming').hidden = false;
   if (!n) {
-    refreshSession('A reply is waiting. Try it after playback switches or a take slot opens.');
+    const waiting = waitingCount(job);
+    refreshSession(waiting === 1 ? 'A reply is waiting. Try it after playback switches or a take slot opens.'
+      : waiting + ' replies are waiting. Try the oldest after playback switches or a take slot opens.');
   } else {
     queued = n !== audio.take ? n : 0;
     render({take: audio.take, background: true});
-    refreshSession('Take ' + job.version + ' ready. Hear ' + takeName(n) + ' or ask for another pass.');
+    refreshSession('Take ' + job.version + ' ready. Hear ' + takeName(n) + (job.waiting ? '.' : ' or ask for another pass.'));
   }
   return {version: job.version};
 }
@@ -1089,7 +1105,7 @@ let followUp;
 click('newSelection',async () => {
   const job = request;
   if (!job?.id || !sessionRunning()) throw new Error('Start a session before adding a request.');
-  if (job.waiting) throw new Error('Try or skip the waiting reply first.');
+  if (job.waiting) throw new Error('Try or skip all waiting replies first.');
   const pending = beginReview();
   const base = working().score, scope = target();
   const label = seat().name + ' · ' + scopeLabel(scope);
@@ -1180,13 +1196,13 @@ click(
             try {
               queueReply(job, job.waiting);
             } catch (failure) {
-              refreshSession(failure.message);
+              refreshSession(failure.message, true);
             }
           }, 'sessionStatus'),
           skip: () => {
             if (job !== request || !job.waiting) return;
-            job.waiting = null;
-            refreshSession('Skipped the waiting reply. Your takes are unchanged.');
+            skipReply(job);
+            refreshSession(job.waiting ? 'Skipped the oldest reply.' : 'Skipped the waiting reply. Your takes are unchanged.');
           },
           close: () => {
             if (job.waiting && !leaveSession()) return;

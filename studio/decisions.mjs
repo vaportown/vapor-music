@@ -87,8 +87,16 @@ export function mixRange(p, id, word) {
 }
 
 export function adjustMix(text, id, word, delta) {
-  const p = performanceFor(text);
-  const {track} = p;
+  const score = mixDraft(performanceFor(text), id, word, delta);
+  performanceFor(score);
+  return score;
+}
+
+// The editor already has a validated performance for each visible take.
+// Copy its score before applying the trim. Project admission validates the
+// draft and supplies the next performance in a single pass.
+export function mixDraft(p, id, word, delta) {
+  const track = structuredClone(p.track);
   const part = track.parts.find((v) => v.id === id);
   if (!part || !['vol', 'pan'].includes(word) || !Number.isInteger(delta))
     throw new RangeError('Choose a part and a whole mixer step');
@@ -111,9 +119,7 @@ export function adjustMix(text, id, word, delta) {
     for (const f of scene.fields)
       if (f.target === id && f.sub === word && f.value !== '.') f.value = move(f.value);
   }
-  const score = formatTrack(track);
-  performanceFor(score);
-  return score;
+  return formatTrack(track);
 }
 
 export function adjustGain(text, id, delta) {

@@ -64,8 +64,11 @@ export function attachTerminal({native,id,viewport,receive,status,accepted,exit,
     try {
       const raw = await native.readTake(id);
       if (!current() || raw === null || raw === last) return;
-      last = raw;
+      // The bridge sends each file revision once. A rejected reply can
+      // be written again unchanged after the person makes room.
+      last = undefined;
       const choice = await receive(raw);
+      last = raw;
       if (!current() || !choice) return;
       rejected = null;
       version = choice.version;

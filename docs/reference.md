@@ -350,6 +350,7 @@ These reshape the instrument itself: `lead:saw.cut900.res40.atk80`.
 | `formant` | local vocal tract shift in semitones, -12 to 12. Sets overtone level on the sine guide |
 | `flip` | reverse a local take or its guide, 0 dry to 100 reversed |
 | `bend` | slide by this many semitones over the last half of each note, -24 to 24 |
+| `melisma` | vowel position at the start of a slurred note, 0 repeats the syllable and 100 holds the last vowel |
 | `vowel` | vowel or vowels to sing: a e i o u m, e.g. vowel=ai |
 
 A synth can open a filter. A piano can change hammer brightness. Try the controls for each instrument below. Effects such as `lp`, `hp`, `cho`, and `wow` work on every part.
@@ -360,7 +361,7 @@ A synth can open a filter. A piano can change hammer brightness. Try the control
 | `fuse` `moog` `shard` `square` `pulse` `chip` `prism` `stringpad` `drone` `pluck` | `tune` `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `pw` `warp` `bend` |
 | `sub` `b808` `logdrum` `reese` `acid` `filament` `saw` `sine` `tri` `supersaw` `sync` `warm` `sweep` `shimmer` `stab` `blip` | `tune` `cut` `res` `env` `atk` `dec` `sus` `rel` `det` `uni` `sub` `nz` `vib` `port` `warp` `bend` |
 | `accordion` `bandoneon` `violin` `erhu` `viola` `cello` `contrabass` `strings` `trem` `trumpet` `mutetrumpet` `trombone` `horn` `tuba` `brass` `flute` `clarinet` `oboe` `coranglais` `dizi` `bansuri` `quena` `bassoon` `barisax` `sax` `altosax` `panflute` `shakuhachi` `ocarina` `whistle` `harmonica` | `tune` `pressure` `body` `atk` `dec` `sus` `rel` `det` `uni` `nz` `vib` `port` `bright` `vowel` |
-| `choir` `oohs` `voice` `hum` | `tune` `atk` `dec` `sus` `rel` `det` `uni` `nz` `vib` `port` `bright` `vowel` |
+| `choir` `oohs` `voice` `hum` | `tune` `atk` `dec` `sus` `rel` `det` `uni` `nz` `vib` `port` `bright` `melisma` `vowel` |
 | `chop` `vocoder` `choirpad` | `tune` `atk` `dec` `sus` `rel` `det` `uni` `nz` `vib` `bright` `vowel` |
 | `organ` `church` | `tune` `atk` `dec` `sus` `rel` `det` `uni` `nz` `vib` `vowel` |
 | `clean` `muted` `crunch` `shoegaze` `heavy` | `tune` `pick` `palm` `cut` `dec` `rel` `vib` `port` `bright` |

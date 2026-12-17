@@ -190,7 +190,7 @@ export const studies = {
     writing:
       "Offset raises the low repeating pitch by a semitone in bar three. Hold the pulse in your foot through the spaces. The short chord, steel strike, and hiss have different lengths, so the ear assembles a rhythm across three sources.",
     sound:
-      "Keep the pitched distortion above the kick. A dark room behind the metallic part connects hits without stretching their fronts. The vent sound can act like an opening valve. Its release matters as much as its attack.",
+      "Keep the pitched distortion above the kick. A dark room behind the metallic part connects hits without stretching their fronts. In Coast, hear two Gs pass to the toms and the hiss. The final F sharp splits across two octaves. Solo each one, then add the kick and listen for the pitch as the thump dies away.",
     tryIt:
       "Solo steel and vent. Shape their ends so you can tell where Offset turns into Wind with your eyes closed. Add the chord where the pitch change needs emphasis.",
     sources: [
@@ -294,7 +294,7 @@ export const studies = {
     writing:
       "In Answers, bars one, three, and five belong to the hollow-body guitar. The piano puts a small chord under each call, then takes the next bar for a line of its own. The guitar breaks the alternation at the end. Tag recalls the first four pitches at a slightly slower pace.",
     sound:
-      "The ride and walking quarter notes give the ear a clock. A small delay across the guitar part sets it behind that clock. A player can also delay the downbeats selectively while keeping the offbeats together. Those are different experiments.",
+      "The ride and walking quarter notes give the ear a clock. A small delay across the guitar part sets it behind that clock. A player can also delay the downbeats selectively while keeping the offbeats together. In Piano, listen for the brushes answering the right hand between phrases.",
     tryIt:
       "Compare a late guitar part with a version where you restore the offbeats to the ride. Listen to the short note before each rest. Which version swings without making the upright sound impatient?",
     sources: [
@@ -402,7 +402,7 @@ export const studies = {
     writing:
       "Trace three descending notes through Shadow. Flute has C, B, A. Clarinet starts earlier with A, G, E and the bassoon divides a low A from C below middle C with a leap to E. In Return, wait for the bassoon to borrow the first six notes of Theme an octave lower. The extra bar gives the clarinet time to hold F over a new bass before it moves to E.",
     sound:
-      "Hear the F sharp at the end of the harp’s opening bar. The player stops it before the change back to F. In Together the clarinet climbs to C under the flute’s high G. As the two lines descend, the clarinet breaks the rhythm with a short B.",
+      "Hear the F sharp at the end of the harp’s opening bar. The player stops it before the change back to F. In Together the clarinet climbs to C under the flute’s high G. As the two lines descend, the clarinet breaks the rhythm with a short B. In Shadow, raise the clarinet’s air pressure and listen for the edge on the low E.",
     tryIt:
       "Solo the two upper winds in Together. Keep the first four bars. Change the last four so each player enters on a note the other leaves behind, then restore the bassoon.",
     sources: [
@@ -410,6 +410,8 @@ export const studies = {
         url: "https://remix.berklee.edu/haydn-journal/vol4/iss1/3/"},
       {title: "Carolyn Mills on damping harp strings and moving the pedals",
         url: "https://nzso.sgp1.cdn.digitaloceanspaces.com/writing-for-harp-in-orchestra.pdf#page=5"},
+      {title: "UNSW on the clarinet spectrum at three dynamics",
+        url: "https://newt.phys.unsw.edu.au/music/clarinet/E3.html"},
     ],
   },
   baroque: {
@@ -476,7 +478,7 @@ export const studies = {
     writing:
       "Follow the rising D, E, F sharp in Point from one entrance to the next. In Amen, sing the soprano’s D without repeating it as the bass changes to A. What began as a consonance becomes a fourth against the bass. The delayed fall to C sharp resolves it.",
     sound:
-      "Give each line a different vowel. Listen for the bass alone at the start of Point3. Each part tunes F sharp 14 cents below its place in equal temperament. Listen for the third as Amen closes.",
+      "Give each line a different vowel. The bass opens Point3 alone. Sing one “mo” through D, E, and F sharp. Try melisma0 to hear how a new consonant at each pitch cuts the line. Each part tunes F sharp 14 cents below its place in equal temperament. Listen for the third as Amen closes.",
     tryIt:
       "In bar seven of Point3, follow the alto’s D over the bass A. Compare its short delay with the soprano’s longer one in Amen. Move the soprano’s C sharp back to the downbeat and sing both cadences. What changes when the fourth disappears?",
     sources: [
@@ -490,7 +492,7 @@ export const studies = {
   },
   minimal: {
     writing:
-      "Follow seven eighth notes of vibraphone against three of marimba in Two. The patterns take 21 eighths to line up in the same way. The next bar line arrives much sooner. Space shifts the listener’s attention from the two cycles to small additions inside four piano shapes.",
+      "Follow seven eighth notes of vibraphone against three of marimba in Two. The patterns take 21 eighths to line up in the same way. The next bar line arrives much sooner. The piano opens with E, B, and F sharp. Listen for G and E in bar two. Space raises that G by a semitone and adds notes to four shapes. At the end, the piano returns to G natural and lets the last E fall an octave.",
     sound:
       "Shorten the marimba so the ringing metal carries the connection between strokes. Give the acoustic bass enough finger attack to mark an offbeat. Keep the pulse soft enough that the shifting accents can suggest a different downbeat.",
     tryIt:
@@ -520,7 +522,7 @@ export const studies = {
     writing:
       "Track the high G in Banjo. On a five-string banjo in open G, the short fifth string can keep that note ringing while the fretting hand changes position. Count in threes across eight eighths and hear where the thumb lands on the next roll. In Twin, the mandolin slides up from B flat to B. The fiddle answers before the band stops for the lower banjo pickup.",
     sound:
-      "Place the bass on one and three. On two and four the mandolin closes four courses together and lets go quickly. As soon as it takes the break, listen for the flatpicked guitar in the space it left.",
+      "Place the bass on one and three. On two and four the mandolin closes four courses together and lets go quickly. As soon as it takes the break, listen for the flatpicked guitar in the space it left. Solo the banjo and let the first string ring. Hear how the bright attack falls away before the lower tone.",
     tryIt:
       "Turn the first bar of the roll around. Keep the eighths, put the high G in a different slot, and play into the fiddle’s next pickup before deciding which roll to keep.",
     sources: [
@@ -528,6 +530,10 @@ export const studies = {
         url: "https://folkways.si.edu/bluegrass-music-chopping-and-singing-songs-of-sorrow/tools-for-teaching/smithsonian"},
       {title: "Tony Trischka on the five-string banjo and playing in a band",
         url: "https://blog.artistworks.com/talking-banjo-tony-trischka-part-2/"},
+      {title: "Jim Woodhouse on how the banjo bridge moves",
+        url: "https://euphonics.org/5-4-an-extreme-case-the-banjo/"},
+      {title: "David Politzer compares four first-string plucks",
+        url: "https://www.its.caltech.edu/~politzer/banjo-ring/inharmonic-partials-banjo-ring.pdf#page=9"},
     ],
   },
   mande: {
@@ -568,7 +574,7 @@ export const studies = {
     writing:
       "In Thread, follow the erhu’s two long notes in each of the first three bars. The dizi reaches E from F sharp in bar one and from D in bar three. In bar two it circles the first note, B. In Bend the bow connects the pitches with slides and the flute plays a simpler line. Both tell you where the next arrival is.",
     sound:
-      "Keep the silk and bamboo close enough to hear one tune. Let the buzz of the flute membrane stand out briefly over the bow. At the end of Wood the pipa plays two wheels on D4. Count four fingers out, thumb back, then let the last thumb stroke ring.",
+      "Keep the silk and bamboo close enough to hear one tune. Let the buzz of the flute membrane stand out briefly over the bow. At the end of Wood, let the flute and bow land together. Wait an eighth note, then play two five-stroke pipa wheels on D4. Count four fingers out, thumb back, then let the last thumb stroke ring.",
     tryIt:
       "Write a third route between the two long notes of the second bar in Thread. Give it to the pipa and remove one of the dizi’s turns. Listen for the point at which the line sounds crowded.",
     sources: [
@@ -732,7 +738,7 @@ export const studies = {
     writing:
       "Sing the rhythm of one low E before adding a pitch. In Charge the left guitar keeps the gallop while the right opens out. In the fourth bar, G and D give way to F and C. Listen for bar three of the lead in Open. It comes back as the first bar of Solo. Keep its slides and the short last note when you change the chords underneath. In Lock both hands move up a fret together.",
     sound:
-      "Let the low E and the B above it drive one amp together. In Open the left guitar keeps a palm on the strings at left.palm:57 while the right lifts to right.palm:7. The kick sits under the short strokes, and one open chord can ring across two of them.",
+      "Let the low E and the B above it drive one amp together. In Open the left guitar keeps a palm on the strings at left.palm:57 while the right lifts to right.palm:7. The kick sits under the short strokes, and one open chord can ring across two of them. Follow the drums through Sprint. A roll ends the first four bars. The drummer lifts both sticks at the next turn, then comes down the toms into a snare accent.",
     tryIt:
       "Solo the right guitar in Open and change right.palm:7 to right.palm:90. Put the left side back in. Listen for the sustained fifths that drop out when both hands mute, then bring the kick back.",
     sources: [

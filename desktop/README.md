@@ -34,7 +34,11 @@ For a change to the rhythm section, open **Edit more parts** and select the bass
 3. Choose **Hear B** to listen. Orange marks changed notes and outlines show the notes they replaced. A reply waits for you to select it. Ask for another pass, then compare B1 and B2 with **2** and **3** outside the terminal. The editor retains two proposals per revision and protects the take you are hearing when another arrives. Use the two **Hear** buttons in the session to switch between them. Choose a bar number to hear the latest take from that bar.
 4. Keep playing while you edit notes or change the mix. **Keep** makes the selected take your working score. The terminal stays open for another pass. **Undo** restores the previous score and its proposals. **End session** stops Vapor and closes the terminal. You can hear both proposals after disconnecting. Model names are self-reported.
 
-The agent works from the clip you sent. **Copy current A** copies those bars from your latest score for you to paste into a follow-up. Studio combines changes to different bars and leaves your mix in place. If both of you changed the same bar, audition the proposal and choose **Review**. Pick A or B for each shared bar. Use **Hear** to compare A, B, and your combined selection during playback. In **Selection**, each pick updates the mix. Choose **Keep selection** to commit it, or **Cancel** to return to the proposal. A pitch frame applies to a whole clip, so choose one version when the frames differ. If a manual take and the take you’re hearing occupy both slots, keep or discard one, then choose **Try waiting take**. Or choose **Skip reply** to keep both takes and ask for another change.
+The agent works from the clip you sent. **Copy current A** copies those bars from your latest score for you to paste into a follow-up. Studio combines changes to different bars and leaves your mix in place. If both of you changed the same bar, audition the proposal and choose **Review**. Pick A or B for each shared bar. Use **Hear** to compare A, B, and your combined selection during playback. In **Selection**, each pick updates the mix. Choose **Keep selection** to commit it, or **Cancel** to return to the proposal. A pitch frame applies to a whole clip, so choose one version when the frames differ. If both slots are busy, keep or discard a take, then choose **Try waiting take**. Choose **Skip reply** to pass on it.
+
+Studio holds up to four waiting replies in arrival order. **Try oldest** checks the first against your current A. **Skip oldest** moves to the next one. When the queue fills, Studio rejects another reply. Ask the agent to send it again after you make room. Closing the session discards waiting replies.
+
+If Studio cannot start B while A plays, keep listening to A. Choose B again to retry. A new reply can fill the other slot while you decide.
 
 When a take changes several parts, choose **Review B** to compare them. Use the parts menu to show the bass alone. Pick the bass notes from B but keep A’s kick, then choose **Selection** to hear the two players together. **All A** and **All B** apply to the visible changes. **Keep selection** saves one revision. **Undo** and **Redo** move between revisions.
 
@@ -55,6 +59,8 @@ Loop the same bars while you listen to the sound and phrasing. Select a note and
 Select a piano and choose **Ped.** to set when the dampers lift. Give the first chord a long pedal and release it before the bass changes. For other instruments, try leaving the last step of the phrase empty. Compare the rest against a held note.
 
 Choose **Sound** or press **T**. In **Scene**, pick **Room send**, choose **Sweep**, and make the end wetter than the start. The bar range shows which scene you’re editing. **Reset** restores the part setting for that scene.
+
+For a choir part with `vowel=mo.port34`, try **Vowel on slurs** in **Scene**. The slider shows the sound where the slur begins. At 100, the singers keep the **o** on connected notes. At 0, each note starts with **m**.
 
 In **Mix**, pick **Room decay** and listen to the space between phrases. The room, echo, grain cloud, and master settings apply to every part and take. **Reset** restores one control to its default. Choosing a **Room** preset replaces all its custom settings.
 

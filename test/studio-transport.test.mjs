@@ -112,7 +112,7 @@ function fixture(t) {
     const {worker, data} = requests.shift();
     if (!data.discard) {
       const left = new Float32Array(1000).fill(data.id);
-      worker.onmessage({data: {id: data.id, left, right: left, rate: 1000, length}});
+      worker.onmessage({data: {id: data.id, offset: data.offset ?? 0, left, right: left, rate: 1000, length}});
     }
     return data;
   }
@@ -1148,7 +1148,7 @@ test('a long shared cut with no timeline releases the prefix, streams, and cance
   await audio.listen('long shared score');
   const first = requests.shift();
   const left = new Float32Array(44100);
-  first.worker.onmessage({data: {id:first.data.id, left, right:left, rate:44100, length:1802 * 44100}});
+  first.worker.onmessage({data: {id:first.data.id, offset:0, left, right:left, rate:44100, length:1802 * 44100}});
   assert.ok(requests.some(({data}) => data.id === first.data.id && data.discard));
   const live = requests.find(({data}) => data.type === 'load');
   assert.equal(live.data.text, 'long shared score');
@@ -1733,11 +1733,14 @@ test('a cold monitor plays the rendered opening once and joins the live stream o
   t.mock.method(globalThis, 'setInterval', (fn) => { tick = fn; return null; });
   audio.render(['a', 'b'], null, 8);
   await audio.seek(0);
-  const {worker, data} = requests.shift();
   const rate = 44100;
   const left = Float32Array.from({length: 4 * rate}, (_, i) => i);
   const right = left.map((x) => -x);
-  worker.onmessage({data: {id: data.id, rate, length: 8 * rate, left, right}});
+  for (let offset = 0; offset < left.length; offset += rate) {
+    const {worker, data} = requests.shift();
+    worker.onmessage({data: {id:data.id, offset, rate, length:8 * rate,
+      left:left.subarray(offset, offset + rate), right:right.subarray(offset, offset + rate)}});
+  }
   const cancelled = audio.play();
   queueMicrotask(() => audio.pause());
   await cancelled;
@@ -2104,5 +2107,496 @@ for (const cached of [false, true]) {
     assert.ok(audio.playing);
     assert.equal(start.node.stopped, undefined);
     assert.equal(audio.incoming, null);
+  });
+}
+
+test('a failed cache allocation restarts the worker at sample zero while A keeps playing', async t => {
+  const {audio, starts, requests, errors} = fixture(t);
+  t.after(() => audio.pause());
+  await import('../studio/worker.mjs?cache-retry');
+  const a = 'v19.Three/tempo=120/human=0/p:piano.rev0/A=chords:C,G;p:C4.D4,E4.F4';
+  const b = a.replace('C4.D4', 'G4.A4');
+  const c = a.replace('C4.D4', 'A3.F3');
+  function block() {
+    const {worker, data} = requests.shift();
+    // The worker advances before the main thread receives the samples.
+    let reply;
+    self.postMessage = (message, transfer) => { reply = structuredClone(message, {transfer}); };
+    self.onmessage({data});
+    if (reply) worker.onmessage({data: reply});
+    return {worker, data, reply};
+  }
+  function drain() {
+    let count = 0;
+    while (requests.length) {
+      assert.ok(++count < 32);
+      block();
+    }
+  }
+  audio.render([a], null, 2);
+  drain();
+  await audio.play();
+  audio.ctx.currentTime = 1;
+  audio.render([a, b, c], null, 2, {preserve:true});
+  audio.choose(1);
+  const failure = new RangeError('AudioBuffer allocation failed');
+  globalThis.AudioBuffer = class {
+    constructor() {
+      globalThis.AudioBuffer = PCM;
+      throw failure;
+    }
+  };
+  const late = block();
+  assert.equal(late.data.text, b);
+  assert.deepEqual(errors, [failure]);
+  assert.ok(audio.switchFailed);
+  assert.equal(audio.heard, audio.jobs[0]);
+  assert.equal(starts[0].node.stopped, undefined);
+  assert.equal(starts[0].node.output.gain.value, .9);
+  assert.ok(requests.some(r => r.data.discard && r.data.id === late.data.id));
+  drain();
+  assert.ok(audio.buffers[2]);
+  assert.equal(audio.buffers[1], undefined);
+  assert.equal(audio.jobs[1].frames, 0);
+  // A new reply in the other slot cannot authorize a retry of B.
+  const reply = a.replace('C4.D4', 'F4.G4');
+  audio.render([a, b, reply], null, 2, {take:1, preserve:true, keepPreview:true});
+  drain();
+  assert.ok(audio.buffers[2]);
+  assert.ok(audio.switchFailed);
+  assert.equal(audio.jobs[1].id, late.data.id);
+  assert.equal(audio.heard, audio.jobs[0]);
+  assert.equal(starts[0].node.output.gain.value, .9);
+  audio.choose(1);
+  assert.notEqual(requests[0].data.id, late.data.id);
+  assert.equal(requests[0].data.text, b);
+  late.worker.onmessage({data: late.reply});
+  assert.equal(audio.jobs[1].frames, 0);
+  drain();
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.equal(audio.switching, false);
+  assert.deepEqual(errors, [failure]);
+  const {left, right} = renderAll(performanceFor(b), {rate:44100, tail:2});
+  assert.deepEqual(audio.buffers[1].getChannelData(0), left);
+  assert.deepEqual(audio.buffers[1].getChannelData(1), right);
+});
+
+test('stale and malformed cache blocks cannot advance a take or stop a second render', t => {
+  const {audio, requests, errors, tick} = fixture(t);
+  const left = new Float32Array(1000);
+  for (const bad of [
+    {offset: 999}, {offset: 1001}, {offset: null}, {left: null}, {left: new Float32Array(0)},
+    {left: new Float32Array(999), right:new Float32Array(999)},
+    {right: new Float32Array(999)}, {length: 3000}, {rate: 2000}, {length: NaN},
+    {left: new Float32Array(1000).fill(NaN)}, {right: new Float32Array(1000).fill(Infinity)},
+  ]) {
+    const failed = errors.length;
+    audio.render(['broken', 'other'], null, 2);
+    const first = tick();
+    const {worker} = requests.shift();
+    const sample = {id:first.id, offset:0, left, right:left, rate:1000, length:4000};
+    for (const data of [null, {}, {...sample, id: -1}, sample]) worker.onmessage({data});
+    assert.equal(errors.length, failed);
+    assert.equal(audio.running, audio.jobs[0]);
+    assert.equal(audio.running.frames, 1000);
+    worker.onmessage({data:{...sample, offset:1000, ...bad}});
+    assert.equal(errors.length, failed + 1);
+    assert.ok(audio.jobs[0].error);
+    assert.equal(audio.buffer(0), undefined);
+    assert.ok(tick().discard);
+    while (requests.length) tick();
+    assert.ok(audio.buffers[1]);
+    audio.render([], null, 0);
+  }
+});
+
+for (const stage of ['copy', 'start']) {
+  test('a failed loop ' + stage + ' leaves A audible while both proposals finish rendering', async t => {
+    const {audio, requests, errors, tick, starts} = fixture(t);
+    t.after(() => audio.pause());
+    audio.render(['a'], null, 2);
+    while (requests.length) tick();
+    await audio.play();
+    audio.ctx.currentTime = 1;
+    audio.render(['a', 'b', 'c'], null, 2, {preserve:true});
+    const a = audio.currentNode, clock = audio.clocks.at(-1);
+    audio.choose(1);
+    const failure = new Error('Cannot prepare B');
+    if (stage === 'copy') t.mock.method(audio.ctx, 'createBuffer', () => { throw failure; }, {times:1});
+    else {
+      const create = audio.ctx.createBufferSource.bind(audio.ctx);
+      t.mock.method(audio.ctx, 'createBufferSource', () => ({...create(), start() { throw failure; }}), {times:1});
+    }
+    while (requests.length) tick();
+    assert.deepEqual(errors, [failure]);
+    assert.ok(audio.playing && audio.switchFailed);
+    assert.equal(audio.currentNode, a);
+    assert.equal(audio.clocks.at(-1), clock);
+    assert.equal(starts[0].node.stopped, undefined);
+    assert.equal(a[1].gain.value, .9);
+    assert.ok(audio.buffers[1] && audio.buffers[2]);
+    audio.choose(1);
+    assert.equal(audio.heard, audio.jobs[1]);
+    assert.equal(audio.switching, false);
+    assert.equal(requests.length, 0);
+    assert.equal(audio.currentNode[1].gain.value, .9);
+  });
+}
+
+test('a rejected loop move keeps a scheduled cut and its display clock, then retries both sources', async t => {
+  const {audio, requests, errors, tick, starts} = fixture(t);
+  t.after(() => audio.pause());
+  const views = [{name:'a'}, {name:'b'}];
+  audio.render(['a', 'b'], null, 1, {views});
+  while (requests.length) tick();
+  await audio.play();
+  audio.ctx.currentTime = .51;
+  audio.ctx.getOutputTimestamp = () => ({
+    contextTime:audio.ctx.currentTime - .1, performanceTime:performance.now(),
+  });
+  audio.choose(1);
+  const clocks = audio.clocks.slice(), nodes = audio.nodes.slice(), origin = audio.origin;
+  const failure = new Error('Cannot start the next loop');
+  const create = audio.ctx.createBufferSource.bind(audio.ctx);
+  let count = 0;
+  audio.ctx.createBufferSource = () => ++count === 2 ? {...create(), start() { throw failure; }} : create();
+  audio.move({start:2, end:3, from:2, take:0});
+  assert.deepEqual(errors, [failure]);
+  assert.ok(audio.switchFailed);
+  assert.deepEqual(audio.clocks, clocks);
+  assert.equal(audio.origin, origin);
+  assert.equal(audio.heard, audio.jobs[1]);
+  assert.equal(audio.outgoingTake, 1);
+  assert.equal(audio.display.view, views[0]);
+  assert.equal(audio.currentNode, nodes[1]);
+  assert.equal(nodes[1][1].gain.value, .9);
+  assert.ok(nodes.every(([src]) => !src.stopped));
+  assert.equal(starts[2].node.stopped, true);
+  audio.ctx.currentTime = 1.4;
+  assert.equal(audio.display.view, views[1]);
+  assert.ok(Math.abs(audio.time - .375) < 1e-6);
+  audio.choose(0);
+  assert.equal(audio.switching, false);
+  assert.equal(audio.time, 2);
+  assert.equal(audio.display.view, views[1]);
+  audio.ctx.currentTime = 1.64;
+  assert.equal(audio.display.view, views[0]);
+  assert.ok(nodes.every(([src]) => src.stopped));
+  assert.equal(audio.currentNode[1].gain.value, .9);
+});
+
+test('a partial stereo copy cancels a pending Play and neither channel survives the retry', async t => {
+  const {audio, requests, errors, starts, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a'], null, 2);
+  await audio.play();
+  tick(2000);
+  const partial = audio.jobs[0].buf;
+  const failure = new Error('Cannot store the second channel');
+  const copy = partial.copyToChannel.bind(partial);
+  partial.copyToChannel = (data, ch, offset) => {
+    if (ch === 1) throw failure;
+    copy(data, ch, offset);
+  };
+  const old = tick(2000);
+  assert.deepEqual(partial.written, [2000, 1000]);
+  assert.deepEqual(errors, [failure]);
+  assert.equal(starts.length, 0);
+  assert.equal(audio.pending, false);
+  assert.equal(audio.jobs[0].buf, undefined);
+  assert.ok(tick().discard);
+  await audio.play();
+  const fresh = tick(2000);
+  assert.notEqual(fresh.id, old.id);
+  tick(2000);
+  assert.ok(audio.playing);
+  assert.equal(requests.length, 0);
+  assert.ok(audio.buffers[0].data.every(channel => channel.every(sample => sample === fresh.id)));
+});
+
+test('a preview that cannot start releases its controls and lets the song finish rendering', async t => {
+  const {audio, requests, errors, starts, tick} = fixture(t);
+  t.after(() => audio.stopPreview());
+  audio.render(['song'], null, 2);
+  await audio.listen('selection');
+  const failure = new Error('Cannot start the preview');
+  const create = audio.ctx.createBufferSource.bind(audio.ctx);
+  t.mock.method(audio.ctx, 'createBufferSource', () => ({
+    ...create(), start() { throw failure; }, stop() { assert.fail('An unstarted preview cannot stop'); },
+  }), {times:1});
+  tick();
+  tick(1000);
+  assert.deepEqual(errors, [failure]);
+  assert.equal(audio.previewing, false);
+  assert.equal(audio.previewJob, null);
+  while (requests.length) tick();
+  assert.ok(audio.buffers[0]);
+  await audio.listen('song');
+  assert.equal(starts[0].node.buffer, audio.buffers[0]);
+});
+
+test('a failed switch from a stream to a cached song can resume after device interruption', async t => {
+  const {audio, requests, starts, errors, tick} = fixture(t);
+  t.after(() => audio.pause());
+  audio.loop = false;
+  const views = [{performance:{seconds:1799}}, {performance:{seconds:4}}];
+  audio.render(['stream', 'cached'], null, 1, {views});
+  for (let i = 0; i < 4; i++) tick();
+  await audio.play();
+  chunk(requests.find(({data}) => data.type === 'load'));
+  const prior = audio.live;
+  const failure = new Error('Cannot start cached audio');
+  const create = audio.ctx.createBufferSource.bind(audio.ctx);
+  t.mock.method(audio.ctx, 'createBufferSource', () => ({...create(), start() { throw failure; }}), {times:1});
+  audio.ctx.currentTime = starts[0].when + .12;
+  audio.choose(1);
+  assert.deepEqual(errors, [failure]);
+  assert.equal(audio.live, prior);
+  assert.equal(audio.display.view, views[0]);
+  assert.equal(starts[0].node.stopped, undefined);
+  assert.ok(audio.switchFailed);
+  const at = audio.time;
+  audio.ctx.change('interrupted');
+  assert.equal(audio.playing, false);
+  assert.equal(audio.switchFailed, false);
+  await audio.play();
+  assert.equal(audio.time, at);
+  assert.equal(audio.display.view, views[1]);
+  assert.equal(starts.at(-1).node.buffer, audio.buffers[1]);
+  assert.equal(starts.at(-1).offset, at);
+});
+
+test('a hovered gain step is silent until an exact score commits on the same loop', async (t) => {
+  const {audio, requests, starts, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 55;
+  audio.render(['a'], null, 61);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first,0,1.5);
+  audio.ctx.currentTime = starts[0].when + .2;
+  audio.primeStep('lower');
+  const warm = requests.find(({data}) => data.text === 'lower' && data.type === 'load');
+  assert.ok(warm);
+  chunk(warm,0,.75);
+  audio.cancelPrime();
+  chunk(warm,.75);
+  assert.equal(starts.length,1);
+  assert.equal(audio.live.text,'a');
+  assert.equal(audio.switching,false);
+  assert.equal(audio.jobs.length,1);
+  audio.primeStep('lower');
+  const next = requests.findLast(({data}) => data.text === 'lower' && data.type === 'load');
+  assert.notEqual(next.data.id,warm.data.id);
+  chunk(next,0,.75);
+  assert.equal(starts.length,1);
+  audio.ctx.currentTime += .15;
+  audio.render(['lower'],null,61,{preserve:true});
+  await Promise.resolve();
+  assert.equal(requests.filter(({data}) => data.type === 'load' && data.text === 'lower').length,2);
+  assert.equal(audio.live.text,'lower');
+  assert.equal(starts.length,2);
+  assert.ok(Math.abs(audio.unwrapped-55.35)<1/44100);
+  assert.deepEqual(errors,[]);
+});
+
+test('a newer take cannot inherit a prepared gain step or its late audio', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = audio.offset = 45;
+  audio.render(['a','b'], null, 49);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first,0,1.5);
+  audio.ctx.currentTime = starts[0].when + .2;
+  audio.primeStep('lower');
+  const warm = requests.find(({data}) => data.text === 'lower' && data.type === 'load');
+  chunk(warm,0,.75);
+  audio.choose(1);
+  chunk(warm,.75);
+  audio.cancelPrime();
+  await Promise.resolve();
+  assert.equal(starts.length,1);
+  const next = requests.findLast(({data}) => data.text === 'b' && data.type === 'load');
+  chunk(next);
+  assert.equal(audio.live.text,'b');
+  assert.equal(starts.length,2);
+});
+
+test('a prepared loop lets a fader switch with 60 ms of audio left to play', async (t) => {
+  const {audio, requests, starts} = fixture(t);
+  t.after(() => audio.pause());
+  audio.start = 70;
+  audio.offset = 73.65;
+  audio.render(['a'], null, 74);
+  await audio.play();
+  const first = requests.find(({data}) => data.type === 'load');
+  chunk(first, 0, .5);
+  audio.ctx.currentTime = starts[0].when + .01;
+  audio.primeStep('low-headroom');
+  assert.ok(!requests.some(({data}) => data.text === 'low-headroom'));
+  audio.previewMix({part: 0, word: 'pan', delta: -21});
+  const {worker, data} = requests.find(({data}) => data.control);
+  const left = new Float32Array(1764);
+  const send = offset => worker.onmessage({
+    data: {id: data.id, type: 'chunk', at: data.from + offset, left, right: left, levels: [], loopReady: true},
+  });
+  send(0);
+  send(.04);
+  assert.ok(!starts[0].node.stopped);
+  send(.08);
+  assert.ok(starts[0].node.stopped);
+  assert.equal(audio.live.fader, true);
+  assert.ok(Math.abs(audio.unwrapped - 73.66) < 1 / 44100);
+});
+
+test('a single retry can return to a cached prefix after a later stereo copy failed', async t => {
+  const {audio, requests, tick, errors} = fixture(t);
+  t.after(() => audio.pause());
+  audio.render(['a','b'], null, 1);
+  tick();
+  tick();
+  await audio.play();
+  const src = audio.currentNode;
+  audio.ctx.currentTime = .2;
+  t.mock.method(audio.jobs[0].buf, 'copyToChannel', () => { throw new RangeError('copy failed'); }, {times:1});
+  tick();
+  for (let i = 0; requests.length && i < 20; i++) tick();
+  assert.equal(errors.length, 1);
+  assert.ok(audio.playing && audio.jobs[0].error);
+  assert.equal(src[1].gain.value, .9);
+  audio.choose(1);
+  assert.equal(audio.heard, audio.jobs[1]);
+  audio.ctx.currentTime = .65;
+  audio.choose(0);
+  tick();
+  assert.ok(audio.buffer(0));
+  assert.equal(audio.heard?.text, 'a');
+  assert.equal(audio.switching, false);
+  assert.equal(audio.currentNode[1].gain.value, .9);
+  assert.equal(audio.nodes[1][1].gain.value, 0);
+});
+
+for (const mode of ['sound','fader']) {
+  test('pause if a canceled ' + mode + ' cannot return to the cached loop', async t => {
+    const {audio, requests, tick, starts, errors} = fixture(t);
+    t.after(() => audio.pause());
+    audio.render(['dry'], null, 1);
+    tick(1000);
+    await audio.play();
+    audio.ctx.currentTime = .2;
+    if (mode === 'sound') audio.previewSound('wet');
+    else audio.previewMix({part:0, word:'vol', delta:-6});
+    const request = requests.find(r => r.data.type === 'load');
+    chunk(request);
+    assert.ok(starts[0].node.stopped);
+    const original = audio.ctx.createBufferSource.bind(audio.ctx);
+    t.mock.method(audio.ctx, 'createBufferSource', () => ({
+      ...original(), start() { throw new Error('cannot start dry'); },
+    }), {times:1});
+    if (mode === 'sound') audio.endSound();
+    else audio.endMix();
+    const count = starts.length;
+    chunk(request, .25);
+    assert.equal(starts.length, count);
+    assert.equal(audio.playing, false);
+    assert.equal(errors.length, 1);
+    await audio.play();
+    assert.ok(audio.playing);
+    assert.equal(audio.heard.text, 'dry');
+    assert.ok(!audio.live);
+  });
+}
+
+for (const mode of ['sound', 'fader']) {
+  for (const failure of ['copy', 'worker']) {
+    for (const first of [true, false]) {
+      const order = first ? 'before' : 'after';
+      test('restore the score when WAV ' + failure + ' fails ' + order + ' canceling ' + mode, async t => {
+        const {audio, requests, tick, errors} = fixture(t);
+        t.after(() => audio.pause());
+        audio.render(['dry'], null, first ? 1 : 6);
+        const writer = requests[0].worker;
+        function write() {
+          const index = requests.findIndex(r => r.worker === writer);
+          assert.notEqual(index, -1);
+          requests.unshift(...requests.splice(index,1));
+          tick(8000);
+        }
+        const latest = () => requests.findLast(r => r.data.type === 'load');
+        if (first) write();
+        await audio.play();
+        if (!first) {
+          chunk(latest(), 0, .5);
+          // Four seconds left. The monitor will normally wait for
+          // this prefix to finish instead of starting a new worker.
+          write();
+          write();
+        }
+        audio.ctx.currentTime = .2;
+        if (mode === 'sound') audio.previewSound('wet');
+        else audio.previewMix({part:0, word:'vol', delta:-6});
+        const preview = latest();
+        chunk(preview);
+        const cancel = () => mode === 'sound' ? audio.endSound() : audio.endMix();
+        if (!first) cancel();
+        if (failure === 'copy') {
+          t.mock.method(audio.jobs[0].buf,'copyToChannel', () => { throw new RangeError('copy'); });
+          write();
+        } else writer.onerror();
+        if (first) cancel();
+        assert.equal(errors.length, 1);
+        assert.ok(audio.jobs[0].error);
+        for (let i = 1; i <= 6; i++) chunk(preview, .25 * i);
+        // A sound preview may have reserved the dry worker. Its queued
+        // slices arrive in a microtask without another load request.
+        await Promise.resolve();
+        if (!audio.currentNode) {
+          if (audio.incoming) {
+            const back = latest();
+            assert.ok(back && back !== preview && back.data.text === 'dry' && !back.data.control);
+            chunk(back, 0, .5);
+          }
+          assert.equal(audio.live?.text, 'dry');
+          assert.equal(audio.live.fader, false);
+        }
+        assert.equal(audio.playing, true);
+        assert.equal(audio.switching, false);
+        assert.equal(audio.heard?.text, 'dry');
+        assert.equal(audio.take, 0);
+        assert.equal(audio.jobs[0].error, true);
+        assert.equal(errors.length, 1);
+      });
+    }
+  }
+}
+
+for (const failure of ['gain', 'stream']) {
+  test('stop a canceled fader if both the WAV and restoring ' + failure + ' fail', async t => {
+    const {audio, requests, errors} = fixture(t);
+    t.after(() => audio.pause());
+    audio.render(['dry'], null, 6);
+    const writer = requests[0].worker;
+    const latest = () => requests.findLast(r => r.data.type === 'load');
+    await audio.play();
+    chunk(latest(), 0, .5);
+    audio.ctx.currentTime = .2;
+    audio.previewMix({part:0, word:'vol', delta:-6});
+    const preview = latest();
+    chunk(preview);
+    writer.onerror();
+    assert.ok(audio.playing && audio.live.fader);
+    if (failure === 'gain')
+      t.mock.method(audio.ctx, 'createGain', () => { throw new Error('Output unavailable'); }, {times:1});
+    audio.endMix();
+    if (failure === 'stream') {
+      const back = latest();
+      assert.ok(back !== preview && !back.data.control);
+      back.worker.onmessage({data: {id: back.data.id, type: 'error', message: 'Monitor failed'}});
+    }
+    chunk(preview, .25);
+    assert.equal(audio.playing, false);
+    assert.ok(!audio.live && !audio.incoming);
+    assert.equal(errors.length, 2);
   });
 }

@@ -26,14 +26,14 @@
   "audio.recording-harmony": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For ca0915f0, media and Studio tests covered rejected keys, slot limits, note times, repeated charts, and an early scene cut at bar 256. In Studio at 320 to 1440 px, copied four bars into a take, corrected a bad chord, saved the same MIDI, and inspected the bar 4 request. It held bVII13 in C Mixolydian. The installed CLI produced identical audio and MIDI with and without the chart.",
-    "fingerprint": "6ae49d8ed10e2e95bdf3c8ff09abc416ba4b823546bd371e1be628324da2ff5f"
+    "evidence": "For 7e871232, media, recording, and studio-core tests covered a repeated chart, ties, a held chord, the 256 bar cut, and invalid keys and charts. With four bars in Studio at 320 to 1440 px, copied a progression and corrected an invalid chord. Bar four of the request held bVII13 in C Mixolydian. All 37 bass attacks, durations, and velocities matched the CLI. Adding the chart preserved the MIDI and audio bytes.",
+    "fingerprint": "783ba93b3626a0007dfc1bf8fb9f13ee26ca6c356e14cc59d4422edb7b8226a3"
   },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For ca0915f0, media, recording, five Python tests, and media-bench passed. Verified installed commands, flags, pinned models, a rejected overwrite, high vibrato, and MP3 padding. Ran four and six source splits and Basic Pitch. All 26 guitar attacks matched the replay within 28 ms. Both arrangements produced the same MIDI. Opened 24 notes in Studio. At 101 bpm the separated four-bar example matched 37 of 37 bass and 73 of 82 kit attacks within 50 ms. Open hats wrote MIDI 46.",
-    "fingerprint": "1a6774e9823257c8db1f39b98195c1fd67a4755ce574f41b28492d6de7ee671a"
+    "evidence": "On 7e871232, verified the installed commands and model fingerprints, recording tests, five Python tests, media-bench, overwrite protection, vibrato, and MP3 padding. Ran the four and six source splits, Basic Pitch, and both arrangement examples. Verified open hi-hat MIDI 46 and the charted Studio import. Against the 101 BPM reference, the separated bass matched 37 of 37 attacks. The kit matched 73 of 82 with three extra hits. On 32 drum recordings, 58 more snare hits matched with no increase in extras.",
+    "fingerprint": "9c1b5c6a90d8fc03c3d4c1ad6290bd5f8e05158c9aa75166b2b76d2d2f18049b"
   },
   "audio.stem-alignment": {
     "assessment": "supported",
@@ -98,8 +98,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "Packed the 2.13.2 candidate ca0915f0 on b8d247e and installed in a fresh directory. All 287 files matched source. open-docs passed 15 tests, including the generated reference and tarball links. Ran the skill commands. The preview and its versioned download matched the file in the package, including the tag and section links.",
-    "fingerprint": "f09764e460614cf936421e72f494eef7f007af510d4a66032003dd61a6cbe56f"
+    "evidence": "Packed 2.14.0 tree 7e871232 and installed it in a fresh project. Compared all 289 files to source. Ran the skill request, reply, and eight-note excerpt. Both paths in the preview served the packaged skill byte for byte. The open-docs tests verified the tag, URLs, examples, and reference.",
+    "fingerprint": "f2847ebcf8c848a71c68772ea0ea035ed8a75a02438c5a456d415a4ad4006cb2"
   },
   "review.commands": {
     "assessment": "supported",
@@ -122,8 +122,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For ca0915f0, sample-cli and sample-mixer passed. The installed Node exports and browser entry matched the guide. Ran the adapter, packed a recorded line, and rendered a second part from the cuts. A changed performance and a replaced WAV were rejected. Verified the renderer preserved both attacks through the master limiter.",
-    "fingerprint": "751488c26ba359f4d726838c32ecbec4539e2c6e5ee3217cd845dcab12385128"
+    "evidence": "For 7e871232, sample-cli and sample-mixer passed. Compared the Node and browser exports. Used the installed CLI to pack a recording, played it alongside a part assembled from slices, and verified the 48000 Hz returns and full mix. The adapter rejected a stale score and a replaced recording.",
+    "fingerprint": "d800d36493ff2da21aad67ccbde1f0354aca4e9e3b86c31509f950a46465265d"
   },
   "score.duration": {
     "assessment": "supported",
@@ -164,8 +164,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, workspace, decision, transport, save, and file tests passed. A Chromium replay with a local terminal fixture covered two replies, a wider cut, Keep, Undo, a queued take, skip, and a disconnect. At 393 and 1320 px an aborted save survived a switch, canceled close, retry, and reload. Tested superseded reads, damaged history, and dismissing review during validation. Compared selected project and full WAV against monitor and draft state.",
-    "fingerprint": "cfeeb4cf183be9158356ba62d5450f86035deea13475e2c1090ade556bbf8134"
+    "evidence": "At c10a1c23, studio-transport, editor-replies, and live-edit-faders exercised retry at the first playable block, a failed WAV worker and failed copies on both sides of canceling a sound or fader, a lost monitor during recovery, equivalent phrases, and changing the mix before the loop repeats. In the built editor at 360 and 1320 px, two manual takes and four waiting replies survived an excess reply and a terminal exit. The local PTY sent the rejected file again after Skip. Studio received it once and kept playing. Project, selection, save, and Undo journeys at 7e871232 covered the other controls.",
+    "fingerprint": "634cb7378aa86373c28b62de79b4cf10ad394ba32bc97456046c0e1ec6b9b609"
   },
   "studio.listening": {
     "assessment": "supported",
@@ -182,8 +182,8 @@
   "studio.sound": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "On 0569597 with the 2.13.0 changes, studio-sound, studio-buses, and studio-transport tests covered shared mix edits, room defaults, and slider cancellation during a loop. Replayed the desktop sound journey on the built Studio page with a scene sweep, preview and reset, a room change, Undo, and switching takes.",
-    "fingerprint": "384003016213aa841de4b5ff0711e52a1940ce27731fe51a1f1f6c4539ab3a70"
+    "evidence": "On 7e871232, studio-sound, studio-buses, live-edit-faders, and studio-transport passed. In the built editor, played a loop while dragging, canceled a change, set a room and sweep, and restored the original with Undo. Switched to a reply and applied a sound change across the pair. Compared both output channels across a loop and after reversing gain.",
+    "fingerprint": "42d8606f4b6f55a1409626edd1e541a9d555d469cb8ec6021217fcf045d6cef1"
   },
   "studio.timbre": {
     "assessment": "supported",
@@ -200,7 +200,13 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-17",
-    "evidence": "For ca0915f0, instrumental and emma tests passed. Checked guide patches, formant settings, and browser and Node exports against the generated reference. Compared a local bank with the fallback sound. In the installed package, 24 letters produced lyrics in MIDI and 25 triggered the documented warning.",
-    "fingerprint": "b4f9c39ba370fe04cd4bc270b569029fbf033d239f519999a3fefca7a9c509d2"
+    "evidence": "For 7e871232, verified the guide and formant settings against the reference and checked the browser and Node exports. The instrumental and Emma tests covered bank playback, fallback tones, and MIDI lyrics. In the installed 2.14.0 package a 24-letter label wrote the lyric and 25 letters produced the expected warning.",
+    "fingerprint": "cf5e1f894dde2beb448fb372cd509b3aa0c8087eefa5655d7041e486f3434935"
+  },
+  "voice.melisma": {
+    "assessment": "supported",
+    "date": "2026-12-17",
+    "evidence": "Tested the 7e871232 score and editor with singing, studio-sound, and live-edit-controls. Compared the opening m and linked o at 0 and 100, the first attack after a rest, one vowel, and port at zero. In the built Studio the slider showed the two vowels, applied a scene edit, and restored it on Undo. At 50 the accessible value named both vowels. Losing focus canceled the gesture.",
+    "fingerprint": "e99d5f65f5e7d43744c3827d3a47480b17fbff38b07c5c3aecbb5e72517a2911"
   }
 }

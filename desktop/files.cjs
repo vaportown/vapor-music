@@ -14,17 +14,26 @@ const takeLimit = 8 * 1024;
 const setLimit = 32 * 1024;
 
 async function readText(path, limit, singleLink = false) {
+  return (await readSnapshot(path, limit, singleLink)).text;
+}
+
+// Observe the version on the same open file as the bytes. A replacement
+// by rename during the read belongs to the next poll.
+async function readSnapshot(path, limit, singleLink) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
-    const info = await file.stat();
-    if (!info.isFile() || (singleLink && info.nlink !== 1)) throw new Error('Choose a regular file.');
+    const info = await file.stat({bigint: true});
+    if (!info.isFile() || (singleLink && info.nlink !== 1n)) throw new Error('Choose a regular file.');
     if (info.size > limit) throw new Error('File exceeds the size limit.');
     // Limit the read itself, even if a writer appends after stat.
     const buffer = Buffer.alloc(limit + 1);
     let size = 0;
     while (size <= limit) {
       const {bytesRead} = await file.read(buffer, size, buffer.length - size);
-      if (bytesRead === 0) return new TextDecoder('utf-8', {fatal: true}).decode(buffer.subarray(0, size));
+      if (bytesRead === 0) {
+        const text = new TextDecoder('utf-8', {fatal: true}).decode(buffer.subarray(0, size));
+        return {text, revision: [info.dev, info.ino, info.mtimeNs, info.ctimeNs].join('/')};
+      }
       size += bytesRead;
     }
     throw new Error('File exceeds the size limit.');
@@ -67,4 +76,4 @@ function canOpenLink(url) {
     url === 'https://vapor.town/docs/getting-started';
 }
 
-module.exports = {canOpenLink, projectLimit, takeLimit, setLimit, readText, saveText, scoreExtension, scoreExtensions};
+module.exports = {canOpenLink, projectLimit, takeLimit, setLimit, readText, readSnapshot, saveText, scoreExtension, scoreExtensions};

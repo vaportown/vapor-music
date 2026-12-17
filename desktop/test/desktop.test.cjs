@@ -533,3 +533,21 @@ test('Open player accepts both takes of the full library and only recognized des
     host + 'play/', host + 'play/#v19.Song', host + 'v19.Song?jump=1', host + 's/' + 'a'.repeat(65),
   ]) assert.equal(canOpenLink(url),false);
 });
+
+test('reading a take once permits a byte-identical resend by rename', async t => {
+  const bridge = await fixture(t);
+  const {id} = await bridge.launch('codex', request);
+  t.after(() => bridge.cancel(id));
+  await output(bridge, id);
+  const temp = join(bridge.work, 'take.tmp'), file = join(bridge.work, 'take.json');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await writeFile(temp, '{"clip":"C4---"}');
+    await rename(temp, file);
+    assert.equal(await bridge.readTake(id), '{"clip":"C4---"}');
+    assert.equal(await bridge.readTake(id), null);
+    if (attempt === 1) {
+      await unlink(file);
+      assert.equal(await bridge.readTake(id), null);
+    }
+  }
+});

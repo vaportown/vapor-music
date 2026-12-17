@@ -117,6 +117,31 @@ test('industrial drafts and both Shear Pin takes leave the upper percussion to n
   }
 });
 
+test('the upright frames the two mallet cycles in Second Hand', () => {
+  const {a, b} = demos.find(d => d.source.style === 'minimal');
+  for (const score of [a, b]) {
+    const {events, parts} = performanceFor(score);
+    const piano = events.filter(e => parts[e.part].inst === 'upright');
+    const pickup = events.find(e => parts[e.part].inst === 'vibes');
+    assert.ok(pickup.beat > 4 && pickup.beat < 8);
+    assert.deepEqual(piano.filter(e => e.beat < pickup.beat).map(e => e.pitch), [52, 59, 66, 67, 64]);
+    assert.deepEqual(events.slice(-3).map(e => e.pitch), [67, 64, 52]);
+    assert.ok(events.slice(-3).every(e => parts[e.part].inst === 'upright'));
+  }
+});
+
+test('Shear Pin leaves the last bar to an octave over the kick', () => {
+  const {a, b} = demos.find(d => d.source.style === 'industrial');
+  for (const score of [a, b]) {
+    const {events, sections} = performanceFor(score);
+    const start = sections.at(-1).chords.at(-1).start;
+    const last = events.filter(e => e.t >= start);
+    assert.deepEqual(last.filter(e => !e.lane).map(e => e.pitch).sort((a, b) => a - b), [30, 42]);
+    assert.deepEqual(last.filter(e => e.lane).map(e => e.lane), ['k']);
+    assert.ok(last.every(e => Math.abs(e.t - start) < .01));
+  }
+});
+
 test('the library gives deep house and disco different rhythms over four kicks', () => {
   for (const style of ['club', 'disco']) {
     const {a} = demos.find(d => d.source.style === style);
