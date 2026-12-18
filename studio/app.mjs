@@ -33,7 +33,7 @@ import {drawBoard, highlight} from './arrangement.mjs';
 import {drawDetail, detailClock} from './inspector.mjs';
 import {editorPerformance, readEditorProject} from './roll.mjs';
 import {exportWave} from './export.mjs';
-import {barTime, editLabel, instrumentChoices, instrumentId, setInstrument, setTempo, tempoHint, tempoSpot, tempoView} from './score-edit.mjs';
+import {barTime, editLabel, instrumentChoices, instrumentId, keepList, tempoChars, tempoRefusal, setInstrument, setTempo, tempoHint, tempoSpot, tempoView} from './score-edit.mjs';
 import {editStatus, fileName, keepReason, sceneTitle, takeTitle, takeWord, withTake} from './labels.mjs';
 import {trackMidi} from '../track/midi.mjs';
 
@@ -753,9 +753,18 @@ function changeAllTakes(updateScore, options) {
 // together, like the mixer. Takes that ran at different speeds could not
 // be compared bar for bar.
 let tempo, tempoScene;
+const fitTempo = () => (el('tempo').style.width = tempoChars(el('tempo').value) + 1.5 + 'ch');
 function showTempo() {
   el('tempo').value = tempo.bpm;
   el('tempo').removeAttribute('aria-invalid');
+  fitTempo();
+}
+el('tempo').oninput = fitTempo;
+function openTempo() {
+  el('source').click();
+  const {start, end} = tempoSpot(el('score').value.split('\n').join('/'), tempoScene);
+  el('score').focus();
+  el('score').setSelectionRange(start, end);
 }
 function changeTempo() {
   const field = el('tempo');
@@ -770,14 +779,24 @@ function changeTempo() {
     seek(barTime(grid.starts, bar), {resume});
   } catch (error) {
     field.setAttribute('aria-invalid', 'true');
-    report(/four minutes/.test(error.message) ? 'At ' + field.value + ' bpm the score runs past four minutes' : error);
+    const {text, score} = tempoRefusal(error.message, field.value, tempo.bpm);
+    report(text);
+    if (!score) return;
+    // The score editor can change the tempo and the timing written for it
+    // together. Clearing the message removes the button.
+    const edit = document.createElement('button');
+    edit.textContent = 'Edit score';
+    edit.onclick = handle(openTempo);
+    el('error').append(' ', edit);
   }
 }
 // Arrow keys step the number without applying it, so a run of them is one
 // change. Enter or leaving the field applies it. A refused number goes
 // back to the tempo of the score and the reason stays on screen.
 el('tempo').onblur = () => {
-  changeTempo();
+  // A refused number has its reason on screen, with a button in it for
+  // some. Asking again would replace the button under the pointer.
+  if (!el('tempo').hasAttribute('aria-invalid')) changeTempo();
   showTempo();
 };
 el('tempo').onkeydown = event => {
@@ -787,12 +806,7 @@ el('tempo').onkeydown = event => {
   showTempo();
   put('error', '');
 };
-click('tempoScore', () => {
-  el('source').click();
-  const {start, end} = tempoSpot(el('score').value.split('\n').join('/'), tempoScene);
-  el('score').focus();
-  el('score').setSelectionRange(start, end);
-});
+click('tempoScore', openTempo);
 function listInstruments(current) {
   const menu = el('instrument');
   const id = instrumentId(current.inst);
@@ -801,16 +815,20 @@ function listInstruments(current) {
   menu.title = 'Choose an instrument that takes the sound words of ' + part + '. Every take changes';
   // Finding the instruments that fit takes a moment, so wait until the
   // person reaches for the list.
-  const key = part + '\n' + working().score;
+  const wanted = {part, score: working().score};
+  const focused = document.activeElement === menu;
   // An open list keeps its options and follows the score, as after Undo.
-  if (menu.dataset.for === key || document.activeElement === menu) {
+  // Another part gets its own list at once, since focus will not come again.
+  if (keepList(listed, wanted, focused)) {
     menu.value = id;
     if (menu.value === id) return;
   }
   menu.replaceChildren(new Option(current.name, id));
-  menu.dataset.for = key;
+  listed = wanted;
   menu.dataset.listed = '';
+  if (focused) fillInstruments();
 }
+let listed = {};
 function fillInstruments() {
   const menu = el('instrument');
   if (menu.dataset.listed) return;

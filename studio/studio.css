@@ -262,9 +262,22 @@ header {
   [data-chrome='mac'] header {
     row-gap: 0;
   }
-  /* The title needs the room the window buttons take. */
-  [data-chrome='mac'] #meta {
+  /* The title needs the room the window buttons take. Of the line beside
+     it, keep the tempo, which is a control. */
+  [data-chrome='mac'] #about {
     display: none;
+  }
+  [data-chrome='mac'] #meta {
+    flex: none;
+    display: flex;
+    align-items: center;
+    overflow: visible;
+  }
+  /* The 38 point bar has room for the 32 px target of the other narrow
+     controls. The two-line bar on the web does not. */
+  [data-chrome='mac'] :is(#tempo, #tempoScore) {
+    min-width: 32px;
+    min-height: 32px;
   }
   [data-chrome='mac'] .chooser {
     flex: 0 1 auto;
@@ -272,7 +285,9 @@ header {
     min-width: 0;
   }
 }
-@media (max-width: 640px) {
+/* With the tempo beside it, the title shares a row with the actions down
+   to 681 px. Below that the project takes the row. */
+@media (max-width: 680px) {
   [data-chrome='mac'] .project {
     flex: 0 0 100%;
   }

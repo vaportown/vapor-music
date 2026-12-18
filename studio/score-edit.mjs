@@ -140,3 +140,23 @@ export function barTime(starts, bar) {
 
 export const editLabel = (kind, name) =>
   kind === 'take' ? ' take edit' : kind ? ' ' + (name ? name + ' change' : 'score edit') : '';
+
+// Why a tempo in range was refused, in the terms of the person editing.
+// `score` says the score editor is the way through.
+export function tempoRefusal(message, bpm, current) {
+  if (/^Tempo runs/.test(message)) return {text: message, score: false};
+  if (/four minutes/.test(message)) return {text: 'At ' + bpm + ' bpm the score runs past four minutes', score: false};
+  const scene = /^Scene (\S+): tempo\.rubato/.exec(message)?.[1];
+  return {
+    text: (scene ?? 'This score') + ' has ' + (scene ? 'beat ' : '') + 'timing written for ' + current + ' bpm. Change both in the score.',
+    score: true,
+  };
+}
+
+// Characters the tempo field shows, so a decimal is never cut.
+export const tempoChars = value => Math.max(3, Math.min(8, String(value).length));
+
+// Whether the instrument list on screen serves the part in view. A list
+// the person is choosing from stays while the score changes under it.
+export const keepList = (shown, wanted, focused) =>
+  shown.part === wanted.part && (focused || shown.score === wanted.score);

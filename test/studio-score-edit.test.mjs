@@ -9,7 +9,7 @@ import {performanceFor} from '../studio/core.mjs';
 import {check} from '../check.mjs';
 import {demos} from '../studio/demos.mjs';
 import {
-  barTime, editLabel, instrumentChoices, setInstrument, setTempo, tempoHint, tempoSpot, tempoView,
+  barTime, editLabel, keepList, tempoChars, tempoRefusal, instrumentChoices, setInstrument, setTempo, tempoHint, tempoSpot, tempoView,
 } from '../studio/score-edit.mjs';
 
 const one = 'v19.One/tempo=96/key=Am/keys:piano.rev20/d:kit/A=chords:Am,F;keys:A3...;d.k:x...';
@@ -166,4 +166,50 @@ test('a saved project remembers which edits were tempo and instrument changes', 
   saved.history[0].edit = 'made up';
   assert.deepEqual(restore(JSON.stringify(saved)).history.map(page => page.edit),
     [undefined, 'tempo', 'instrument', undefined, undefined]);
+});
+
+test('a refused tempo is explained in terms of the score', () => {
+  assert.deepEqual(tempoRefusal('Tempo runs from 20 to 300', 999, 96), {text: 'Tempo runs from 20 to 300', score: false});
+  assert.deepEqual(tempoRefusal('Use a score with music, up to four minutes, 128 scenes, and 20,000 notes', 30, 96),
+    {text: 'At 30 bpm the score runs past four minutes', score: false});
+  const rubato = 'Scene Touch: tempo.rubato needs a millisecond offset for every beat after the downbeat, up to 120 ms or one sixth of a beat';
+  assert.deepEqual(tempoRefusal(rubato, 100, 48),
+    {text: 'Touch has beat timing written for 48 bpm. Change both in the score.', score: true});
+  assert.deepEqual(tempoRefusal('pad: some other word', 100, 48),
+    {text: 'This score has timing written for 48 bpm. Change both in the score.', score: true});
+  // Every demo that refuses a tempo in range gets one of these sentences.
+  const read = score => performanceFor(score);
+  for (const demo of demos)
+    for (const bpm of [100, 300]) {
+      let message = '';
+      try {
+        const {warnings} = check(setTempo(demo.a, bpm));
+        message = warnings[0] ?? '';
+        if (!message) read(setTempo(demo.a, bpm));
+      } catch (error) {
+        message = error.message;
+      }
+      if (message) assert.doesNotMatch(tempoRefusal(message, bpm, 90).text, /rubato|millisecond|Scene /, demo.a.slice(0, 24));
+    }
+});
+
+test('the tempo field is as wide as its number', () => {
+  assert.equal(tempoChars(96), 3);
+  assert.equal(tempoChars(120), 3);
+  assert.equal(tempoChars('97.5'), 4);
+  assert.equal(tempoChars(121.25), 6);
+  assert.equal(tempoChars(''), 3);
+  assert.equal(tempoChars('1234567890123'), 8);
+});
+
+test('the instrument list is rebuilt for another part even while it has focus', () => {
+  const shown = {part: 'lead', score: 'v19.A'};
+  assert.equal(keepList(shown, {part: 'lead', score: 'v19.A'}, false), true);
+  assert.equal(keepList(shown, {part: 'lead', score: 'v19.A'}, true), true);
+  // The person is choosing: the list stays while the score moves under it.
+  assert.equal(keepList(shown, {part: 'lead', score: 'v19.B'}, true), true);
+  assert.equal(keepList(shown, {part: 'lead', score: 'v19.B'}, false), false);
+  assert.equal(keepList(shown, {part: 'bass', score: 'v19.A'}, true), false);
+  assert.equal(keepList(shown, {part: 'bass', score: 'v19.A'}, false), false);
+  assert.equal(keepList({}, {part: 'lead', score: 'v19.A'}, true), false);
 });

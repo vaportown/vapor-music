@@ -44,17 +44,19 @@ export const withTake = (label, name, count, joiner = ' ', end = '') =>
   label + (count > 1 ? joiner + name : '') + end;
 
 const limit = 120;
-const reserved = /^(con|prn|aux|nul|(com|lpt)[1-9¹²³])$/i;
+const reserved = /^(con|prn|aux|nul|conin\$|conout\$|clock\$|(com|lpt)[0-9¹²³])$/i;
 const bytes = text => new TextEncoder().encode(text).length;
 const trim = text => text.replace(/^[. ]+|[. ]+$/g, '');
 
 // A title can come from a pasted score. Drop path separators, control
-// characters, and the characters and device names Windows refuses, and
-// keep the whole name within the shortest common limit.
+// characters, characters that do not show or that reorder the name, halves
+// of a character, and the characters and device names Windows refuses.
+// Keep the whole name within the shortest common limit. The desktop app
+// checks the result again in saveName.
 export function fileName(title, take, extension) {
   const end = (take ? ' ' + take : '') + '.' + extension;
-  let stem = trim(String(title ?? '').normalize('NFC')
-    .replace(/[\u0000-\u001f\u007f-\u009f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' '));
+  let stem = trim(String(title ?? '').replace(/[\ud800-\udfff]|\p{Cf}/gu, '').normalize('NFC')
+    .replace(/[\p{Cc}<>:"/\\|?*]/gu, ' ').replace(/\s+/g, ' '));
   if (bytes(stem + end) > limit) {
     const points = Array.from(stem);
     while (points.length && bytes(points.join('') + end) > limit) points.pop();
