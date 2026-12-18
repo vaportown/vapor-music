@@ -367,7 +367,7 @@
         {"path": "studio/app.mjs", "line": "const selected = () => takes[audio.take];"},
         {"path": "studio/app.mjs", "range": {"start": "el('wav').disabled = !!writing || (!full && !failed) || monitoring;", "end": "put('send', 'Share selection · ' + takeName());"}},
         {"path": "studio/app.mjs", "range": {"start": "function share(full) {", "end": "const options = nearby(score, selection);"}},
-        {"path": "studio/app.mjs", "range": {"start": "click('saveProject', async () => {", "end": "if (wav && !controller.signal.aborted) download(wav, 'Music.wav');"}},
+        {"path": "studio/app.mjs", "range": {"start": "click('saveProject', async () => {", "end": "if (wav && !controller.signal.aborted) download(wav, wavName);"}},
         {"path": "studio/decisions.mjs", "range": {"start": "export function cueFor(a, b, scope) {", "end": "return results;"}},
         {"path": "studio/decisions.mjs", "range": {"start": "export function adjustGain(text, id, delta) {", "end": "return muted.length ? JSON.stringify({score, muted}) : score;"}},
         {"path": "studio/live-revision.mjs", "range": {"start": "export function replyCandidate(book, job, source) {", "end": "if (slot) candidate[reply] = {tag: job.tag, order: ++job.version, source};"}},

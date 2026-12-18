@@ -70,6 +70,8 @@ test('edits reject score separators, bad targets, overlong clips, and changes to
   const target = {section: 0, part: 'low'};
   for (const clip of ['', 'K3;d:x', 'K3/tempo=90', 'K3%2f', 'K3\n', '1,1', 'invalid'])
     assert.throws(() => replaceClip(text, {...target, clip}), RangeError);
+  // The message names what a clip may hold, for a person typing one.
+  assert.throws(() => replaceClip(text, {...target, clip: 'zzz !!!'}), /^RangeError: Use only letters, digits, and \+ _ \. ~ , \* - in a clip$/);
   assert.throws(() => replaceClip(text, {...target, clip: '1'}), /outside/);
   for (const invalid of [{part: 'd'}, {part: 'missing'}, {section: 1}, {section: .5}, {section: -1}])
     assert.throws(() => clipFor(text, {...target, ...invalid}), RangeError);

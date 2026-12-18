@@ -122,7 +122,7 @@ const study = studies[song.source.style];
 console.log(song.title, cue.bar, cue.seconds, song.request, study.tryIt);
 ```
 
-In the desktop editor, loop a few bars and choose **Agent**. Ask for a new phrase. In **Review**, choose **Edit more parts** to include a second instrument or a drum lane. You can move a note, change the sound, or mix while the agent works. Audition its reply and keep the bars you like from either take. For a change of sound, select a scene and choose **Sound only**. Keep the bow pressure from your take and try the agent’s room send.
+In the desktop editor, loop a few bars and choose **Agent**. Ask for a new phrase. In **Review edit**, choose **Edit more parts** to include a second instrument or a drum lane. You can move a note, change the sound, or mix while the agent works. Audition its reply and keep the bars you like from either take. For a change of sound, select a scene and choose **Sound only**. Keep the bow pressure from your take and try the agent’s room send.
 
 ## Use local recordings
 

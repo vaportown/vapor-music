@@ -164,8 +164,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "On the fix/pick-open-links tree, 27 of 27 desktop tests passed and the smoke test passed in a development build on macOS, including the top bar check: one row under 40 points, the project menu 78 points from the left edge, and a drag region with buttons excluded. A window capture showed the three window buttons centered in the bar. At 800, 520, and 390 points the bar took two rows with a 101 point title and no overlapping controls, and dialogs were excluded from the drag region. A terminate signal 7, 1.2, and 0.6 seconds after launch each ended the process within 1 second with no dialog; before the change the process stayed alive for 8 seconds. The full suite on a second Mac ran 1,441 tests with 1,440 passed and 1 skipped before the last layout fix.",
-    "fingerprint": "908b59f30d4ad5aff04385a3bcc0d08b11bfd5322ef7ac813bfde06e3c29fbf6"
+    "evidence": "On branch ux/keep-edits-visible over 5391c93, node --test of the Studio workspace, decisions, transport, labels, sound, and sound-take tests with editor-request, editor-replies, and session-takes ran 161 tests and 161 passed. npm test --prefix desktop ran 27 tests and 27 passed. In headless Chromium on the web build at 1410, 640, 390, and 320 points wide, with take B selected, Save project, Save score, and Export MIDI downloaded Blue Atlas B.vmusic, Blue Atlas B.v19, and Blue Atlas B.mid. With two takes the labels read Share A and Save project A…, and with one take they read Share and Save project…. Export WAV stays disabled and reads Export WAV (preparing) until the full render exists. The range in studio/app.mjs ends at the download of the WAV under the name fixed when the export starts. The desktop journey in desktop/test/smoke.cjs was not run here because it opens a window, so the failed save, close prompt, reply queue, and project switch cases rest on the tests above and on CI.",
+    "fingerprint": "068106f30934ae4570f1e9713e633bf920a70348365f469aa7479b00afa216a0"
   },
   "studio.listening": {
     "assessment": "supported",
@@ -181,9 +181,9 @@
   },
   "studio.selection": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree 1f8faa27, studio-cli, studio-core, and studio-range passed. The change in studio/core.mjs rewords the held-note error for a combination of picks. The CLI request, reply, and excerpt paths are unchanged from the 2.15.0 candidate reviewed at f306eb70.",
-    "fingerprint": "0f86e78c41f1141df91c340e93ce5299826fb081880f5f16f1423fc7c9d9bd4f"
+    "date": "2026-12-18",
+    "evidence": "On branch ux/keep-edits-visible over 5391c93, node --test test/studio-cli.test.mjs test/studio-core.test.mjs test/studio-range.test.mjs ran 34 tests and 34 passed. The run includes a new assertion that a clip holding other characters is refused with the message Use only letters, digits, and + _ . ~ , * - in a clip. The edit to studio/core.mjs changes the wording of that one RangeError and leaves the accepted characters as they were. In headless Chromium on the web build at 1410, 640, 390, and 320 points wide, a pasted reply for bars 5 to 12 of one part became a take. The passage in desktop/README.md names the button Prepare request, which is the label in studio/index.html. Not rerun here: the skill commands against a multiline score, the standard input cases, the dense transcription, and the symbolic link case.",
+    "fingerprint": "d032dc11186b3bb140ff0259fdbc526b75b0531b4ca82f921c36882a0938c779"
   },
   "studio.sound": {
     "assessment": "supported",
@@ -193,9 +193,9 @@
   },
   "studio.timbre": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree f306eb70, studio-sound-take and kit-send passed within a run of 234 Studio tests. In muted Chrome for Testing 159 at 320 px and wide, a violin sound reply kept the player's bow pressure with the proposed room while looping, and saving, Undo, and restoring kept the notes. An unsupported control was covered by the tests only.",
-    "fingerprint": "64c21f9d32038fce4e863259b6473dca9e0d56d0cb95268d1126090572f697a0"
+    "date": "2026-12-18",
+    "evidence": "On branch ux/keep-edits-visible over 5391c93, the run of 161 Studio tests above includes test/editor-request.test.mjs, test/studio-sound.test.mjs, and test/studio-sound-take.test.mjs, and all passed. The edit to studio/editor-request.mjs adds one help line when no desktop bridge exists and leaves the client name out of the summary there. The Sound only checkbox, its scene rule, and the request data are as they were. The passage in desktop/README.md refers to the dialog by its title, Review edit. In headless Chromium on the web build the Review edit dialog opened with Sound only · this instrument present at 1410, 640, 390, and 320 points wide. Not rerun here: a sound request from the CLI, the kit send, an unsupported control, a slider move before a reply, and combining takes during playback.",
+    "fingerprint": "77ca884a2f2ad1e92af9e20de1c456748b005f43d4e51a8c5df7822ef50d61e1"
   },
   "studio.timing": {
     "assessment": "supported",

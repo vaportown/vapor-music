@@ -87,6 +87,17 @@ export function installDJ({button, menu, project, pause, edit, report, onOpen, s
     };
   }
 
+  // Escape or Back ends a set that can take a while to steer, and takes
+  // the marks with it. Say so once, then leave on the second press. A live
+  // session asks its own question.
+  let leaving = false;
+  function back() {
+    const busy = desk && (desk.playing || desk.mixing || desk.pending || session?.marks);
+    if (!busy || leaving || session?.live) return leave();
+    leaving = true;
+    notify('Leaving stops the set and removes your marks. Press again to leave.');
+  }
+
   function leave(track) {
     const warning = track ? 'End the DJ session and edit a copy of this track?' : 'End the DJ session and return to the editor?';
     if (session?.live && !confirm(warning)) return;
@@ -232,6 +243,7 @@ export function installDJ({button, menu, project, pause, edit, report, onOpen, s
     session?.close();
     desk.dispose();
     desk = session = list = previous = wasMixing = undefined;
+    leaving = false;
     drag.reset();
     if (dialog.open) dialog.close();
   }
@@ -242,14 +254,21 @@ export function installDJ({button, menu, project, pause, edit, report, onOpen, s
   el('Arc').onchange = handle(() => desk.direct(el('Arc').value));
   el('Add').onclick = handle(() => desk.pin(el('Library').value));
   el('Keep').onclick = handle(() => leave(desk.current));
-  el('Back').onclick = () => leave();
+  el('Back').onclick = back;
+  // Any other action withdraws the request to leave. Capture the click
+  // so a control can post its own notice afterward.
+  dialog.addEventListener('click', event => {
+    if (!leaving || event.target.closest('#djBack')) return;
+    leaving = false;
+    notify('');
+  }, true);
   el('Volume').oninput = () => desk?.volume(Number(el('Volume').value)/100);
   const drag = deckSlider(seek, ()=>desk?.current, {
     preview:clock, commit:handle(()=>desk.seek(Number(seek.value))), restore:clock,
   });
   dialog.oncancel = event => {
     event.preventDefault();
-    if (!session?.typing) leave();
+    if (!session?.typing) back();
   };
   dialog.onkeydown = event => {
     if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||

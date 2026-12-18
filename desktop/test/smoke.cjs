@@ -405,6 +405,10 @@ async function checkDJ(win, run, count) {
     await wait('Cue next', () => el('Title').textContent === 'Return Ticket' && tracks() === 'ambient');
     el('Play').click();
     await wait('Play set', () => el('Play').textContent === 'Pause' && !el('Elapsed').textContent.startsWith('0:00'));
+    // Leaving a playing set takes a second press.
+    el('Back').click();
+    if (!el('').open || !el('Notice').textContent.includes('Press again'))
+      throw new Error('Left a playing set without a notice');
     el('Back').click();
     await wait('Return from set', () => !el('').open);
     return {manual, count, same: document.getElementById('tracks').value === editor};

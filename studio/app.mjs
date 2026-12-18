@@ -1,6 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
-import {endSession, startSession, sessionRunning, updateSession} from './session.mjs';
+import {endSession, startSession, sessionRunning, showTakes, updateSession} from './session.mjs';
 import {soundControls} from './sound-take.mjs';
 import {moveTakes, replyFor, reconcile, manualTake, sessionTakes, keepWithAlternatives, changedBars, barChoices} from './live-revision.mjs';
 import {admitReply, skipReply, waitingCount} from './editor-replies.mjs';
@@ -33,6 +33,7 @@ import {drawBoard, highlight} from './arrangement.mjs';
 import {drawDetail, detailClock} from './inspector.mjs';
 import {editorPerformance, readEditorProject} from './roll.mjs';
 import {exportWave} from './export.mjs';
+import {fileName, keepReason, takeWord, withTake} from './labels.mjs';
 import {trackMidi} from '../track/midi.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -63,6 +64,8 @@ const click = (id, fn, output) =>
   }, output));
 let writing, savingFile = false;
 const native = window.vaporStudio;
+// The agent choice only names the client a session starts.
+el('provider').hidden = !native;
 // The desktop app on Mac draws no title bar. The top bar takes its
 // place and leaves room for the window buttons outside full screen.
 if (native?.chrome) {
@@ -394,7 +397,7 @@ function refresh() {
     pressed(id, audio.take === i);
   }
   put('bName', takeName(1));
-  el('b').querySelector('span').textContent = takes[2] ? '' : queued ? ' Hear take' : ' Proposal';
+  el('b').querySelector('span').textContent = takeWord(option(1), {queued: !!queued, two: !!takes[2]});
   el('keep').disabled = !audio.take || audio.switching || failed;
   const active = option(audio.take);
   const overlap = active?.conflicts || active?.edits || active?.sound;
@@ -405,9 +408,10 @@ function refresh() {
   el('pickBars').hidden = !offer;
   el('pickBars').disabled = !offer || el('keep').disabled;
   put('keep', (overlap ? 'Review ' : 'Keep ') + takeName(audio.take || queued || 1));
-  el('keep').title = active?.sound ? 'Choose the sound controls to keep from each take' : overlap
-    ? 'Choose which parts and bars to keep from each take'
-    : 'Make this take the working score';
+  el('keep').title = keepReason({selected: audio.take, takes: takes.length}) ||
+    (active?.sound ? 'Choose the sound controls to keep from each take' : overlap
+      ? 'Choose which parts and bars to keep from each take'
+      : 'Make this take the working score');
   el('discard').disabled = el('difference').disabled = !takes[1];
   el('discard').title = 'Discard ' + takeName(audio.take || queued || 1);
   for (const [id, label] of [['undo','Undo'],['redo','Redo']]) {
@@ -417,10 +421,13 @@ function refresh() {
       ' · ' + mod + (id === 'redo' ? 'Shift+' : '') + 'Z';
   }
   el('wav').disabled = !!writing || (!full && !failed) || monitoring;
-  put('wav', writing ? 'Exporting WAV…' : monitoring ? 'Reset monitor for WAV' : (failed ? 'Retry WAV · ' : 'Export WAV · ') + takeName());
-  put('midi', 'Export MIDI · ' + takeName());
-  put('saveLabel', 'Save project ' + takeName() + '…');
-  put('share', 'Share ' + takeName());
+  const named = (label, joiner, end) => withTake(label, takeName(), takes.length, joiner, end);
+  put('wav', writing ? 'Exporting WAV…' : monitoring ? 'Reset monitor for WAV'
+    : named(failed ? 'Retry WAV' : 'Export WAV', ' · ', full || failed ? '' : ' (preparing)'));
+  put('midi', named('Export MIDI', ' · '));
+  put('saveLabel', named('Save project', ' ', '…'));
+  put('source', withTake('Edit score', 'A', takes.length));
+  put('share', named('Share'));
   put('send', 'Share selection · ' + takeName());
   el('preview').textContent = audio.previewing ? 'Stop preview' : 'Preview link';
   pressed('loop', audio.loop);
@@ -432,7 +439,6 @@ function refresh() {
   else if (queued) status = takeName(queued) + ' ready';
   else if (!a) status = 'Rendering A…';
   else if (monitoring) status = solo ? 'Solo · ' + solo : 'Muted · ' + [...muted].join(', ');
-  else if (!full) status = 'Rendering WAV…';
   put('status', status);
 }
 const liveScore = createLiveScore(() => {
@@ -606,7 +612,9 @@ function update() {
       update();
     },
     edit: editNote,
+    hint: option(audio.take)?.manual ? 'Your edit is in ' + takeName() + '. Keep ' + takeName() + ' to update A.' : '',
   });
+  put('clipError', '');
   put(
     'note',
     kit
@@ -871,7 +879,7 @@ click('mix', () => {
   isolated = false;
   update();
 });
-click('stage', () => stage(el('clip').value.trim()));
+click('stage', () => stage(el('clip').value.trim()), 'clipError');
 click('a', () => choose(0));
 click('b', () => choose(1));
 click('c', () => choose(2));
@@ -1028,6 +1036,11 @@ async function tryReply() {
   offer(reconcile(working(), source));
   if (book.prompt === job.brief.instruction) delete book.prompt;
   el('brief').close();
+  // A narrow window shows the request or the takes, never both. Closing
+  // the dialog returns focus to a button that showTakes hides, so move it
+  // to the take that arrived. Keep sits beside it and is one Tab away,
+  // where Enter cannot commit a take nobody has heard.
+  if (showTakes()) el(['a', 'b', 'c'][audio.take]).focus();
 }
 function replaceDraft() {
   if (el('clip').value === el('clip').defaultValue) return true;
@@ -1257,6 +1270,9 @@ function download(data, filename) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+// Name a file for the song and, when there is more than one, the take.
+const savedName = extension =>
+  fileName(pair[audio.take].track.title, takes.length > 1 ? takeName() : '', extension);
 async function save(text, name) {
   if (native) {
     // The file can outlive the dialog on a slow disk. Keep a second
@@ -1371,18 +1387,18 @@ el('dialog').onclose = () => audio.stopPreview();
 click('share', () => share(true));
 click('send', () => share(false));
 click('preview', () => (audio.previewing ? audio.stopPreview() : audio.listen(shared)), 'message');
-click('save', () => save(shared, 'Music.v19'), 'message');
+click('save', () => save(shared, savedName('v19')), 'message');
 click('copy', () => copy('url', 'message'), 'message');
 click('copyBrief', () => copy('payload', 'copyStatus'), 'briefError');
 click('saveProject', async () => {
   const snapshot = selected(),
     name = takeName();
-  if ((await save(JSON.stringify(snapshot), 'Music.vmusic')) && selected() === snapshot) {
+  if ((await save(JSON.stringify(snapshot), savedName('vmusic'))) && selected() === snapshot) {
     savedFile = name;
     showStorage();
   }
 });
-click('midi', () => download(trackMidi(pair[audio.take]), 'Music.mid'));
+click('midi', () => download(trackMidi(pair[audio.take]), savedName('mid')));
 click('wav', async () => {
   if (writing || audio.retry()) return;
   const job = audio.jobs[audio.take];
@@ -1392,6 +1408,8 @@ click('wav', async () => {
     put('writingPercent', Math.floor(100 * fraction) + '%');
   };
   const name = 'WAV ' + takeName() + ' · ' + (pair[audio.take].track.title || 'My project');
+  // The take can change while the file is written.
+  const wavName = savedName('wav');
   put('writingName', name);
   el('writingName').title = name;
   el('writing').hidden = false;
@@ -1399,7 +1417,7 @@ click('wav', async () => {
   refresh();
   try {
     const wav = await exportWave(makeWorker(), job, controller.signal, progress);
-    if (wav && !controller.signal.aborted) download(wav, 'Music.wav');
+    if (wav && !controller.signal.aborted) download(wav, wavName);
   } finally {
     writing = null;
     el('writing').hidden = true;
