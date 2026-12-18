@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseTrack} from '../track/parse.mjs';
 import {replaceClip} from '../studio/core.mjs';
-import {fileName, keepReason, sceneTitle, takeWord, withTake} from '../studio/labels.mjs';
+import {editStatus, fileName, keepReason, sceneTitle, takeTitle, takeWord, withTake} from '../studio/labels.mjs';
 
 test('a file name carries the title and take and is safe on every system', () => {
   assert.equal(fileName('Blue Atlas', '', 'wav'), 'Blue Atlas.wav');
@@ -64,4 +64,13 @@ test('an edited occurrence shows the name of the scene it came from', () => {
   const loop = {scenes: [{name: 'Edit1', base: 'Edit2'}, {name: 'Edit2', base: 'Edit1'}]};
   assert.equal(sceneTitle(loop, 'Edit1'), 'Edit1');
   assert.equal(sceneTitle(loop, 'Missing'), 'Missing');
+});
+
+test('the footer and the tooltip say which take holds an edit made by hand', () => {
+  assert.equal(editStatus({manual: true}, 'B'), 'Your edit is in B · Keep B');
+  assert.equal(editStatus({manual: true}, 'B2'), 'Your edit is in B2 · Keep B2');
+  assert.equal(editStatus({}, 'B'), '');
+  assert.equal(editStatus(undefined, 'A'), '');
+  assert.equal(takeTitle({manual: true}, 2), 'Hear your edit · 2');
+  assert.equal(takeTitle({}, 2), 'Hear the proposal · 2');
 });

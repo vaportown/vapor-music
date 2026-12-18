@@ -33,7 +33,7 @@ import {drawBoard, highlight} from './arrangement.mjs';
 import {drawDetail, detailClock} from './inspector.mjs';
 import {editorPerformance, readEditorProject} from './roll.mjs';
 import {exportWave} from './export.mjs';
-import {fileName, keepReason, takeWord, withTake} from './labels.mjs';
+import {editStatus, fileName, keepReason, takeTitle, takeWord, withTake} from './labels.mjs';
 import {trackMidi} from '../track/midi.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -397,6 +397,7 @@ function refresh() {
     pressed(id, audio.take === i);
   }
   put('bName', takeName(1));
+  el('b').title = takeTitle(option(1), 2);
   el('b').querySelector('span').textContent = takeWord(option(1), {queued: !!queued, two: !!takes[2]});
   el('keep').disabled = !audio.take || audio.switching || failed;
   const active = option(audio.take);
@@ -439,7 +440,9 @@ function refresh() {
   else if (queued) status = takeName(queued) + ' ready';
   else if (!a) status = 'Rendering A…';
   else if (monitoring) status = solo ? 'Solo · ' + solo : 'Muted · ' + [...muted].join(', ');
+  else status = editStatus(option(audio.take), takeName());
   put('status', status);
+  el('status').title = status;
 }
 const liveScore = createLiveScore(() => {
   if (grid) clock();
