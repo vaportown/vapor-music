@@ -237,6 +237,8 @@ app
     win.on('page-title-updated', (event) => event.preventDefault());
     for (const [name, on] of [['enter-full-screen', true], ['leave-full-screen', false]])
       win.on(name, () => win.webContents.send('studio:fullscreen', on));
+    // A page that loads in full screen has seen no event.
+    win.webContents.on('did-finish-load', () => win.webContents.send('studio:fullscreen', win.isFullScreen()));
     updates.start();
     await win.loadURL(page);
   })
