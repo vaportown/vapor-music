@@ -752,14 +752,17 @@ function changeAllTakes(updateScore, options) {
 // The tempo belongs to the score, so a new one moves A and every take
 // together, like the mixer. Takes that ran at different speeds could not
 // be compared bar for bar.
-let tempo, tempoScene;
+let tempo, tempoScene, refusedTempo;
 const fitTempo = () => (el('tempo').style.width = tempoChars(el('tempo').value) + 1.5 + 'ch');
 function showTempo() {
   el('tempo').value = tempo.bpm;
   el('tempo').removeAttribute('aria-invalid');
   fitTempo();
 }
-el('tempo').oninput = fitTempo;
+el('tempo').oninput = () => {
+  if (el('tempo').value !== refusedTempo) el('tempo').removeAttribute('aria-invalid');
+  fitTempo();
+};
 function openTempo() {
   el('source').click();
   const {start, end} = tempoSpot(el('score').value.split('\n').join('/'), tempoScene);
@@ -775,10 +778,12 @@ function changeTempo() {
     const bar = grid.barAt(audio.time);
     const resume = audio.playing || audio.pending;
     changeAllTakes(score => setTempo(score, field.value), {edit: 'tempo', keep: true});
+    refusedTempo = undefined;
     showTempo();
     seek(barTime(grid.starts, bar), {resume});
   } catch (error) {
     field.setAttribute('aria-invalid', 'true');
+    refusedTempo = field.value;
     const {text, score} = tempoRefusal(error.message, field.value, tempo.bpm);
     report(text);
     if (!score) return;
@@ -795,14 +800,16 @@ function changeTempo() {
 // back to the tempo of the score and the reason stays on screen.
 el('tempo').onblur = () => {
   // A refused number has its reason on screen, with a button in it for
-  // some. Asking again would replace the button under the pointer.
-  if (!el('tempo').hasAttribute('aria-invalid')) changeTempo();
+  // some. Asking again would replace the button under the pointer. A
+  // number typed since then is a new request.
+  if (el('tempo').value !== refusedTempo) changeTempo();
   showTempo();
 };
 el('tempo').onkeydown = event => {
   if (event.key === 'Enter') changeTempo();
   if (event.key !== 'Escape') return;
   event.stopPropagation();
+  refusedTempo = undefined;
   showTempo();
   put('error', '');
 };
