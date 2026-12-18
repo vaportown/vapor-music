@@ -81,6 +81,34 @@ test('the save dialog starts at the name the editor gives a download, or at the 
   assert.equal(saveName('song.v19', 'vmusic'), 'Vapor Music.vmusic');
 });
 
+test('the save dialog refuses hidden characters and every device name', async () => {
+  const {fileName} = await import('../../studio/labels.mjs');
+  const hidden = ['\u0080', '\u0085', '\u009f', '\u200b', '\u200d', '\u200e', '\u200f', '\u202a', '\u202e', '\u2066', '\u2069',
+    '\u2060', '\ufeff', '\u061c', '\u00ad', '\ud800', '\udfff', '\u2028', '\u2029'];
+  for (const mark of hidden)
+    for (const name of ['a' + mark + 'b.v19', mark + 'a.v19', 'a' + mark + '.v19'])
+      assert.equal(saveName(name, 'v19'), 'Vapor Music.v19', 'U+' + mark.charCodeAt(0).toString(16));
+  for (const device of ['COM0', 'lpt0', 'CONIN$', 'conout$', 'Com0.txt', 'CONOUT$.a', 'COM¹', 'CLOCK$'])
+    assert.equal(saveName(device + '.v19', 'v19'), 'Vapor Music.v19', device);
+  assert.equal(saveName('Nocturne № 2 夜 😀.v19', 'v19'), 'Nocturne № 2 夜 😀.v19');
+  // The editor drops the same characters, so its names pass unchanged.
+  assert.equal(fileName('a\u202eb\u200bc\u0085d\ud800e', '', 'v19'), 'abc de.v19');
+  for (const device of ['COM0', 'lpt0', 'CONIN$', 'conout$', 'conin$.txt', 'CLOCK$'])
+    assert.equal(fileName(device, '', 'v19'), 'Music.v19', device);
+  // A fixed sequence of titles drawn from the characters that cause trouble.
+  const pool = [...hidden, '\u0000', '\u001f', '\u007f', '/', '\\', ':', '*', '?', '"', '<', '>', '|', '.', ' ', '$', 'é', '夜', '😀',
+    'a', 'B', '0', '1', '¹', 'con', 'COM', 'lpt', 'nul', 'CONIN', 'aux', 'prn'];
+  let seed = 7;
+  const next = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  for (let i = 0; i < 4000; i++) {
+    const title = Array.from({length: next(i % 40 ? 9 : 90)}, () => pool[next(pool.length)]).join('');
+    for (const [take, ext] of [['', 'v19'], ['B1', 'vmusic']]) {
+      const name = fileName(title, take, ext);
+      assert.equal(saveName(name, ext), name, JSON.stringify(title));
+    }
+  }
+});
+
 test('open and save the chosen file with bounds and atomic replacement', async (t) => {
   const {temp} = await fixture(t);
   const path = join(temp, 'song.vmusic');

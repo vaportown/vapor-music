@@ -57,8 +57,11 @@ function saveName(name, ext) {
   const end = '.' + ext;
   if (typeof name !== 'string' || !name.endsWith(end) || Buffer.byteLength(name) > 120) return fallback;
   const stem = name.slice(0, -end.length);
-  if (!stem || /[\u0000-\u001f\u007f<>:"/\\|?*]/.test(stem) || /^[. ]|[. ]$/.test(stem)) return fallback;
-  if (/^(con|prn|aux|nul|(com|lpt)[1-9¹²³])$/i.test(stem.split('.')[0].trim())) return fallback;
+  if (!stem || /[<>:"/\\|?*]/.test(stem) || /^[. ]|[. ]$/.test(stem)) return fallback;
+  // Control characters, marks that do not show or that reorder the name,
+  // line separators, and halves of a character.
+  if (/[\p{Cc}\p{Cf}\u2028\u2029]|[\ud800-\udfff]/u.test(stem)) return fallback;
+  if (/^(con|prn|aux|nul|conin\$|conout\$|clock\$|(com|lpt)[0-9¹²³])$/i.test(stem.split('.')[0].trim())) return fallback;
   return name;
 }
 
