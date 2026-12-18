@@ -26,13 +26,13 @@
   "audio.recording-harmony": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "On the release/2.15.1 tree, the media and recording tests passed 119 of 119. The sources for this claim changed only in the package version.",
+    "evidence": "On the release/2.15.1 tree, the media and recording tests passed 119 of 119. No selected source for this claim changed; its passage changed only in the version link.",
     "fingerprint": "e482ab5ebc812aace9d38766d7c674e8bd1cf11cd3f676a49082d24456b4dae7"
   },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "On the release/2.15.1 tree, the media and recording tests passed 119 of 119 and the five Python tests passed with NumPy. The sources for this claim changed only in the package version. On 2.15.0 from npm, the guide's Demucs four-track and six-track commands and Basic Pitch ran on a second Mac with freshly downloaded weights: stems summed to the input within 9e-8, and Basic Pitch found the 26 attacks of the guitar example.",
+    "evidence": "On the release/2.15.1 tree, the media tests passed 83 of 83, and 119 of 119 with the recording tests. The five Python tests passed with NumPy. No selected source for this claim changed; its passage changed only in the version link. The media benchmark was not run. Earlier in this release cycle, on 2.15.0 from npm, the guide's Demucs four-track and six-track commands and Basic Pitch ran on a second Mac with freshly downloaded weights: stems summed to the input within 9e-8, and Basic Pitch found the 26 attacks of the guitar example. That run was not repeated on this tree.",
     "fingerprint": "44227b29f1265002f477c24458b5d65fa4012fd3dc967282f1fdf5d1b9834614"
   },
   "audio.stem-alignment": {
@@ -122,7 +122,7 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "On the release/2.15.1 tree, sample-cli, sample-files, and sample-mixer passed 33 of 33 tests. The sources for this claim changed only in the package version. The 289 installed files of the packed 2.15.1 candidate matched the source. No recording was packed or rendered with the installed CLI in this review.",
+    "evidence": "On the release/2.15.1 tree, sample-cli and sample-mixer passed 22 of 22 tests, and 33 of 33 with sample-files. No selected source for this claim changed; its passage changed only in the version link. The 289 installed files of the packed 2.15.1 candidate matched the source. No recording was packed or rendered with the installed CLI in this review.",
     "fingerprint": "bde5e19b9712b020523b8a3afc2b950b218e5a9ff15d48c5c63b8ef1f9f1b4b4"
   },
   "score.duration": {
@@ -206,7 +206,7 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "On the release/2.15.1 tree, voice-colour and seek-voices passed 23 of 23 tests. The sources for this claim changed only in the package version. The Python voice test was not run because pyworld is not installed here, and the 24 and 25 letter labels were not retried by hand.",
+    "evidence": "On the release/2.15.1 tree, the instrumental and Emma tests passed 13 of 13, covering bank playback, fallback tones, formant settings, and MIDI lyrics. No source for this claim changed; its passage changed only in the version link. The Python voice test was not run because pyworld is not installed here, and the 24 and 25 letter labels were not retried by hand.",
     "fingerprint": "cb067ec7402258918dddc136b4443372917b284cb829827232bb91d79f11ee69"
   },
   "voice.melisma": {
