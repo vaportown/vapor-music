@@ -269,19 +269,44 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
     return hops;
   }
   const total_ = hops => { let sum = 0; for (const h of hops) sum += h; return sum; };
-  function profile(part, patch, pitch, ring, marked) {
-    const key = rate + '|' + part.inst + '|' + pitch + '|' + (ring ? 'r' : marked ? 'q' : '') + '|' + (patch === part.base ? '' : patchName(patch));
+  // A reference note never slides. The analog engine reads the glide
+  // time only for a note that slides in, so patches that differ in
+  // portamento alone share one set of references. The fretless bass
+  // is left out: its string model reads the glide time for every note.
+  const references = new WeakMap();
+  function referenceName(part, patch) {
+    if (patch === part.base) return '';
+    if (patch.engine !== 'va' || patch.electric) return patchName(patch);
+    let name = references.get(patch);
+    if (name === undefined) {
+      name = JSON.stringify({...patch, glide: part.base.glide});
+      if (name === patchName(part.base)) name = '';
+      references.set(patch, name);
+    }
+    return name;
+  }
+  // A profile holds only the references some note has needed. A note
+  // held past one second reads the one-second reference alone, so the
+  // 150 ms reference waits for the first shorter note.
+  function profile(part, patch, pitch, ring, marked, needsShort) {
+    const key = rate + '|' + part.inst + '|' + pitch + '|' + (ring ? 'r' : marked ? 'q' : '') + '|' + referenceName(part, patch);
     let cached = calibrationProfiles.get(key);
+    if (cached && (!needsShort || cached.shortShape)) return cached;
+    const hz = 440 * 2 ** ((pitch - 69) / 12);
+    if (ring) {
+      // A note left to ring sounds the same however long it was written.
+      const shape = hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur: .5, ring: true, seed: 1009}, rate)), energy = total_(shape);
+      return rememberCalibration(calibrationProfiles, key, {short: energy, long: energy, shape, ring: true});
+    }
+    const measure = dur => hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur, short: marked, seed: 1009}, rate));
     if (!cached) {
-      const hz = 440 * 2 ** ((pitch - 69) / 12);
-      if (ring) {
-        // A note left to ring sounds the same however long it was written.
-        const shape = hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur: .5, ring: true, seed: 1009}, rate)), energy = total_(shape);
-        cached = rememberCalibration(calibrationProfiles, key, {short: energy, long: energy, shape, ring: true});
-      } else {
-        const [short, long] = [.15, 1].map(dur => hopEnergy(renderNote(patch, {pitch, hz, vel: .8, dur, short: marked, seed: 1009}, rate)));
-        cached = rememberCalibration(calibrationProfiles, key, {short: total_(short), long: total_(long), shortShape: short, shape: long});
-      }
+      const shape = measure(1);
+      cached = rememberCalibration(calibrationProfiles, key, {long: total_(shape), shape});
+    }
+    if (needsShort) {
+      const shape = measure(.15);
+      cached.short = total_(shape);
+      cached.shortShape = shape;
     }
     return cached;
   }
@@ -397,11 +422,19 @@ function mixer(performance, {rate = 44100, tail = 4, solo = null, from = 0, cach
         const rings = !!(e.ring && patchRings(patch));
         let row = anchorsByPatch.get(patch);
         if (!row) anchorsByPatch.set(patch, row = []);
-        const slot = (rings ? 3 : e.short ? 6 : 0) + i;
-        const a = row[slot] ??= profile(part, patch, anchors[i], rings, e.short);
-        const b = anchors.length > 1 ? row[slot + 1] ??= profile(part, patch, anchors[i + 1], rings, e.short) : a;
         const w = pair ? Number(!isBayan(e.pitch))
           : anchors.length > 1 ? clamp((e.pitch - anchors[i]) / (anchors[i + 1] - anchors[i]), 0, 1) : 0;
+        // Only a note of at most one second reads the 150 ms reference.
+        const needsShort = !rings && e.d <= 1;
+        // A note on a reference pitch gives the other reference a weight
+        // of zero, so that neighbour is never measured for it.
+        const at = w === 1 ? i + 1 : i, slot = (rings ? 3 : e.short ? 6 : 0) + at;
+        let a = row[slot], b = a;
+        if (!a || (needsShort && !a.shortShape)) b = a = row[slot] = profile(part, patch, anchors[at], rings, e.short, needsShort);
+        if (w > 0 && w < 1) {
+          b = row[slot + 1];
+          if (!b || (needsShort && !b.shortShape)) b = row[slot + 1] = profile(part, patch, anchors[at + 1], rings, e.short, needsShort);
+        }
         const energyAt = p => p.ring ? p.long : e.d <= 1 ? Math.max(p.short * .5, p.short + (p.long - p.short) * (e.d - .15) / .85)
           : p.long + (Math.min(e.d, 8) - 1) * (p.shape[9] ?? 0) / hop;
         const chosen = w < .5 ? a : b, brief = !rings && e.d < .35;
