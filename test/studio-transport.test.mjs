@@ -1726,6 +1726,129 @@ test('a paused cue skips a normal opening and a blocked worker can retry on Play
   assert.ok(audio.playing);
 });
 
+// Studio asks for a cue after a seek, a selection, an edit, and a pause.
+// Each slice carries the number in its score's name so a test can tell
+// which score a started buffer came from.
+function tagged({worker, data}, delta = 0) {
+  const left = new Float32Array(11025).fill(Number(data.text.slice(1)));
+  worker.onmessage?.({data: {id: data.id, type: 'chunk', at: data.from + delta, left, right: left, levels: []}});
+}
+const tagOf = (start) => start.node.buffer.getChannelData(0)[0];
+
+test('a pause can prepare the position Play resumes from without sounding', async (t) => {
+  const {audio, requests, starts, timers, errors} = pausedCue(t);
+  const views = ['v1', 'v2'].map(() => ({performance: {seconds: 225}}));
+  audio.render(['v1', 'v2'], null, 184, {views});
+  audio.move({from: 162, loop: false});
+  const loads = () => requests.filter((x) => x.data.type === 'load');
+  await audio.play();
+  tagged(loads()[0]);
+  assert.ok(audio.playing);
+  assert.equal(starts.length, 1);
+  audio.ctx.currentTime += 0.2;
+  const resume = audio.time;
+  assert.ok(resume > 162 && resume < 162.25);
+  audio.pause();
+  assert.ok(loads()[0].worker.closed);
+  audio.preparePlay(0);
+  assert.equal(timers.at(-1).delay, 0, 'a pause has no selection to wait for');
+  assert.equal(loads().length, 1);
+  timers.at(-1).run();
+  assert.equal(timers.at(-1).delay, 8000);
+  const prepared = loads()[1];
+  assert.equal(prepared.data.from, resume);
+  assert.equal(prepared.data.text, 'v1');
+  tagged(prepared);
+  tagged(loads()[0], 0.25);
+  assert.equal(starts.length, 1, 'nothing sounds until Play');
+  assert.equal(audio.playing || audio.pending, false);
+  await audio.play();
+  assert.equal(loads().length, 2, 'Play takes the prepared audio without another request');
+  assert.equal(starts.length, 2);
+  assert.ok(audio.playing && !prepared.worker.closed);
+  assert.equal(audio.time, resume);
+  assert.deepEqual(errors, []);
+});
+
+test('an edit at rest closes the prepared cue, and Play takes the edited score prepared after it', async (t) => {
+  const {audio, requests, starts, timers, errors} = pausedCue(t);
+  const views = ['v1', 'v2'].map(() => ({performance: {seconds: 225}}));
+  const loads = () => requests.filter((x) => x.data.type === 'load');
+  audio.render(['v1', 'v2'], null, 184, {views});
+  audio.move({from: 162, loop: false});
+  audio.preparePlay();
+  timers.at(-1).run();
+  const old = loads()[0];
+  tagged(old);
+  audio.render(['v3', 'v2'], null, 184, {views});
+  audio.offset = 162;
+  assert.ok(old.worker.closed, 'the prepared audio belongs to the previous score');
+  audio.preparePlay();
+  timers.at(-1).run();
+  const next = loads()[1];
+  assert.equal(next.data.text, 'v3');
+  assert.equal(next.data.from, 162);
+  tagged(old, 0.25);
+  tagged(next);
+  assert.equal(starts.length, 0);
+  assert.equal(audio.ctx, undefined);
+  await audio.play();
+  assert.equal(loads().length, 2);
+  assert.equal(starts.length, 1);
+  assert.equal(tagOf(starts[0]), 3);
+  assert.ok(audio.playing);
+  assert.deepEqual(errors, []);
+});
+
+test('edits, seeks, pauses, and late slices in any order never start stale audio or sound before Play', async (t) => {
+  const {audio, requests, starts, timers, errors} = pausedCue(t);
+  const views = ['v1', 'v2'].map(() => ({performance: {seconds: 225}}));
+  let version = 1, seed = 20261218, heard = 0, asked = false;
+  const random = (n) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed / 2 ** 32 * n);
+  };
+  const edit = () => {
+    audio.render(['v' + ++version, 'v2'], null, 184, {views});
+    audio.offset = 1 + random(180);
+    asked = false;
+  };
+  const sent = new Map();
+  const steps = [
+    edit,
+    () => { if (!audio.playing && !audio.pending) audio.move({from: 1 + random(180), loop: false}); },
+    () => audio.preparePlay(),
+    () => audio.preparePlay(),
+    () => {
+      const waiting = timers.filter((timer) => !timer.cancelled && !timer.ran && (timer.delay === 240 || timer.delay === 8000));
+      const timer = waiting[random(waiting.length)];
+      if (timer) { timer.ran = true; timer.run(); }
+    },
+    // Any worker can answer late, including one that was closed.
+    () => {
+      const loads = requests.filter((x) => x.data.type === 'load');
+      const load = loads[loads.length - 1 - random(Math.min(3, loads.length))];
+      if (!load) return;
+      const count = sent.get(load) ?? 0;
+      sent.set(load, count + 1);
+      tagged(load, count / 4);
+    },
+    async () => { asked = true; await audio.play(); },
+    () => { audio.pause(); asked = false; },
+  ];
+  edit();
+  for (let i = 0; i < 4000; i++) {
+    await steps[random(steps.length)]();
+    if (!asked) assert.equal(starts.length, heard, 'audio started without Play at step ' + i);
+    for (const start of starts.slice(heard))
+      assert.equal(tagOf(start), version, 'a previous score started at step ' + i);
+    heard = starts.length;
+    if (audio.ctx) audio.ctx.currentTime += 0.01;
+  }
+  assert.ok(heard > 50, 'the walk reached playback ' + heard + ' times');
+  assert.deepEqual(errors, []);
+});
+
 test('a cold monitor plays the rendered opening once and joins the live stream on the next frame', async (t) => {
   const {audio, requests, starts, errors} = fixture(t);
   t.after(() => audio.pause());

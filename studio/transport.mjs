@@ -552,7 +552,8 @@ export class Transport {
   }
   // A cue away from the opening may need several seconds of room history.
   // Prepare it only after the selection settles. No AudioContext until Play.
-  preparePlay() {
+  // A pause is one event with nothing to settle, so it passes no delay.
+  preparePlay(settle = 240) {
     const job = this.jobs[this.take], page = globalThis.document;
     if (this.releaseCue || !job) return;
     const ready = () => {
@@ -584,7 +585,7 @@ export class Transport {
         // A deliberate Play can retry a blocked or failed worker.
         cancel();
       }
-    }, 240);
+    }, settle);
   }
   resume() {
     if (!this.ctx || this.ctx.state === 'closed') {
