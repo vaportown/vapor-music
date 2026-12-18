@@ -1,9 +1,10 @@
 {
   "names": {
     "account": 7,
-    "task": 22
+    "task": 15
   },
   "verified": [
-    "app.music.project"
+    "app.music.project",
+    "ui.surfaces.shared"
   ]
 }

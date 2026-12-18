@@ -13,6 +13,11 @@ const at = name => new URL('../studio/' + name, import.meta.url);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const pin = JSON.parse(readFileSync(at('vapor-ui.json'), 'utf8'));
 const commit = process.argv[2];
+const source = 'https://github.com/vaportown/vapor-ui', file = 'web/vapor-tokens.css';
+if (pin.repository !== source || pin.path !== file) {
+  console.error(`studio/vapor-ui.json must name ${file} in ${source}.`);
+  process.exit(2);
+}
 
 if (commit === undefined) {
   const found = sha256(readFileSync(at('vapor-tokens.css')));
@@ -27,9 +32,9 @@ if (commit === undefined) {
     console.error('Give the full 40-character vapor-ui commit.');
     process.exit(2);
   }
-  const reply = await fetch(`https://raw.githubusercontent.com/vaportown/vapor-ui/${commit}/${pin.path}`);
+  const reply = await fetch(`https://raw.githubusercontent.com/vaportown/vapor-ui/${commit}/${file}`);
   if (!reply.ok) {
-    console.error(`vapor-ui ${commit} has no ${pin.path} (HTTP ${reply.status}).`);
+    console.error(`vapor-ui ${commit} has no ${file} (HTTP ${reply.status}).`);
     process.exit(1);
   }
   const bytes = Buffer.from(await reply.arrayBuffer());

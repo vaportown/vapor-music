@@ -13,7 +13,7 @@ export function attachTerminal({native,id,viewport,receive,status,accepted,exit,
     scrollback: 3000,
     theme: {
       background: '#101010',
-      foreground: '#f2f2f0',
+      foreground: getComputedStyle(document.documentElement).getPropertyValue('--vapor-ink-primary').trim() || '#f2f2f0',
       cursor: '#ff895e',
       selectionBackground: '#4d3933',
     },

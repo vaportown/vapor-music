@@ -21,6 +21,7 @@ const points = name => Number(tokens.match(new RegExp(name + ': (\\d+)px;'))[1])
 // Mac window header. vapor-ui defines both, and Studio carries a copy of
 // its stylesheet. Change a value in vapor-ui, then pin the new commit
 // with tools/vapor-ui.mjs.
+// spec[verify ui.surfaces.shared]
 test('the copy of the vapor-ui stylesheet is the pinned one, under the MIT License', () => {
   const pin = JSON.parse(read('studio/vapor-ui.json'));
   assert.match(pin.commit, /^[0-9a-f]{40}$/);
@@ -29,6 +30,10 @@ test('the copy of the vapor-ui stylesheet is the pinned one, under the MIT Licen
   const tool = fileURLToPath(new URL('../tools/vapor-ui.mjs', import.meta.url));
   assert.equal(spawnSync(process.execPath, [tool]).status, 0);
   assert.equal(spawnSync(process.execPath, [tool, 'main']).status, 2);
+  // The tool fetches only this file from vapor-ui.
+  assert.equal(pin.repository, 'https://github.com/vaportown/vapor-ui');
+  assert.equal(pin.path, 'web/vapor-tokens.css');
+  assert.match(read('tools/vapor-ui.mjs'), /pin\.repository !== source \|\| pin\.path !== file/);
 });
 
 test('Studio takes its surface and text colors from the shared dark appearance', () => {
@@ -38,7 +43,9 @@ test('Studio takes its surface and text colors from the shared dark appearance',
   // Studio is dark whatever the system appearance.
   assert.match(read('studio/index.html'), /<html lang="en" data-vapor-appearance="dark">/);
   assert.match(rule(tokens, '[data-vapor-appearance="dark"]'), /--vapor-surface-panel: #[0-9a-f]{6};/);
-  // The build puts the shared stylesheet ahead of the rules that read it.
+  // Studio reads the shared values and defines none of its own.
+  assert.doesNotMatch(css, /--vapor-[\w-]+\s*:/);
+  // The built stylesheet includes the shared one.
   assert.match(read('studio/build.mjs'), /\[root \+ 'vapor-tokens\.css', /);
 });
 
@@ -48,6 +55,7 @@ test('the Mac top bar has the height and window button inset of the other Vapor 
   const bar = rule(css, "[data-chrome='mac'] header");
   assert.match(bar, /min-height: var\(--vapor-window-header-height\);/);
   assert.match(bar, /-webkit-app-region: drag;/);
+  assert.match(rule(css, "[data-chrome='mac'] :is(.project, .actions, .player)"), /min-height: var\(--vapor-window-header-height\);/);
   const pad = Number(bar.match(/padding: 0 (\d+)px;/)[1]);
   assert.match(rule(css, "[data-chrome='mac'] .project"),
     new RegExp('padding-left: calc\\(var\\(--vapor-window-buttons-inset\\) - ' + pad + 'px\\);'));
