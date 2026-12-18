@@ -42,7 +42,9 @@ function guardExit({app, win, dialog, closeSession}) {
   });
   app.once('will-quit', (event) => {
     event.preventDefault();
-    const finish = afterClose ?? (() => app.quit());
+    // After a terminate signal a second quit request does nothing, so
+    // leave directly once the session has closed.
+    const finish = afterClose ?? (() => app.exit(0));
     closeSession().then(finish, finish);
   });
   return (restart) => {

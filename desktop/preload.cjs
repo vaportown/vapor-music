@@ -15,4 +15,9 @@ contextBridge.exposeInMainWorld('vaporStudio', {
   deck: (id, state) => ipcRenderer.invoke('studio:deck', id, state),
   readTake: (id) => ipcRenderer.invoke('studio:take', id),
   cancel: (id) => ipcRenderer.invoke('studio:cancel', id),
+  // On Mac the editor's top bar is the window's title bar.
+  chrome: process.platform === 'darwin' ? 'mac' : '',
+  onFullScreen: (listener) => {
+    ipcRenderer.on('studio:fullscreen', (_event, on) => listener(on === true));
+  },
 });

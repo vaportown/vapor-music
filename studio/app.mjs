@@ -63,6 +63,12 @@ const click = (id, fn, output) =>
   }, output));
 let writing, savingFile = false;
 const native = window.vaporStudio;
+// The desktop app on Mac draws no title bar. The top bar takes its
+// place and leaves room for the window buttons outside full screen.
+if (native?.chrome) {
+  document.documentElement.dataset.chrome = native.chrome;
+  native.onFullScreen?.(on => document.documentElement.toggleAttribute('data-fullscreen',on));
+}
 const study = listeningGuide(el, seconds => seek(seconds, {resume: true}));
 const audio = new Transport(refresh, report, () => {
   if (dj.active()) dj.stop();

@@ -336,7 +336,7 @@
         {"path": "studio/app.mjs", "line": "r: 'pickBars',"},
         {"path": "studio/app.mjs", "range": {"start": "function compare(slot, take, commit) {", "end": "click('pickBars', () => keepTake(true));"}},
         {"path": "studio/index.html", "line": "<dd>Pick bars from the selected take</dd>"},
-        {"path": "studio/live-revision.mjs", "range": {"start": "function linkedBars(a, b, scope) {", "end": "return a.frame === b.frame ? linkedBars(a,b,scope) : [];"}},
+        {"path": "studio/live-revision.mjs", "range": {"start": "function linkedBars(a, b, scope, next) {", "end": "return a.frame === b.frame ? linkedBars(a,b,scope,opensAfter(left,scope)) : [];"}},
         {"path": "studio/live-revision.mjs", "range": {"start": "function choices(option, left, right) {", "end": "return {rows,choose};"}},
         {"path": "studio/core.mjs", "range": {"start": "function checkOutside(p, next, targets, writtenEnd, proposed) {", "end": "if ([...left.values()].some(points => points.length)) writeTiming(scene,seat,left);"}},
         {"path": "studio/core.mjs", "line": "checkOutside(performance, next, targets, writtenEnd, proposed);"},

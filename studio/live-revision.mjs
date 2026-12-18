@@ -192,24 +192,33 @@ function merge(p, source) {
 // across a rest for its pitch, or move the end of the preceding note.
 // Cut only where both performances can be separated. A range never
 // crosses the reviewed scope. replaceClips checks the performed result.
-function linkedBars(a, b, scope) {
+function linkedBars(a, b, scope, next) {
   const cuts = new Array(a.bars.length + 1).fill(true);
   // A bar that opens with a tie or a glide takes its pitch from whatever
   // sounds before it. In a mix that can be the other take's note, even
   // across bars that rest on this side.
   const opens = new Set(), reach = new Array(a.bars.length).fill(Infinity);
+  // A tie at the start of a bar sustains a note only when one take is
+  // sounding there. After a rest it holds nothing and links nothing.
+  const ties = new Set(), sounding = new Set();
+  let tail = Infinity;
   if (!scope.lane) for (const side of [a,b]) {
-    let attack = -1, open = false;
+    // A note from before the range can still be sounding when it starts.
+    let attack = -1, open = false, carry = true;
     const {bars} = readClip(side.frame + side.bars.join(','));
     for (let i = 0; i < bars.length; i++) {
       // Either take may supply the bars before this one.
       reach[i] = Math.min(reach[i], Math.max(0, attack));
-      let first = true;
+      if (open || carry) sounding.add(i);
+      let first = true, lead = true;
       for (const step of bars[i]) {
-        if (step.rest) { open = false; continue; }
+        if (step.rest) { open = lead = carry = false; continue; }
         if (step.hold) {
           if (open && attack < i) cuts[i] = false;
-          if (first && i) opens.add(i);
+          if (first && (lead || side.frame) && i) ties.add(i);
+          // A tie with nothing to hold is silent on this side. A glide
+          // after it can still be the first note the bar sounds.
+          if (!open && !carry && !side.frame) { lead = false; continue; }
         } else {
           const glide = step.notes.some(note => note.glide);
           if (attack >= 0 && attack < i && glide &&
@@ -217,15 +226,24 @@ function linkedBars(a, b, scope) {
           if (first && glide && i) opens.add(i);
           attack = i;
           open = true;
+          carry = false;
         }
-        first = false;
+        first = lead = false;
       }
     }
+    tail = Math.min(tail, Math.max(0, attack));
   }
+  // A pitch frame voices each note from the ones before it, so keep
+  // every leading tie linked there.
+  for (const i of ties) if (a.frame || sounding.has(i)) opens.add(i);
   for (const i of opens) {
     const from = reach[i];
     for (let k = from; k < i; k++) if (a.bars[k] !== b.bars[k]) { cuts.fill(false,from + 1,i + 1); break; }
   }
+  // The bar after the reviewed range can open the same way. Its tie or
+  // glide belongs to the last note either take plays inside the range.
+  if (next && tail < a.bars.length - 1 && a.bars.slice(tail).some((bar,k) => bar !== b.bars[tail + k]))
+    cuts.fill(false,tail + 1,a.bars.length);
   const groups = [];
   for (let i = 0; i < a.bars.length;) {
     let j = i + 1;
@@ -237,12 +255,25 @@ function linkedBars(a, b, scope) {
   return groups;
 }
 
+// Report whether the first step that sounds after the range is a tie or
+// a glide. Rests in between do not stop a glide from reaching back.
+function opensAfter(p, scope) {
+  const bars = p.sections[scope.section].bars;
+  if (scope.lane || scope.end >= bars) return false;
+  const clip = split(selectedClip(p,{...scope,start:scope.end,end:bars}));
+  for (const bar of readClip(clip.frame + clip.bars.join(',')).bars) for (const step of bar) {
+    if (step.rest) continue;
+    return !!step.hold || step.notes.some(note => note.glide);
+  }
+  return false;
+}
+
 // Single-part proposals and saved takes use the same expanded clips
 // as an ensemble. Never infer bar numbers from a compressed repeat.
 export function barChoices(left, right, scope) {
   if (scope.start == null || scope.end <= scope.start + 1) return [];
   const a = split(selectedClip(left,scope)), b = split(selectedClip(right,scope));
-  return a.frame === b.frame ? linkedBars(a,b,scope) : [];
+  return a.frame === b.frame ? linkedBars(a,b,scope,opensAfter(left,scope)) : [];
 }
 
 // Use distinct row identifiers when two instruments change the same
@@ -255,7 +286,7 @@ function choices(option, left, right) {
     const a = split(before), b = split(after);
     const groups = a.frame !== b.frame
       ? [{start:scope.start,end:scope.end,a:before,b:after,frame:true}]
-      : linkedBars(a,b,scope);
+      : linkedBars(a,b,scope,opensAfter(left,scope));
     const bars = groups.map(group => ({
       ...group, key:i + '/' + group.start, ...(option.edits && {label,name}),
       conflict:!!conflicts?.some(at => at >= group.start && at < group.end),
