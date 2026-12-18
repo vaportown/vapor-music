@@ -45,7 +45,7 @@ void editorRanges;
 import {generateForContext, planTransition, submissionURL, readSubmission, djContext, type DjPerformance, type DjSubmission} from 'vapor-music/dj';
 declare const performedScore: DjPerformance;
 const context = djContext(buffer, performedScore, 0);
-const following = generateForContext(context, {style:'lofi',seed:7});
+const following = generateForContext(context, {style:'lofi',seed:7, opening:'together', contrast:.45});
 const request: DjSubmission | null = readSubmission(submissionURL(following, {sessionId:'demo'}));
 void [request,planTransition(performedScore,performedScore,{at:0})];
 
@@ -170,7 +170,7 @@ const renderer = createRenderer(heard, {rate: 44100});
 const slice: Float32Array | undefined = renderer.render(512)?.[0];
 const rendered: RenderMix = renderAll(heard);
 const warning: string | undefined = warnings.at(0);
-const generatedSong = compose({style: 'bossa', seed: 71, drafts: 2});
+const generatedSong = compose({style: 'bossa', seed: 71, drafts: 2, contour: 'wave', intent: {contrast: .8}});
 const longer = evolve(generatedSong.text);
 const longerStill = await evolve(longer.track, {choose: async moves => moves.findIndex(m => m.move === 'Break')});
 const oneDeck = createPlayback({worker: new Worker('synthesis.mjs', {type: 'module'})});

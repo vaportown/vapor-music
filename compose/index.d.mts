@@ -21,7 +21,13 @@ type Blend = {style: string; weight: number}[];
 export const axes: readonly Axis[];
 export const instrumentWords: Readonly<Record<string, string>>;
 export const lexicon: Readonly<Record<string, Record<string, unknown>>>;
-export interface Intent {
+export interface ExpressionOptions {
+  opening?: 'layered' | 'together';
+  /** Section dynamics from 0 (even) to 1 (widest). */
+  contrast?: number;
+  contour?: 'arch' | 'rise' | 'fall' | 'wave' | 'static' | 'zigzag';
+}
+export interface Intent extends ExpressionOptions {
   prompt: string; blend: Blend; mood: Record<Axis, number>;
   tempo: number | null; tempoLean: number; key: string | null; mode: string | null;
   meter: Meter | null; swing: boolean | null; half: boolean; length: number;
@@ -37,7 +43,7 @@ export function mergeIntent(base: Intent, extra: PartialIntent): Intent;
 export const intentSchema: Readonly<Record<string, unknown>>;
 export function intentInstructions(): string;
 
-export interface GenerateOptions {
+export interface GenerateOptions extends ExpressionOptions {
   prompt?: string;
   style?: string | null;
   with?: string | null;
@@ -68,6 +74,7 @@ export function generate(options?: GenerateOptions): string;
 export function surprise(seed: number): {style: string; with?: string; seed: number};
 export function plan(options?: ComposeOptions): Record<string, unknown> & {
   intent: Intent; title: string; seed: number; blend: Blend; tempo: number; key: Key; keyText: string;
+  opening: NonNullable<ExpressionOptions['opening']>; contrast: number; contour: NonNullable<ExpressionOptions['contour']> | null;
   meter: Meter | null; band: {id: string; inst: string; role: string}[];
 };
 export function compose(options?: ComposeOptions): Composition;
@@ -97,6 +104,8 @@ export function planGrammar(): string;
 export function continueGrammar(): string;
 export function normalizePlan(raw: unknown): Record<string, unknown> & {
   title: string; styles: Blend; tempo: number | null; tonic: string | null; mode: string | null;
+  opening: NonNullable<ExpressionOptions['opening']> | null; contrast: number | null;
+  mood: Partial<Intent['mood']>;
   meter: string; swing: boolean | null; band: {role: string; instrument: string}[];
   sections: {name: string; role: string; bars: number; energy: number; play: string[]}[];
 };

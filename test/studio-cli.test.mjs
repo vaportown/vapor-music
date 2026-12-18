@@ -20,6 +20,25 @@ const propose = ['propose', '-', '--context', 'request.json', '--response', 'tak
 const excerpt = ['excerpt', '-', '--start', '5', '--end', '8', '--part', part];
 const run = (input, args, cwd) => spawnSync(process.execPath, [cli, ...args], {input, encoding: 'utf8', cwd});
 
+test('new accepts independent expression controls with a style or Surprise', async () => {
+  const {generate, surprise} = await import('../compose/index.mjs');
+  const controls = {opening: 'together', contrast: .45, contour: 'rise'};
+  for (const style of ['club', null]) {
+    const result = run('', ['new', ...(style ? ['--style', style] : []), '--seed', '7',
+      '--opening', 'together', '--contrast', '.45', '--contour', 'rise']);
+    assert.equal(result.status, 0, result.stderr);
+    const recipe = style ? {style, seed: 7} : surprise(7);
+    assert.equal(documentPath(result.stdout).score, generate({...recipe, ...controls}));
+  }
+  for (const args of [['new', '--opening', 'random'], ['new', '--contrast', ''], ['new', '--contrast', '1.1'],
+    ['new', '--contour', 'constructor'], ['render', '--contrast', '0']]) {
+    const result = run('', args);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /--(opening|contrast|contour)/);
+    assert.equal(result.stdout, '');
+  }
+});
+
 test('the skill proposes an edit against a multiline score and shares four bars from its URL', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'music-edit-'));
   t.after(() => rmSync(cwd, {force: true, recursive: true}));

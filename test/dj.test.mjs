@@ -108,6 +108,12 @@ test('a player brief follows performed changes of key, tempo, section and bar', 
   const opts = {style:'lofi',with:'jazz',seed:29};
   const written = generateForContext(ctx, opts);
   assert.equal(written, generateForContext(ctx,opts));
+  const level = check(generateForContext(ctx, {...opts, contrast: 0})).track;
+  assert.deepEqual(level.meter, ctx.meter);
+  assert.equal(level.tempo, ctx.tempo);
+  // The compact score leaves out the default strength of 100.
+  assert.ok(level.scenes.every(s => s.fields.every(f => f.target !== 'energy')));
+  assert.notEqual(written, generateForContext(ctx, {...opts, contrast: 0}));
   const {track,warnings} = check(written);
   assert.deepEqual(warnings, []);
   assert.equal(track.tempo, ctx.tempo);

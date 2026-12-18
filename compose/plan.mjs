@@ -4,14 +4,13 @@
 // A model's plan, made safe and turned into the composer's own decisions.
 // Anything missing, unknown or out of range falls back to a musical default, so any plan makes a piece.
 
-import {planStyles, planInstruments, endings, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from './plan-schema.mjs';
+import {planStyles, planInstruments, endings, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics, contours, openings, moodAxes} from './plan-schema.mjs';
 import {styles} from './styles.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {instrument} from '../track/catalog.mjs';
 
 const clampNumber = (value, lo, hi, fallback) => Number.isFinite(Number(value)) ? Math.max(lo, Math.min(hi, Number(value))) : fallback;
 const pickFrom = (list, value, fallback) => list.includes(value) ? value : fallback;
-const axes = ['energy', 'valence', 'space', 'density', 'complexity', 'warmth'];
 
 /** Key suffixes in the score language for each plan mode. */
 export const modeSuffix = {major: '', minor: 'm', dorian: '.dor', phrygian: '.phr', lydian: '.lyd', mixolydian: '.mix',
@@ -37,7 +36,8 @@ function sectionName(text) {
 /** A plan with every field present and in range. Unknown values are dropped, never trusted. */
 export function normalizePlan(raw) {
   const plan = raw && typeof raw === 'object' ? raw : {};
-  const mood = Object.fromEntries(axes.map(axis => [axis, clampNumber(plan.mood?.[axis], -1, 1, 0)]));
+  const mood = Object.fromEntries(moodAxes.map(axis => [axis, clampNumber(plan.mood?.[axis], -1, 1, 0)]));
+  if (Number.isFinite(plan.mood?.tension)) mood.tension = clampNumber(plan.mood.tension, -1, 1, 0);
   const blend = (Array.isArray(plan.styles) ? plan.styles : [])
     .filter(item => planStyles.includes(item?.style) && Number(item.weight) > 0).slice(0, 3)
     .map(item => ({style: item.style, weight: clampNumber(item.weight, .01, 1, .5)}));
@@ -80,10 +80,12 @@ export function normalizePlan(raw) {
     mode: pickFrom(modes, plan.mode, null),
     meter: pickFrom(meters, plan.meter, '4/4'),
     swing: typeof plan.swing === 'boolean' ? plan.swing : null,
+    opening: pickFrom(openings, plan.opening, null),
+    contrast: Number.isFinite(plan.contrast) ? clampNumber(plan.contrast, 0, 1, null) : null,
     texture: pickFrom(textures, plan.texture, null),
     band,
     motif: plan.motif && typeof plan.motif === 'object' ? {
-      contour: pickFrom(['arch', 'rise', 'fall', 'wave', 'static', 'zigzag'], plan.motif.contour, null),
+      contour: pickFrom(contours, plan.motif.contour, null),
       rhythm: pickFrom(['long', 'even', 'dotted', 'syncopated', 'running', 'lilting'], plan.motif.rhythm, null),
       range: pickFrom(['narrow', 'medium', 'wide'], plan.motif.range, null)
     } : null,
@@ -175,6 +177,7 @@ export function planOptions(raw, extra = {}) {
   const plan = normalizePlan(raw);
   const key = planKey(plan);
   return {
+    opening: plan.opening, contrast: plan.contrast,
     ...extra,
     intent: {blend: plan.styles, mood: plan.mood, swing: plan.swing ?? undefined, meter: plan.meter},
     tempo: plan.tempo ?? undefined, key: key ?? undefined, title: plan.title || undefined,

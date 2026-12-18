@@ -2,6 +2,47 @@
   "version": 1,
   "documents": ["README.md", "AGENTS.md", "docs/language.md", "docs/composing.md", "docs/dj.md", "docs/legacy.md", "docs/reference.md", "docs/samples.md", "docs/stems.md", "docs/vocals.md", "skill/SKILL.md", "desktop/README.md", "docs/media.md"],
   "claims": {
+    "compose.expression": {
+      "statement": "The general composer can delay one supporting entrance, vary section strength, and guide lead contour. A supplied plan keeps its opening and range by default. A dedicated ensemble plays its written arrangement.",
+      "review": "Run node --test test/expression.test.mjs test/studio-composer.test.mjs test/studio-cli.test.mjs. Use club seed 7 to compare the first pad attack, the next section, and note strength. Check the sparse opening, the planned turnaround, and the published scores.",
+      "maxAgeDays": 365,
+      "sources": [
+        {"path": "compose/compose.mjs", "range": {"start": "const opening = options.opening ?? intent.opening;", "end": "contour: contours.includes(contour) ? contour : null,"}},
+        {"path": "compose/compose.mjs", "contains": "if (performance) return {text: performance.text"},
+        {"path": "compose/compose.mjs", "contains": "contour: p.contour"},
+        {"path": "compose/compose.mjs", "range": {"start": "const defaultContrast = .7;", "end": "return Math.round(100 - width + width * energy);"}},
+        {"path": "compose/compose.mjs", "contains": "sectionStrength(energy, p.contrast)"},
+        {"path": "compose/production.mjs", "line": "const replacesArp = style => style === 'club' || style === 'industrial';"},
+        {"path": "compose/production.mjs", "line": "if (replacesArp(style)) {"},
+        {"path": "compose/production.mjs", "line": "const opening = replacesArp(style) ? 'together' : undefined;"},
+        {"path": "compose/production.mjs", "line": "const track = parseTrack(generate({style, seed, instrumental: true, opening}));"},
+        {"path": "compose/production.mjs", "contains": "track.parts.filter((p) => p.id !== 'arp')"},
+        {"path": "compose/compose.mjs", "range": {"start": "if (!before && p.opening === 'layered' && section.type === 'intro' && !devices && !section.devices?.length", "end": "layerOpening(fields, band, section.bars);"}},
+        {"path": "compose/devices.mjs", "range": {"start": "export function delayEntry(fields, id, bars, wait) {", "end": "delayEntry(fields, support.seat.id, bars, wait);"}},
+        {"path": "compose/generate.mjs", "contains": "instrumental, opening, contrast, contour}).text"},
+        {"path": "compose/plan-schema.mjs", "contains": "export const contours ="},
+        {"path": "compose/plan-schema.mjs", "contains": "export const openings ="},
+        {"path": "compose/plan.mjs", "contains": "opening: plan.opening, contrast: plan.contrast"},
+        {"path": "compose/plan.mjs", "contains": "plan.mood?.tension"},
+        {"path": "compose/harmony.mjs", "contains": "r() < .35 + .3 * tension"},
+        {"path": "compose/motif.mjs", "range": {"start": "function direction(contour, position, index) {", "end": "default: return 0;"}},
+        {"path": "compose/motif.mjs", "contains": "target(absolute, notes.length)"},
+        {"path": "compose/prompt.mjs", "range": {"start": "'layered intro': w({}, {}, {opening: 'layered'}), 'start together': w({}, {}, {opening: 'together'}),", "end": "'rising melody': w({}, {}, {contour: 'rise'}), 'falling melody': w({}, {}, {contour: 'fall'}),"}},
+        {"path": "track/dj.mjs", "contains": "instrumental, opening, contrast, contour,"},
+        {"path": "bin/vapor-music.mjs", "range": {"start": "const {opening, contour, contrast} = values;", "end": "} else console.log(scoreURL(generate(values.style ? options : {...surprise(seed), ...expression})));"}}
+      ],
+      "targets": [
+        {"path": "docs/composing.md", "quote": "Shape the opening and the return"},
+        {"path": "docs/composing.md", "quote": "Listen for the pad in the first four bars."},
+        {"path": "docs/composing.md", "quote": "node bin/vapor-music.mjs new --style club --seed 7 --opening together"},
+        {"path": "docs/composing.md", "quote": "The general composer uses `--opening layered`."},
+        {"path": "docs/composing.md", "quote": "Use `--contrast 0.7`"},
+        {"path": "docs/composing.md", "quote": "Guide the lead with `--contour rise`"},
+        {"path": "docs/composing.md", "quote": "In a model plan, set `opening`"},
+        {"path": "skill/SKILL.md", "quote": "Compare `--opening together` for an earlier pad"}
+      ],
+      "terms": ["--opening", "--contrast", "--contour", "mood.tension"]
+    },
     "session.takes": {
       "statement": "The host keeps one selected project and its WAV. A session tab carries the two file IDs. Export includes the credits and the web URL carries the score.",
       "review": "Exercise keep with a second draft, a repeated save and a concurrent tab edit. Reopen the saved project, compare its credits, verify the WAV header, and inspect the score used in the web URL.",
@@ -219,6 +260,7 @@
         {"path": "studio/app.mjs", "line": "seek(highlightFor(demo, pair[0]).seconds, {resume: true});"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "else if (command === 'produce') {", "end": "console.log(scoreURL(produce({style: values.style, seed})));"}},
         {"path": "compose/production.mjs", "range": {"start": "export function produce({style, seed = 1} = {}) {", "end": "return formatTrack(track);"}},
+        {"path": "compose/production.mjs", "line": "const peak = Number(clip('energy')) >= sectionStrength(.8);"},
         {"path": "studio/demos.mjs", "line": "return (alternate ??= replaceClip(song.a, song));"},
         {"path": "package.json", "line": "\"examples/*.mjs\","}
       ],

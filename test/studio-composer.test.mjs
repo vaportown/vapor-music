@@ -25,9 +25,28 @@ test('Surprise keeps the original recipes and the player keeps the exact publish
   assert.deepEqual(playerDemos.map(d => d.seed), [...revisions.keys()]);
   for (const {a, seed, published} of playerDemos) {
     assert.equal(createHash('sha256').update(a).digest('hex'), published);
-    const expected = revisions.get(seed)(a);
-    assert.equal(generate({...surprise(seed), instrumental: true}), expected);
-    assert.equal(composeScore({seed}), expected);
+    const recipe = {...surprise(seed), instrumental: true};
+    const original = revisions.get(seed)(a);
+    assert.equal(generate({...recipe, opening: 'together', contrast: .45}), original);
+    const current = composeScore({seed});
+    assert.equal(current, generate(recipe));
+    // Different dynamics can change which earlier scene saves the most
+    // space. Compare every field after resolving those references.
+    const before = performanceFor(original).track, after = performanceFor(current).track;
+    const levels = seed === 59 ? [51, 79, 86, 80, 58, 93, 55] : [58, 72, 79, 93, 76, 97, 72, 100, 58];
+    const fields = (track, name) => {
+      const values = new Map([['into', 'none'], ['energy', '100']]);
+      for (const [key, field] of resolveScene(track, name)) if (field.value !== '.') values.set(key, field.value);
+      return values;
+    };
+    assert.deepEqual(after.form, before.form);
+    assert.deepEqual(after.parts, before.parts);
+    for (const [i, {name}] of before.scenes.entries()) {
+      const expected = fields(before, name), actual = fields(after, name);
+      if (seed === 121 && i === 0) expected.set('pad', '.,x*3');
+      expected.set('energy', String(levels[i]));
+      assert.deepEqual(actual, expected);
+    }
   }
 });
 
@@ -94,6 +113,24 @@ test('each library mix makes a new instrumental without changing the seed or for
     assert.deepEqual(p.sections.map(s => s.bars), source.sections.map(s => s.bars));
     assert.ok(!p.parts.some(v => ['glasspluck', 'emma'].includes(v.inst)), style);
   }
+});
+
+test('the club mix keeps the first pad when the arpeggio gives way to offbeat keys', () => {
+  const p = performanceFor(composeScore({style: 'club', seed: 7, mix: true}));
+  assert.ok(!p.parts.some(part => part.id === 'arp'));
+  assert.equal(p.events.find(e => p.parts[e.part].id === 'pad').beat, 0);
+  assert.equal(resolveScene(p.track, 'Intro').get('energy').value, '51');
+});
+
+test('the library mix keeps its peak instruments as the section dynamics widen', () => {
+  const field = (style, name, part) => {
+    const p = performanceFor(composeScore({style, seed: 7, mix: true}));
+    return resolveScene(p.track, name).get(part)?.value;
+  };
+  assert.equal(field('trap', 'B', 'pick'), 'V..1...3.....1...,..2...1...3.....');
+  assert.equal(field('cinematic', 'Develop', 'violins'), 'V3-----2-,1---2-3-,2-----1-,3-------');
+  assert.equal(field('industrial', 'Wind', 'vent.lp'), '5400');
+  assert.equal(field('industrial', 'Offset', 'vent.lp'), '780~3700');
 });
 
 test('the trap answer puts a single attack at a time across the three plucks', () => {

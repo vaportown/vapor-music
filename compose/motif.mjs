@@ -130,6 +130,19 @@ export function makeMotif({kind = 'hook', r, density = 1, leapiness = .25, bars:
   return {kind, bars, rhythm, shape: motifShape(r, rhythm.length, leapiness), feel, meter};
 }
 
+// A contour guides pitch over one statement. A zigzag alternates notes,
+// while the other shapes follow elapsed beats, including rests.
+function direction(contour, position, index) {
+  switch (contour) {
+    case 'rise': return 2 * position - 1;
+    case 'fall': return 1 - 2 * position;
+    case 'arch': return 1 - 4 * Math.abs(position - .5);
+    case 'wave': return Math.sin(2 * Math.PI * position);
+    case 'zigzag': return index % 2 ? .6 : -.6;
+    default: return 0;
+  }
+}
+
 /**
  * Write a melody over a section.
  *   motif      from makeMotif; the same motif across sections keeps the piece about one idea
@@ -142,7 +155,7 @@ export function makeMotif({kind = 'hook', r, density = 1, leapiness = .25, bars:
  *   against    another line's notes [{bar, at, len, i}] to answer (fill its gaps) instead of doubling it
  * Returns {text, notes}.
  */
-export function writeMelody({motif, key, chords, r, form = 'period', develop = 'state', low = -2, high = 9, colourful = .4, against = null, center = null, glide = 0, accent = .15}) {
+export function writeMelody({motif, key, chords, r, form = 'period', develop = 'state', low = -2, high = 9, colourful = .4, against = null, center = null, glide = 0, accent = .15, contour = null}) {
   const meter = motif.meter ?? common, G = meter.grid, half = G / 2;
   const grid = chordGrid(chords, key, G);
   const bars = chords.length;
@@ -150,6 +163,11 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
   const unit = motif.bars;
   const units = Math.max(1, Math.round(bars / unit));
   const home = center ?? Math.round((low + high) / 2);
+  const target = (step, index) => {
+    const position = Math.min(1, step / (bars * G - half));
+    const span = Math.min(4, (high - low) / 2) * (develop === 'invert' ? -1 : 1);
+    return clamp(home + Math.round(span * direction(contour, position, index)), low, high);
+  };
   // The plan of units: which statement each unit is.
   const plan = [];
   for (let u = 0; u < units; u++) {
@@ -200,7 +218,8 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
     if (!unitRhythm.length) continue;
     // Where this unit starts: near the previous note, aiming upward toward the peak and down after it.
     const arc = u <= peakUnit ? (u / Math.max(1, peakUnit)) : 1 - (u - peakUnit) / Math.max(1, units - peakUnit);
-    const aim = home - 2 + Math.round(arc * 4) + (develop === 'climax' ? 2 : 0);
+    const aim = contour ? target(u * unit * G + unitRhythm[0].at, notes.length)
+      : home - 2 + Math.round(arc * 4) + (develop === 'climax' ? 2 : 0);
     let start;
     {
       const bar = u * unit + Math.floor(unitRhythm[0].at / G), chord = chordAt(grid, bar, unitRhythm[0].at % G);
@@ -221,6 +240,12 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
       if (against && busy.has(absolute)) return;
       const chord = chordAt(grid, bar, step);
       const strong = meter.weight(step) >= (meter.compound ? .7 : .8) || note.len >= 4 || note.land;
+      // Keep some of the motif's motion. The chord and cadence below
+      // have the last word, even when the requested curve points away.
+      if (contour) {
+        const pull = contour === 'zigzag' || contour === 'static' ? 2 : 4;
+        n += Math.round((target(absolute, notes.length) - n) / pull);
+      }
       // Keep inside the range by turning back.
       if (n > high) n = high - (n - high);
       if (n < low) n = low + (low - n);
@@ -235,7 +260,11 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
           if (score > best) { best = score; choice = c; }
         }
         n = choice;
-      } else if (worthOf(key, chord, n, colourful) < -1) n += r() < .5 ? 1 : -1;   // a passing note that grinds steps aside
+      } else if (worthOf(key, chord, n, colourful) < -1) {
+        // Steering pitch must not consume a different draw for the next rhythm.
+        if (contour) n += n < home ? 1 : -1;
+        else n += r() < .5 ? 1 : -1;
+      }
       const len = Math.min(note.len, G * bars - absolute);
       notes.push({bar, at: step, len, i: n, alter: alterFor(key, chord, n), unit: u, strong, land: !!note.land});
       previous = n;
