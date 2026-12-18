@@ -244,8 +244,11 @@ header {
 [data-chrome='mac'] header .icon {
   height: 26px;
 }
+/* A 26 point button has no room for the usual padding above and below
+   a line of text, and the label would sit low. */
 [data-chrome='mac'] header :is(.player, .actions) button {
   height: 26px;
+  padding-block: 0;
 }
 [data-chrome='mac'] #play {
   min-width: 74px;
