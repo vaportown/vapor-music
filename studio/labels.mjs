@@ -25,6 +25,13 @@ export function takeWord(take, {queued = false, two = false} = {}) {
   return take?.manual ? ' Your edit' : ' Proposal';
 }
 
+// The hint beside a selected note is cut when the panel is narrow. The
+// footer is not, so it says where an edit made by hand went.
+export const editStatus = (take, name) =>
+  take?.manual ? 'Your edit is in ' + name + ' · Keep ' + name : '';
+
+export const takeTitle = (take, key) => (take?.manual ? 'Hear your edit' : 'Hear the proposal') + ' · ' + key;
+
 export function keepReason({selected, takes}) {
   if (selected) return '';
   if (takes < 2) return 'Change a note or ask for a take first';
