@@ -268,7 +268,7 @@ header {
     min-width: 0;
   }
 }
-@media (max-width: 580px) {
+@media (max-width: 640px) {
   [data-chrome='mac'] .project {
     flex: 0 0 100%;
   }
@@ -280,7 +280,9 @@ header {
   [data-chrome='mac'] .actions {
     order: 3;
   }
-  /* The overview below already shows the time. */
+}
+@media (max-width: 580px) {
+  /* No room is left for the bar and beat beside the controls. */
   [data-chrome='mac'] #clock {
     display: none;
   }
