@@ -5,6 +5,7 @@ import {sceneTime, writtenBar} from '../track/pulse.mjs';
 import {lanes} from '../track/catalog.mjs';
 import {colors} from './arrangement.mjs';
 import {selectedClip} from './core.mjs';
+import {sceneTitle} from './labels.mjs';
 import {drumSteps, laneName, pitchName, stepsFor} from './roll.mjs';
 
 // The editor selection can be several scenes away from the playhead.
@@ -148,7 +149,7 @@ export function createLiveScore(redraw) {
       lane = monitor.drum;
       if (scene !== result.scene) lines.scrollTop = 0;
       scene = result.scene;
-      put(el('liveScene'), scene.name);
+      put(el('liveScene'), sceneTitle(p.track, scene.name));
       put(el('liveBar'), 'Bar ' + (bar - scene.startBar + 1) + '/' + scene.bars);
       put(el('liveCue'), scene.into ? 'into:' + scene.into : '');
       rows = result.lines.map(scoreLine);

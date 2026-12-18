@@ -31,7 +31,7 @@ Drag over bars 9 through 12 of the Blue Atlas lead. Open **Agent**, choose Codex
 
 > Give the held note in bar 11 a lower answer. Leave the last beat open.
 
-Choose **Review**. Check the instrument, bars, and prompt. **Request data** shows the clip, timing, chords, and any mix notes. For drums, choose a lane such as Snare. If you cross a scene boundary, choose one of the displayed ranges for the edit. You can loop or share across scenes.
+Choose **Prepare request**. Check the instrument, bars, and prompt. **Request data** shows the clip, timing, chords, and any mix notes. For drums, choose a lane such as Snare. If you cross a scene boundary, choose one of the displayed ranges for the edit. You can loop or share across scenes.
 
 For a change to the rhythm section, open **Edit more parts** and select the bass and kick in the same bars. A request can cover up to eight parts or drum lanes. To give the agent the notes under the melody, choose **Include other playing parts as read-only context**. The agent can only propose changes to the parts you selected.
 
@@ -48,7 +48,7 @@ If Studio cannot start B while A plays, keep listening to A. Choose B again to r
 
 When a take changes several parts, choose **Review B** to compare them. Use the parts menu to show the bass alone. Pick the bass notes from B but keep A’s kick, then choose **Selection** to hear the two players together. **All A** and **All B** apply to the visible changes. **Keep selection** saves one revision. **Undo** and **Redo** move between revisions.
 
-To work on the sound, select a scene name above the ruler. In **Review**, choose **Sound only**. Try “Give the bow more bite, then let the violin recede into the hall.” The agent can suggest up to eight controls for this instrument. For a drum lane, the sound applies to the whole kit. The notes and the shared mix stay fixed.
+To work on the sound, select a scene name above the ruler. In **Review edit**, choose **Sound only**. Try “Give the bow more bite, then let the violin recede into the hall.” The agent can suggest up to eight controls for this instrument. For a drum lane, the sound applies to the whole kit. The notes and the shared mix stay fixed.
 
 Choose **Review B** to pick a value for each control. When you and the agent changed the same control, A starts selected. Use **Selection** to hear your combination. Moving a slider in the editor applies your value to all takes. **Copy current A** includes the current settings for a sound request.
 

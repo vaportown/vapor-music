@@ -31,9 +31,9 @@
           <button id="importRecording">Import recording…</button>
           <button id="djMenu">DJ set</button>
           <button id="saveProject">
-            <span id="saveLabel">Save project A…</span> <kbd data-key="S"></kbd>
+            <span id="saveLabel">Save project…</span> <kbd data-key="S"></kbd>
           </button>
-          <button id="source">Edit score A</button>
+          <button id="source">Edit score</button>
           <button id="savedDrafts" hidden>Clip drafts</button>
           <hr />
           <button id="midi">Export MIDI</button>
@@ -100,7 +100,7 @@
             <use href="#undoPath" transform="translate(20) scale(-1 1)"/>
           </svg>
         </button>
-        <button id="share">Share A</button>
+        <button id="share">Share</button>
         <button id="djSet">DJ set</button>
         <button id="agentToggle" aria-expanded="true" title="Show or hide agent · Shift+A">
           <i aria-hidden="true">&#xea85;</i> Agent<span id="liveDot" hidden></span>
@@ -276,6 +276,7 @@
                   autocomplete="off"
                 /><button id="stage">Try as B</button><button id="clearDraft" hidden>Revert</button>
               </div>
+              <p id="clipError" role="alert"></p>
               <p id="note"></p>
             </div>
             <div id="transport" class="line">
@@ -314,8 +315,8 @@
                   <option value="claude">Claude Code</option>
                   <option value="agy">Antigravity</option>
                 </select>
-                <button class="send" id="request" title="Review edit request">
-                  Review <i aria-hidden="true">&#xeaa1;</i>
+                <button class="send" id="request" title="Check the request before anything is sent">
+                  Prepare request <i aria-hidden="true">&#xeaa1;</i>
                 </button>
               </div>
             </div>
@@ -724,6 +725,7 @@
             <summary>Request data</summary>
             <textarea id="payload" aria-label="Request JSON" readonly rows="7"></textarea>
           </details>
+          <p id="manualHelp" hidden>Copy the request into your session and paste the reply below.</p>
           <details id="manual">
             <summary>Paste a reply from another session</summary>
             <textarea id="reply" aria-label="Take JSON" rows="4" spellcheck="false"></textarea>

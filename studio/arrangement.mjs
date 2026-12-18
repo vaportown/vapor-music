@@ -1,5 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
+import {sceneTitle} from './labels.mjs';
 
 export const colors = ['#d9d3c7', '#86bdb6', '#c6adc9', '#e69779', '#95b7d3', '#d1bd8e'];
 const el = (id) => document.getElementById(id);
@@ -74,7 +75,7 @@ export function drawBoard(p, timeline, actions) {
   }
   const sections = row('Scene', 'sections');
   for (const s of p.sections) {
-    const b = element(sections, 'button', '', s.name);
+    const b = element(sections, 'button', '', sceneTitle(p.track, s.name));
     b.title = s.name;
     b.style.gridColumn = 'span ' + s.bars;
     b.dataset.scene = s.index;

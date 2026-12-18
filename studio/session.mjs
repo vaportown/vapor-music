@@ -39,6 +39,13 @@ function composer(visible) {
   toggle.setAttribute('aria-expanded', visible);
 }
 composer(!narrow.matches);
+// In a narrow window the request form covers the takes. Show the takes
+// when one arrives. Returns whether the view changed.
+export function showTakes() {
+  if (terminal || !narrow.matches || el('desk').classList.contains('agentOff')) return false;
+  composer(false);
+  return true;
+}
 narrow.onchange = () => {
   if (!terminal) composer(!narrow.matches);
 };

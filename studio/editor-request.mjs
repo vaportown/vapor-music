@@ -80,7 +80,7 @@ export function reviewRequest(candidate, performance, {native, installed, follow
       : tone ? 'The agent sees the scene settings and can propose up to eight controls. The notes stay fixed.' : '';
     const brief = candidate.brief = {...ready,instruction};
     candidate.label = label + (tone ? ' · Sound' : voices.length ? ' + ' + voices.map(partName).join(', ') : '');
-    el('summary').textContent = candidate.client + ' · A · ' + (tone ? candidate.label : label);
+    el('summary').textContent = (native ? candidate.client + ' · ' : '') + 'A · ' + (tone ? candidate.label : label);
     el('arrangeTitle').textContent = voices.length ? 'Edit ' + (voices.length+1) + ' parts' : 'Edit more parts';
     const rowsToEdit = [brief.example,...(brief.example.voices ?? [])];
     el('reviewClip').textContent = voices.length
@@ -110,6 +110,7 @@ export function reviewRequest(candidate, performance, {native, installed, follow
   el('launch').textContent = 'Start ' + candidate.client;
   el('disclosure').hidden = !installed || followUp;
   el('install').hidden = !native || installed || followUp;
+  el('manualHelp').hidden = !!native || followUp;
   el('reply').value = '';
   input.value = '';
   checkbox.checked = false;

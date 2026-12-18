@@ -1002,6 +1002,12 @@ body.hasSession #composer {
 #noteTools:has(#noteActions:not([hidden])) #tip {
   white-space: nowrap;
 }
+/* The note name stays. The longer hint needs the width of two columns. */
+@container (width < 700px) {
+  #tip .more {
+    display: none;
+  }
+}
 #noteActions {
   margin-left: auto;
   flex-wrap: wrap;
@@ -1436,6 +1442,13 @@ footer:has(#storage.warning) #listen {
 #note {
   margin-top: 5px;
 }
+#clipError:not(:empty) {
+  margin-top: 5px;
+  color: var(--bad);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 #transport {
   font-size: 12px;
   gap: 5px;
@@ -1620,6 +1633,10 @@ footer button {
 #storage:before {
   content: '·';
   margin-right: 8px;
+}
+/* With no status beside it there is nothing to separate. */
+#status:empty + #storage:before {
+  content: none;
 }
 #writing {
   padding: 4px 12px;
@@ -2270,9 +2287,38 @@ body.expanded #grip {
   .strip {
     font-size: 11px;
   }
+  /* Touch targets. The take letters stand alone at this width. */
+  .zoom button,
+  #transport button,
+  #mixer :is(button, select),
+  #toneToggle,
+  #syntax {
+    min-width: 32px;
+    min-height: 32px;
+  }
+  /* At 390 points the zoom row has no spare width and the gain row has
+     17 points. Give both the height and what width fits on one line. */
   .zoom button {
     min-width: 23px;
   }
+  #mixer .fader > button {
+    min-width: 30px;
+  }
+}
+/* A 320 point row has no spare width beside Pick bars. The take letters
+   keep their own width there, and the row keeps the taller targets. */
+@container (width < 340px) {
+  #difference span {
+    display: none;
+  }
+  #difference {
+    text-transform: capitalize;
+  }
+  #transport .choices button {
+    min-width: 0;
+  }
+}
+@container (width < 520px) {
   #range {
     margin: 0;
   }

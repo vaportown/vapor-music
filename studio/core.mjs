@@ -76,7 +76,7 @@ function sameNotes(before, after, seconds, beats) {
 
 function spliceClip({scene, value, bounded, from, length}, clip) {
   if (typeof clip !== 'string' || !clip || /[^a-zA-Z0-9+_.~,*-]/.test(clip))
-    throw new RangeError('Supply one clip without score separators');
+    throw new RangeError('Use only letters, digits, and + _ . ~ , * - in a clip');
   if (!bounded) {
     if (splitBars(clip).length > scene.bars) throw new RangeError('The clip is longer than this scene');
     return clip;

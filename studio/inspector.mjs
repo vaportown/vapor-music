@@ -232,6 +232,12 @@ function noteControls(note, apply) {
   el('tip').textContent =
     pitchName(note.event.pitch) + (wholeOnly ? ' · Move or resize the upstroke'
       : note.events.length > 1 ? ' · Move or resize the chord' : '');
+  if (hint) {
+    const more = document.createElement('span');
+    more.className = 'more';
+    more.textContent = ' · ' + hint;
+    el('tip').append(more);
+  }
   const touch = touchOf(note);
   if (!wholeOnly) touchControls(touch, Math.round(note.event.vel * 127), apply, !!note.step.upstroke && note.events.length > 1);
   for (const [key, action, value] of [
@@ -255,7 +261,10 @@ function noteControls(note, apply) {
   }
 }
 
+// A line the editor wants beside the notes, such as where an edit went.
+let hint = '';
 export function drawDetail(pair, take, scope, clip, actions) {
+  hint = actions.hint ?? '';
   const detail = el('detail');
   detail.replaceChildren();
   detail.className = '';
@@ -318,7 +327,7 @@ export function drawDetail(pair, take, scope, clip, actions) {
     if (n % 12 === 0 || (rows < 12 && n === center)) key.textContent = name;
     keys.append(key);
   }
-  el('tip').textContent = 'Drag to move or tune. Double-click an empty step to add a note.';
+  el('tip').textContent = hint || 'Drag to move or tune. Double-click an empty step to add a note.';
   function mark(e, b) {
     b.style.top = y(e.pitch) * 100 + '%';
     const at = barAtBeat(s, e.beat) - start;

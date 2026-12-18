@@ -280,6 +280,7 @@ export function connectDJ({desk, native, el, worker, sessionRunning}) {
       }
     },
     get live() { return Boolean(launch || running); },
+    get marks() { return feedback.length; },
     get typing() { return Boolean(terminal && view.contains(document.activeElement)); },
     close() {
       closed = true;
