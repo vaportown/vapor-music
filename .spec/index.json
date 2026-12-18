@@ -4546,7 +4546,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:044c57fe5aaaacaa8c4b224b3ea7c63c1d27e8edc59b7fcc879dfaabdb4fb074",
-      "line": 340,
+      "line": 396,
       "note": [
         "Milestone MVP"
       ],
@@ -4568,7 +4568,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:96f68130d57b19014284a18b8e7a9f938ff7c93b40b944492dff755566b08b84",
-      "line": 370,
+      "line": 426,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1105-agent-arranges-tabs-live.md",
@@ -4588,7 +4588,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:11f1180bb8b5e2cf9d4f3f6ce8765cf03cdd2d79b3711ce025dff779db8c70ac",
-      "line": 356,
+      "line": 412,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1106-person-arrangement-wins.md",
@@ -4610,7 +4610,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:65380fa90f309e08083b50ad7db75210fd2cf3d24508ad5c5b09203ca84de05f",
-      "line": 332,
+      "line": 388,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1105-agent-arranges-tabs-live.md",
@@ -4633,7 +4633,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:b407b84133a745fa19d42834341918ff5abab6c78e13bf443a4abb303c3cd014",
-      "line": 316,
+      "line": 372,
       "note": [
         "Milestone MVP"
       ],
@@ -4658,7 +4658,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:5e71665c8cf74532a0a0d9c79b1cf561cb76b40f0c9a262312c5e3c4cb4cc240",
-      "line": 324,
+      "line": 380,
       "note": [
         "Milestone MVP"
       ],
@@ -4683,7 +4683,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:85bb6ddf176a8e4832c214a506f4947eef2fcd6ee775e488fd93e9eee519884c",
-      "line": 363,
+      "line": 419,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1106-person-arrangement-wins.md",
@@ -5336,7 +5336,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:04c2f8f13333bf2649a015a865a48c936c65ec6da2e4fa711dd7b222fd472d26",
-      "line": 268,
+      "line": 324,
       "note": [],
       "replaced-by": "field.panel.above-title",
       "source": "owner 2026-12-08",
@@ -5359,7 +5359,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:cdc0574ae5491f668f690d754260494466018bee7b45e808c79f945c95d0e45b",
-      "line": 284,
+      "line": 340,
       "note": [],
       "replaced-by": "field.panel.above-title",
       "source": "owner 2026-12-08",
@@ -5427,7 +5427,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:d45aeb26b4110026a50ca29435f7b3dde9fdb2a506d850a3261bfeb6adc7dfc1",
-      "line": 276,
+      "line": 332,
       "note": [],
       "replaced-by": "field.panel.above-title",
       "source": "owner 2026-12-08",
@@ -5491,7 +5491,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:f0fb8e2e177aa48595e46276ef2835fe4556328a209f6f09fa2bc9f2cfd915fb",
-      "line": 348,
+      "line": 404,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1106-person-arrangement-wins.md",
@@ -5515,7 +5515,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:c80a3b39114bdc69eb8bd2c797e479a91eff34e8338c95f8ff06738a3812ec82",
-      "line": 384,
+      "line": 440,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1111-presentation-opens-an-agent-tab.md",
@@ -5706,7 +5706,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:0affb6daf3005d0b7db8c105b948592e347015bf4d149131b3856e27aaee9678",
-      "line": 308,
+      "line": 364,
       "note": [
         "Milestone MVP"
       ],
@@ -5730,7 +5730,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:4854c6295c407259d838862646ed201d6b470b9d8f04e6ec5f6965d4a1f4a517",
-      "line": 391,
+      "line": 447,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1111-presentation-opens-an-agent-tab.md",
@@ -5752,7 +5752,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6c47241253676724ad0d0757d6d0b3b5cbe562b8edf60bdc326dc42471cb213a",
-      "line": 377,
+      "line": 433,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1105-agent-arranges-tabs-live.md",
@@ -5775,7 +5775,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:bceac55c00eb392d066d194e051cc6a5746213fc6af247f7b8845127807577bf",
-      "line": 398,
+      "line": 454,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1111-presentation-opens-an-agent-tab.md",
@@ -5799,7 +5799,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:46ef0386ee3ee446cd7dcd570c204da5ad247550212ed12df85830bee0e1dfe0",
-      "line": 300,
+      "line": 356,
       "note": [
         "Milestone MVP"
       ],
@@ -9062,7 +9062,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:002d5846e96425ecc65ea21d18c44e0180935b2b54785a0693db35755fda536a",
-      "line": 215,
+      "line": 271,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -9336,6 +9336,27 @@
       "version": 1,
       "was": []
     },
+    "harness.credentials.file-backed-profile": {
+      "applies": [
+        "core",
+        "mac"
+      ],
+      "critical": true,
+      "editorial": [],
+      "evidence": [
+        "test"
+      ],
+      "file": "behaviour/harnesses.md",
+      "hash": "sha256:79dca430f4fc6813b21a77abe9d92076045174e757fe177b207699b045be2505",
+      "line": 91,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/0002-harness-provider-client-vendor.md",
+      "status": "proposed",
+      "text": "When Vapor starts Codex to sign in to or verify an isolated configuration folder, Vapor MUST pass `cli_auth_credentials_store=\"file\"`. Credentials MUST stay inside that configuration folder and MUST NOT overwrite the host's shared credential store.",
+      "version": 1,
+      "was": []
+    },
     "harness.credentials.untouched": {
       "applies": [
         "core"
@@ -9347,7 +9368,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:75dcb22565170d075048b84c2801a9b48d40305b94065e0646d185581161993f",
-      "line": 76,
+      "line": 106,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0002-harness-provider-client-vendor.md",
@@ -9375,6 +9396,48 @@
       "source": "decisions/0002-harness-provider-client-vendor.md",
       "status": "proposed",
       "text": "When a harness's id changes, Vapor MUST keep resolving the former id to that harness for as long as the harness exists.",
+      "version": 1,
+      "was": []
+    },
+    "harness.id.email-slug-default": {
+      "applies": [
+        "core"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test"
+      ],
+      "file": "behaviour/harnesses.md",
+      "hash": "sha256:0657d32af2d220d06dceca434c33f4fdec8a20a17753e8003a9e1aa53c16f17e",
+      "line": 69,
+      "note": [
+        "Wire and stored provider names stay unchanged; legacy `antigravity:local` harnesses keep resolving without creating duplicates on re-import."
+      ],
+      "replaced-by": null,
+      "source": "decisions/0002-harness-provider-client-vendor.md",
+      "status": "proposed",
+      "text": "When Vapor enrolls or imports a new harness whose login gives an email address without an explicit id, Vapor MUST derive `<prefix>:<slug>` using `claude`, `codex`, or `agy` as `<prefix>`. Vapor MUST join the lowercased local part and domain (dropping the final top-level label when a dot is present) with a hyphen, normalize to ASCII letters, digits, and single hyphens with edge hyphens trimmed, and append `-2`, `-3`, and so on on collision.",
+      "version": 1,
+      "was": []
+    },
+    "harness.id.rename-atomic": {
+      "applies": [
+        "core"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test"
+      ],
+      "file": "behaviour/harnesses.md",
+      "hash": "sha256:78c40ad07f5a68233636d8e503a3f5f59f5fdd901f5fb4adfd11341f485e8aa6",
+      "line": 77,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/0002-harness-provider-client-vendor.md",
+      "status": "proposed",
+      "text": "Renaming a harness MUST atomically re-key active leases while preserving usage meters, readiness, holds, and facets. Vapor MUST refuse empty, whitespace-containing, or colliding target ids (including existing aliases), treat renaming to the same id as a no-op, and retain the former id as an alias under `harness.id.alias`.",
       "version": 1,
       "was": []
     },
@@ -9507,7 +9570,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:30144f93ed802ee960122716fb480c72b86e9714a89627434e1839fbc171063b",
-      "line": 69,
+      "line": 99,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0002-harness-provider-client-vendor.md",
@@ -9534,6 +9597,26 @@
       "source": "decisions/0002-harness-provider-client-vendor.md",
       "status": "proposed",
       "text": "An exclusive-slot switch MUST enter an atomic switching state bounded by a 30-second lease watchdog, MUST verify that only the switching session holds an active lease on that slot before stopping the original client, and on any post-stop switch failure or daemon restart MUST recover by continuing or pausing the session rather than stranding the slot.",
+      "version": 1,
+      "was": []
+    },
+    "harness.slot.partial-group-limit": {
+      "applies": [
+        "core"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test"
+      ],
+      "file": "behaviour/harnesses.md",
+      "hash": "sha256:bd71ed5c75ca3f98fc45c002adb84ea7be30ff48f607c988fa3cc06566af53e1",
+      "line": 84,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/0002-harness-provider-client-vendor.md",
+      "status": "proposed",
+      "text": "When an Antigravity harness carries an unexpired session-observed usage limit and a fresh native meter reading shows both five-hour and weekly Gemini windows not exhausted while only the third-party quota group is exhausted, Vapor MUST lift the harness-level session limit while keeping third-party fallback gated on the third-party meter. When a limit timestamp is recorded, the meter reading MUST be strictly newer, and holds set by a person MUST stay intact.",
       "version": 1,
       "was": []
     },
@@ -12275,7 +12358,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:ab3e8bee7c038b8bf8c7dfc9e56e376aee352540f541594e5d5e2b0c5f19fcb2",
-      "line": 494,
+      "line": 550,
       "note": [
         "Milestone MVP"
       ],
@@ -12297,7 +12380,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:af17cd3cc623305d8205f43ddb66fc0a6892913a53f1c48995f3068e060f2d0f",
-      "line": 510,
+      "line": 566,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1110-mission-edit-returns-a-proposal.md",
@@ -12318,7 +12401,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:cb6b00f60b7bd7db592056b3e94b42744a578fae17166f0be52c9a6db922be6b",
-      "line": 517,
+      "line": 573,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1110-mission-edit-returns-a-proposal.md",
@@ -12341,7 +12424,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:493615e36167969d6feda5ee16b4db3d965251ea5d42ba69f931da92ae67036c",
-      "line": 502,
+      "line": 558,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1110-mission-edit-returns-a-proposal.md",
@@ -15798,7 +15881,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:185e69fce17708973e8dda7308430a0882fef0a9526210f35c06a89b59a17afd",
-      "line": 469,
+      "line": 525,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1109-inline-answers-grouped.md",
@@ -15821,7 +15904,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:b9b7a1e3da6b3f4924b880941b32e415f52b1bffa1cca6008fef3bc5a85a298e",
-      "line": 485,
+      "line": 541,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1109-inline-answers-grouped.md",
@@ -15843,7 +15926,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:9edd0701068ddea82a3a2ffd6e0cb555a61f89a61f2b294a6dba9d2968bc0043",
-      "line": 477,
+      "line": 533,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1109-inline-answers-grouped.md",
@@ -21011,14 +21094,14 @@
         "test"
       ],
       "file": "behaviour/search.md",
-      "hash": "sha256:fd6996422deebef8da4bc5a838042f3d281fd79a33948a2a6559118426744eb4",
+      "hash": "sha256:53424ef3637fa070d353d136dfbafe9516126c5b4c119713c60ee305b0c27da3",
       "line": 174,
       "note": [],
       "replaced-by": null,
-      "source": "decisions/1204-search-local-embedding.md",
+      "source": "decisions/1116-recognizing-related-sessions.md",
       "status": "proposed",
-      "text": "On battery power, Vapor MUST NOT run embedding backfill, and MUST delay new embeddings while Low Power Mode is on.",
-      "version": 1,
+      "text": "On battery power, Vapor MUST NOT backfill embeddings. If Low Power Mode is also on, Vapor MUST delay new embeddings for search and other background work.",
+      "version": 2,
       "was": []
     },
     "search.index.derived": {
@@ -21985,7 +22068,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:d6b7155d58e0dfbf550d1c62c8491f81b53219d024cca64d549e6d1b39be382a",
-      "line": 143,
+      "line": 173,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0408-manual-switch-in-the-rotation-machine.md",
@@ -22143,6 +22226,48 @@
       "version": 1,
       "was": []
     },
+    "session.grid.avatar": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test",
+        "journey"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:32cd6266cb02e7d8e75403a4549f7bdcdd9dc0ea77e6b4a42095e9bb9b778a4b",
+      "line": 176,
+      "note": [],
+      "replaced-by": null,
+      "source": "owner 2026-12-17",
+      "status": "accepted",
+      "text": "In the Mac grid, session avatars MUST help the person recognize sessions that share a subject.",
+      "version": 1,
+      "was": []
+    },
+    "session.grid.basis": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test",
+        "journey"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:1bb3d96ef632a36f3c5946468be99d75e6f39c9a6ef0a60bad29b7b3a52930f5",
+      "line": 162,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/1116-recognizing-related-sessions.md",
+      "status": "proposed",
+      "text": "Map MUST indicate whether embeddings contribute to the displayed order. While the model is loading, busy, or unavailable, the grid MUST let the person browse and open sessions without waiting.",
+      "version": 1,
+      "was": []
+    },
     "session.grid.cell-content": {
       "applies": [
         "mac",
@@ -22178,7 +22303,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:5acd50f25c3d2176ce9fd063e333c3cf2786121b7713fd4441f26be9bc121538",
-      "line": 184,
+      "line": 240,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-16",
@@ -22208,6 +22333,27 @@
       "version": 2,
       "was": []
     },
+    "session.grid.embeddings": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test",
+        "journey"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:18a89138399f815ed40c58405795f7361dea9833119179a7320e0d78303b9c39",
+      "line": 148,
+      "note": [],
+      "replaced-by": null,
+      "source": "owner 2026-12-17",
+      "status": "accepted",
+      "text": "When a local model and permitted text are available, Map on Mac MUST use on-device embeddings to group open sessions by subject.",
+      "version": 1,
+      "was": []
+    },
     "session.grid.fallback": {
       "applies": [
         "mac"
@@ -22220,12 +22366,32 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:a78c3783c4ad8a0a6a1a91973f3a40f536b4d8df9df39b20b3c97ec6c49b57b3",
-      "line": 162,
+      "line": 218,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1115-finding-an-open-session.md",
       "status": "proposed",
       "text": "Grouping MUST use only information the person may read. When text or a local model is unavailable, the grid MUST let the person find and open sessions without a model call.",
+      "version": 1,
+      "was": []
+    },
+    "session.grid.foreground": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:e5b91c08f885a5441aa16bb58ee77c8fdd65a75674e492b42bf280be848f05ce",
+      "line": 155,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/1116-recognizing-related-sessions.md",
+      "status": "proposed",
+      "text": "Map MUST use a verified local model, limit the number of open sessions it embeds per pass, and stop this work when the grid leaves the foreground. Foreground grouping MAY run on battery power in Low Power Mode.",
       "version": 1,
       "was": []
     },
@@ -22241,7 +22407,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:13b5387a9e5bcad4e8affc3b3eb791dda28d8f4c640b8596676fa436cd4b7455",
-      "line": 148,
+      "line": 204,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1115-finding-an-open-session.md",
@@ -22262,7 +22428,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:03509cc7b2292ad6152241f289c268794140cf2000f577fa6bbdcbd3e4a0fc3f",
-      "line": 169,
+      "line": 225,
       "note": [
         "Milestone MVP"
       ],
@@ -22319,6 +22485,26 @@
       "version": 1,
       "was": []
     },
+    "session.grid.private": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:f432cea5eb1aad237aea54e6a3a74773f5fede3ebe12ee36d5f85af96b7d91d0",
+      "line": 169,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/1116-recognizing-related-sessions.md",
+      "status": "proposed",
+      "text": "The grid MUST keep embeddings and subject colours on the device. When access to text ends, it MUST remove any grouping and colours derived from that text and reject late results.",
+      "version": 1,
+      "was": []
+    },
     "session.grid.recent": {
       "applies": [
         "mac"
@@ -22331,7 +22517,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:e675812e9efd04a3fdb3473838f99574c68d2c971334c93d7eee061a87c0fd9f",
-      "line": 155,
+      "line": 211,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1115-finding-an-open-session.md",
@@ -22439,12 +22625,33 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6a0b7bc68060ec6370235f0dc508733f3503d1832d5e24fa2df616aca60727a0",
-      "line": 177,
+      "line": 233,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1115-finding-an-open-session.md",
       "status": "proposed",
       "text": "If a person sets a session aside, the grid MUST let them bring it back. These actions MUST NOT stop work, close a pane, archive the session, or dismiss a request.",
+      "version": 1,
+      "was": []
+    },
+    "session.grid.silhouette": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test",
+        "journey"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:ae6f3da5b7113e5732a11e80490bdc4527982b0718e39c50446549593fd0b711",
+      "line": 190,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/1116-recognizing-related-sessions.md",
+      "status": "proposed",
+      "text": "Each session MUST keep its avatar shape when its title, group, or state changes. Related sessions MUST share a colour cue independent of the glyph that shows state.",
       "version": 1,
       "was": []
     },
@@ -22466,6 +22673,48 @@
       "source": "decisions/1101-grid-stable-order.md",
       "status": "proposed",
       "text": "A change of a session's state MUST NOT move its cell, except that a session whose native session ended moves to the finished sessions.",
+      "version": 1,
+      "was": []
+    },
+    "session.grid.topics": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test",
+        "journey"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:e37a0d568114519f23323c660abdafef1d3773d0a7aba5aa9183c3908effb09a",
+      "line": 183,
+      "note": [],
+      "replaced-by": null,
+      "source": "owner 2026-12-17",
+      "status": "accepted",
+      "text": "When Map groups open sessions by topic, the Mac grid MUST name each topic and show which sessions belong to it without relying on colour alone.",
+      "version": 1,
+      "was": []
+    },
+    "session.grid.zoom": {
+      "applies": [
+        "mac"
+      ],
+      "critical": false,
+      "editorial": [],
+      "evidence": [
+        "test",
+        "journey"
+      ],
+      "file": "behaviour/vapor-app.md",
+      "hash": "sha256:5ef5e56c5ba2783e8bb9d2b50f0f9c131f39a493449e3733129e957f0b03d725",
+      "line": 197,
+      "note": [],
+      "replaced-by": null,
+      "source": "decisions/1116-recognizing-related-sessions.md",
+      "status": "proposed",
+      "text": "The Mac grid MUST let the person zoom out to see more sessions and zoom in for detail without losing the selection. Each size MUST keep the title, state, latest permitted summary, and separate activity line legible when present.",
       "version": 1,
       "was": []
     },
@@ -22534,7 +22783,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6dffad34d7d66792f588b5892ce34d194c0da61efa771893755eed80b27c2bc4",
-      "line": 663,
+      "line": 719,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22560,7 +22809,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:f894d1b23f6e96f85b1b96ec1d66df94782fc31f2ba22f895d824c8527b0e3e1",
-      "line": 703,
+      "line": 759,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22611,7 +22860,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:a5ad9211dc0a2b3d2d3bb90ca56e8e97ea1830903f5fedd87595d033c5427583",
-      "line": 643,
+      "line": 699,
       "note": [
         "Milestone MVP (mac)"
       ],
@@ -22639,7 +22888,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6a8691e251c500b7ede14ae2920fc649378edbfa582a5e12afb2cbc59e4c9d28",
-      "line": 719,
+      "line": 775,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22661,7 +22910,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:495346fcf1fef5249ed810d9f640a10c1a7fcfedcc9e31452bfa33ef44e26f54",
-      "line": 652,
+      "line": 708,
       "note": [
         "Milestone MVP (ios)"
       ],
@@ -22689,7 +22938,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:2613a934ac16d45f33cb9285d632c07bb15d76cf9694883a81917cbeb999c2cd",
-      "line": 693,
+      "line": 749,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22715,7 +22964,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:284fdd2eb75a302c3444b55624b31813beac4143824eb6ab611fc506c6079113",
-      "line": 678,
+      "line": 734,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22741,7 +22990,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:096027138cc3ab1742719714850ab607a651d31b6fde561f290cfc4f3a7c1d02",
-      "line": 670,
+      "line": 726,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22767,7 +23016,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:24175eaa6817c247dbe97bd2d407bc3fd26ec77183dbb88133d69207fd6e6c42",
-      "line": 726,
+      "line": 782,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22793,7 +23042,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6da15b301d00c9ced73b2bc417fce9dfe442ac0f5fc91a8f376b06f5fcab8bc0",
-      "line": 711,
+      "line": 767,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22819,7 +23068,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:8b1427366e2a23be9ae684bae59d9522b1ef833d935bd7348cbba6b464f9b6ef",
-      "line": 685,
+      "line": 741,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1114-live-session-controls.md",
@@ -22842,7 +23091,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:941aabf3aad011628e97e207485f66ee5569628244f582dbb864f32fc0b9979f",
-      "line": 634,
+      "line": 690,
       "note": [
         "Milestone MVP (mac)"
       ],
@@ -22911,7 +23160,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:8aaae6b679b3679259afa7c3de719208880280599295bda8e25d483691e2d979",
-      "line": 453,
+      "line": 509,
       "note": [
         "Milestone MVP"
       ],
@@ -22933,7 +23182,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:78b85847669c4e0f2ec4245a5c26a301e752003cebb664c21b8ae9de7349d34e",
-      "line": 461,
+      "line": 517,
       "note": [
         "Milestone MVP"
       ],
@@ -22956,7 +23205,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:106a35fbe08b744e59ba75f30ab156cc92c1200d4be59c17dc963664b4ebbb54",
-      "line": 445,
+      "line": 501,
       "note": [
         "Milestone MVP"
       ],
@@ -23106,7 +23355,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:34024fecefbee87361081279817a85a3b6acca951ce21b9470c379cee4c75b1e",
-      "line": 193,
+      "line": 249,
       "note": [
         "Milestone MVP"
       ],
@@ -23129,7 +23378,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:56eb7c4f4e2fd51a1ddcb419698f641c60b1cbd3273d7d4dd8bea07c0f0d216e",
-      "line": 201,
+      "line": 257,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-08",
@@ -23804,7 +24053,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:aad0a64cf2f5afa17d68305631da923823ca2ded906abea6a983e1314cc82b72",
-      "line": 221,
+      "line": 251,
       "note": [
         "This holds for sessions in a mission too."
       ],
@@ -23829,7 +24078,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:d68c645512f199e8c91ede2b7728aa61826d2bb0f2c7a75d25aa1cb30da30eff",
-      "line": 236,
+      "line": 266,
       "note": [
         "Inside a mission, `mission.session.limit-pause` applies instead."
       ],
@@ -23851,7 +24100,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:bf60baf2fdf35dfde7a7de41c4ef5c926254be1d6972aad699276ee8c8261456",
-      "line": 229,
+      "line": 259,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0002-harness-provider-client-vendor.md",
@@ -24066,7 +24315,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:eda2882956e59fdcf33f1358d962f835e0683be6a10b51fb084808e1adf539b3",
-      "line": 229,
+      "line": 285,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-08",
@@ -24109,7 +24358,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6fb7ea6a14fe5b1a0815b6c45ae849de743b69b7f5e204d0b1075cfd0a24452c",
-      "line": 236,
+      "line": 292,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1104-stats-bullet-bars.md",
@@ -24152,7 +24401,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:46b4fb6059c00754fb800618fc524906128037549e291bdc379ddd9dba331d1a",
-      "line": 222,
+      "line": 278,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-08",
@@ -24338,7 +24587,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:92335bf0eb93edb1e2e9c728b868a477b6224d790c4eab836bcd3be64b06c88f",
-      "line": 124,
+      "line": 154,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0402-who-asked-from-ingress.md",
@@ -24405,7 +24654,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:e1cb6e9844209544d2e2a9f77e22b59b10ac2f496560aa004ca05bd87c9e676a",
-      "line": 117,
+      "line": 147,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0408-manual-switch-in-the-rotation-machine.md",
@@ -24429,7 +24678,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:2d9676da26d9d28415805fb5c0359b571af54eee7972ea7b6037573590a77954",
-      "line": 88,
+      "line": 118,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-07",
@@ -24449,7 +24698,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:c26bf4c13a626f2bbfd356ecb98697ac6ed5d12ec623b836692bdbb554113981",
-      "line": 132,
+      "line": 162,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0402-who-asked-from-ingress.md",
@@ -24470,7 +24719,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:e16d898a2daa6ca1381bd55f9ee4bbd6331c4b355b1d638d4b0d5cb597b2a01f",
-      "line": 109,
+      "line": 139,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0408-manual-switch-in-the-rotation-machine.md",
@@ -24492,7 +24741,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:9ed85a8f71af8a29709db1b7555c4916f842532ae005302edcbd37eb07d8ba6f",
-      "line": 95,
+      "line": 125,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-07",
@@ -24537,7 +24786,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:9d8ea1bb0ba0e50cb889b36bb7efe7f1c0a441acd8fb86e99c4d773c113505b4",
-      "line": 102,
+      "line": 132,
       "note": [],
       "replaced-by": null,
       "source": "decisions/0408-manual-switch-in-the-rotation-machine.md",
@@ -24557,7 +24806,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:e54c0f0d276a69a5cfd3fa6e6d998458f188781e7dd86c87b004add864947041",
-      "line": 151,
+      "line": 181,
       "note": [
         "Sessions started by a release without the command channel cannot receive commands."
       ],
@@ -25008,7 +25257,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:ff3a8aaed05587fad1751ecd6ee9ce5309c1799c12652e334037d3f73931cb58",
-      "line": 208,
+      "line": 264,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-08",
@@ -30770,7 +31019,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:03393eebfeb2b1b3188b9e78831e81773562e22ba8aa2890b3dc53af90fd1891",
-      "line": 201,
+      "line": 231,
       "note": [
         "Zero-width characters stay allowed in text the person or Vapor wrote, because several scripts and emoji sequences need them."
       ],
@@ -30792,7 +31041,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:344863c3e621e0102902ba01f8c39eb31fdf2a98ae761dbe5b1c972f0c7c7671",
-      "line": 194,
+      "line": 224,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1613-typed-prompts-refuse-what-is-not-text.md",
@@ -30812,7 +31061,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:eda4eadfe55b6a1c8002149361399d313bb7a45230e366a96a297941beae6989",
-      "line": 163,
+      "line": 193,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1613-typed-prompts-refuse-what-is-not-text.md",
@@ -30832,7 +31081,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:9d63d0ff48c7d5d55a7c4b2a5e1bf8882dac175a962f92f17435b8119d75b7fe",
-      "line": 210,
+      "line": 240,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1613-typed-prompts-refuse-what-is-not-text.md",
@@ -30852,7 +31101,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:9f008c12cb6005bb8766d848873dcd67852e206face2e33c145e42dbaa5868ae",
-      "line": 171,
+      "line": 201,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1613-typed-prompts-refuse-what-is-not-text.md",
@@ -30872,7 +31121,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:b4c02aa763d6f653e39f2844b1fdc115e02774c1d6b3179bb19480325441d2b0",
-      "line": 179,
+      "line": 209,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1613-typed-prompts-refuse-what-is-not-text.md",
@@ -30892,7 +31141,7 @@
       ],
       "file": "behaviour/harnesses.md",
       "hash": "sha256:990b29da48e4bd6d8e4c23169fa9e642d9368e90845eb99b8b7dbf27ee5bf788",
-      "line": 186,
+      "line": 216,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1613-typed-prompts-refuse-what-is-not-text.md",
@@ -31010,7 +31259,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6697dd3449fec2f219ba3957ca0e2c00ed537f74fb814d7c5b09dd5f16860386",
-      "line": 541,
+      "line": 597,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1100-session-cell.md",
@@ -31155,7 +31404,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:09de0b36acc58db46cdc1c19e87ced44f16a6a898d50e4f7293973ee544c329a",
-      "line": 422,
+      "line": 478,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1108-project-colour-is-stored.md",
@@ -31176,7 +31425,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:019ffbabb7c2082593a1e291e03e1fb8cceefd7b50de70a005b125172698c6a7",
-      "line": 415,
+      "line": 471,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1108-project-colour-is-stored.md",
@@ -31199,7 +31448,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6b84b5c9fd6858ad9280e8aaeb3fb534ae0d0c095de11958e3955e13fca464d9",
-      "line": 429,
+      "line": 485,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1108-project-colour-is-stored.md",
@@ -31246,7 +31495,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:36dd1ce1672d974ad14ce32f0141446de6cc1c98a90c77c5e581a3294428928b",
-      "line": 408,
+      "line": 464,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-08",
@@ -31668,7 +31917,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:b92ef7a9ee57a79ed126e36dbb9fe55360fd90ac3121c9a7563e6f4453423076",
-      "line": 534,
+      "line": 590,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1100-session-cell.md",
@@ -31739,7 +31988,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:48384843556bb6c36c39e7ea355c21333d4682aa7974ea3e4f1ce570c62ab25c",
-      "line": 595,
+      "line": 651,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31763,7 +32012,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:d82afe874268a3dbbbc858272ef05e8ae6ef06936ab3ee0a68c994effbf0a92d",
-      "line": 609,
+      "line": 665,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31787,7 +32036,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:50ebe7384752d9ca1cdbf1658021ccaf017591b26ac9ee8d17a5313e85e1b6d8",
-      "line": 623,
+      "line": 679,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31811,7 +32060,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:f9aaf41f7f857f0ea179b2fcf1e31534e336e1c4a94872774aa139c2b701c9a8",
-      "line": 602,
+      "line": 658,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31833,7 +32082,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:444efe4bc0210e6c203d53fa5196af96939f0088829db9c211eac0fbc37e5116",
-      "line": 588,
+      "line": 644,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31856,7 +32105,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:646297ec7931a8b2ab37fd45fdd322e92a8a265732411799079190db14dbe96d",
-      "line": 616,
+      "line": 672,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31877,7 +32126,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:bc6c4862d0fb8233f169dc5a0a8cdd774ee7b9242d67ee6b4e926afef660cb26",
-      "line": 257,
+      "line": 313,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1104-stats-bullet-bars.md",
@@ -31898,7 +32147,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:83e618d1d4dafd42412cf7c4394ff31e44fc94cd7fb0efa1b1d666435514cd60",
-      "line": 250,
+      "line": 306,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1104-stats-bullet-bars.md",
@@ -31919,7 +32168,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:d012947dda222615dc8dfa08d5b14f26a6bfa5e096d8add86d3fde57eb7bcae9",
-      "line": 243,
+      "line": 299,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-08",
@@ -31942,7 +32191,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:58552d04f4d172da09b1c6596f08567a1b0c4dedb7a923e35f6684fe62db7797",
-      "line": 550,
+      "line": 606,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -31964,7 +32213,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:7188126d4ca5f83b96cc99f0c2ed491cba41cb334c8e05f00a1c45d3d1ca4013",
-      "line": 578,
+      "line": 634,
       "note": [
         "Milestone MVP"
       ],
@@ -31989,7 +32238,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:4be7f98b6b9c1483a950b0b74d7dda606df99254c975609be0240bdf78f9ec4b",
-      "line": 557,
+      "line": 613,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -32010,7 +32259,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:03aef80e152c3fdc23915a4d41c05d8aa78bf39c94434848a0e2ad0ba926b7d0",
-      "line": 436,
+      "line": 492,
       "note": [],
       "replaced-by": null,
       "source": "decisions/1112-panel-sizes-on-the-device.md",
@@ -32030,7 +32279,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:84b5b4567cb4aaa7164b3da5185c0866640a3a21117fd5f0d5b4f70b0306689a",
-      "line": 292,
+      "line": 348,
       "note": [
         "Milestone MVP"
       ],
@@ -32357,7 +32606,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:099cec54949e0577e53c51e8beb82fa8cd12f9696bc3b8177e9dd68efdd2e887",
-      "line": 564,
+      "line": 620,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -32431,7 +32680,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:6cac54b78b4a5b4805b9e6098f056e3917e51eb829a78caad7446d98c88d2769",
-      "line": 526,
+      "line": 582,
       "note": [
         "The search index, its ranking, and its named queries are in `search.md`."
       ],
@@ -32554,7 +32803,7 @@
       ],
       "file": "behaviour/vapor-app.md",
       "hash": "sha256:bc0a171df25113b769139c25ff5ceb6fca872fc1a21e49daf76649c7b6b16f00",
-      "line": 571,
+      "line": 627,
       "note": [],
       "replaced-by": null,
       "source": "owner 2026-12-10",
@@ -32619,7 +32868,8 @@
         "mac",
         "ios",
         "tui",
-        "browser"
+        "browser",
+        "music"
       ],
       "critical": false,
       "editorial": [
@@ -32632,7 +32882,7 @@
       "hash": "sha256:27d743e7ff344e19bf8454f4f8d506b2bb774b569b518a5449b8c3b05cc60f79",
       "line": 11,
       "note": [
-        "Checked by a test in each repository that its manifest depends on vapor-ui and that its literal count does not rise."
+        "Checked by a test in each repository that its manifest depends on vapor-ui and that its literal count does not rise. Vapor Music is MIT, so its editor carries a copy of the MIT token stylesheet pinned to a vapor-ui commit, and its test compares the copy with the pin. Owner 2026-12-18, on Vapor, Vapor Browser, and Vapor Music: \"make sure we have a good system for sharing ui across these 3 desktop apps\"."
       ],
       "replaced-by": null,
       "source": "owner 2026-12-07",

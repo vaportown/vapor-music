@@ -30,7 +30,8 @@ export function takeWord(take, {queued = false, two = false} = {}) {
 export const editStatus = (take, name) =>
   take?.manual ? 'Your edit is in ' + name + ' · Keep ' + name : '';
 
-export const takeTitle = (take, key) => (take?.manual ? 'Hear your edit' : 'Hear the proposal') + ' · ' + key;
+export const takeTitle = (take, key) =>
+  (take?.manual ? 'Hear your edit' : key === 3 ? 'Hear the second proposal' : 'Hear the proposal') + ' · ' + key;
 
 export function keepReason({selected, takes}) {
   if (selected) return '';

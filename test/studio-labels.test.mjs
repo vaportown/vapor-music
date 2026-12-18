@@ -73,4 +73,6 @@ test('the footer and the tooltip say which take holds an edit made by hand', () 
   assert.equal(editStatus(undefined, 'A'), '');
   assert.equal(takeTitle({manual: true}, 2), 'Hear your edit · 2');
   assert.equal(takeTitle({}, 2), 'Hear the proposal · 2');
+  assert.equal(takeTitle({}, 3), 'Hear the second proposal · 3');
+  assert.equal(takeTitle({manual: true}, 3), 'Hear your edit · 3');
 });

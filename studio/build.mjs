@@ -43,6 +43,7 @@ await cp(root + 'fonts', root + 'dist', {recursive: true});
 const xterm = root + '../node_modules/@xterm/';
 for (const name of ['xterm', 'addon-fit'])
   await copyFile(xterm + name + '/LICENSE', root + 'dist/licenses/' + name + '.txt');
+// spec[impl ui.surfaces.shared]
 const styles = await Promise.all(
   [root + 'vapor-tokens.css', xterm + 'xterm/css/xterm.css', root + 'studio.css', root + 'recording.css', root + 'dj.css'].map((path) => readFile(path, 'utf8')),
 );
