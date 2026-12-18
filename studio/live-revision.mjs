@@ -258,9 +258,10 @@ function linkedBars(a, b, scope, next) {
 // Report whether the first step that sounds after the range is a tie or
 // a glide. Rests in between do not stop a glide from reaching back.
 function opensAfter(p, scope) {
-  const bars = p.sections[scope.section].bars;
-  if (scope.lane || scope.end >= bars) return false;
-  const clip = split(selectedClip(p,{...scope,start:scope.end,end:bars}));
+  // Bar numbers in a scope count from the start of the arrangement.
+  const scene = p.sections[scope.section], last = scene.startBar + scene.bars;
+  if (scope.lane || scope.end >= last) return false;
+  const clip = split(selectedClip(p,{...scope,start:scope.end,end:last}));
   for (const bar of readClip(clip.frame + clip.bars.join(',')).bars) for (const step of bar) {
     if (step.rest) continue;
     return !!step.hold || step.notes.some(note => note.glide);

@@ -212,6 +212,10 @@ header {
 [data-chrome='mac'] header :is(button, select, input, label, [popover]) {
   -webkit-app-region: no-drag;
 }
+/* A dialog can cover the bar in a short window. Keep it clickable. */
+[data-chrome='mac'] :is(dialog, [popover]) {
+  -webkit-app-region: no-drag;
+}
 [data-chrome='mac'] .project {
   padding-left: 66px;
   gap: 6px;
@@ -253,6 +257,32 @@ header {
 @media (max-width: 880px) {
   [data-chrome='mac'] header {
     row-gap: 0;
+  }
+  /* The title needs the room the window buttons take. */
+  [data-chrome='mac'] #meta {
+    display: none;
+  }
+  [data-chrome='mac'] .chooser {
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 580px) {
+  [data-chrome='mac'] .project {
+    flex: 0 0 100%;
+  }
+  [data-chrome='mac'] .player {
+    order: 2;
+    flex: 1;
+    justify-content: flex-start;
+  }
+  [data-chrome='mac'] .actions {
+    order: 3;
+  }
+  /* The overview below already shows the time. */
+  [data-chrome='mac'] #clock {
+    display: none;
   }
 }
 .identity {
