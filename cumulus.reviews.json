@@ -164,8 +164,8 @@
   "studio.desktop": {
     "assessment": "supported",
     "date": "2026-12-18",
-    "evidence": "On branch ux/keep-edits-visible over 5391c93, node --test of the Studio workspace, decisions, transport, labels, sound, and sound-take tests with editor-request, editor-replies, and session-takes ran 161 tests and 161 passed. npm test --prefix desktop ran 27 tests and 27 passed. In headless Chromium on the web build at 1410, 640, 390, and 320 points wide, with take B selected, Save project, Save score, and Export MIDI downloaded Blue Atlas B.vmusic, Blue Atlas B.v19, and Blue Atlas B.mid. With two takes the labels read Share A and Save project A…, and with one take they read Share and Save project…. Export WAV stays disabled and reads Export WAV (preparing) until the full render exists. The range in studio/app.mjs ends at the download of the WAV under the name fixed when the export starts. The desktop journey in desktop/test/smoke.cjs was not run here because it opens a window, so the failed save, close prompt, reply queue, and project switch cases rest on the tests above and on CI.",
-    "fingerprint": "068106f30934ae4570f1e9713e633bf920a70348365f469aa7479b00afa216a0"
+    "evidence": "Working tree on ux/tempo-and-sound over origin/main 2462332, 2026-12-18. commit() takes an optional edit name (tempo or instrument) that restore() reads back; revision and take limits are unchanged. The save dialog starts at a validated name from the editor and falls back to Vapor Music.<ext>. Keep and Discard bring back a request form a reply covered in a narrow window. Ran npm test: 1460 of 1462 passed, 1 skipped, 1 failed on a wall-clock bound in test/open-audio.test.mjs:249 at load average 88. Ran npm test --prefix desktop: 28 passed, 0 failed. Headless Chromium walk at 1410, 880, 640, 390, and 320 px covered Keep, Discard, Undo, and file names. Not rerun: the Electron desktop journey, failed saves, waiting replies, and large project switches.",
+    "fingerprint": "941ca6e15c67af54495bc4883993168143f3ba195070d40684fae82b94bf522b"
   },
   "studio.listening": {
     "assessment": "supported",
@@ -187,9 +187,9 @@
   },
   "studio.sound": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On 7e871232, studio-sound, studio-buses, live-edit-faders, and studio-transport passed. In the built editor, played a loop while dragging, canceled a change, set a room and sweep, and restored the original with Undo. Switched to a reply and applied a sound change across the pair. Compared both output channels across a loop and after reversing gain.",
-    "fingerprint": "42d8606f4b6f55a1409626edd1e541a9d555d469cb8ec6021217fcf045d6cef1"
+    "date": "2026-12-18",
+    "evidence": "Working tree on ux/tempo-and-sound over origin/main 2462332, 2026-12-18. changeAllTakes gained an options argument that passes an edit name and a keep flag to accept; the sound editor calls it as before. Ran node --test test/studio-sound.test.mjs test/studio-buses.test.mjs test/studio-transport.test.mjs test/editor-history.test.mjs test/studio-score-edit.test.mjs test/studio-labels.test.mjs: 137 passed, 0 failed. Headless Chromium walk of the built Studio at 1410, 880, 640, 390, and 320 px: no page errors. Not rerun: the desktop sound journey (Electron), and the slider hold, cancel, room, and sweep steps by hand.",
+    "fingerprint": "fa221cce4a2d7b72f67c47e4f4a20f6547de8412cebd2b92d0e7f0c173e674c5"
   },
   "studio.timbre": {
     "assessment": "supported",

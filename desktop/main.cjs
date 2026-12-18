@@ -16,7 +16,7 @@ const {readFile} = require('node:fs/promises');
 const {join} = require('node:path');
 const {connectUpdates, guardExit} = require('./updates.cjs');
 const {createAgentBridge} = require('./agent.cjs');
-const {canOpenLink, projectLimit, readText, saveText, scoreExtension, scoreExtensions} = require('./files.cjs');
+const {canOpenLink, projectLimit, readText, saveText, saveName, scoreExtension, scoreExtensions} = require('./files.cjs');
 
 const origin = 'studio://local/';
 const page = origin + 'index.html';
@@ -76,11 +76,11 @@ async function openScore(win) {
   }
 }
 
-async function saveScore(win, text) {
+async function saveScore(win, text, name) {
   const ext = scoreExtension(text);
   const {canceled, filePath} = await dialog.showSaveDialog(win, {
     title: 'Save ' + (ext === 'vmusic' ? 'project' : 'score'),
-    defaultPath: 'Vapor Music.' + ext,
+    defaultPath: saveName(name, ext),
     filters: [{name: 'Vapor Music', extensions: [ext]}],
   });
   if (canceled) return false;
@@ -134,7 +134,7 @@ function connectEditor(win) {
   handle('deck', agent.deck);
   handle('cancel', agent.cancel);
   handle('open', () => openScore(win));
-  handle('save', (text) => saveScore(win, text));
+  handle('save', (text, name) => saveScore(win, text, name));
 
   // A refreshed or crashed editor cannot reclaim its previous terminal.
   contents.on('did-start-navigation', ({isMainFrame, isSameDocument}) => {

@@ -10,10 +10,12 @@ import {sessionKey, legacyKey} from './storage.mjs';
 // Only project goes into a .vmusic file. Keep alternatives with the exact
 // revision they came from. A draft belongs to its source clip and bar range.
 const page = (project) => ({project, takes: []});
+// Undo names these edits. Any other change to the score is a score edit.
+const named = ['tempo', 'instrument'];
 export const documentFor = (history) => ({version: 2, history: history.map(page), drafts: []});
 
-export function commit(book, project) {
-  book.history = [...book.history.slice(-11), page(project)];
+export function commit(book, project, edit) {
+  book.history = [...book.history.slice(-11), {...page(project), ...(named.includes(edit) && {edit})}];
   delete book.redo;
 }
 
@@ -109,6 +111,7 @@ export function restore(raw, readView = () => null) {
     if (!Array.isArray(entry.takes) || entry.takes.length > 2) throw new Error('Invalid takes');
     const {project:active,performance:base} = validate(entry.project);
     book.history.push(page(active));
+    if (named.includes(entry.edit)) book.history[i].edit = entry.edit;
     book.history[i].takes = entry.takes.map(({scope, project, manual, example, conflicts, edits, sound}) => {
       const {project:other,performance:next} = validate(project);
       function readScope(scope,conflicts) {

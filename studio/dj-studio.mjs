@@ -92,7 +92,9 @@ export function installDJ({button, menu, project, pause, edit, report, onOpen, s
   // session asks its own question.
   let leaving = false;
   function back() {
-    const busy = desk && (desk.playing || desk.mixing || desk.pending || session?.marks);
+    // A paused set has a place to lose as well.
+    const paused = desk && !desk.ended && desk.time > 0;
+    const busy = desk && (desk.playing || desk.mixing || desk.pending || paused || session?.marks);
     if (!busy || leaving || session?.live) return leave();
     leaving = true;
     notify('Leaving stops the set and removes your marks. Press again to leave.');

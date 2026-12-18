@@ -342,6 +342,50 @@ header {
   color: var(--muted);
   margin-top: 2px;
 }
+/* The tempo reads as part of the line and takes typing where it stands. */
+#tempo {
+  width: 4.5ch;
+  padding: 1px 2px;
+  margin-right: 3px;
+  text-align: right;
+  color: var(--ink);
+  background: none;
+  border-bottom: 1px dotted var(--quiet);
+  border-radius: 2px 2px 0 0;
+  outline-offset: -1px;
+  appearance: textfield;
+}
+#tempo::-webkit-inner-spin-button {
+  appearance: none;
+}
+#tempo:is(:hover, :focus) {
+  background: var(--field);
+}
+#tempo[aria-invalid='true'] {
+  color: var(--hi);
+  border-bottom-color: var(--hi);
+}
+#tempoScore {
+  padding: 1px 2px;
+  font-size: inherit;
+  text-decoration: underline dotted var(--quiet);
+  text-underline-offset: 3px;
+  outline-offset: -1px;
+}
+#instrument {
+  flex: 0 1 auto;
+  padding: 2px 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  border-bottom: 1px dotted var(--quiet);
+  border-radius: 2px 2px 0 0;
+}
+#instrument:is(:hover, :focus) {
+  background: var(--field);
+  color: var(--ink);
+}
 .step {
   gap: 0;
   flex: none;
@@ -1198,11 +1242,15 @@ body.hasSession #composer {
 }
 @container (width < 460px) {
   .partTitle #which {
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
+  }
+  .partTitle #instrument {
+    flex: 1 1 0;
+    margin-right: auto;
   }
   .partTitle #where {
     display: none;
@@ -1622,8 +1670,10 @@ footer button {
     padding: 4px 5px;
   }
 }
+/* The highlight gives way before the status, which says where an edit went. */
 #listen {
   max-width: 65%;
+  flex-shrink: 100000;
 }
 #status {
   margin-left: auto;
