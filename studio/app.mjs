@@ -1,6 +1,6 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
-import {endSession, startSession, sessionRunning, showTakes, updateSession} from './session.mjs';
+import {endSession, startSession, sessionRunning, showComposer, showTakes, updateSession} from './session.mjs';
 import {soundControls} from './sound-take.mjs';
 import {moveTakes, replyFor, reconcile, manualTake, sessionTakes, keepWithAlternatives, changedBars, barChoices} from './live-revision.mjs';
 import {admitReply, skipReply, waitingCount} from './editor-replies.mjs';
@@ -33,7 +33,8 @@ import {drawBoard, highlight} from './arrangement.mjs';
 import {drawDetail, detailClock} from './inspector.mjs';
 import {editorPerformance, readEditorProject} from './roll.mjs';
 import {exportWave} from './export.mjs';
-import {editStatus, fileName, keepReason, takeTitle, takeWord, withTake} from './labels.mjs';
+import {barTime, editLabel, instrumentChoices, instrumentId, setInstrument, setTempo, tempoHint, tempoSpot, tempoView} from './score-edit.mjs';
+import {editStatus, fileName, keepReason, sceneTitle, takeTitle, takeWord, withTake} from './labels.mjs';
 import {trackMidi} from '../track/midi.mjs';
 
 const el = (id) => document.getElementById(id);
@@ -229,12 +230,12 @@ function load(id, saved, browse = false) {
   queued = option(book.view?.queued || -1) ? book.view.queued : 0;
   render({reset: true, view: book.view, take: book.view?.take, browse});
 }
-function accept(next, {alternatives = [], take = 0, reset = false, compiled} = {}) {
-  commit(book, next);
+function accept(next, {alternatives = [], take = 0, reset = false, compiled, edit, keep} = {}) {
+  commit(book, next, edit);
   page().takes = alternatives;
   if (!reset && request?.id) request.pages.add(page());
   queued = !reset && queued && request?.id ? (sessionTakes(page(), request).find((n) => n !== take) ?? 0) : 0;
-  render({remember: !reset, reset, take, compiled});
+  render({remember: !reset, reset, take, compiled, keep});
 }
 function menuLabels() {
   for (const item of el('tracks').options) {
@@ -242,7 +243,7 @@ function menuLabels() {
     if (saved.savedName) item.textContent = saved.title;
   }
 }
-function render({reset = false, remember = false, take = 0, view, reveal = false, background = false, browse = false, compiled} = {}) {
+function render({reset = false, remember = false, take = 0, view, reveal = false, background = false, browse = false, compiled, keep = false} = {}) {
   const priorRange = browse && audio.playing && {start: audio.start, end: audio.end, loop: audio.loop};
   if (reset) {
     cancelRequest();
@@ -261,7 +262,10 @@ function render({reset = false, remember = false, take = 0, view, reveal = false
     oldGrid &&
     oldGrid.starts.length === grid.starts.length &&
     grid.starts.every((x, i) => Math.abs(x - oldGrid.starts[i]) < 1e-6);
-  if (!compatible || !seat() || end > grid.bars) {
+  // A new tempo moves every bar on the clock and none on the page, so the
+  // selection, mutes, and solo stay where they are.
+  const sameBars = keep && oldGrid?.bars === grid.bars;
+  if (!(compatible || sameBars) || !seat() || end > grid.bars) {
     const scope = option(take || 1)?.scope;
     part = scope?.part ?? openingPart(p);
     start = scope?.start ?? 0;
@@ -418,7 +422,7 @@ function refresh() {
   for (const [id, label] of [['undo','Undo'],['redo','Redo']]) {
     const kind = nextEdit(book, id === 'redo');
     el(id).disabled = !kind;
-    el(id).title = label + (kind === 'take' ? ' take edit' : kind ? ' score edit' : '') +
+    el(id).title = label + editLabel(kind, (id === 'redo' ? book.redo?.at(-1) : page())?.edit) +
       ' · ' + mod + (id === 'redo' ? 'Shift+' : '') + 'Z';
   }
   el('wav').disabled = !!writing || (!full && !failed) || monitoring;
@@ -537,10 +541,18 @@ function update() {
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.part === part));
   put('range', barLabel({start, end}) + ' · ' + (isolated ? part : 'All parts'));
   el('mix').disabled = !isolated;
+  // Keep a number the person is typing. Any other value follows the score.
+  const typing = document.activeElement === el('tempo') && tempo && Number(el('tempo').value) !== tempo.bpm;
+  tempo = tempoView(p, s.name);
+  el('tempoBox').hidden = tempo.own;
+  el('tempoScore').hidden = !tempo.own;
+  if (!typing) showTempo();
+  el('tempo').title = el('tempoScore').title = tempoHint(tempo, sceneTitle(p.track, s.name));
+  put('tempoScore', tempo.bpm + ' bpm here');
+  tempoScene = s.name;
   put(
-    'meta',
+    'about',
     [
-      s.tempo + ' bpm',
       s.keyLabel,
       s.meter.join('/'),
       grid.bars + ' bars',
@@ -548,11 +560,13 @@ function update() {
       p.parts.some((v) => v.inst === 'emma') ? 'Emma · sine guide' : '',
     ]
       .filter(Boolean)
-      .join(' · '),
+      .map(text => ' · ' + text)
+      .join(''),
   );
-  put('which', part + ' · ' + instrument.name);
+  put('which', part);
+  listInstruments(instrument);
   put('where', barLabel({start, end}));
-  el('meta').title = el('meta').textContent;
+  el('about').title = tempo.bpm + ' bpm' + el('about').textContent;
   el('range').title = el('range').textContent;
   const scope = target();
   put('askScope', scopeLabel(scope));
@@ -716,7 +730,7 @@ function changeMix(word, delta) {
   const current = new Map(takes.map((take, i) => [take.score, pair[i]]));
   changeAllTakes(text => mixDraft(current.get(text) ?? performanceFor(text), part, word, delta));
 }
-function changeAllTakes(updateScore) {
+function changeAllTakes(updateScore, options) {
   // Keep only this edit's validated scores until render binds the roll.
   const compiled = new Map();
   const move = source => {
@@ -728,8 +742,92 @@ function changeAllTakes(updateScore) {
   const {alternatives,take} = moveTakes(page().takes,next,move,audio.take,queued);
   if (next.score === working().score && alternatives.length === page().takes.length &&
       alternatives.every((v, i) => v.project.score === page().takes[i].project.score)) return;
-  accept(next, {alternatives,take,compiled});
+  accept(next, {alternatives,take,compiled,...options});
 }
+// The tempo belongs to the score, so a new one moves A and every take
+// together, like the mixer. Takes that ran at different speeds could not
+// be compared bar for bar.
+let tempo, tempoScene;
+function showTempo() {
+  el('tempo').value = tempo.bpm;
+  el('tempo').removeAttribute('aria-invalid');
+}
+function changeTempo() {
+  const field = el('tempo');
+  if (Number(field.value) === tempo.bpm) return showTempo();
+  put('error', '');
+  try {
+    // Rendering starts again at the new speed. Keep the bar, not the second.
+    const bar = grid.barAt(audio.time);
+    const resume = audio.playing || audio.pending;
+    changeAllTakes(score => setTempo(score, field.value), {edit: 'tempo', keep: true});
+    showTempo();
+    seek(barTime(grid.starts, bar), {resume});
+  } catch (error) {
+    field.setAttribute('aria-invalid', 'true');
+    report(/four minutes/.test(error.message) ? 'At ' + field.value + ' bpm the score runs past four minutes' : error);
+  }
+}
+// Arrow keys step the number without applying it, so a run of them is one
+// change. Enter or leaving the field applies it. A refused number goes
+// back to the tempo of the score and the reason stays on screen.
+el('tempo').onblur = () => {
+  changeTempo();
+  showTempo();
+};
+el('tempo').onkeydown = event => {
+  if (event.key === 'Enter') changeTempo();
+  if (event.key !== 'Escape') return;
+  event.stopPropagation();
+  showTempo();
+  put('error', '');
+};
+click('tempoScore', () => {
+  el('source').click();
+  const {start, end} = tempoSpot(el('score').value.split('\n').join('/'), tempoScene);
+  el('score').focus();
+  el('score').setSelectionRange(start, end);
+});
+function listInstruments(current) {
+  const menu = el('instrument');
+  const id = instrumentId(current.inst);
+  menu.hidden = !id;
+  menu.setAttribute('aria-label', 'Instrument for ' + part);
+  menu.title = 'Choose an instrument that takes the sound words of ' + part + '. Every take changes';
+  // Finding the instruments that fit takes a moment, so wait until the
+  // person reaches for the list.
+  const key = part + '\n' + working().score;
+  // An open list keeps its options and follows the score, as after Undo.
+  if (menu.dataset.for === key || document.activeElement === menu) {
+    menu.value = id;
+    if (menu.value === id) return;
+  }
+  menu.replaceChildren(new Option(current.name, id));
+  menu.dataset.for = key;
+  menu.dataset.listed = '';
+}
+function fillInstruments() {
+  const menu = el('instrument');
+  if (menu.dataset.listed) return;
+  const current = menu.value;
+  menu.replaceChildren(...instrumentChoices(working().score, part).map(({family, options}) => {
+    const group = document.createElement('optgroup');
+    group.label = family;
+    group.append(...options.map(({id, name}) => new Option(name, id)));
+    return group;
+  }));
+  menu.value = current;
+  menu.dataset.listed = 'yes';
+}
+for (const type of ['pointerdown', 'focus', 'keydown']) el('instrument').addEventListener(type, fillInstruments);
+el('instrument').onchange = handle(() => {
+  const id = part;
+  try {
+    changeAllTakes(score => setInstrument(score, id, el('instrument').value), {edit: 'instrument'});
+  } finally {
+    el('instrument').value = instrumentId(seat().inst);
+  }
+});
 click('lower', () => changeMix('vol', -1));
 click('raise', () => changeMix('vol', 1));
 function editNote(make, scope, finish) {
@@ -942,6 +1040,7 @@ function keepTake(pick) {
     accept(next, {alternatives});
     refreshSession(request?.waiting ? 'Kept in A. Try or skip the oldest reply.'
       : 'Kept in A. Ask for another pass on the original clip.');
+    showComposer();
   };
   if (pick || take.conflicts || take.edits || take.sound) return compare(slot, take, keep);
   if (!sameScope(scope, target()) && !confirm('Keep changes to ' + scopeLabel(scope) + '?')) return;
@@ -955,6 +1054,7 @@ function discard() {
   queued = 0;
   render();
   refreshSession('Discarded the take. A is unchanged.');
+  showComposer();
 }
 click('discard', discard);
 function revisit(forward) {
@@ -1284,7 +1384,7 @@ async function save(text, name) {
     el('save').disabled = el('saveProject').disabled = savingFile = true;
     showStorage();
     try {
-      return await native.saveScore(text);
+      return await native.saveScore(text, name);
     } finally {
       el('save').disabled = el('saveProject').disabled = savingFile = false;
       showStorage();

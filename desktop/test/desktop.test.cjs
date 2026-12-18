@@ -19,7 +19,7 @@ const {
 const {join} = require('node:path');
 const {tmpdir} = require('node:os');
 const {createAgentBridge} = require('../agent.cjs');
-const {projectLimit, takeLimit, readText, saveText, scoreExtension, scoreExtensions} = require('../files.cjs');
+const {projectLimit, takeLimit, readText, saveText, saveName, scoreExtension, scoreExtensions} = require('../files.cjs');
 
 async function fixture(t, options = {}, script = 'printf "%s\\n" "$@" > argv') {
   const temp = await mkdtemp(join(tmpdir(), "music '($var) "));
@@ -60,6 +60,25 @@ const request = JSON.stringify({instruction: 'Quiet bass', example: {version: 1}
 
 test('the file picker accepts scores exported by media notes and arrange', () => {
   assert.deepEqual(scoreExtensions, ['v19', 'vmusic', 'txt']);
+});
+
+test('the save dialog starts at the name the editor gives a download, or at the fixed one', async () => {
+  const {fileName} = await import('../../studio/labels.mjs');
+  assert.equal(saveName('Blue Atlas B.v19', 'v19'), 'Blue Atlas B.v19');
+  assert.equal(saveName('Blue Atlas.vmusic', 'vmusic'), 'Blue Atlas.vmusic');
+  // Every name the editor can make passes unchanged.
+  for (const title of ['Blue Atlas', '', '../..\\etc/passwd', 'a\u0000b:c*d', '...hidden', 'CON', 'é'.repeat(400), 'Nocturne № 2 夜'])
+    for (const ext of ['v19', 'vmusic']) {
+      const name = fileName(title, 'B', ext);
+      assert.equal(saveName(name, ext), name, name);
+    }
+  // Anything else falls back, so the editor cannot aim the dialog at a
+  // folder, another kind of file, or a device name.
+  for (const name of [undefined, null, 7, {}, '', '.v19', 'song', 'song.wav', 'song.vmusic', '../song.v19', '/tmp/song.v19',
+    'a\\b.v19', 'C:song.v19', 'a\u0000.v19', 'a\nb.v19', 'a\u007f.v19', 'a?.v19', 'a*.v19', 'a|b.v19', 'a<b>.v19', 'a"b.v19', ' song.v19', '.hidden.v19',
+    'song .v19', 'song..v19', 'CON.v19', 'nul.v19', 'com1.v19', 'LPT9.txt.v19', 'x'.repeat(200) + '.v19', 'é'.repeat(100) + '.v19'])
+    assert.equal(saveName(name, 'v19'), 'Vapor Music.v19', String(name));
+  assert.equal(saveName('song.v19', 'vmusic'), 'Vapor Music.vmusic');
 });
 
 test('open and save the chosen file with bounds and atomic replacement', async (t) => {

@@ -49,6 +49,19 @@ function scoreExtension(text) {
   return text.trimStart().startsWith('{') ? 'vmusic' : 'v19';
 }
 
+// The editor suggests the name it gives a download. Take it only when it
+// is a bare file name of the expected kind that every system accepts.
+// Anything else gets the fixed name, and the person chooses in the dialog.
+function saveName(name, ext) {
+  const fallback = 'Vapor Music.' + ext;
+  const end = '.' + ext;
+  if (typeof name !== 'string' || !name.endsWith(end) || Buffer.byteLength(name) > 120) return fallback;
+  const stem = name.slice(0, -end.length);
+  if (!stem || /[\u0000-\u001f\u007f<>:"/\\|?*]/.test(stem) || /^[. ]|[. ]$/.test(stem)) return fallback;
+  if (/^(con|prn|aux|nul|(com|lpt)[1-9¹²³])$/i.test(stem.split('.')[0].trim())) return fallback;
+  return name;
+}
+
 async function saveText(path, text) {
   scoreExtension(text);
   const temp = join(dirname(path), '.vapor-' + randomUUID());
@@ -76,4 +89,4 @@ function canOpenLink(url) {
     url === 'https://vapor.town/docs/getting-started';
 }
 
-module.exports = {canOpenLink, projectLimit, takeLimit, setLimit, readText, readSnapshot, saveText, scoreExtension, scoreExtensions};
+module.exports = {canOpenLink, projectLimit, takeLimit, setLimit, readText, readSnapshot, saveText, saveName, scoreExtension, scoreExtensions};

@@ -355,7 +355,7 @@
       "review": "Run the Studio workspace, decisions, and transport tests. Replay the desktop journey with a failed reply and two accepted edits. Check Keep, Undo, the selected project file, a blocked excerpt, and local drafts after reopening. Abort a save, switch songs, cancel closing, and recover the draft. Fill both slots, hold four replies, and reject a fifth. Try a waiting take after a disconnect, then skip a waiting reply in a live session without losing a manual edit. Fail a change to B, accept a background reply, and choose B to retry. Switch during a slow read, cancel with Escape, and pick a damaged history. Verify the active project and saved bytes.",
       "maxAgeDays": 365,
       "sources": [
-        {"path": "studio/workspace.mjs", "range": {"start": "export function commit(book, project) {", "end": "return at + 1;"}},
+        {"path": "studio/workspace.mjs", "range": {"start": "export function commit(book, project, edit) {", "end": "return at + 1;"}},
         {"path": "studio/workspace.mjs", "range": {"start": "export function editDraft(book, scope, source, text) {", "end": "if (text !== source) book.drafts.push({scope, source, text});"}},
         {"path": "studio/workspace.mjs", "range": {"start": "function read(key) {", "end": "const book = restore(raw, () => readPart(sessionKey + '.view.' + id));"}},
         {"path": "studio/library.mjs", "range": {"start": "function create(name) {", "end": "slots.set(id, {savedName: name || 'My project'});"}},
@@ -1078,7 +1078,7 @@
       "maxAgeDays": 120,
       "sources": [
         {"path": "studio/app.mjs", "range": {"start": "const toneEditor = installSound(changeAllTakes, update, showClip, report, (edit) => {", "end": "audio.previewSound(monitor(score, pair[audio.take], muted, solo));"}},
-        {"path": "studio/app.mjs", "range": {"start": "function changeAllTakes(updateScore) {", "end": "accept(next, {alternatives,take,compiled});"}},
+        {"path": "studio/app.mjs", "range": {"start": "function changeAllTakes(updateScore, options) {", "end": "accept(next, {alternatives,take,compiled,...options});"}},
         {"path": "studio/sound.mjs", "range": {"start": "export function applyRoom(text, name) {", "end": "track.space = [{name, args:[]}];"}},
         {"path": "studio/sound.mjs", "range": {"start": "export function applySound(text, scope, word, values) {", "end": "const control = controls.find(c => c.word === word);"}},
         {"path": "studio/sound.mjs", "range": {"start": "const value = values === null ? '.' : [values.join('~'), ...(old?.slice(1) ?? [])].join('_');", "end": "scene ??= editableScene(track,scope.section);"}},

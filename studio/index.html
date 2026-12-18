@@ -48,7 +48,12 @@
             ><strong id="trackTitle" aria-hidden="true"></strong><i aria-hidden="true">&#xeab4;</i>
             <select id="tracks" aria-label="Choose project"></select
           ></label>
-          <div id="meta"></div>
+          <div id="meta">
+            <label id="tempoBox"
+              ><input id="tempo" type="number" inputmode="decimal" min="20" max="300" step="any" aria-label="Tempo in beats a minute" />
+              bpm</label
+            ><button id="tempoScore" hidden></button><span id="about"></span>
+          </div>
         </div>
         <div class="step">
           <button
@@ -180,6 +185,7 @@
           <section id="inspector">
             <div class="line partTitle">
               <h2 id="which"></h2>
+              <select id="instrument"></select>
               <small id="where"></small>
               <button id="toneToggle" aria-expanded="false" aria-keyshortcuts="T" aria-controls="tonePanel" title="Shape the instrument, effects, and room · T">
                 Sound

@@ -60,6 +60,8 @@ The [launcher](agent.cjs) writes the request and instructions into a temporary f
 
 ## Shape a performance
 
+Type a tempo from 20 to 300 over the number beside **bpm**, under the project name, and press Enter. The score and every take move to it, and playback picks up at the same bar. In a scene that sets its own tempo, the line reads **bpm here**. Choose it to open the score with that tempo selected. To change an instrument, select the part and pick from the list beside its name. The list holds the instruments of the same kind that take the sound words of the part, so a piano with pedal marks offers the two pianos. Undo reverses either change in one step.
+
 Loop the same bars while you listen to the sound and phrasing. Select a note and adjust **Velocity** or **Timing**. Try a delay of 12 ms on the upper note of a chord. A negative value anticipates the beat. On a drum kit, use the hit editor to change a single strike.
 
 Select a piano and choose **Ped.** to set when the dampers lift. Give the first chord a long pedal and release it before the bass changes. For other instruments, try leaving the last step of the phrase empty. Compare the rest against a held note.
@@ -92,7 +94,7 @@ Open **DJ set**, choose **Pin next**, and start **Play set**. Use **More like th
 
 - Open the folder menu to create a song, edit score A, save a `.vmusic` project, or export MIDI or WAV. **New song** offers a style, a seed, and a four-bar starter. Each song you create or open has its own undo history.
 - You can keep listening while Studio opens a large project. Press **Escape** to cancel the switch. Picking another song or editing the current one also cancels it. If Studio can’t read the saved history, it leaves the song you’re editing open.
-- **Save project** and **Share** name the selected take. Saving B writes its score and credits and leaves A in place. The editor keeps up to 12 revisions, unkept alternatives, and unfinished edits locally. Clip drafts, unsent prompts, and score drafts stay out of project files and links. Open **Clip drafts** in the folder menu to copy an unfinished phrase.
+- **Save project** and **Share** name the selected take. Saving B writes its score and credits and leaves A in place. The save dialog starts at the song title and the take, such as `Blue Atlas B.vmusic`. The editor keeps up to 12 revisions, unkept alternatives, and unfinished edits locally. Clip drafts, unsent prompts, and score drafts stay out of project files and links. Open **Clip drafts** in the folder menu to copy an unfinished phrase.
 - If a save fails, **Review saves** lists every unsaved project, even after you switch songs. Open the project and choose **Retry save** when available. If you cannot save locally, save each take to a file and copy your drafts before closing.
 - Press **P** to play or pause while a note has keyboard focus. **Follow** or **Y** brings the playhead back into view after an edit elsewhere in the song.
 - Drag in the overview to seek. With the overview focused, use the arrow keys to move one bar, Shift with an arrow to move four, and Home or End to reach the first or last bar. **Loop** returns to your selected bars. Click the elapsed time to copy the song, take, time, and bar.

@@ -9,7 +9,7 @@ const compact = matchMedia('(max-width: 880px)');
 const narrow = matchMedia('(max-width: 729px)');
 const toggle = el('agentToggle');
 const status = (message) => (el('sessionStatus').textContent = message);
-let terminal, size, cancel, exitMessage;
+let terminal, size, cancel, exitMessage, returning = false;
 export function sessionRunning() {
   return !!terminal && !terminal.options.disableStdin;
 }
@@ -44,9 +44,17 @@ composer(!narrow.matches);
 export function showTakes() {
   if (terminal || !narrow.matches || el('desk').classList.contains('agentOff')) return false;
   composer(false);
+  returning = true;
   return true;
 }
+// Once a take is kept or discarded, bring back the request form that the
+// reply covered. A form the person closed stays closed.
+export function showComposer() {
+  if (returning && !terminal && narrow.matches) composer(true);
+  returning = false;
+}
 narrow.onchange = () => {
+  returning = false;
   if (!terminal) composer(!narrow.matches);
 };
 compact.onchange = () => expand(false);
@@ -54,6 +62,7 @@ toggle.onclick = () => {
   if (terminal) show(pane.hidden);
   else {
     const visible = el('desk').classList.contains('agentOff');
+    returning = false;
     composer(visible);
     if (visible) el('ask').focus();
   }
