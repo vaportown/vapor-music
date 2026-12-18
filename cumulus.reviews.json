@@ -25,15 +25,15 @@
   },
   "audio.recording-harmony": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree 33e3a7c2, the media and recording tests passed 90 of 90. The scoreFor call is back to its 2.15.0 form. Chart handling is unchanged from the candidate reviewed at f306eb70.",
-    "fingerprint": "c24db31f5a96dd79e2c7fae2c5aef99ecbdcd63a1795316bdebbe9343fc59973"
+    "date": "2026-12-18",
+    "evidence": "On the release/2.15.1 tree, the media and recording tests passed 119 of 119. No selected source for this claim changed; its passage changed only in the version link.",
+    "fingerprint": "e482ab5ebc812aace9d38766d7c674e8bd1cf11cd3f676a49082d24456b4dae7"
   },
   "audio.recordings": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree 33e3a7c2, the media and recording tests passed 90 of 90 with a new test. An arrangement blames rounding for an added bar only when a part with a duration rounds past the selection. A longer part without a duration gives no warning, and a short one leaves the warning in place. The returned tracks keep their five fields. The five Python tests passed with NumPy on the unchanged bin/media.py. The Demucs and Basic Pitch examples were not rerun.",
-    "fingerprint": "36aaa163e8adc73e1a210c5c704d34f35c91fa3c7ed6da5f47dc660a7c8f393f"
+    "date": "2026-12-18",
+    "evidence": "On the release/2.15.1 tree, the media tests passed 83 of 83, and 119 of 119 with the recording tests. The five Python tests passed with NumPy. No selected source for this claim changed; its passage changed only in the version link. The media benchmark was not run. Earlier in this release cycle, on 2.15.0 from npm, the guide's Demucs four-track and six-track commands and Basic Pitch ran on a second Mac with freshly downloaded weights: stems summed to the input within 9e-8, and Basic Pitch found the 26 attacks of the guitar example. That run was not repeated on this tree.",
+    "fingerprint": "44227b29f1265002f477c24458b5d65fa4012fd3dc967282f1fdf5d1b9834614"
   },
   "audio.stem-alignment": {
     "assessment": "supported",
@@ -97,9 +97,9 @@
   },
   "release.links": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "Packed the 2.15.0 candidate at tree f306eb70 and installed it in a fresh project. All 289 installed files matched the source byte for byte, and the installed CLI printed its help. The open-docs tests passed 15 of 15 on the tag, tarball URLs, examples, and reference. The v2.15.0 tag is unpublished, so its links and the site's skill downloads were not followed.",
-    "fingerprint": "f4dd4ca4bcae149a2dc40eeab77b214ed2a8741c16fc75144b0711a3ad6e6fc2"
+    "date": "2026-12-18",
+    "evidence": "Packed the 2.15.1 candidate from the release/2.15.1 tree and installed it in a fresh project. All 289 installed files matched the source byte for byte, the installed CLI printed its help, and the packed takes check passed. The open-docs tests passed 16 of 16 on the tag, tarball URLs, examples, reference, and instrument count. The v2.15.1 tag is unpublished, so its links and the site's skill downloads were not followed.",
+    "fingerprint": "79ed1c0bb5c9a9278f0f46e283d1afb76fb100f796c6fd6dcc769a3aad99b663"
   },
   "review.commands": {
     "assessment": "supported",
@@ -121,9 +121,9 @@
   },
   "samples.playback": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree f306eb70, sample-cli and sample-mixer passed 22 tests. The sources for this claim changed only in the package version. The 289 installed files of the packed 2.15.0 candidate matched the source. No recording was packed or rendered with the installed CLI in this review.",
-    "fingerprint": "15d0c775adcf93898e721e23c749d140939b434e1c3a3abeec4c9e8682058da8"
+    "date": "2026-12-18",
+    "evidence": "On the release/2.15.1 tree, sample-cli and sample-mixer passed 22 of 22 tests, and 33 of 33 with sample-files. No selected source for this claim changed; its passage changed only in the version link. The 289 installed files of the packed 2.15.1 candidate matched the source. No recording was packed or rendered with the installed CLI in this review.",
+    "fingerprint": "bde5e19b9712b020523b8a3afc2b950b218e5a9ff15d48c5c63b8ef1f9f1b4b4"
   },
   "score.duration": {
     "assessment": "supported",
@@ -205,9 +205,9 @@
   },
   "voice.guide": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree f306eb70, the instrumental and Emma tests passed 13 of 13, covering bank playback, fallback tones, formant settings, and MIDI lyrics. The sources for this claim changed only in the package version. The 24 and 25 letter labels were not retried by hand.",
-    "fingerprint": "6ab4ca1b257944417616adb0fca6ab87e4edc97cab10d0e6342148718276a4c2"
+    "date": "2026-12-18",
+    "evidence": "On the release/2.15.1 tree, the instrumental and Emma tests passed 13 of 13, covering bank playback, fallback tones, formant settings, and MIDI lyrics. No source for this claim changed; its passage changed only in the version link. The Python voice test was not run because pyworld is not installed here, and the 24 and 25 letter labels were not retried by hand.",
+    "fingerprint": "cb067ec7402258918dddc136b4443372917b284cb829827232bb91d79f11ee69"
   },
   "voice.melisma": {
     "assessment": "supported",
