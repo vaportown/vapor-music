@@ -299,6 +299,9 @@ function render({reset = false, remember = false, take = 0, view, reveal = false
   audio.start = grid.starts[start];
   if (!preserve && !audition) audio.offset = audio.loop ? audio.start : 0;
   if (reveal && take && !audio.playing && !audio.pending) audio.offset = cue(take);
+  // An edit replaces the audio prepared for Play. Prepare the new
+  // score at the same position, as a seek or a new selection does.
+  if (!dj.active() && !reviewing) audio.preparePlay();
   // A live reply may arrive while a pointer owns a note or the user is
   // composing text. Keep the current controls and focus until audition.
   refreshSession();
@@ -815,8 +818,11 @@ async function choose(take, jump = false, bar) {
   if (!audio.playing && !audio.pending) await audio.play();
 }
 function togglePlayback() {
-  if (audio.playing || audio.pending) audio.pause();
-  else audio.play();
+  if (audio.playing || audio.pending) {
+    audio.pause();
+    // Pausing closes the monitor. Prepare the position Play resumes from.
+    if (!dj.active() && !reviewing) audio.preparePlay(0);
+  } else audio.play();
 }
 click('play', togglePlayback);
 click('reviewPlay', togglePlayback);
