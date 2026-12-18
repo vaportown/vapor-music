@@ -3,45 +3,57 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
-
-// Vapor, Vapor Browser, and Vapor Music share one dark surface. These
-// are the dark roles of vapor-ui 0.1.13 (tokens/vapor.tokens.json) and
-// the window header its VaporWindowChrome measures. Change a value here
-// only together with the vapor-ui release that changes it.
-const shared = {
-  '--bg': '#141414',      // surface.panel
-  '--field': '#1c1c1c',   // surface.field
-  '--ink': '#f2f2f0',     // ink.primary
-  '--quiet': '#8c8c88',   // ink.secondary
+const css = read('studio/studio.css'), tokens = read('studio/vapor-tokens.css');
+const rule = (sheet, selector) => {
+  const at = sheet.indexOf(selector + ' {');
+  assert.ok(at >= 0, selector);
+  return sheet.slice(at, sheet.indexOf('}', at));
 };
-const header = {height: 38, buttonsInset: 78};
+const points = name => Number(tokens.match(new RegExp(name + ': (\\d+)px;'))[1]);
 
-test('Studio draws on the dark surface the other Vapor desktop apps use', () => {
-  const css = read('studio/studio.css');
-  const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
-  for (const [name, value] of Object.entries(shared))
-    assert.match(root, new RegExp(name + ': ' + value + ';'), name);
+// Vapor, Vapor Browser, and Vapor Music share one dark surface and one
+// Mac window header. vapor-ui defines both, and Studio carries a copy of
+// its stylesheet. Change a value in vapor-ui, then pin the new commit
+// with tools/vapor-ui.mjs.
+test('the copy of the vapor-ui stylesheet is the pinned one, under the MIT License', () => {
+  const pin = JSON.parse(read('studio/vapor-ui.json'));
+  assert.match(pin.commit, /^[0-9a-f]{40}$/);
+  assert.equal(createHash('sha256').update(readFileSync(new URL('../studio/vapor-tokens.css', import.meta.url))).digest('hex'), pin.sha256);
+  assert.match(tokens.split('\n')[0], /SPDX-License-Identifier: MIT$/);
+  const tool = fileURLToPath(new URL('../tools/vapor-ui.mjs', import.meta.url));
+  assert.equal(spawnSync(process.execPath, [tool]).status, 0);
+  assert.equal(spawnSync(process.execPath, [tool, 'main']).status, 2);
+});
+
+test('Studio takes its surface and text colors from the shared dark appearance', () => {
+  const root = rule(css, ':root');
+  for (const [name, role] of [['--bg', 'surface-panel'], ['--field', 'surface-field'], ['--ink', 'ink-primary'], ['--quiet', 'ink-secondary']])
+    assert.match(root, new RegExp(name + ': var\\(--vapor-' + role + '\\);'), name);
+  // Studio is dark whatever the system appearance.
+  assert.match(read('studio/index.html'), /<html lang="en" data-vapor-appearance="dark">/);
+  assert.match(rule(tokens, '[data-vapor-appearance="dark"]'), /--vapor-surface-panel: #[0-9a-f]{6};/);
+  // The build puts the shared stylesheet ahead of the rules that read it.
+  assert.match(read('studio/build.mjs'), /\[root \+ 'vapor-tokens\.css', /);
 });
 
 test('the Mac top bar has the height and window button inset of the other Vapor windows', () => {
-  const css = read('studio/studio.css'), main = read('desktop/main.cjs');
-  const rule = selector => {
-    const at = css.indexOf(selector + ' {');
-    assert.ok(at >= 0, selector);
-    return css.slice(at, css.indexOf('}', at));
-  };
-  const bar = rule("[data-chrome='mac'] header");
-  assert.match(bar, new RegExp('min-height: ' + header.height + 'px;'));
+  const main = read('desktop/main.cjs');
+  const height = points('--vapor-window-header-height'), inset = points('--vapor-window-buttons-inset');
+  const bar = rule(css, "[data-chrome='mac'] header");
+  assert.match(bar, /min-height: var\(--vapor-window-header-height\);/);
   assert.match(bar, /-webkit-app-region: drag;/);
   const pad = Number(bar.match(/padding: 0 (\d+)px;/)[1]);
-  const lead = Number(rule("[data-chrome='mac'] .project").match(/padding-left: (\d+)px;/)[1]);
-  assert.equal(pad + lead, header.buttonsInset);
+  assert.match(rule(css, "[data-chrome='mac'] .project"),
+    new RegExp('padding-left: calc\\(var\\(--vapor-window-buttons-inset\\) - ' + pad + 'px\\);'));
   // Three 14 point buttons, centered in the row.
   const [, x, y] = main.match(/trafficLightPosition: \{x: (\d+), y: (\d+)\}/).map(Number);
-  assert.equal(y, (header.height - 14) / 2);
-  assert.ok(x + 3 * 14 + 2 * 6 + 12 <= header.buttonsInset + 1);
+  assert.equal(y, (height - 14) / 2);
+  assert.ok(x + 3 * 14 + 2 * 6 + 12 <= inset + 1);
   assert.match(main, /process\.platform === 'darwin' && \{titleBarStyle: 'hidden'/);
 });

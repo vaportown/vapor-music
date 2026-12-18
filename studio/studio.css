@@ -15,13 +15,13 @@
 }
 :root {
   color-scheme: dark;
-  --bg: #141414;
+  --bg: var(--vapor-surface-panel);
   --footer: #101010;
-  --field: #1c1c1c;
+  --field: var(--vapor-surface-field);
   --selected: #252525;
-  --ink: #f2f2f0;
+  --ink: var(--vapor-ink-primary);
   --muted: #aaa9a6;
-  --quiet: #8c8c88;
+  --quiet: var(--vapor-ink-secondary);
   --line: #303030;
   --subtle: #262626;
   --hi: #ff895e;
@@ -204,7 +204,7 @@ header {
 /* Mac desktop: one 38 point row that is also the window's title bar.
    The window buttons end 66 points from the left edge. */
 [data-chrome='mac'] header {
-  min-height: 38px;
+  min-height: var(--vapor-window-header-height);
   padding: 0 12px;
   gap: 12px;
   -webkit-app-region: drag;
@@ -217,7 +217,8 @@ header {
   -webkit-app-region: no-drag;
 }
 [data-chrome='mac'] .project {
-  padding-left: 66px;
+  /* Past the window buttons, less the bar's own padding. */
+  padding-left: calc(var(--vapor-window-buttons-inset) - 12px);
   gap: 6px;
 }
 [data-chrome='mac'][data-fullscreen] .project {
@@ -255,7 +256,7 @@ header {
   height: 26px;
 }
 [data-chrome='mac'] :is(.project, .actions, .player) {
-  min-height: 38px;
+  min-height: var(--vapor-window-header-height);
 }
 @media (max-width: 880px) {
   [data-chrome='mac'] header {
@@ -1387,7 +1388,7 @@ body.hasSession #composer {
 }
 .cells button:hover:enabled,
 .cells button:focus-visible {
-  background: #f2f2f0;
+  background: var(--ink);
   color: #000;
 }
 #draftRows > div,
