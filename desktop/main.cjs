@@ -169,6 +169,8 @@ function connectEditor(win) {
   return agent.close;
 }
 
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
 if (!primary) app.quit();
 else app.on('window-all-closed', () => app.quit());
 app
@@ -184,6 +186,9 @@ app
       backgroundColor: '#101010',
       icon: join(__dirname, 'AppIcon.png'),
       title: 'Vapor Music',
+      // Match the Vapor and Vapor Browser windows: the window buttons sit
+      // inside the editor's 38 point top bar.
+      ...(process.platform === 'darwin' && {titleBarStyle: 'hidden', trafficLightPosition: {x: 13, y: 12}}),
       webPreferences: {
         preload: join(__dirname, 'preload.cjs'),
         contextIsolation: true,
@@ -230,10 +235,15 @@ app
       win.focus();
     });
     win.on('page-title-updated', (event) => event.preventDefault());
+    for (const [name, on] of [['enter-full-screen', true], ['leave-full-screen', false]])
+      win.on(name, () => win.webContents.send('studio:fullscreen', on));
     updates.start();
     await win.loadURL(page);
   })
-  .catch(() => {
-    dialog.showErrorBox('Cannot load the editor', 'Build the studio assets before running Vapor Music.');
-    app.quit();
+  .catch((error) => {
+    // Quitting while the editor loads cancels the load. Stay silent then.
+    if (!quitting) dialog.showErrorBox('Cannot load the editor', app.isPackaged
+      ? 'Vapor Music could not open its editor. Install the app again. ' + (error?.message ?? '')
+      : 'Build the studio assets before running Vapor Music.');
+    app.exit(quitting ? 0 : 1);
   });

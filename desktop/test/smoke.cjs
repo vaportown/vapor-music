@@ -1017,6 +1017,27 @@ async function checkEditor(win) {
       await new Promise(requestAnimationFrame);
   });
   console.log('A and B rendered.');
+  // On Mac the top bar is the title bar. The project menu starts past
+  // the window buttons, and empty space in the bar moves the window.
+  const bar = await run(() => {
+    const header = document.querySelector('header');
+    return {
+      chrome: document.documentElement.dataset.chrome ?? '',
+      height: header.getBoundingClientRect().height,
+      left: document.getElementById('files').getBoundingClientRect().left,
+      drag: getComputedStyle(header).getPropertyValue('-webkit-app-region'),
+      button: getComputedStyle(document.getElementById('files')).getPropertyValue('-webkit-app-region'),
+    };
+  });
+  if (process.platform === 'darwin') {
+    assert.equal(bar.chrome, 'mac');
+    assert.ok(bar.height <= 40, 'The Mac top bar is one compact row.');
+    assert.ok(bar.left >= 78, 'The project menu clears the window buttons.');
+    assert.deepEqual([bar.drag, bar.button], ['drag', 'no-drag']);
+  } else {
+    assert.equal(bar.chrome, '');
+    assert.ok(bar.left < 40);
+  }
   const original = await run(() => {
     const byId = (id) => document.getElementById(id);
     byId('share').click();

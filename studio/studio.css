@@ -201,6 +201,90 @@ header {
   flex: 1;
   gap: 10px;
 }
+/* Mac desktop: one 38 point row that is also the window's title bar.
+   The window buttons end 66 points from the left edge. */
+[data-chrome='mac'] header {
+  min-height: 38px;
+  padding: 0 12px;
+  gap: 12px;
+  -webkit-app-region: drag;
+}
+[data-chrome='mac'] header :is(button, select, input, label, [popover]) {
+  -webkit-app-region: no-drag;
+}
+/* A dialog can cover the bar in a short window. Keep it clickable. */
+[data-chrome='mac'] :is(dialog, [popover]) {
+  -webkit-app-region: no-drag;
+}
+[data-chrome='mac'] .project {
+  padding-left: 66px;
+  gap: 6px;
+}
+[data-chrome='mac'][data-fullscreen] .project {
+  padding-left: 2px;
+}
+[data-chrome='mac'] .identity {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+[data-chrome='mac'] .chooser {
+  font-size: 13px;
+  flex: none;
+  max-width: 60%;
+}
+[data-chrome='mac'] #meta {
+  margin-top: 0;
+}
+[data-chrome='mac'] #files {
+  width: 26px;
+  height: 26px;
+  font-size: 17px;
+}
+[data-chrome='mac'] header .icon {
+  height: 26px;
+}
+[data-chrome='mac'] header :is(.player, .actions) button {
+  height: 26px;
+}
+[data-chrome='mac'] #play {
+  min-width: 74px;
+  height: 26px;
+}
+[data-chrome='mac'] :is(.project, .actions, .player) {
+  min-height: 38px;
+}
+@media (max-width: 880px) {
+  [data-chrome='mac'] header {
+    row-gap: 0;
+  }
+  /* The title needs the room the window buttons take. */
+  [data-chrome='mac'] #meta {
+    display: none;
+  }
+  [data-chrome='mac'] .chooser {
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 580px) {
+  [data-chrome='mac'] .project {
+    flex: 0 0 100%;
+  }
+  [data-chrome='mac'] .player {
+    order: 2;
+    flex: 1;
+    justify-content: flex-start;
+  }
+  [data-chrome='mac'] .actions {
+    order: 3;
+  }
+  /* The overview below already shows the time. */
+  [data-chrome='mac'] #clock {
+    display: none;
+  }
+}
 .identity {
   min-width: 0;
 }

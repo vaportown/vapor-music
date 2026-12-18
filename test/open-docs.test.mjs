@@ -197,3 +197,10 @@ test('the documents install the version they describe', () => {
   assert.ok(read('skill/SKILL.md').split('\n').includes(`npx -y ${asset} check "<link>"`));
   assert.ok(read('docs/legacy.md').includes('./node_modules/.bin/vapor-music midi --seed 14 --bars 16'));
 });
+
+test('the language guide counts the instruments the reference lists', () => {
+  const families = new Set(instruments.map(row => row.family));
+  assert.ok(read('docs/language.md').includes(
+    `lists ${instruments.length} instruments in ${families.size} families.`));
+  assert.ok(read('docs/reference.md').includes(`## Instruments (${instruments.length})`));
+});

@@ -91,6 +91,7 @@ test('staying in the editor cancels a restart before ending the agent or schedul
     const win = {webContents: new EventEmitter()};
     const events = [];
     app.quit = () => events.push('quit');
+    app.exit = (code) => events.push('exit ' + code);
     const dialog = {
       showMessageBoxSync(parent, options) {
         assert.equal(parent, win);
@@ -115,7 +116,8 @@ test('staying in the editor cancels a restart before ending the agent or schedul
     assert.deepEqual(events.slice(-2), ['wait', 'close agent']);
     closed.resolve();
     await closed.promise;
-    assert.equal(events.at(-1), accept ? 'install' : 'quit');
+    // A second quit request is ignored after a terminate signal.
+    assert.equal(events.at(-1), accept ? 'install' : 'exit 0');
     assert.equal(events.filter((e) => e === 'install').length, Number(accept));
   }
 });

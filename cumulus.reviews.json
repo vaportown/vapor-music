@@ -163,9 +163,9 @@
   },
   "studio.desktop": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree f306eb70, the Studio workspace, decisions, transport, editor-replies, and live-edit tests passed within a run of 234, and 27 desktop tests passed. In muted Chrome for Testing 159 on a fresh Studio build, Undo and Redo survived a reload, a resent reply was accepted once at wide and narrow widths, playback continued after the session ended, and a reply that arrived during an invalid choice waited with both takes intact. The packaged desktop smoke was left to CI.",
-    "fingerprint": "9325fd5db29638231ce6214038249d3ac4ef6ac0261b5dee85622fe98282cd65"
+    "date": "2026-12-18",
+    "evidence": "On the fix/pick-open-links tree, 27 of 27 desktop tests passed and the smoke test passed in a development build on macOS, including the top bar check: one row under 40 points, the project menu 78 points from the left edge, and a drag region with buttons excluded. A window capture showed the three window buttons centered in the bar. At 800, 520, and 390 points the bar took two rows with a 101 point title and no overlapping controls, and dialogs were excluded from the drag region. A terminate signal 7, 1.2, and 0.6 seconds after launch each ended the process within 1 second with no dialog; before the change the process stayed alive for 8 seconds. The full suite on a second Mac ran 1,441 tests with 1,440 passed and 1 skipped before the last layout fix.",
+    "fingerprint": "908b59f30d4ad5aff04385a3bcc0d08b11bfd5322ef7ac813bfde06e3c29fbf6"
   },
   "studio.listening": {
     "assessment": "supported",
@@ -175,9 +175,9 @@
   },
   "studio.phrases": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On tree 1f8faa27, live-edit-revisions passed with a new test for ties and glides that only a mix creates. Three such replies now give linked rows, and every row can be taken alone. A fuzz probe over three seeds accepted 1,526 partial picks with none rejected or wrong. The library sweep still accepts 253 choices across 49 pieces, with Blue Atlas at Bars 6–7, Bar 8, and Bars 11–12. In muted Chrome for Testing 159 the bar picker, late reply, phrase, and arrangement trials passed. Hear now starts at the earliest picked or shown bar. That path was read but has no automated test.",
-    "fingerprint": "5def01e96c1f3628208d61bdd1eeffc4e6753d4fb74d246d4e842ad295118cb5"
+    "date": "2026-12-18",
+    "evidence": "On the fix/pick-open-links tree, 20 of 20 live-edit-revisions tests passed, and the linking test failed without the change. It covers a tie after a rest, a glide past the range in the first section, and the same phrase in a repeated later section. A fuzz probe of 1,500 cases on each of four seeds accepted every absolute-pitch pick (main rejected 2) and left scale-degree results unchanged. The library sweep accepted all 253 rows across 52 songs with 1,282 inside events matching B and 420,123 outside events matching A. The bar picker, rejected mix, phrase, and arrangement browser trials exited 0 in muted Chrome for Testing.",
+    "fingerprint": "3d494b7ccae9c715a320d4030b93bf5c2ffc9f79a01f820b44a8c1787d4889a6"
   },
   "studio.selection": {
     "assessment": "supported",

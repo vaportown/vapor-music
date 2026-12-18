@@ -380,3 +380,32 @@ test('a tie or glide that only the mix creates stays in one row with the bars it
     assert.equal(notes(resolve(song,take,new Set([rows[pick].key])) ?? take), kept);
   }
 });
+
+test('a tie after a rest links nothing, and a tie or glide past the range keeps its last note whole', async () => {
+  const rows = async (a, b, target, form = '') => {
+    const song = openProject('v19/human=0/p:piano/A=chords:C,F,C,G;p:' + a + form);
+    const job = await jobFor(song,target);
+    const take = reconcile(song, await replyFor(job, raw(job, b)));
+    const list = reviewBars(song,take);
+    // Every row can be taken alone.
+    for (const row of list) assert.doesNotThrow(() => resolve(song,take,new Set([row.key])), a);
+    return list.map(r => [r.start,r.end]);
+  };
+  const all = {section:0, start:0, end:4, part:'p'}, half = {...all, end:2};
+  // Both takes rest before the tie, so it sustains nothing in any mix.
+  assert.deepEqual(await rows('C4.,-D4,E4,F4','G4.,-E4,E4,F4',all), [[0,1],[1,2]]);
+  assert.deepEqual(await rows('C4,.D4,E4,F4','G4,.-E4,E4,F4',all), [[0,1],[1,2]]);
+  // One take still sounds into the tie, so the mix could extend its note.
+  assert.deepEqual(await rows('C4,D4,E4,F4','C4.,-D4,E4,A4',all), [[0,2],[3,4]]);
+  // Bar 3 glides from the last note of the range. Taking only B's held
+  // second bar would move the start of that glide.
+  assert.deepEqual(await rows('C4,D4,pE4,F4','D4,.',half), [[0,2]]);
+  assert.deepEqual(await rows('C4,D4,.,pE4','D4,.',half), [[0,2]]);
+  // The same phrase in a later section counts its bars from the start
+  // of the arrangement.
+  const later = {section:1, start:4, end:6, part:'p'};
+  assert.deepEqual(await rows('C4,D4,pE4,F4','D4,.',later,'/form=A.A'), [[4,6]]);
+  assert.deepEqual(await rows('C4,D4,E4,F4','D4,E4',later,'/form=A.A'), [[4,5],[5,6]]);
+  // Without a tie or glide after the range the bars stay separate.
+  assert.deepEqual(await rows('C4,D4,E4,F4','D4,E4',half), [[0,1],[1,2]]);
+});
