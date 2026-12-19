@@ -17,7 +17,7 @@ vapor-music render - --out song.wav < song.txt
 Can you sing the hook over the bass across a section change? Say if you only read the score. Fix warnings.
 
 ```sh
-npx -y https://github.com/vaportown/vapor-music/releases/download/v2.15.1/vapor-music-2.15.1.tgz check "<link>"
+npx -y https://github.com/vaportown/vapor-music/releases/download/v2.16.0/vapor-music-2.16.0.tgz check "<link>"
 ```
 
 In these examples, replace `vapor-music` with the part of the line above from `npx` through `.tgz`.
@@ -45,7 +45,7 @@ The proposal URL contains the whole score. Share the excerpt for bars 5 through 
 
 ## Use local vocals and samples
 
-For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.15.1/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
+For a sung request, deliver rendered audio. The score URL alone plays the guide. Follow [the local singer](https://github.com/vaportown/vapor-music/blob/v2.16.0/docs/vocals.md#record-a-connected-line) to make a time-aligned `bf_emma` WAV, or use the supplied recording. Keep audio outside the score. For chops, add a second `emma` part whose `words` select syllables from the lead.
 
 ```sh
 vapor-music pack - --take lead=line.wav --chop bits=lead < song.txt > pack.json
@@ -53,9 +53,9 @@ vapor-music check - --samples pack.json < song.txt
 vapor-music render - --samples pack.json --stems mix < song.txt
 ```
 
-Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.15.1/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
+Keep the [sample pack](https://github.com/vaportown/vapor-music/blob/v2.16.0/docs/samples.md) beside the WAVs. Use a fresh output directory. Omit `--chop` for the whole take alone.
 
-Split with `vapor-music media stems mix.wav --out layers`. Run `vapor-music media notes bass.wav --out a`. Compare `a/notes.mid` with the recording. Combine parts with `vapor-music media arrange a/notes.json b/notes.json --out band`. Supply `--key Dm --chords 'Dm,Gm,A7,Dm'` or treat C as a placeholder. See [models](https://github.com/vaportown/vapor-music/blob/v2.15.1/docs/media.md).
+Split with `vapor-music media stems mix.wav --out layers`. Run `vapor-music media notes bass.wav --out a`. Compare `a/notes.mid` with the recording. Combine parts with `vapor-music media arrange a/notes.json b/notes.json --out band`. Supply `--key Dm --chords 'Dm,Gm,A7,Dm'` or treat C as a placeholder. See [models](https://github.com/vaportown/vapor-music/blob/v2.16.0/docs/media.md).
 
 ## Continue a listening session
 
