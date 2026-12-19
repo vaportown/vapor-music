@@ -5,7 +5,7 @@
 // This text is the teacher's whole education, so it is written with care and kept in one place.
 
 import {styles as engineStyles} from '../compose/styles.mjs';
-import {planSchema, planInstruments, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from '../compose/plan-schema.mjs';
+import {planSchema, planInstruments, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics, contours} from '../compose/plan-schema.mjs';
 import {instruments} from '../track/catalog.mjs';
 
 /** Styles the engine is learning now; the plan writer may use them before they land. */
@@ -62,8 +62,9 @@ range). The SECOND (weight 0.2 or more) colours harmony and instrument choices. 
 whose descriptions best fit the request; blend when the request blends or when a second style adds the right colour.
 ${styleLines}
 
-mood: six axes from -1 to 1. energy (calm to driving), valence (dark or sad to bright or happy), space (dry and close to vast and reverberant),
-density (sparse to busy), complexity (plain to harmonically and rhythmically rich), warmth (cold, digital to warm, analogue, acoustic).
+Give mood six values from -1 to 1. Use energy (restful to driving), valence (sad to bright), space (dry to reverberant),
+density (sparse to busy), complexity (few changes to intricate harmony and rhythm), and warmth (cold to warm).
+Optional tension runs from -1 to 1. A higher value can favour a tonic bass against changing chords in a turnaround.
 
 tempo: beats per minute, idiomatic for the style and the request. A stated tempo is obeyed exactly. "slow" is usually under 80, "fast" over 130.
 
@@ -76,6 +77,10 @@ meter: ${meters.join(', ')}. 3/4 for minuets, waltzes, sarabandes, many hymns an
 lilting folk. 12/8 for slow blues and shuffled ballads. 2/4 for marches and polkas. Otherwise 4/4.
 
 swing: true for jazz, lofi, shuffles and swung hip hop; leave it out otherwise.
+
+For a gradual opening, set opening to layered. In an intro of at least four bars, let one part carry the downbeat while a pad or
+arpeggio waits. Use together to keep the written entrances. Set contrast from 0 for even section dynamics to 1 for the widest range.
+Try 0.7 for a stronger return. Plans default to together and 0.45.
 
 texture: ${textures.join(', ')}. contrapuntal means independent melodic voices (fugue, canon, invention, motet). chorale means four-part
 block harmony with good voice leading. melody-accompaniment is a tune over chords. groove is a rhythm-section piece. ostinato means repeating
@@ -92,8 +97,8 @@ voice3 (tenor) and bass, often choir, organ or brass. Classical, early and contr
 typical; a solo piece can be one or two. Honour every instrument the prompt names, mapped to the closest catalogue entry. Catalogue:
 ${instrumentLines}
 
-motif: an optional description of the main tune: contour (${['arch', 'rise', 'fall', 'wave', 'static', 'zigzag'].join(', ')}), rhythm
-(long, even, dotted, syncopated, running, lilting), range (narrow, medium, wide).
+Describe the main tune in motif. For a pitch direction choose contour from ${contours.join(', ')}.
+For rhythm choose long, even, dotted, syncopated, running, or lilting. For range choose narrow, medium, or wide. Omit unused fields.
 
 sections: 1 to 14, in order. Each has:
 - role: ${sectionRoles.join(', ')}. Use classical roles for classical forms (theme, variation, exposition, episode, development,

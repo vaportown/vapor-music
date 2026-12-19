@@ -61,9 +61,9 @@
   },
   "compose.expression": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "On 3e38ad6 with compose.mjs a002659 and devices.mjs 38a55a7, node --test test/expression.test.mjs test/studio-composer.test.mjs test/studio-cli.test.mjs test/studio-project.test.mjs passed 104 tests. Club seed 7 put the pad on bar 3 or bar 1 and kept its next entrance on bar 9. Contrast 0, 0.45, 0.7, and 1 wrote opening strengths 100, 69, 51, and 30. Ambient kept its first chord. The plan, contour, prompt, and turnaround cases passed.",
-    "fingerprint": "dddbd073dab003b209589845a0946400575eb86547ced96ee4fe35ad3be84683"
+    "date": "2026-12-19",
+    "evidence": "On acc68fc with the pitch revision in motif.mjs (blob b9064b4), node --test test/expression.test.mjs test/studio-composer.test.mjs test/studio-cli.test.mjs test/studio-project.test.mjs passed 105 tests. Club seed 7 moves the pad from beat 0 to beat 8 and the intro from 69 to 51. Its next section keeps its entrance. The ambient pad starts at 0, a jazz turnaround accepts the tonic pedal, and 52 published A scores match their hashes. All six contours kept written lead rhythms and performed attacks in club and citypop. Plan options omit null settings and preserve contrast 0.",
+    "fingerprint": "58fd451d719422524f87d19fc2f4f3478b7a0fa0571b878948d6bf342317f851"
   },
   "dj.blend": {
     "assessment": "supported",

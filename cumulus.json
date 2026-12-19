@@ -22,11 +22,11 @@
         {"path": "compose/generate.mjs", "contains": "instrumental, opening, contrast, contour}).text"},
         {"path": "compose/plan-schema.mjs", "contains": "export const contours ="},
         {"path": "compose/plan-schema.mjs", "contains": "export const openings ="},
-        {"path": "compose/plan.mjs", "contains": "opening: plan.opening, contrast: plan.contrast"},
+        {"path": "compose/plan.mjs", "line": "opening: plan.opening ?? undefined, contrast: plan.contrast ?? undefined,"},
         {"path": "compose/plan.mjs", "contains": "plan.mood?.tension"},
         {"path": "compose/harmony.mjs", "contains": "r() < .35 + .3 * tension"},
         {"path": "compose/motif.mjs", "range": {"start": "function direction(contour, position, index) {", "end": "default: return 0;"}},
-        {"path": "compose/motif.mjs", "contains": "target(absolute, notes.length)"},
+        {"path": "compose/motif.mjs", "range": {"start": "if (contour) {", "end": "note.alter = alterFor(key, chord, note.i);"}},
         {"path": "compose/prompt.mjs", "range": {"start": "'layered intro': w({}, {}, {opening: 'layered'}), 'start together': w({}, {}, {opening: 'together'}),", "end": "'rising melody': w({}, {}, {contour: 'rise'}), 'falling melody': w({}, {}, {contour: 'fall'}),"}},
         {"path": "track/dj.mjs", "contains": "instrumental, opening, contrast, contour,"},
         {"path": "bin/vapor-music.mjs", "range": {"start": "const {opening, contour, contrast} = values;", "end": "} else console.log(scoreURL(generate(values.style ? options : {...surprise(seed), ...expression})));"}}

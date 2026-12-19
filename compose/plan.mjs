@@ -177,7 +177,7 @@ export function planOptions(raw, extra = {}) {
   const plan = normalizePlan(raw);
   const key = planKey(plan);
   return {
-    opening: plan.opening, contrast: plan.contrast,
+    opening: plan.opening ?? undefined, contrast: plan.contrast ?? undefined,
     ...extra,
     intent: {blend: plan.styles, mood: plan.mood, swing: plan.swing ?? undefined, meter: plan.meter},
     tempo: plan.tempo ?? undefined, key: key ?? undefined, title: plan.title || undefined,

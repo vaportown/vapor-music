@@ -6,6 +6,8 @@
     "mix-downbeat": {"path": "compose/production.mjs", "before": "replacesArp(style) ? 'together' : undefined", "after": "replacesArp(style) ? 'layered' : undefined", "expect": ["compose.expression", "studio.listening"], "expectBroken": ["compose.expression"]},
     "mix-peak": {"path": "compose/production.mjs", "before": ">= sectionStrength(.8);", "after": ">= 91;", "expect": ["studio.listening"], "expectBroken": ["studio.listening"]},
     "contour-direction": {"path": "compose/motif.mjs", "before": "case 'rise': return 2 * position - 1;", "after": "case 'rise': return 0;", "expect": ["compose.expression"]},
+    "contour-fit": {"path": "compose/motif.mjs", "before": "fit(n, chord, note.strong, note.land)", "after": "note.i", "expect": ["compose.expression"]},
+    "contour-control": {"path": "compose/motif.mjs", "before": "if (motif.feel.short) tok = 'q' + tok;", "after": "if (false) tok = 'q' + tok;", "expect": []},
     "contour-wiring": {"path": "compose/compose.mjs", "before": "contour: p.contour,", "after": "contour: null,", "expect": ["compose.expression"], "expectBroken": ["compose.expression"]},
     "intro-doc": {"kind": "document", "path": "docs/composing.md", "before": "The pad joins on bar three", "after": "The pad joins on bar five", "expect": ["compose.expression"]},
     "contrast-skill": {"kind": "document", "path": "skill/SKILL.md", "before": "`--contrast 0` for even dynamics", "after": "`--contrast 1` for even dynamics", "expect": ["compose.expression"]},

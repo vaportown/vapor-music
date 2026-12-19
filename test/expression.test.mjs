@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compose, composeFromPlan, generate, interpret, normalizePlan, planGrammar, planSchema} from '../compose/index.mjs';
+import {compose, composeFromPlan, generate, interpret, normalizePlan, planGrammar, planOptions, planSchema} from '../compose/index.mjs';
 import {formatTrack, parseTrack, resolveScene} from '../track/parse.mjs';
 import {perform} from '../track/perform.mjs';
 import {layerOpening} from '../compose/devices.mjs';
@@ -124,6 +124,9 @@ test('a written plan opts into a layered opening and wider dynamics separately',
 });
 
 test('a model can name an entrance, contrast, and harmonic tension', () => {
+  assert.equal(planOptions({}).opening, undefined);
+  assert.equal(planOptions({}).contrast, undefined);
+  assert.equal(planOptions({contrast: 0}).contrast, 0);
   const plan = normalizePlan({opening: 'layered', contrast: .8, mood: {tension: 2}});
   assert.equal(plan.opening, 'layered');
   assert.equal(plan.contrast, .8);
@@ -142,7 +145,7 @@ test('a model can name an entrance, contrast, and harmonic tension', () => {
 test('the contour in a plan steers the lead up or down within the same chord sequence', () => {
   const pitches = contour => {
     const p = play(composeFromPlan({...sketch, motif: {contour}}, {seed: 7}).text);
-    return p.events.filter(e => p.parts[e.part].id === 'lead' && e.beat < p.sections[1].startBeat + 16).map(e => e.pitch);
+    return p.events.filter(e => p.parts[e.part].id === 'lead').map(e => e.pitch);
   };
   const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   const travel = a => mean(a.slice(-3)) - mean(a.slice(0, 3));
@@ -151,6 +154,25 @@ test('the contour in a plan steers the lead up or down within the same chord seq
   const paths = planSchema.properties.motif.properties.contour.enum.map(c => pitches(c).join());
   assert.equal(new Set(paths).size, paths.length);
   assert.deepEqual(pitches('constructor'), pitches(undefined));
+});
+
+test('steering the lead keeps the rhythm of the original and its answers', () => {
+  const rhythm = (style, contour) => {
+    const {plan, text} = compose({style, seed: 7, contour});
+    const lead = plan.band.find(seat => seat.role === 'lead').id;
+    // A glide connects the releases of adjacent notes. Compare the written
+    // end and performed attack so a pitch-dependent glide can follow the tune.
+    const ends = new Map();
+    const p = perform(parseTrack(text), {onAttack: (e, _, end) => ends.set(e, end)});
+    const notes = p.events.filter(e => p.parts[e.part].id === lead);
+    assert.ok(notes.length > 0 && notes.every(e => Number.isFinite(ends.get(e))));
+    return notes.map(e => [e.beat, ends.get(e), e.t]);
+  };
+  for (const style of ['club', 'citypop']) {
+    const original = rhythm(style);
+    for (const contour of planSchema.properties.motif.properties.contour.enum)
+      assert.deepEqual(rhythm(style, contour), original, style + ' ' + contour);
+  }
 });
 
 test('prompt words, structured intent, and direct controls agree', () => {
