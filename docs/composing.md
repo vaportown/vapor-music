@@ -4,16 +4,15 @@ Build a piece around one phrase, then change who plays it, where it lands, and h
 
 ## Hear a change in context
 
-[Save Me a Seat](https://vapor.town/music#style-highlife) gives three guitarists different parts of one tune. Play the section called Pass. Listen once for the bell and once for the high guitar. In A, the guitarist waits more than half a bar before answering. In B, the player starts each of the first seven bars on a long A. Both versions keep the last reply.
+[Save Me a Seat](https://vapor.town/music#style-highlife) gives three guitarists different parts of one tune. Play the highlight at bar 45. In Pass, the high guitar waits more than half a bar before answering. Tap the bell until you can predict the entrance.
 
-Run these commands with the [installed CLI](../README.md). Open the two links they print. Drop `--part lead` to hear the same eight bars with the band.
+Use the [installed CLI](../README.md) to hear the high guitar alone. Open the link it prints. Drop `--part lead` to hear the same eight bars with the band.
 
 ```sh
-vapor-music demo highlife a | vapor-music excerpt - --start 45 --end 52 --part lead
-vapor-music demo highlife b | vapor-music excerpt - --start 45 --end 52 --part lead
+vapor-music demo highlife | vapor-music excerpt - --start 45 --end 52 --part lead
 ```
 
-Listen to the long A against the changing bass. It is the seventh of Bm7 and the sixth of C6. Holding that one pitch makes another player responsible for the change of color. If the ear loses the bell, try keeping A only in bars 45, 47, and 49.
+In bar 51, sing D, B, A, and F sharp. The first three notes come from the start of Call. The fourth lands on the fifth of B minor. Try holding A over the changing bass. It is the seventh of Bm7 and the sixth of C6.
 
 ### Ask an agent for another take
 
@@ -21,7 +20,7 @@ Keep the original score with the request. Use a fresh directory for these files.
 
 ```sh
 vapor-music demo highlife notes
-vapor-music demo highlife a > original.url
+vapor-music demo highlife > original.url
 vapor-music brief - --section 8 --part lead --with-parts \
   --instruction "Hold A over Bm7 in bars 45, 47, and 49. Leave space for the bell over C6. Keep bar 52." \
   < original.url > request.json
@@ -34,7 +33,7 @@ vapor-music propose - --context request.json --response take.json < original.url
 vapor-music excerpt - --start 45 --end 52 < take.url
 ```
 
-Count the bell strokes through the new entrance. Compare the end of bar 52 with the start of the next section in the full score. If the source has changed, create another brief from that version. To try this while playing, use the [Studio editor](https://github.com/vaportown/vapor-music/blob/v2.16.0/desktop/README.md#ask-for-a-take).
+Count the bell strokes through the new entrance. Compare the end of bar 52 with the start of the next section in the full score. If the source has changed, create another brief from that version. To try this while playing, use the [Studio editor](https://github.com/vaportown/vapor-music/blob/v2.17.0/desktop/README.md#ask-for-a-take).
 
 For a dense transcription, select the bars you want to change. On this score, add `--start 45 --end 48` to the brief command to send the first four bars of Pass. The CLI and Studio check that the example fits before you ask for a reply. Keep the request within 128 KiB. The agent can change up to 4,096 characters per clip, with 8 KiB for the entire reply.
 
@@ -62,7 +61,7 @@ Listen to the guitar alone. The strokes start close and dry in bar 45. By bar 52
 
 ### Read a library piece
 
-Run `vapor-music demo` to find a piece. For any style ID, `notes` gives you a listening cue, a proposed edit, production choices, and sources. `source` generates a starting point from the style and seed. Compare it to `a` to study the arrangement. `b` changes a part of A. To write a different piece with the same production settings, try `vapor-music produce --style highlife --seed 21`.
+Run `vapor-music demo` to find a piece. For any style ID, `notes` gives you a listening cue, a proposed edit, production choices, and sources. `source` generates a starting point from the style and seed. Omit the last argument to hear the published arrangement. To write a different piece with the same production settings, try `vapor-music produce --style highlife --seed 21`.
 
 Use these as starting points for your own band. The same question can lead to several answers.
 

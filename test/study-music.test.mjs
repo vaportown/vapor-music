@@ -667,3 +667,50 @@ test('the bass anticipates the chorus and the alto brings its Lake phrase into O
     for (const bar of [3, 4]) assert.deepEqual(pitches(p, 'haze', 'Overpass', bar), []);
   }
 });
+
+test('Blue Atlas introduces the pluck, pulse, and chord on successive bars', () => {
+  const p = performanceFor(demo('synthwave').a);
+  assert.deepEqual(pitches(p, 'reply', 'Intro', 1), [77, 76, 72, 74]);
+  for (const [part, entry] of [['arp', 2], ['pad', 3]]) {
+    for (let bar = 1; bar < entry; bar++) assert.deepEqual(pitches(p, part, 'Intro', bar), []);
+    assert.ok(pitches(p, part, 'Intro', entry).length);
+  }
+});
+
+test('Dim Pool leaves the last two low As to the nylon thumb', () => {
+  const p = performanceFor(demo('bossa').a);
+  assert.ok(pitches(p, 'bass', 'Outro', 2).length);
+  for (const bar of [3, 4]) {
+    assert.deepEqual(pitches(p, 'bass', 'Outro', bar), []);
+    assert.deepEqual(pitches(p, 'thumb', 'Outro', bar), [45]);
+  }
+  assert.deepEqual(pitches(p, 'keys', 'Outro', 4), []);
+  assert.ok(pitches(p, 'gtr', 'Outro', 4).includes(71));
+});
+
+test('Tea Stain brings back the falling third an octave higher without the brushes', () => {
+  const p = performanceFor(demo('lofi').a);
+  const opening = pitches(p, 'right', 'Intro', 1);
+  assert.deepEqual(opening, [67, 63]);
+  assert.deepEqual(pitches(p, 'right', 'Break', 1), opening.map(n => n + 12));
+  assert.deepEqual(pitches(p, 'drums', 'Break', 1), []);
+});
+
+test('the winds leave the two marimbas exposed on the first bar of unison', () => {
+  const p = performanceFor(demo('process').a);
+  for (const part of ['line', 'third']) {
+    assert.ok(pitches(p, part, 'Five', 4).length);
+    assert.deepEqual(pitches(p, part, 'Five', 5), []);
+    assert.ok(pitches(p, part, 'Five', 6).length);
+  }
+});
+
+test('the oud states the return before the violin and flute join in ten', () => {
+  const p = performanceFor(demo('samai').a);
+  const s = p.sections.find(s => s.name === 'Return');
+  assert.deepEqual(s.meter, [10, 8]);
+  for (const [part, entry] of [['oud', 1], ['bow', 2], ['reed', 3]]) {
+    const event = p.events.find(e => e.section === s.index && p.parts[e.part].id === part);
+    assert.equal(event.beat, s.startBeat + (entry - 1) * s.beatsPerBar);
+  }
+});

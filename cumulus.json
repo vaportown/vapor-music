@@ -267,11 +267,12 @@
       "targets": [
         {"path": "skill/SKILL.md", "quote": "read `studies[song.source.style]`"},
         {"path": "README.md", "quote": "Read the same study in JavaScript"},
+        {"path": "README.md", "quote": "Tap the bell and listen for the high guitar"},
         {"path": "README.md", "quote": "const study = studies["},
         {"path": "README.md", "quote": "import {listeningSet, highlightFor, studies} from 'vapor-music/examples';"},
         {"path": "skill/SKILL.md", "quote": "Use the numbered cues or style IDs from `vapor-music demo`"},
         {"path": "skill/SKILL.md", "quote": "vapor-music produce --style trap"},
-        {"path": "docs/composing.md", "quote": "In A, the guitarist waits"},
+        {"path": "docs/composing.md", "quote": "In Pass, the high guitar waits"},
         {"path": "docs/composing.md", "quote": "Run `vapor-music demo` to find a piece."},
         {"path": "README.md", "quote": "`highlight.bar` takes you"},
         {"path": "README.md", "quote": "vapor-music demo highlife notes", "context": "line"},
