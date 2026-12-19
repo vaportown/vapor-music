@@ -886,7 +886,7 @@ export const listeningSet = [
     changes:
       'Put the bass octave on the backbeat and slip muted guitar strokes between the bass notes. Give the Wurli a line of its own at half time. Close with two band hits.',
     production:
-      'Start with finger bass, a close kit, and three Wurli notes. Place the keys 14 ms late on the left. Answer 5 ms behind the beat on the right with a palm-muted guitar. Keep the bass ghosts short. Leave the lead out of Pocket. In Cut, take away the muted part for a bar and hold the next bass fifth across beat four.',
+      'Open with finger bass and a close kit. In bar two, bring in the Wurli chord halfway between beats two and three. Place the keys 14 ms late on the left. Answer 5 ms behind the beat on the right with a palm-muted guitar. Keep the bass ghosts short. Leave the lead out of Pocket. In Cut, take away the muted part for a bar and hold the next bass fifth across beat four.',
     source: {style: 'funk', seed: 16},
     published: 'ab9a2a01a5d879cf11b94794d59b2234642c148fdb1f39906e6883b976abac76',
     part: 'bass',
@@ -1667,7 +1667,7 @@ export const listeningSet = [
     changes:
       'Bring the catch forward by narrowing the vibrato behind it. Open an accordion solo in the middle and let the violin start the rush home.',
     production:
-      'Start with a two-beat walk in the bass. Let the bellows sigh on the weak halves of the beats. Shape the Freygish second and third with a crushed upper neighbor and a short release. Sing each eight-bar strain twice. Change the inflection and the player on the repeat while keeping the dance legible.',
+      'Give the clarinet the first bar alone. Let the bellows sigh on the weak halves of the beats from bar two. Bring in the two-beat bass walk after four bars of Call. Shape the Freygish second and third with a crushed upper neighbor and a short release. Sing each eight-bar strain twice. Change the inflection and the player on the repeat while keeping the dance legible.',
     source: {style: 'klezmer', seed: 106},
     published: '07b89596f30fcf3ebf3c0aa7eeac2ed8ab56d75293c6f23532c493cee6161eb8',
     part: 'reed',
