@@ -14,16 +14,16 @@ import {writeEnding} from './transitions.mjs';
 import {critique} from './critic.mjs';
 import {editLimits, perform} from '../track/perform.mjs';
 import {makeMotif, writeMelody, harmonise, guideTones, shadowTune} from './motif.mjs';
-import {rng, clamp, joinBars} from './write.mjs';
+import {rng, clamp} from './write.mjs';
 import {writeScenes} from './scenes.mjs';
 import {parseKey, pitchClassName, mod} from '../track/theory.mjs';
 import {parseTrack, formatTrack, version} from '../track/parse.mjs';
-import {splitBars} from '../track/clips.mjs';
 import {instrument} from '../track/catalog.mjs';
 import {planOptions} from './plan.mjs';
+import {contours, openings} from './plan-schema.mjs';
 import {meterOf, fitChords, meterGroove} from './meter.mjs';
 import {fitPlayers} from './register.mjs';
-import {planSection, arrange} from './devices.mjs';
+import {planSection, arrange, layerOpening, delayEntry} from './devices.mjs';
 import {choosePeriodForm, periodForm, roleHarmony} from './classical.mjs';
 
 // The composer. It reads a request (words, or a style and a seed), decides on
@@ -56,6 +56,12 @@ const roleForInstrument = entry => {
 };
 const baseRole = role => role.replace(/\d$/, '');
 const pairedArps = style => style === 'hyperpop' || style === 'industrial';
+
+const defaultContrast = .7;
+export function sectionStrength(energy, contrast = defaultContrast) {
+  const width = 100 * contrast;
+  return Math.round(100 - width + width * energy);
+}
 
 /** Choose the styles of a piece from an intent, or by seed when it names none. */
 function chooseBlend(intent, r, style, cross) {
@@ -279,11 +285,19 @@ export function plan(options = {}) {
   const titleWord = intent.title.length ? r.pick(intent.title) : null;
   // A concert style chooses its form first, since the form brings its meter (a minuet is in three).
   const period = choosePeriodForm(rd, seed, asked, intent.form);
+  // A supplied arrangement keeps its entrances and its original dynamic
+  // range unless the writer asks the composer to change them.
+  const opening = options.opening ?? intent.opening;
+  const contrast = options.contrast ?? intent.contrast;
+  const contour = options.contour ?? options.planned?.motif?.contour ?? intent.contour;
   const title = options.title ?? (titleWord ? (r() < .5 ? r.pick(titleWords.first) + ' ' + titleWord : titleWord + ' ' + r.pick(titleWords.second)) : r.pick(titleWords.first) + ' ' + r.pick(titleWords.second));
   return {
     intent, seed, r, blend, rhythmName, colourName, accentName, rhythm, colour, rd, cd, feel: feel?.name ?? null, tempo, keyText, key, band: kept,
     space, echo: colour.echo ?? rhythm.echo ?? null, swing, shuffle, human: colour.human ?? rhythm.human, master: pairedArps(rhythmName) ? rhythm.master : colour.master ?? (warm ? 'glue35.tape25' : null), title,
     fixedTempo: requestedTempo != null,
+    opening: openings.includes(opening) ? opening : options.planned ? 'together' : 'layered',
+    contrast: Number.isFinite(contrast) ? clamp(contrast, 0, 1) : options.planned ? .45 : defaultContrast,
+    contour: contours.includes(contour) ? contour : null,
     half: intent.half, length: clamp((options.length ?? 1) * intent.length, .35, 2.4), formHint: intent.form, mood: m,
     planned: options.planned ?? null, meter: asked ?? period?.meter ?? (blend.length === 1 ? rhythm.meter : null) ?? null, periodForm: period?.form ?? null
   };
@@ -479,6 +493,9 @@ function baseForm(p) {
  *   style, with   a style and an optional second style to cross it with
  *   seed     any integer; the same options and seed always write the same piece
  *   key, tempo, title, length   fixed choices
+ *   opening   layered or together for a generated intro
+ *   contrast  how far quieter sections fall below full strength (0 to 1)
+ *   contour   direction of the lead melody
  *   drafts   write this many and keep the one the critic likes best (1 to 8)
  * Returns {text, plan}.
  */
@@ -693,7 +710,7 @@ function draft(options) {
       let line = written.get(id + '|' + passes);
       if (!line) {
         const write = (how, seed) => writeMelody({
-          motif: useMotif, key, chords, r: rs.fork(seed), form: develop === 'verse' ? 'sentence' : p.cd.lead.form ?? 'period',
+          motif: useMotif, key, chords, r: rs.fork(seed), contour: p.contour, form: develop === 'verse' ? 'sentence' : p.cd.lead.form ?? 'period',
           develop: how === 'verse' || how === 'solo' || how === 'state' ? 'state' : how, low, high: how === 'verse' ? high - 2 : high,
           colourful: p.cd.lead.colourful + .2 * Math.max(0, p.mood.complexity), glide: p.cd.lead.glide, center: how === 'climax' ? Math.round((low + high) / 2) + 2 : null
         });
@@ -757,7 +774,9 @@ function draft(options) {
       const tonic = mod(key.tonic + (key.scale === 'maj' ? 2 : 1), 12);
       fields.set('key', pitchClassName(tonic) + (p.keyText.match(/(m|\.\w+)$/)?.[0] ?? ''));
     }
-    if (section.energy !== undefined) fields.set('energy', String(Math.round(clamp(55 + 45 * energy, 40, 100))));
+    // Keep density and playing choices tied to the original energy.
+    // Change only the written strength, with the same ceiling at any contrast.
+    if (section.energy !== undefined) fields.set('energy', String(sectionStrength(energy, p.contrast)));
     fields.set('into', section.into ?? 'none');
     // Before the drums first come in, the way in is chosen: a pickup that quotes one lane of the groove,
     // a riser, a crash, a stop, or nothing at all.
@@ -768,9 +787,11 @@ function draft(options) {
       writeEnding(fields, rs.fork(71), {kit: kit.id, groove: '~' + idiom, entering: true, lift: energy > .5, canStop: true});
       if (playerEndings && fields.get('into') !== 'stop') fields.set('into','none');
     }
-    // Staggered entrances: in a long section, a part that was not playing before may wait and come in halfway,
-    // so the arrangement keeps building inside the section instead of only at its edges.
     const before = scenes.at(-1)?.fields;
+    if (!before && p.opening === 'layered' && section.type === 'intro' && !devices && !section.devices?.length
+      && !paired && !pairedArps(p.rhythmName) && !pairedArps(p.colourName))
+      layerOpening(fields, band, section.bars);
+    // In a long section a part that was resting can wait until halfway.
     if (section.bars >= 16 && before && section.type !== 'outro') {
       const rs2 = rs.fork(97);
       for (const seat of band) {
@@ -779,10 +800,8 @@ function draft(options) {
         if (silent(value) || !silent(before.get(seat.id)) || (paired && seat === arp)) continue;
         if (!['arp', 'pad', 'counter', 'texture', 'perc'].includes(baseRole(seat.role)) && seat.role !== 'pad2' && seat.role !== 'arp2') continue;
         if (instrument(seat.inst.split('.')[0])?.kind === 'kit' || rs2() > .55) continue;
-        const frame = /^[KRV]/.test(value) ? value[0] : '', body = splitBars(frame ? value.slice(1) : value);
         const wait = Math.floor(section.bars >= 32 && rs2() < .4 ? section.bars / 4 : section.bars / 2);
-        const filled = Array.from({length: section.bars - wait}, (_, i) => body[(wait + i) % body.length]);
-        fields.set(seat.id, frame + joinBars([...Array(wait).fill('.'), ...filled]));
+        delayEntry(fields, seat.id, section.bars, wait);
       }
     }
     scenes.push({name: section.name, fields});

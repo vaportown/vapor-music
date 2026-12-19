@@ -10,6 +10,7 @@ import {baseOf, pitchToken} from './counterpoint.mjs';
 import {ensembles} from './ensembles/index.mjs';
 import {fitPlayers} from './register.mjs';
 import {generate} from './generate.mjs';
+import {sectionStrength} from './compose.mjs';
 
 // Composer roles and the player carrying that part in the published mix.
 // Read sound design from the score itself so a mix revision travels with it.
@@ -117,6 +118,8 @@ function trade(line, first) {
   return frame + bars.map((bar, i) => (i % 4 < 2) === first ? bar : '.').join(',');
 }
 
+const replacesArp = style => style === 'club' || style === 'industrial';
+
 // Keep the written harmony and form. Use chord degrees for new lines so
 // the rhythm works across keys. Clear answers when a scene inherits a rest.
 function arrange(track, style, mix) {
@@ -142,7 +145,7 @@ function arrange(track, style, mix) {
   }
   if (style === 'celtic' && !track.parts.some(p => p.id === 'whistle') && track.scenes.some(s => s.name === 'A2'))
     track.parts.push({...players.get('flute'), id: 'whistle'});
-  if (['club', 'industrial'].includes(style)) {
+  if (replacesArp(style)) {
     // A filter sweep on an inherited arpeggio can bring the high clicks back.
     track.parts = track.parts.filter((p) => p.id !== 'arp');
     for (const scene of track.scenes) scene.fields = scene.fields.filter((f) => f.target !== 'arp');
@@ -163,7 +166,9 @@ function arrange(track, style, mix) {
       if (old) old.value = value;
       else scene.fields.push({target, sub, value});
     };
-    const peak = Number(clip('energy')) >= 91;
+    // The extra players enter at .8 in the form, whatever strength the
+    // composer writes for that point on the dynamic curve.
+    const peak = Number(clip('energy')) >= sectionStrength(.8);
     const bass = clip('bass');
     const groove = bass && bass !== '.';
     if (style === 'trap') {
@@ -339,7 +344,10 @@ export function produce({style, seed = 1} = {}) {
   if (!song) throw new RangeError('Choose a library style');
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new RangeError('Use a whole-number seed between 0 and 4294967295');
-  const track = parseTrack(generate({style, seed, instrumental: true}));
+  // The club mix removes the arpeggio and puts the keys off the beat.
+  // Keep the pad on the downbeat when its partner will be absent.
+  const opening = replacesArp(style) ? 'together' : undefined;
+  const track = parseTrack(generate({style, seed, instrumental: true, opening}));
   const mix = parseTrack(song.a);
   for (const bus of ['space', 'echo', 'cloud', 'master']) track[bus] = mix[bus];
   const roles = seats[style];

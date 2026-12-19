@@ -34,8 +34,10 @@ export function randomSource(seed) {
  *   key, tempo, title   fixed choices, when the caller has them
  * Returns the score as URL text (`v19.Title/…`). `compose()` returns the plan as well.
  */
-export function generate({style = null, with: cross = null, seed = 1, key = null, tempo = null, title = null, prompt = '', intent = null, length = 1, drafts = 1, instrumental = false} = {}) {
-  return compose({style: style ?? (prompt || intent ? null : styleNames[0]), with: cross, seed, key, tempo, title, prompt, intent, length, drafts, instrumental}).text;
+export function generate({style = null, with: cross = null, seed = 1, key = null, tempo = null, title = null,
+  prompt = '', intent = null, length = 1, drafts = 1, instrumental = false, opening, contrast, contour} = {}) {
+  return compose({style: style ?? (prompt || intent ? null : styleNames[0]), with: cross, seed, key, tempo, title,
+    prompt, intent, length, drafts, instrumental, opening, contrast, contour}).text;
 }
 
 export {writeScenes};

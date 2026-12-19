@@ -59,6 +59,12 @@
     "evidence": "On 0569597 with the 2.13.0 changes, test/acoustic-tuning.test.mjs verified rendered frequencies after a key change, integral MIDI pitches, and fallback to the inherited table for invalid edits. The Beating test found five to six dips, zero, and one across the three sections.",
     "fingerprint": "530cd3cb33e7cbc5937b92931d14f95870a1d9834f046e4824fcb444805e517f"
   },
+  "compose.expression": {
+    "assessment": "supported",
+    "date": "2026-12-19",
+    "evidence": "On acc68fc with the pitch revision in motif.mjs (blob b9064b4), node --test test/expression.test.mjs test/studio-composer.test.mjs test/studio-cli.test.mjs test/studio-project.test.mjs passed 105 tests. Club seed 7 moves the pad from beat 0 to beat 8 and the intro from 69 to 51. Its next section keeps its entrance. The ambient pad starts at 0, a jazz turnaround accepts the tonic pedal, and 52 published A scores match their hashes. All six contours kept written lead rhythms and performed attacks in club and citypop. Plan options omit null settings and preserve contrast 0.",
+    "fingerprint": "58fd451d719422524f87d19fc2f4f3478b7a0fa0571b878948d6bf342317f851"
+  },
   "dj.blend": {
     "assessment": "supported",
     "date": "2026-12-17",
@@ -73,9 +79,9 @@
   },
   "dj.follow": {
     "assessment": "supported",
-    "date": "2026-12-13",
-    "evidence": "At aa65127, generateForContext with lofi, seed 29, and a 3/4 brief kept 53, 54, 102, and 103 bpm by default. Camelot kept 54 and 102 in 3/4. At 53 and 103 it chose 78 bpm in 4/4.",
-    "fingerprint": "912b9bb96bf32e1687a7c4f53d4dc0047aad0ed3e18de6c985c27576736bdfbc"
+    "date": "2026-12-18",
+    "evidence": "On 3e38ad6 with track/dj.mjs a7ff967, node --test test/dj.test.mjs test/dj-pbt.test.mjs passed 19 tests. Lo-fi seed 29 kept 53, 54, 102, and 103 bpm in 3/4 by default. Camelot kept 54 and 102 in 3/4. At 53 and 103 it chose 78 bpm in 4/4. Contrast 0 kept the performed tempo and meter. The transition test covered 320 score pairs.",
+    "fingerprint": "ca5e1065975f0fa8759f2a155b4725a101eb43925ea8d85e4434aa834b5f5a1a"
   },
   "dj.set": {
     "assessment": "supported",
@@ -169,9 +175,9 @@
   },
   "studio.listening": {
     "assessment": "supported",
-    "date": "2026-12-17",
-    "evidence": "On 3b677e8 with 2.13.1 staged, the Studio CLI, composer, and project tests passed. Checked 52 A hashes, 143 source URLs, and the README example against the installed package. Save Me a Seat reached Pass at 88.7395 s. Its section 8 proposal covered bars 45 through 52. Rendered those bars from source, A, and B to three different WAVs. The highlife seed 71 source and produce scores matched Studio with mix off and on, respectively.",
-    "fingerprint": "c1fff4ba4ad7dca123fb61f51d8811db3a0e4eab46597b3d64b4ed7984c468ae"
+    "date": "2026-12-18",
+    "evidence": "On 3e38ad6 with production.mjs 06ab7a5, node --test test/expression.test.mjs test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs passed 104 tests. All 52 demo addresses matched the SHA-256 of A. Rendered bars 45 to 52 of the highlife source, A, and B. The README example, CLI notes, and Studio cue agreed on bar 45 at 88.74 seconds and the same request and exercise. B started seven bars on A and kept the last reply. Produce matched Studio for club, trap, tango, and highlife. The club pad starts on bar 1 and the trap plucks return in B.",
+    "fingerprint": "fdaea5531491aef04ee0f2b3e70a7992b3d21dfc0f23a27b9daf71e82c9d1dcd"
   },
   "studio.phrases": {
     "assessment": "supported",

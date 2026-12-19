@@ -5,7 +5,7 @@
 // Keys come in one fixed order with no spaces, exactly as the training targets are written, so the model never
 // spends tokens on whitespace or key order and can only write values the engine accepts.
 
-import {planStyles, planInstruments, endings, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics} from './plan-schema.mjs';
+import {planStyles, planInstruments, endings, planRoles, sectionRoles, harmonyMoves, leadMoves, devices, textures, meters, modes, tonics, contours, openings, moodAxes} from './plan-schema.mjs';
 
 const lit = text => JSON.stringify(text);                      // an EBNF string literal
 const key = name => lit(`"${name}":`);
@@ -47,19 +47,20 @@ const rules = {
   harmony: oneOf(harmonyMoves), lead: oneOf(leadMoves), device: oneOf(devices), texture: oneOf(textures), meter: oneOf(meters),
   mode: oneOf(modes), tonic: oneOf(tonics), bool: '("true" | "false")',
   drums: oneOf(['full', 'half', 'sparse', 'none']), into: oneOf(endings),
-  contour: oneOf(['arch', 'rise', 'fall', 'wave', 'static', 'zigzag']), rhythm: oneOf(['long', 'even', 'dotted', 'syncopated', 'running', 'lilting']),
+  opening: oneOf(openings), contour: oneOf(contours), rhythm: oneOf(['long', 'even', 'dotted', 'syncopated', 'running', 'lilting']),
   range: oneOf(['narrow', 'medium', 'wide'])
 };
 rules.styleItem = fields([['style', 'style', true], ['weight', 'share', true]]);
 rules.seat = fields([['role', 'role', true], ['instrument', 'instrument', true]]);
-rules.mood = fields(['energy', 'valence', 'space', 'density', 'complexity', 'warmth'].map(axis => [axis, 'unit', true]));
+rules.mood = fields([...moodAxes.map(axis => [axis, 'unit', true]), ['tension', 'unit', false]]);
 rules.motif = fields([['contour', 'contour', false], ['rhythm', 'rhythm', false], ['range', 'range', false]]);
 rules.section = fields([['name', 'name', false], ['role', 'sectionRole', true], ['bars', 'bars', true], ['energy', 'share', true],
   ['play', list('role', 1, 8), true], ['harmony', 'harmony', false], ['lead', 'lead', false], ['devices', list('device', 1, 4), false],
   ['drums', 'drums', false], ['into', 'into', false]]);
 rules.sections = list('section', 1, 14);
 rules.plan = fields([['title', 'title', true], ['styles', list('styleItem', 1, 3), true], ['mood', 'mood', true], ['tempo', 'tempo', true],
-  ['tonic', 'tonic', true], ['mode', 'mode', true], ['meter', 'meter', true], ['swing', 'bool', false], ['texture', 'texture', false],
+  ['tonic', 'tonic', true], ['mode', 'mode', true], ['meter', 'meter', true], ['swing', 'bool', false],
+  ['opening', 'opening', false], ['contrast', 'share', false], ['texture', 'texture', false],
   ['band', list('seat', 1, 8), true], ['motif', 'motif', false], ['sections', 'sections', true]]);
 rules.continuation = fields([['why', 'why', true], ['sections', 'sections', true]]);
 

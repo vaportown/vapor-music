@@ -132,21 +132,23 @@ Chords join root and quality (`C`, `Dm9`, `G13sus`, `Bbmaj7s11`). Qualities incl
 
 ## Shape the performance
 
+From source, try `node bin/vapor-music.mjs new --style club --seed 7`. Compare `--opening together` for an earlier pad, `--contrast 0` for even dynamics, and `--contour rise` for a rising lead.
+
 1. Repeat a two- to five-note motif over four bars. Delay one entrance. Leave room for an answer, then vary the ending.
 2. Write bass and drums together. Mute each in turn. Shorten a bass tail if it hides the kick.
 3. Give a second player the rests. Try `V.,....3-2-` over a line that stops at beat three in bar two. Move an inner voice against a held top note.
 4. Try a gap before a return. `into:build2` rolls over two bars. `into:chop6` repeats the first sixth of the last beat six times, `into:brake` slows the last beat, and `into:cut` mutes the last half beat.
 5. Set `form=Intro.A.A.B.A.Break.Peak.Peak.B.Out` and end with `into:fade`. At 120 bpm in 4/4, these 10 four-bar scenes last 80 seconds. A longer form with 16 four-bar scenes lasts 128 seconds.
 
-Change register or rhythm before adding parts. Compare the same bars at matched loudness. Try the same notes on a softer patch, then change the phrasing. For width, pan two performances with different attacks or voicings apart. Keep the bass centred. Write rests for breath. On a kit, `drums.fx.rev:12~30` raises the room send. `drums.rev:.4` plays a reverse cymbal.
+Change register or rhythm before adding parts. Match loudness across takes. Try a softer patch, then vary phrasing. Pan different attacks or voicings apart. Centre the bass. Leave rests for breath. `drums.fx.rev:12~30` raises the room send. `drums.rev:.4` plays a reverse cymbal.
 
 ### Rework a sound
 
-When the request is about the sound, save the score first. Hold the notes, seed, and tempo fixed for the first comparison. Solo the phrase to check pitch, attack, and release. Put it back in the mix to judge level and space.
+Save the score. Keep the notes, seed, and tempo fixed. Solo the phrase to check pitch, attack, and release. Judge level and space in the mix.
 
-- For a guitar, alternate short pairs with ringing notes on adjacent strings. Try `nylon.strum8.gate84` and `V1+3--24-g32`. Use `D` and `U` for downstrokes and upstrokes. Rest the fingers while the thumb keeps time.
-- For bowed strings, trade one tune between desks. Keep the cello low when the viola climbs. Vary `gate`, `vel`, and `atk` with the length of each phrase. Save the highest register for the peak.
-- For a dense mix, leave one dry pulse. Open the filter on the returning layer. Check the same passage in mono. If the tune vanishes, change register or leave a gap before raising the level.
+- For a guitar, alternate short pairs with ringing notes on adjacent strings. Try `nylon.strum8.gate84` and `V1+3--24-g32`. Strum down with `D` and up with `U`. Keep time with the thumb.
+- For bowed strings, trade a tune between desks. Keep the cello low as the viola climbs. Vary `gate`, `vel`, and `atk` with phrase length. Save high notes for the peak.
+- Keep one dry pulse. Open the filter on the return. If the tune disappears in mono, change register or leave a gap before raising the level.
 
 ### Pass a hook between two plucks
 

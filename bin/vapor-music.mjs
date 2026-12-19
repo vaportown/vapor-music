@@ -16,6 +16,8 @@ const help = `vapor-music: music as a URL
   vapor-music demo [number|style [source|a|b|notes]]            list demos, print a score URL, or get production notes
   vapor-music produce --style trap [--seed 7]                 compose a new instrumental with the library mix
   vapor-music new [--style club] [--with jazz] [--seed 7]     write a new score, print its URL
+    [--opening layered|together] [--contrast 0.7]             shape the intro and section dynamics (0 to 1)
+    [--contour arch|rise|fall|wave|static|zigzag]             guide the lead melody
   vapor-music excerpt <url|-> --start 5 --end 8 [--part bell]  print a URL for bars 5 through 8
   vapor-music brief <url|-> --section 2 --part bell [--start 5 --end 8] [--lane s] [--also bass,drums.k | --sound] [--with-parts] --instruction "Lift the answer"   print an edit request as JSON
   vapor-music propose <url|-> --context request.json --response take.json   print the proposed score URL
@@ -67,6 +69,7 @@ const voiceFile = async path => parseInput(await readFile(path, 'utf8'), 'voice 
 async function run(command, rest) {
   const {values, positionals, tokens} = parseArgs({args: rest, tokens: true, allowPositionals: true, options: {
     style: {type: 'string'}, with: {type: 'string'}, seed: {type: 'string'}, out: {type: 'string'}, steps: {type: 'string', default: '1'},
+    opening: {type: 'string'}, contrast: {type: 'string'}, contour: {type: 'string'},
     at: {type:'string'}, context: {type:'string'}, session: {type:'string'}, id: {type:'string'}, mix: {type:'string'},
     samples: {type: 'string'}, take: {type: 'string', multiple: true}, chop: {type: 'string', multiple: true},
     'voice-bank': {type: 'string'}, rate: {type: 'string'}, stems: {type: 'string'},
@@ -82,6 +85,8 @@ async function run(command, rest) {
     return value;
   };
   if (!command || command === 'help' || command === '--help' || command === '-h' || values.help) console.log(help);
+  else if (command !== 'new' && [values.opening, values.contrast, values.contour].some(v => v !== undefined))
+    throw new RangeError('Use --opening, --contrast, and --contour with new');
   else if (['propose','submit'].includes(command) && [score,values.context,values.response].filter(v => v === '-').length > 1)
     throw new RangeError('Use standard input for only one of the score, context, or response.');
   else if (values.samples !== undefined && command !== 'check' && command !== 'render')
@@ -207,15 +212,22 @@ async function run(command, rest) {
   }
   else if (command === 'new') {
     const {generate, surprise, styleNames} = await import('../compose/index.mjs');
+    const {openings, contours} = await import('../compose/plan-schema.mjs');
     const seed = whole('seed', Math.floor(Math.random() * 1e9), 0, 4294967295);
     for (const name of ['style', 'with']) if (values[name] !== undefined && !styleNames.includes(values[name]))
       throw new RangeError(`--${name} must be one of: ${styleNames.join(' ')}`);
     if (values.with && !values.style) throw new RangeError('--with crosses a second style into --style; give both');
-    const options = {style: values.style, with: values.with, seed};
+    const {opening, contour, contrast} = values;
+    if (opening !== undefined && !openings.includes(opening)) throw new RangeError('Choose --opening layered or together');
+    if (contour !== undefined && !contours.includes(contour)) throw new RangeError('Choose --contour from ' + contours.join(', '));
+    if (contrast !== undefined && !/^(?:0|0?\.\d+|1(?:\.0+)?)$/.test(contrast))
+      throw new RangeError('Use a number from 0 to 1 for --contrast');
+    const expression = {opening, contour, contrast: contrast === undefined ? undefined : Number(contrast)};
+    const options = {style: values.style, with: values.with, seed, ...expression};
     if (values.context) {
       const {generateForContext} = await import('../track/dj.mjs');
       console.log(scoreURL(generateForContext(await contextFile(values.context), options)));
-    } else console.log(scoreURL(generate(values.style ? options : surprise(seed))));
+    } else console.log(scoreURL(generate(values.style ? options : {...surprise(seed), ...expression})));
   } else if (command === 'inspect') {
     const source = await sourceArg(score);
     const {analyzeScore, completeScore} = await import('../track/language.mjs');

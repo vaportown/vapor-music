@@ -3,6 +3,7 @@
 
 import {styleNames, styles} from './styles.mjs';
 import {instrument} from '../track/catalog.mjs';
+import {contours, openings} from './plan-schema.mjs';
 
 // Reading a request. A listener describes what they want in their own words
 // ("rainy tokyo night, rhodes and brushes, slow") and this turns the words into
@@ -36,6 +37,11 @@ const industrial = w({industrial: 1.4}, {energy: .65, tension: .6, valence: -.4,
 const hardTechno = w({industrial: 1.4}, {energy: .9, tension: .6, warmth: -.5}, {feel: 'hardtechno'});
 
 export const lexicon = Object.freeze({
+  'layered intro': w({}, {}, {opening: 'layered'}), 'start together': w({}, {}, {opening: 'together'}),
+  'even dynamics': w({}, {}, {contrast: 0}), 'wide dynamics': w({}, {}, {contrast: 1}),
+  'rising melody': w({}, {}, {contour: 'rise'}), 'falling melody': w({}, {}, {contour: 'fall'}),
+  'arching melody': w({}, {}, {contour: 'arch'}), 'level melody': w({}, {}, {contour: 'static'}),
+  'undulating melody': w({}, {}, {contour: 'wave'}), 'zigzag melody': w({}, {}, {contour: 'zigzag'}),
   'mande kora': w({mande: 1.4}), mande: w({mande: 1.4}), jeliya: w({mande: 1.4}),
   yaman: w({yaman: 1.5}), 'raga yaman': w({yaman: 1.5}), 'raag yaman': w({yaman: 1.5}),
   sizhu: w({sizhu: 1.4}), 'jiangnan sizhu': w({sizhu: 1.4}), 'silk and bamboo': w({sizhu: 1.4}),
@@ -228,6 +234,7 @@ export function interpret(prompt = '') {
   const mood = Object.fromEntries(axes.map(axis => [axis, 0]));
   const heard = [], include = [], exclude = new Set(), title = [];
   let tempo = null, tempoLean = 0, mode = null, meter = null, swing = null, half = false, length = 1, form = null, key = null, only = false, feel = null;
+  const expression = {};
   let tonicOnly = false;
   if (!text) return finish();
 
@@ -295,6 +302,9 @@ export function interpret(prompt = '') {
     if (entry.k) mode = entry.k;
     if (entry.meter) meter = entry.meter;
     if (entry.feel) feel = entry.feel;
+    if (entry.opening) expression.opening = entry.opening;
+    if (entry.contour) expression.contour = entry.contour;
+    if (entry.contrast !== undefined) expression.contrast = entry.contrast;
     if (entry.swing !== undefined) swing = entry.swing;
     if (entry.half) half = true;
     if (entry.length) length *= entry.length;
@@ -324,7 +334,7 @@ export function interpret(prompt = '') {
       }
     }
     return {prompt: String(prompt), blend, mood, tempo, tempoLean: Math.max(-1, Math.min(1, tempoLean)), key, mode, meter, swing, half, length: Math.max(.35, Math.min(2.4, length)),
-      form, include, exclude: [...exclude], title, heard, only, feel};
+      form, include, exclude: [...exclude], title, heard, only, feel, ...expression};
   }
 }
 
@@ -370,6 +380,9 @@ export function mergeIntent(base, extra) {
   if (extra.mood) for (const axis of axes) if (Number.isFinite(extra.mood[axis])) out.mood[axis] = Math.max(-1, Math.min(1, (out.mood[axis] + 2 * extra.mood[axis]) / 3));
   for (const field of ['swing', 'half', 'only', 'form', 'mode', 'meter', 'feel']) if (extra[field] !== undefined && base[field] == null) out[field] = extra[field];
   if (Number.isFinite(extra.length)) out.length = Math.max(.35, Math.min(2.4, extra.length));
+  if (!base.opening && openings.includes(extra.opening)) out.opening = extra.opening;
+  if (!base.contour && contours.includes(extra.contour)) out.contour = extra.contour;
+  if (base.contrast == null && Number.isFinite(extra.contrast)) out.contrast = Math.max(0, Math.min(1, extra.contrast));
   if (Number.isFinite(extra.tempo) && !base.tempo) out.tempo = Math.max(40, Math.min(200, Math.round(extra.tempo)));
   if (typeof extra.key === 'string' && !base.key && /^[A-G][bs]?(m|\.(dor|lyd|mix|phr))?$/.test(extra.key)) out.key = extra.key;
   if (Array.isArray(extra.include)) for (const word of extra.include) {
@@ -389,6 +402,9 @@ export const intentSchema = Object.freeze({
   properties: {
     blend: {type: 'array', items: {type: 'object', properties: {style: {type: 'string', enum: styleNames}, weight: {type: 'number'}}, required: ['style', 'weight']}, maxItems: 3},
     mood: {type: 'object', properties: Object.fromEntries(axes.map(axis => [axis, {type: 'number', minimum: -1, maximum: 1}]))},
+    opening: {enum: openings},
+    contrast: {type: 'number', minimum: 0, maximum: 1},
+    contour: {enum: contours},
     tempo: {type: 'number'},
     include: {type: 'array', items: {type: 'string'}, maxItems: 4},
     exclude: {type: 'array', items: {type: 'string', enum: ['drums', 'bass', 'lead', 'vox', 'pad', 'keys']}},
@@ -405,6 +421,8 @@ export function intentInstructions() {
     + 'blend: up to three styles from this list with weights that say how much of each: ' + list + '. '
     + 'mood: numbers from -1 to 1 for ' + axes.join(', ') + ' (0 is neutral; energy is calm to driving, valence sad to happy, '
     + 'tension settled to uneasy, space dry to vast, density sparse to busy, complexity plain to intricate, warmth digital to warm). '
+    + 'For a generated intro choose opening (layered or together). Set contrast from 0 for even section dynamics to 1 for the widest range. '
+    + 'For a lead melody choose contour from ' + contours.join(', ') + '. Omit these choices unless the request suggests them. '
     + 'tempo: beats per minute if the request implies one. include: instruments the request names, as plain lowercase words. '
     + 'exclude: parts the request rules out. title: one or two evocative words for a title. about: one short sentence on how you read it. '
     + 'Follow the request closely; when it names no genre, choose styles that fit its mood and imagery.';

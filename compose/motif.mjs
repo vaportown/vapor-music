@@ -130,6 +130,19 @@ export function makeMotif({kind = 'hook', r, density = 1, leapiness = .25, bars:
   return {kind, bars, rhythm, shape: motifShape(r, rhythm.length, leapiness), feel, meter};
 }
 
+// A contour guides pitch over one statement. A zigzag alternates notes,
+// while the other shapes follow elapsed beats, including rests.
+function direction(contour, position, index) {
+  switch (contour) {
+    case 'rise': return 2 * position - 1;
+    case 'fall': return 1 - 2 * position;
+    case 'arch': return 1 - 4 * Math.abs(position - .5);
+    case 'wave': return Math.sin(2 * Math.PI * position);
+    case 'zigzag': return index % 2 ? .6 : -.6;
+    default: return 0;
+  }
+}
+
 /**
  * Write a melody over a section.
  *   motif      from makeMotif; the same motif across sections keeps the piece about one idea
@@ -138,11 +151,12 @@ export function makeMotif({kind = 'hook', r, density = 1, leapiness = .25, bars:
  *   form       period | sentence | free
  *   develop    state | invert | stretch | fragment | climax | answer
  *   low, high  range in key degrees from the tonic (0 = tonic)
+ *   contour    optional pitch curve for this statement, including any answer
  *   colourful  0–1, how much strong beats prefer ninths and elevenths over plain chord tones
  *   against    another line's notes [{bar, at, len, i}] to answer (fill its gaps) instead of doubling it
  * Returns {text, notes}.
  */
-export function writeMelody({motif, key, chords, r, form = 'period', develop = 'state', low = -2, high = 9, colourful = .4, against = null, center = null, glide = 0, accent = .15}) {
+export function writeMelody({motif, key, chords, r, form = 'period', develop = 'state', low = -2, high = 9, colourful = .4, against = null, center = null, glide = 0, accent = .15, contour = null}) {
   const meter = motif.meter ?? common, G = meter.grid, half = G / 2;
   const grid = chordGrid(chords, key, G);
   const bars = chords.length;
@@ -150,6 +164,24 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
   const unit = motif.bars;
   const units = Math.max(1, Math.round(bars / unit));
   const home = center ?? Math.round((low + high) / 2);
+  function fit(n, chord, strong, land) {
+    // Keep inside the range by turning back.
+    if (n > high) n = high - (n - high);
+    if (n < low) n = low + (low - n);
+    if (strong) {
+      let best = -Infinity, choice = n;
+      for (let c = n - 2; c <= n + 2; c++) {
+        if (c < low || c > high) continue;
+        let score = worthOf(key, chord, c, colourful) - Math.abs(c - n) * .9;
+        if (land && [0, 2, 4].includes(mod(c, L))) score += 2.5;
+        if (land && mod(c, L) === 0) score += 1.2;
+        score += r() * .3;
+        if (score > best) { best = score; choice = c; }
+      }
+      n = choice;
+    } else if (worthOf(key, chord, n, colourful) < -1) n += r() < .5 ? 1 : -1;   // a passing note that grinds steps aside
+    return n;
+  }
   // The plan of units: which statement each unit is.
   const plan = [];
   for (let u = 0; u < units; u++) {
@@ -221,25 +253,30 @@ export function writeMelody({motif, key, chords, r, form = 'period', develop = '
       if (against && busy.has(absolute)) return;
       const chord = chordAt(grid, bar, step);
       const strong = meter.weight(step) >= (meter.compound ? .7 : .8) || note.len >= 4 || note.land;
-      // Keep inside the range by turning back.
-      if (n > high) n = high - (n - high);
-      if (n < low) n = low + (low - n);
-      if (strong) {
-        let best = -Infinity, choice = n;
-        for (let c = n - 2; c <= n + 2; c++) {
-          if (c < low || c > high) continue;
-          let score = worthOf(key, chord, c, colourful) - Math.abs(c - n) * .9;
-          if (note.land) score += [0, 2, 4].includes(mod(c, L)) ? 2.5 : mod(c, L) === 0 ? 1 : 0;
-          if (note.land && mod(c, L) === 0) score += 1.2;
-          score += r() * .3;
-          if (score > best) { best = score; choice = c; }
-        }
-        n = choice;
-      } else if (worthOf(key, chord, n, colourful) < -1) n += r() < .5 ? 1 : -1;   // a passing note that grinds steps aside
+      n = fit(n, chord, strong, note.land);
       const len = Math.min(note.len, G * bars - absolute);
       notes.push({bar, at: step, len, i: n, alter: alterFor(key, chord, n), unit: u, strong, land: !!note.land});
       previous = n;
     });
+  }
+  // Shape pitch after all rhythmic answers are written. Changing the
+  // register can change the number of chord tones the writer tries.
+  if (contour) {
+    const span = Math.min(4, (high - low) / 2) * (develop === 'invert' ? -1 : 1);
+    const pull = contour === 'static' || contour === 'zigzag' ? .5 : .25;
+    let original;
+    for (const [index, note] of notes.entries()) {
+      const position = Math.min(1, (note.bar * G + note.at) / (bars * G - half));
+      const aim = clamp(Math.round(home + span * direction(contour, position, index)), low, high);
+      // Start each unit on the curve, then bend the motif's steps toward it.
+      const last = notes[index - 1];
+      const next = last?.unit === note.unit ? last.i + (note.i - original) : aim;
+      const n = next + Math.round((aim - next) * pull);
+      original = note.i;
+      const chord = chordAt(grid, note.bar, note.at);
+      note.i = clamp(fit(n, chord, note.strong, note.land), low, high);
+      note.alter = alterFor(key, chord, note.i);
+    }
   }
   // Highest note in the phrase gets a small accent; glides on the odd step for synth leads.
   const top = notes.reduce((m, x) => Math.max(m, x.i), -Infinity);

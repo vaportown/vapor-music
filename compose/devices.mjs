@@ -3,7 +3,7 @@
 
 import {mod} from '../track/theory.mjs';
 import {instrument} from '../track/catalog.mjs';
-import {splitBars} from '../track/clips.mjs';
+import {readClip, splitBars} from '../track/clips.mjs';
 import {joinBars} from './write.mjs';
 import {writeArp} from './parts.mjs';
 import {voiceRange} from './register.mjs';
@@ -443,6 +443,37 @@ const expand = (text, bars) => {
   const list = splitBars(frame ? text.slice(1) : text);
   return {frame, bars: Array.from({length: bars}, (_, i) => list[i % list.length])};
 };
+
+// Replace the first bars with rests. Keep the rest of the pattern
+// aligned with the harmony, including repeats inside the clip.
+export function delayEntry(fields, id, bars, wait) {
+  const clip = expand(fields.get(id), bars);
+  if (!clip) return;
+  clip.bars.fill('.', 0, wait);
+  fields.set(id, clip.frame + joinBars(clip.bars));
+}
+
+// Delay one supporting part only when a pitched downbeat stays in place.
+export function layerOpening(fields, band, bars) {
+  if (bars < 4) return;
+  const wait = bars >= 8 ? 2 : 1;
+  const parts = [];
+  for (const seat of band) {
+    if (!['comp', 'arp', 'pad'].includes(seat.role) || !pitchedSeat(seat)) continue;
+    const text = fields.get(seat.id);
+    if (!text || text.startsWith('~')) continue;
+    const clip = readClip(text);
+    if (clip.bars[0].some(step => step.notes)) parts.push({seat, bars: clip.bars});
+  }
+  // Later players voice their chords around earlier ones. Delaying the
+  // last part keeps the downbeat player's voicing intact.
+  const support = parts.pop();
+  if (!support || support.seat.role === 'comp' || !parts.some(p => p.bars[0][0].notes)) return;
+  // A tie over the bar line needs its original attack.
+  const entry = support.bars[wait % support.bars.length];
+  if (entry[0].hold || !entry.some(step => step.notes)) return;
+  delayEntry(fields, support.seat.id, bars, wait);
+}
 
 /**
  * Apply arrangement devices to a section's fields after the band has written it.

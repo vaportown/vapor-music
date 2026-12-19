@@ -27,6 +27,9 @@ export const harmonyMoves = ['home', 'verse', 'away', 'pre', 'turnaround', 'peda
 
 /** What the tune does in a section. */
 export const leadMoves = ['state', 'answer', 'vary', 'invert', 'fragment', 'climax', 'stretch', 'solo', 'rest'];
+export const contours = ['arch', 'rise', 'fall', 'wave', 'static', 'zigzag'];
+export const openings = ['layered', 'together'];
+export const moodAxes = ['energy', 'valence', 'space', 'density', 'complexity', 'warmth'];
 
 /** Textural and contrapuntal devices the engine knows. */
 export const devices = [
@@ -53,18 +56,20 @@ export const planSchema = {
     title: {type: 'string', maxLength: 40},
     styles: {type: 'array', minItems: 1, maxItems: 3, items: {type: 'object', additionalProperties: false, required: ['style', 'weight'],
       properties: {style: {enum: planStyles}, weight: {type: 'number', minimum: 0, maximum: 1}}}},
-    mood: {type: 'object', additionalProperties: false, required: ['energy', 'valence', 'space', 'density', 'complexity', 'warmth'],
-      properties: {energy: unit, valence: unit, space: unit, density: unit, complexity: unit, warmth: unit}},
+    mood: {type: 'object', additionalProperties: false, required: moodAxes,
+      properties: Object.fromEntries([...moodAxes, 'tension'].map(name => [name, unit]))},
     tempo: {type: 'integer', minimum: 40, maximum: 200},
     tonic: {enum: tonics},
     mode: {enum: modes},
     meter: {enum: meters},
     swing: {type: 'boolean'},
+    opening: {enum: openings},
+    contrast: {type: 'number', minimum: 0, maximum: 1},
     texture: {enum: textures},
     band: {type: 'array', minItems: 1, maxItems: 8, items: {type: 'object', additionalProperties: false, required: ['role', 'instrument'],
       properties: {role: {enum: planRoles}, instrument: {enum: planInstruments}}}},
     motif: {type: 'object', additionalProperties: false, properties: {
-      contour: {enum: ['arch', 'rise', 'fall', 'wave', 'static', 'zigzag']},
+      contour: {enum: contours},
       rhythm: {enum: ['long', 'even', 'dotted', 'syncopated', 'running', 'lilting']},
       range: {enum: ['narrow', 'medium', 'wide']}}},
     sections: {type: 'array', minItems: 1, maxItems: 14, items: {type: 'object', additionalProperties: false, required: ['role', 'bars', 'energy', 'play'],

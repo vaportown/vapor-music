@@ -137,6 +137,23 @@ Start with two contrasting scenes. If A carries the full band, `Intro=A;drums:.;
 - **A form that works** for a dance arrangement is `Intro.A.A.B.A.Break.Peak.B.Peak.Out`. Try `Intro.Verse.Chorus.Verse.Chorus.Bridge.Chorus.Chorus.Out` for a song. For a slow texture, start with three long scenes that differ by one player each.
 - **Drum entrances.** Try letting the groove arrive on its first downbeat. To foreshadow it, quote a rim, kick, or hat from that groove in the last bar of the intro, such as `drums.o:.,.,.,------6-`. A last-beat rest (`into:stop`) gives the downbeat space. Save a rolling build or a full-kit fill for a bigger change.
 
+### Shape the opening and the return
+
+Listen for the pad in the first four bars. With club seed 7, the drums and arpeggio start on bar one. The pad joins on bar three in the first score and on bar one in the second. Run both commands from the source checkout.
+
+```sh
+node bin/vapor-music.mjs new --style club --seed 7
+node bin/vapor-music.mjs new --style club --seed 7 --opening together
+```
+
+The general composer uses `--opening layered`. When an earlier chord part or arpeggio keeps the downbeat, the last supporting pad or arpeggio can wait one bar in an intro of four to seven bars or two bars in an intro of eight or more bars. A lone pad keeps its first attack. `--opening together` leaves the opening patterns as written. In Studio, the club library mix removes the arpeggio and keeps the pad on bar one.
+
+Use `--contrast 0.7` for the default section dynamics. At `0`, all sections use full note strength. At `1`, quiet sections pull back the most. The tempo, rhythm, and chords stay in place. For smaller changes in strength and a simultaneous start, try `--contrast 0.45 --opening together`. Keep the score URL to replay a take.
+
+Guide the lead with `--contour rise`, `fall`, `arch`, `wave`, `zigzag`, or `static`. The tune follows the requested direction within its register and can change direction to meet a chord. A dedicated ensemble arrangement keeps its written entrances, dynamics, and lines.
+
+Pass `opening`, `contrast`, and `contour` to `generate`, `compose`, or `generateForContext`. Try `prompt: 'start together, even dynamics, rising melody'`. In a model plan, set `opening` and `contrast` on the plan and `contour` inside `motif`. Plans default to `together` and `0.45`. On a turnaround, a higher `mood.tension` can favour holding the tonic under the chord changes.
+
 ## Sound
 
 Balance two parts at a time, starting with the pair that sets the pulse. Listen at a low volume, then in mono. Pan to reveal the conversation between players. Use `vol` to bring a quiet answer forward or tuck a doubled line underneath its partner.

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 XTE Industries LLC
 // SPDX-License-Identifier: MIT
 
+import type {ExpressionOptions} from '../compose/index.mjs';
+
 /** The fields of check(score).performance read by the DJ planner. All times are seconds. */
 export interface DjPerformance {
   track: {title: string; meter: number[]};
@@ -38,7 +40,7 @@ export function planTransition(
 export function djContext(score: string, performance: DjPerformance, at: number): DjContext;
 export function generateForContext(
   context: DjContext,
-  options?: {style?: string; with?: string; instrumental?: boolean; seed?: number; title?: string; follow?: 'exact' | 'camelot'},
+  options?: ExpressionOptions & {style?: string; with?: string; instrumental?: boolean; seed?: number; title?: string; follow?: 'exact' | 'camelot'},
 ): string;
 export function submissionURL(score: string, options: {sessionId: string; requestId?: string; mix?: string}): string;
 export function readSubmission(input: string | URL): DjSubmission | null;

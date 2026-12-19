@@ -1,6 +1,18 @@
 {
   "version": 1,
   "cases": {
+    "intro-source": {"path": "compose/devices.mjs", "before": "const wait = bars >= 8 ? 2 : 1;", "after": "const wait = 3;", "expect": ["compose.expression"]},
+    "contrast-default": {"path": "compose/compose.mjs", "before": "const defaultContrast = .7;", "after": "const defaultContrast = .5;", "expect": ["compose.expression"], "expectBroken": ["compose.expression"]},
+    "mix-downbeat": {"path": "compose/production.mjs", "before": "replacesArp(style) ? 'together' : undefined", "after": "replacesArp(style) ? 'layered' : undefined", "expect": ["compose.expression", "studio.listening"], "expectBroken": ["compose.expression"]},
+    "mix-peak": {"path": "compose/production.mjs", "before": ">= sectionStrength(.8);", "after": ">= 91;", "expect": ["studio.listening"], "expectBroken": ["studio.listening"]},
+    "contour-direction": {"path": "compose/motif.mjs", "before": "case 'rise': return 2 * position - 1;", "after": "case 'rise': return 0;", "expect": ["compose.expression"]},
+    "contour-fit": {"path": "compose/motif.mjs", "before": "fit(n, chord, note.strong, note.land)", "after": "note.i", "expect": ["compose.expression"]},
+    "contour-control": {"path": "compose/motif.mjs", "before": "if (motif.feel.short) tok = 'q' + tok;", "after": "if (false) tok = 'q' + tok;", "expect": []},
+    "contour-wiring": {"path": "compose/compose.mjs", "before": "contour: p.contour,", "after": "contour: null,", "expect": ["compose.expression"], "expectBroken": ["compose.expression"]},
+    "intro-doc": {"kind": "document", "path": "docs/composing.md", "before": "The pad joins on bar three", "after": "The pad joins on bar five", "expect": ["compose.expression"]},
+    "contrast-skill": {"kind": "document", "path": "skill/SKILL.md", "before": "`--contrast 0` for even dynamics", "after": "`--contrast 1` for even dynamics", "expect": ["compose.expression"]},
+    "intro-control": {"path": "compose/devices.mjs", "before": "if (devices.has('stop-time')) {", "after": "if (false) {", "expect": []},
+    "intro-doc-control": {"kind": "document", "path": "docs/composing.md", "before": "Balance two parts at a time", "after": "Balance three parts at a time", "expect": []},
     "session-project-source": {
       "path": "bin/session-takes.mjs",
       "before": "const text = JSON.stringify(project);",
@@ -74,7 +86,8 @@
     "studio-inclusive": {"path": "bin/vapor-music.mjs", "before": "end: count('end'), part:", "after": "end: count('end') - 1, part:", "expect": ["studio.selection"], "expectBroken": []},
     "studio-current": {"path": "studio/project.mjs", "before": "expected.base !== await hash(score)", "after": "false", "expect": ["studio.selection"], "expectBroken": []},
     "studio-include": {"path": "package.json", "before": "\"studio/core.mjs\",", "after": "\"studio/other.mjs\",", "expect": ["studio.selection"], "expectBroken": ["studio.selection"]},
-    "studio-legacy-control": {"path": "bin/vapor-music.mjs", "before": "generate(values.style ? options : surprise(seed))", "after": "generate(options)", "expect": [], "expectBroken": []},
+    "studio-legacy-control": {"path": "bin/vapor-music.mjs", "before": "if (values.with && !values.style)", "after": "if (values.with)", "expect": [], "expectBroken": []},
+    "intro-surprise": {"path": "bin/vapor-music.mjs", "before": "generate(values.style ? options : {...surprise(seed), ...expression})", "after": "generate(options)", "expect": ["compose.expression"], "expectBroken": ["compose.expression"]},
     "first-light.notes": {"kind": "document", "path": "README.md", "before": "146 notes", "after": "164 notes", "expect": ["score.quickstart"]},
     "first-light.mix": {"kind": "document", "path": "README.md", "before": "-14.2 LUFS", "after": "-41.1 LUFS", "expect": ["score.quickstart"]},
     "first-light.tempo": {"kind": "document", "path": "README.md", "before": "\nhttps://vapor.town/music/v19.First-Light/tempo=118", "after": "\nhttps://vapor.town/music/v19.First-Light/tempo=128", "expect": ["score.quickstart"]},
