@@ -26,14 +26,14 @@
   "audio.recording-harmony": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "Vapor Music 2.16.0 on c207350. Verified that the release links advance to 2.16.0 and keep their file paths and fragments. The open documentation, expression, stems, sample files, sample mixer, voice colour, and packed saved-take checks passed on the release source.",
-    "fingerprint": "02eb256414d2cc721f8c685704b74601b86d197464c6d6235cface4daa12ce53"
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. The installed media guide gave eight bass notes in two bars. Setting C,F preserved the MIDI bytes, and the combined bass and drum brief included the turn to F. The chart, tie, held chord, invalid input, and recording control tests passed.",
+    "fingerprint": "5bc37f2b5545c565a5b56459b054a9a4545b3c403830fce27caeaf90b06496ce"
   },
   "audio.recordings": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "Vapor Music 2.16.0 on c207350. Verified that the release links advance to 2.16.0 and keep their file paths and fragments. The open documentation, expression, stems, sample files, sample mixer, voice colour, and packed saved-take checks passed on the release source.",
-    "fingerprint": "f1f994ba83c1002ccef172ac4da70af258fb7a855158426a44db1b2dac5b53c6"
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. The installed media guide separated a four-second WAV, rejected an occupied destination, and gave byte-identical MIDI for played and grid arrangements. The media tests passed. node tools/media-bench.mjs measured reconstruction error under 3e-8. The version reference changed. The optional model adapters and weights did not change.",
+    "fingerprint": "77cbb50efdc4bdbccb295e55982b81fd19d5701279708677d3c2e1f755ca7acf"
   },
   "audio.stem-alignment": {
     "assessment": "supported",
@@ -104,8 +104,8 @@
   "release.links": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "Vapor Music 2.16.0 on c207350. Verified that the release links advance to 2.16.0 and keep their file paths and fragments. The open documentation, expression, stems, sample files, sample mixer, voice colour, and packed saved-take checks passed on the release source.",
-    "fingerprint": "d2998e0271a8e8e9ed7d75e8cce43dfc24cc7cd40ad06bcb48cf225df140e846"
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. The open-docs tests passed. Installed the packed archive in an empty directory, produced synthwave seed 4, and rendered the skill example to WAV. The packaged guide links point to matching files and headings at v2.17.0. Both local site downloads matched the packaged skill byte for byte.",
+    "fingerprint": "236e9606d287daf6f5fb96acc105a0f8727b359b85b2eb302a06d635b8a43e3f"
   },
   "review.commands": {
     "assessment": "supported",
@@ -128,8 +128,8 @@
   "samples.playback": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "Vapor Music 2.16.0 on c207350. Verified that the release links advance to 2.16.0 and keep their file paths and fragments. The open documentation, expression, stems, sample files, sample mixer, voice colour, and packed saved-take checks passed on the release source.",
-    "fingerprint": "b96bd8d9944552af98c28a850682eab22805ef7893877c9ab8e4eb0ba37dcc53"
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. The installed samples module provided the four pack functions. The Flash example rendered the take and chopped part using a local WAV. A tempo change failed the performance check, and a different WAV failed the file check. The sample CLI and mixer tests passed. The root export keeps samples in Node.js.",
+    "fingerprint": "a75ec873ceecd43653aed4d07b15c28e64f99a5fd9be644f6a78088d078277aa"
   },
   "score.duration": {
     "assessment": "supported",
@@ -175,9 +175,9 @@
   },
   "studio.listening": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "On 3e38ad6 with production.mjs 06ab7a5, node --test test/expression.test.mjs test/studio-cli.test.mjs test/studio-composer.test.mjs test/studio-project.test.mjs passed 104 tests. All 52 demo addresses matched the SHA-256 of A. Rendered bars 45 to 52 of the highlife source, A, and B. The README example, CLI notes, and Studio cue agreed on bar 45 at 88.74 seconds and the same request and exercise. B started seven bars on A and kept the last reply. Produce matched Studio for club, trap, tango, and highlife. The club pad starts on bar 1 and the trap plucks return in B.",
-    "fingerprint": "fdaea5531491aef04ee0f2b3e70a7992b3d21dfc0f23a27b9daf71e82c9d1dcd"
+    "date": "2026-12-19",
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. The installed demo list matched the SHA-256 of all 52 scores. The studio CLI, composer, and project tests passed. The same lead excerpt rendered from the sketch, arrangement, and edit. The README script and demo highlife notes agreed on the exercise and bar 45. Pass spans bars 45 through 52, and both guitar lines enter in the illustrated order.",
+    "fingerprint": "05d954ebda1bbcb55932e662fb960bf01ee0099ab93368ec019c85aa6088dd6b"
   },
   "studio.phrases": {
     "assessment": "supported",
@@ -187,9 +187,9 @@
   },
   "studio.selection": {
     "assessment": "supported",
-    "date": "2026-12-18",
-    "evidence": "On branch ux/keep-edits-visible over 5391c93, node --test test/studio-cli.test.mjs test/studio-core.test.mjs test/studio-range.test.mjs ran 34 tests and 34 passed. The run includes a new assertion that a clip holding other characters is refused with the message Use only letters, digits, and + _ . ~ , * - in a clip. The edit to studio/core.mjs changes the wording of that one RangeError and leaves the accepted characters as they were. In headless Chromium on the web build at 1410, 640, 390, and 320 points wide, a pasted reply for bars 5 to 12 of one part became a take. The passage in desktop/README.md names the button Prepare request, which is the label in studio/index.html. Not rerun here: the skill commands against a multiline score, the standard input cases, the dense transcription, and the symbolic link case.",
-    "fingerprint": "d032dc11186b3bb140ff0259fdbc526b75b0531b4ca82f921c36882a0938c779"
+    "date": "2026-12-19",
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. Ran the composing guide from the installed package. The section 8 brief returned eight bars from bar 45. The four-bar selection ended at 48. The proposed held notes passed and the eight-bar excerpt opened. The CLI, core, and range tests covered stale requests, silent bars, repeated scenes, drum lanes, and independent standard input.",
+    "fingerprint": "ff48a11a8abe40a7184b93a25cf91e9f0c40e4d8c1e46ba6a7159a8ddfe43e67"
   },
   "studio.sound": {
     "assessment": "supported",
@@ -212,8 +212,8 @@
   "voice.guide": {
     "assessment": "supported",
     "date": "2026-12-19",
-    "evidence": "Vapor Music 2.16.0 on c207350. Verified that the release links advance to 2.16.0 and keep their file paths and fragments. The open documentation, expression, stems, sample files, sample mixer, voice colour, and packed saved-take checks passed on the release source.",
-    "fingerprint": "ba5b2996af2bf893b4ca2be43390c8e2932487f1c8ced124b9a944b5d6c4b7cf"
+    "evidence": "Vapor Music 2.17.0 on 8d4b066. The instrumental and Emma tests passed, including local labels, guide sound, MIDI, and bank coverage. The installed Node.js entry exported createVoiceBank and the browser entry omitted it. A 24-letter label produced zero warnings and a 25-letter label produced the guide warning. The generated instrument tables matched node tools/reference.mjs --check.",
+    "fingerprint": "7c4f3d8be0a25cbd9ec46a795836ef295fce258748885d799fae3fe2561bda01"
   },
   "voice.melisma": {
     "assessment": "supported",

@@ -43,7 +43,7 @@ Use the [desktop editor](desktop/README.md) to work on different bars with an ag
 The score plays in a browser. Run the CLI and the JavaScript package on Node.js 20+ with zero runtime dependencies. The [optional transcription and separation models](docs/media.md#install-the-optional-models) run in a separate Python environment.
 
 ```sh
-npm install https://github.com/vaportown/vapor-music/releases/download/v2.16.0/vapor-music-2.16.0.tgz
+npm install https://github.com/vaportown/vapor-music/releases/download/v2.17.0/vapor-music-2.17.0.tgz
 ```
 
 The [DJ handoff guide](docs/dj.md) describes how an AI agent reads what is currently playing, submits the next link, and transitions on the beat. Each GitHub release publishes the immutable `.tgz` package alongside `SHA256SUMS.txt`.
@@ -98,18 +98,18 @@ const longer = evolve(text).text;                       // append one scene to t
 
 ## Write with an agent
 
-Open [Save Me a Seat](https://vapor.town/music#style-highlife) and compare the high guitar in A and B over the same rhythm section. Which notes carry the tune after the guitar starts holding the A? Use the CLI to hear the parts on their own.
+Open [Save Me a Seat](https://vapor.town/music#style-highlife) and play the highlight at bar 45. Tap the bell and listen for the high guitar to answer on its second stroke. Use the CLI to hear the parts on their own.
 
 ```sh
 vm=./node_modules/.bin/vapor-music
 "$vm" demo highlife notes
-"$vm" demo highlife a > song.txt
+"$vm" demo highlife > song.txt
 "$vm" render - --stems original < song.txt
 ```
 
 In the notes, `highlight.bar` takes you to the listening cue. `passage` locates the edit. Read `study.writing` and `study.sound` with the score, then give `study.tryIt` to an agent for a fresh take. For a different example, run `"$vm" demo` and choose any `source.style`.
 
-Read the same study in JavaScript with `song.source.style` as the key. Give your agent `song.request` to try the edit in B, or use `study.tryIt` for a separate listening exercise.
+Read the same study in JavaScript with `song.source.style` as the key. Give your agent `song.request` to try a different guitar entrance, or use `study.tryIt` for a listening exercise.
 
 ```js
 import {check} from 'vapor-music';
@@ -160,7 +160,7 @@ Choose an unused path with `--out`. Without it, a stereo render writes `music.wa
 
 | Command | Action |
 | --- | --- |
-| `vapor-music demo highlife notes` | Read the cue, production choices, exercise, and sources. Change `notes` to `source`, `a`, or `b` to print a playable link. |
+| `vapor-music demo highlife notes` | Read the cue, production choices, exercise, and sources. Omit `notes` to print the score link. |
 | `vapor-music produce --style tango --seed 7` | Write a new piece using the library arrangement’s mix. |
 | `vapor-music brief - --section 1 --part lead --also bass,drums.k --instruction "Answer the bass"` | Read a score from standard input and print an edit request. Add `--with-parts` for the other playing parts. |
 | `vapor-music brief - --section 8 --part lead --sound --instruction "Pull the guitar back into the room"` | Request changes to [one instrument’s sound](docs/composing.md#try-another-sound). |

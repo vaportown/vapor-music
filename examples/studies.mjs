@@ -86,7 +86,7 @@ export const studies = {
     sound:
       "Hold the first kick steady, pull the first snare ahead by 14 ms, and let the second fall 20 ms late. Delay the offbeat hats by different amounts. The kit plays through a twelve-bit sampler. The electric piano goes left of the upright bass and the guitar sits to the right.",
     tryIt:
-      "Play the bass edit in A with the piano muted. Every even bar pushes the middle note ahead by a sixteenth, then gives back 36 ms. Focus on how long you wait for the second snare. Put the Wurli back and listen again.",
+      "Mute the Wurli in section A. In even bars, move the bass note on beat three a sixteenth earlier, then delay that note by 36 ms. Focus on how long you wait for the second snare. Put the Wurli back and listen again.",
     sources: [
       {title: "Sean Peterson on microtiming in J Dilla’s beats",
         url: "https://scholarsbank.uoregon.edu/server/api/core/bitstreams/0e04faef-6878-4733-92d0-ae4cf00f9ecd/content#page=155"},
@@ -164,7 +164,7 @@ export const studies = {
     sound:
       "In bar four of Drop, cut the main hats after one beat. Leave the high F over the kick and bass. Let the acid part slide from B flat to C before the downbeat.",
     tryIt:
-      "Loop bars three through five of Drop. Compare the four high notes in bar four of A with one longer F in B. Mute tin and follow the accent into bar five. Put tin back and count across the bar line.",
+      "Loop bars three through five of Drop. Replace the four high notes in bar four with one long F. Mute tin and follow the accent into bar five. Put tin back and count across the bar line.",
     sources: [
       {title: "Robert Hood on the human element in Detroit techno",
         url: "https://www.attackmagazine.com/features/interview/robert-hood/"},
@@ -210,7 +210,7 @@ export const studies = {
     sound:
       "Keep the hands at the same upright and change the pedal together. Raise the action control until you hear a key spring back under the held pedal. Pull the brushes out for bars 15 and 16. The flute has to show where the beat is.",
     tryIt:
-      "In B, give the flute two bars of rest. Compare the direct E flat to D in the first take with the dip through C in the second. How does the high F sharp sound against the D7?",
+      "Start at bar three of section B. Listen for the flute while the brushes rest. Bring the brushes in two bars early and listen for the breath before the high F sharp.",
     sources: [
       {title: "Nils Frahm’s notes on recording Felt",
         url: "https://www.nilsfrahm.com/works/felt/"},
@@ -224,7 +224,7 @@ export const studies = {
   },
   reggae: {
     writing:
-      "The kick and rim meet on three in Verse. In take A, count four starting points for the bass before that accent. In take B, it always starts on beat two. In Sun, the tenor leaves bars three and four to the trumpet and flute. They borrow its first four notes from Verse. At Corner, the trumpet drops to A below middle C in bar three.",
+      "The kick and rim meet on three in Verse. Count the four places where the bass enters before that accent. In Sun, the tenor leaves bars three and four to the trumpet and flute. They borrow its first four notes from Verse. At Corner, the trumpet drops to A below middle C in bar three.",
     sound:
       "Keep the organ and guitar on opposite sides. In the last bar of Sun, listen for the tenor sliding from G to G sharp against D on the trumpet. The bass plays E below both notes. Let the next downbeat pass before the trumpet starts again.",
     tryIt:
@@ -348,7 +348,7 @@ export const studies = {
     sound:
       "At Signal, the first horn chord puts B-flat and G below the trumpet’s D. The baritone sax doubles the D two octaves down. Give it room to sustain G when the other horns move on. The little F below it pulls back to G.",
     tryIt:
-      "Loop bars three and four of Signal. Switch to B and follow the baritone from D down to G. Mute it and play the same two bars again. Which notes did the bass guitar keep? Which have vanished?",
+      "Loop bars three and four of Signal. Sing the long low G on the baritone sax. Mute the sax and follow the bass guitar through the same two bars. Where does it leave G?",
     sources: [
       {title: "Tony Allen on playing four independent parts",
         url: "https://thequietus.com/interviews/tony-allen-interview/"},
@@ -794,7 +794,7 @@ export const studies = {
     sound:
       "At Market, listen for which hand keeps its place while the log drum takes over. The electric piano repeats the Step voicings. The bass starts with space between the hits and builds to a run through F, E, and D. The guitar waits until halfway through Circle to come back.",
     tryIt:
-      "Loop the first two bars of Step. Switch to B on the downbeat and listen for the two empty beats. On small speakers follow the knock on the octave. On headphones follow the slide underneath it.",
+      "Loop the first two bars of Step. Listen for the log drum to climb an octave in the second bar. On small speakers follow the knock on the octave. On headphones follow the slide underneath it.",
     sources: [
       {title: "Dion Malcolm Eaby-Lomas on the shaker and log drum in Langa",
         url: "https://open.uct.ac.za/server/api/core/bitstreams/6e9ea7ba-2251-4e59-8d0b-33e95e18d008/content#page=42"},
