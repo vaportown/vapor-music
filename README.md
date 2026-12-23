@@ -28,6 +28,11 @@
   <a href="https://vapor.town/music">vapor.town/music</a>
 </p>
 
+> [!IMPORTANT]
+> Vapor Music continues as **[tune.build](https://tune.build)**. Make songs and albums there, and add music and voices to your own app with the [tune.build SDK](https://tune.build/sdk).
+>
+> This repository is frozen at version 2.17.0. Its releases, score links, and MIT license stay available. Send bug reports for broken links or playback [here](https://github.com/vaportown/vapor-music/issues).
+
 ```text
 https://vapor.town/music/v19.First-Light/tempo=118/key=Am/drums:k909/bass:sub/keys:epiano/A=chords:Am9,Fmaj7,C,G;drums:~house;bass:~pump;keys:~stabs
 ```
