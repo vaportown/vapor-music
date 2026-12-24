@@ -29,7 +29,7 @@
 </p>
 
 > [!IMPORTANT]
-> Vapor Music continues as **[tune.build](https://tune.build)**. Make songs and albums there, and add music and voices to your own app with the [tune.build SDK](https://tune.build/sdk).
+> Vapor Music continues as **[tune.build](https://tune.build)**. Make songs and albums there, and add music and voices to your own app with the [tune.build SDK](https://tune.build/sdk). Its source is in [vaportown/tunebuild](https://github.com/vaportown/tunebuild).
 >
 > This repository is frozen at version 2.17.0. Its releases, score links, and MIT license stay available. Send bug reports for broken links or playback [here](https://github.com/vaportown/vapor-music/issues).
 
