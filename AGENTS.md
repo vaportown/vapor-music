@@ -10,6 +10,8 @@ Prove the smallest useful change from start to finish before extending it. Try a
 
 # Vapor Music (`vapor-music`): agent and engineering guidelines
 
+**This repository is frozen at version 2.17.0.** Build new instruments, styles, and tools in tune.build. Accept fixes here only for security, broken score links, or playback failures in the released package. Keep every published `v19.*` link and the v1 through v18 archive playing as it does in 2.17.0.
+
 `vapor-music` (`vaportown/vapor-music`) is the zero-dependency JavaScript score language, synthesizer, mixer, DJ transition planner, and generative composer behind `vapor.town/music`.
 
 ## Verification & architecture
